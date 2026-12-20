@@ -14,6 +14,19 @@ export default async function afterPack(context) {
       fs.rmSync(staleProfile, { force: true })
     }
   }
+  // electron-builder flips fuses after afterPack, which would invalidate the VMP
+  // signature; do it here first so VMP signing covers the final Electron binary.
+  if (typeof context.packager?.addElectronFuses === 'function') {
+    await context.packager.addElectronFuses(context, {
+      version: '1',
+      0: false, // RunAsNode
+      1: true, // EnableCookieEncryption
+      2: false, // EnableNodeOptionsEnvironmentVariable
+      3: false, // EnableNodeCliInspectArguments
+      4: false, // EnableEmbeddedAsarIntegrityValidation
+      5: true // OnlyLoadAppFromAsar
+    })
+  }
   const accountName = (process.env.EVS_ACCOUNT_NAME ?? '').trim()
   const password = (process.env.EVS_PASSWD ?? '').trim()
   if (!accountName || !password) {

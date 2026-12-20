@@ -49,10 +49,5 @@ mac:
 dmg:
   artifactName: Pola-${version}-${arch}.${ext}
 afterPack: scripts/vmp-sign.mjs
-electronFuses:
-  runAsNode: false
-  enableCookieEncryption: true
-  enableNodeOptionsEnvironmentVariable: false
-  enableNodeCliInspectArguments: false
-  enableEmbeddedAsarIntegrityValidation: false
-  onlyLoadAppFromAsar: true
+# Electron fuses are applied in scripts/vmp-sign.mjs before VMP signing: macOS requires
+# VMP signing after the final binary bytes and before codesigning.
