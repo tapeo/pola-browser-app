@@ -7,6 +7,7 @@ import { useThemeStyles } from '@/shared/renderer/useThemeStyles'
 import { DefaultBrowserRow } from '@/features/default-browser/renderer'
 import { CloudSyncSection } from '@/features/sync/renderer'
 import { LicenseSection } from '@/features/license/renderer'
+import { UpdatesCard } from '@/features/updater/renderer'
 import { DebugSection } from './DebugSection'
 import { WelcomeTourRow } from '@/features/onboarding/renderer'
 import { ExtensionsSection } from './ExtensionsSection'
@@ -432,7 +433,7 @@ export function Settings() {
         {section === 'memory' ? <MemorySection view={view} /> : null}
         {section === 'import' ? <ImportSection /> : null}
         {section === 'license' ? <LicenseSection /> : null}
-        {section === 'debug' && debugUnlocked ? <DebugSection license={view.license} /> : null}
+        {section === 'debug' && debugUnlocked ? <DebugSection license={view.license} updater={view.updater} /> : null}
         {section === 'about' ? (
           <div className="settings-section">
             <h2>About</h2>
@@ -452,6 +453,8 @@ export function Settings() {
               />
               <FormRow label="Source code" sub="Read, build and modify for permitted purposes. Official signed builds are available at polabrowser.com." />
             </FormGroup>
+            <SectionHeader>Updates</SectionHeader>
+            <UpdatesCard />
             <SectionHeader>Pola</SectionHeader>
             <p className="settings-hint">A minimal Chromium browser with spaces, profiles and pinned tabs.</p>
           </div>

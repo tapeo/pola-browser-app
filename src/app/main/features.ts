@@ -136,6 +136,7 @@ import { registerOnboarding, startOnboarding } from '@/features/onboarding/main'
 import { registerSync, startSync, stopSync } from '@/features/sync/main'
 import { registerLicense, startLicense, stopLicense } from '@/features/license/main'
 import { registerMemory } from '@/features/memory/main'
+import { registerUpdater, startUpdater, stopUpdater } from '@/features/updater/main'
 
 export function buildFeatures(): Feature[] {
   return [
@@ -212,6 +213,13 @@ export function buildFeatures(): Feature[] {
       setup: (ctx: FeatureContext) => registerLicense(ctx),
       start: (ctx: FeatureContext) => startLicense(ctx),
       stop: () => stopLicense()
+    },
+    {
+      name: 'updater',
+      setup: (ctx: FeatureContext) => registerUpdater(ctx),
+      start: (ctx: FeatureContext) => startUpdater(ctx),
+      stop: () => stopUpdater(),
+      deferred: true
     }
   ]
 }

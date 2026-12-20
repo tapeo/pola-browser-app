@@ -27,7 +27,8 @@ const FEATURES = [
   'onboarding',
   'sync',
   'memory',
-  'license'
+  'license',
+  'updater'
 ]
 
 const FEATURE_DEPS = {
@@ -57,7 +58,8 @@ const FEATURE_DEPS = {
   onboarding: ['shell', 'navigation', 'zen-import', 'arc-import', 'chrome-import', 'safari-import', 'default-browser'],
   sync: ['shell'],
   memory: ['shell', 'tabs'],
-  license: []
+  license: [],
+  updater: []
 }
 
 const DEEP = ['@/features/*/main/*', '@/features/*/preload/*', '@/features/*/renderer/*', '@/app/*/*/*']

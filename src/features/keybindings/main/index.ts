@@ -283,6 +283,7 @@ function rebuildMenu(): void {
         label: appName,
         submenu: [
           { role: 'about', label: `About ${appName}` },
+          makeItem('updater.check', 'Check for Updates…'),
           { type: 'separator' },
           makeItem('onboarding.open'),
           makeItem('shell.openSettings'),

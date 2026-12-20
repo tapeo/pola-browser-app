@@ -16,6 +16,7 @@ import { ExtensionsMenu } from '@/features/extensions/renderer'
 import { WebAuthnAccountChooser } from '@/features/webauthn/renderer'
 import { EmptyMemoryHint } from '@/features/memory/renderer'
 import { LicenseNotice } from '@/features/license/renderer'
+import { UpdateNotice } from '@/features/updater/renderer'
 import { useLayoutMotion } from './useLayoutMotion'
 
 function startSidebarResize(event: React.MouseEvent<HTMLDivElement>, width: number, side: 'left' | 'right'): void {
@@ -236,6 +237,7 @@ function SidebarContent({ view }: { view: ViewState }) {
   if (view.htmlFullScreen) {
     return <div className="app-root fullscreen" />
   }
+  const licenseCardActive = view.license?.status === 'trial_expired' || view.license?.status === 'revoked'
 
   let rootClassName = 'app-root'
   if (!motion.sidebarMounted) {
@@ -277,6 +279,7 @@ function SidebarContent({ view }: { view: ViewState }) {
     const blocks: ReactNode[] = []
     for (const block of sidebarOrder) {
       if (block === 'sidebar-footer') {
+        blocks.push(<UpdateNotice key="update-notice" suppressed={licenseCardActive} />)
         blocks.push(<LicenseNotice key="license-notice" />)
       }
       const hidden = hiddenParts.includes(block as HideablePartName)

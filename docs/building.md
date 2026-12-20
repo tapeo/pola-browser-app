@@ -35,6 +35,28 @@ export POLA_GOOGLE_CLIENT_SECRET="your-client-secret"
 
 `POLA_GOOGLE_CLIENT_SECRET` can be set at runtime or at build time; at build time `electron.vite.config.ts` inlines it into the main bundle. With no `POLA_GOOGLE_CLIENT_ID`, Settings › Cloud sync disables Sign in. The OAuth redirect uses a local loopback server (`127.0.0.1`) and the `drive.file`, `openid`, `email` and `profile` scopes.
 
+## Automatic updates (official builds)
+
+Builds from source do not include the vendor's update feed or signing key, so `resolveUpdaterCapability()` marks them as `self_built` and the updater makes no network requests. To produce a build with the official update channel, set at build time:
+
+```bash
+export POLA_UPDATE_FEED_URL="https://polabrowser.com/updates/v1/mac-arm64/latest.json"
+export POLA_UPDATE_PUBLIC_KEY="<base64 raw Ed25519 public key>"   # output of update-manifest.mjs keygen
+export POLA_BUILD_VERSION="1010"                                 # must match electron-builder buildVersion
+```
+
+`electron.vite.config.ts` inlines them into the main bundle. Only Developer ID signed bundles in `/Applications` reach the `ready` capability. Release artifacts are uploaded with `scripts/update-manifest.mjs`:
+
+```bash
+node scripts/update-manifest.mjs keygen --out /secure/pola-update-keys
+node scripts/update-manifest.mjs sign --input manifest.json --zip Pola-1.0.2-arm64-mac.zip \
+  --url https://github.com/tapeo/pola-browser-app/releases/download/v1.0.2/Pola-1.0.2-arm64-mac.zip \
+  --key /secure/pola-update-keys/update-private.pem --out latest.json
+node scripts/update-manifest.mjs verify --input latest.json --public-key /secure/pola-update-keys/update-public.key
+```
+
+The ZIP must be created after signing, notarizing and stapling the app: `ditto -c -k --sequesterRsrc --keepParent Pola.app Pola-<version>-arm64-mac.zip`. Publish GitHub Release assets in the order draft → ZIP → `latest.json` → publish, and never create a non-prerelease GitHub Release without `latest.json` (the feed redirect `polabrowser.com/updates/v1/mac-arm64/latest.json` → `github.com/tapeo/pola-browser-app/releases/latest/download/latest.json`, in `next.config.ts` of the landing site, points at the latest release). In dev and E2E, `POLA_UPDATE_FEED_URL` and `POLA_UPDATE_PUBLIC_KEY` override the baked values at runtime.
+
 ## Native passkeys and iCloud Passwords in development
 
 Native browser passkeys and Apple's `PasswordManagerBrowserExtensionHelper` need a Developer ID provisioning profile with the `com.apple.developer.web-browser.public-key-credential` capability, plus a release entitlements plist containing your team identifier and keychain access group. If you have your own Apple Developer account, set:

@@ -5,12 +5,18 @@ import react from '@vitejs/plugin-react'
 const sharedAlias = { '@': resolve(__dirname, 'src') }
 
 const googleClientSecret = (process.env.POLA_GOOGLE_CLIENT_SECRET ?? '').trim()
+const updaterFeedUrl = (process.env.POLA_UPDATE_FEED_URL ?? '').trim()
+const updaterPublicKey = (process.env.POLA_UPDATE_PUBLIC_KEY ?? '').trim()
+const buildVersion = (process.env.POLA_BUILD_VERSION ?? '').trim()
 
 export default defineConfig({
   main: {
     resolve: { alias: sharedAlias },
     define: {
-      __POLA_GOOGLE_CLIENT_SECRET__: JSON.stringify(googleClientSecret)
+      __POLA_GOOGLE_CLIENT_SECRET__: JSON.stringify(googleClientSecret),
+      __POLA_UPDATE_FEED_URL__: JSON.stringify(updaterFeedUrl),
+      __POLA_UPDATE_PUBLIC_KEY__: JSON.stringify(updaterPublicKey),
+      __POLA_BUILD_VERSION__: JSON.stringify(buildVersion)
     },
     build: {
       minify: true,

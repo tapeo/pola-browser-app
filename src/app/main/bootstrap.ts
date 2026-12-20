@@ -18,6 +18,13 @@ import { getTabManager, getTabsSlice, setFaviconCacheProvider } from '@/features
 import { getDialogCalls, setDialogStub } from '@/shared/main/dialogs'
 import { clearSyncTestState, flushSyncBeforeQuit, setSyncAuthState, setSyncTransport } from '@/features/sync/main'
 import { clearLicenseTestState, setLicenseTransport } from '@/features/license/main'
+import {
+  clearUpdaterTestState,
+  setUpdaterCapabilityOverride,
+  setUpdaterInstallerStub,
+  setUpdaterQuitPreparer,
+  setUpdaterTransport
+} from '@/features/updater/main'
 import { setBrowserScopeResolver } from '@/features/keybindings/main'
 import { hasPictureInPicture } from '@/features/media/main'
 import { getActiveTabId, getSpacesSlice, setTabPictureInPictureResolver } from '@/features/spaces/main'
@@ -233,6 +240,22 @@ async function bootstrap(): Promise<void> {
       }
     })
   }
+  let quitStarted = false
+  const runGracefulShutdown = async (): Promise<void> => {
+    if (quitStarted) {
+      return
+    }
+    quitStarted = true
+    layout.stopMotion()
+    for (const feature of features) {
+      if (feature.stop) {
+        await feature.stop()
+      }
+    }
+    store.flush()
+    await flushSyncBeforeQuit().catch(() => undefined)
+  }
+  setUpdaterQuitPreparer(runGracefulShutdown)
   if (process.env.POLA_E2E === '1') {
     ;(globalThis as Record<string, unknown>).__polaE2E = {
       getView: () => view.build(),
@@ -245,7 +268,11 @@ async function bootstrap(): Promise<void> {
       setSyncAuthState,
       clearSyncTestState,
       setLicenseTransport,
-      clearLicenseTestState
+      clearLicenseTestState,
+      setUpdaterTransport,
+      setUpdaterInstallerStub,
+      setUpdaterCapabilityOverride,
+      clearUpdaterTestState
     }
   }
   setTabPictureInPictureResolver(hasPictureInPicture)
@@ -288,24 +315,12 @@ async function bootstrap(): Promise<void> {
   })
   requestBroadcast()
 
-  let quitStarted = false
   app.on('before-quit', (event) => {
     if (quitStarted) {
       return
     }
     event.preventDefault()
-    quitStarted = true
-    void (async () => {
-      layout.stopMotion()
-      for (const feature of features) {
-        if (feature.stop) {
-          await feature.stop()
-        }
-      }
-      store.flush()
-      await flushSyncBeforeQuit().catch(() => undefined)
-      app.quit()
-    })()
+    void runGracefulShutdown().then(() => app.quit())
   })
   app.on('window-all-closed', () => {
     app.quit()

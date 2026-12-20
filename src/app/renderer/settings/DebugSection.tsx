@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { LicenseView } from '@/shared/common/types'
+import type { LicenseView, UpdaterView } from '@/shared/common/types'
 import { invokeOrThrow } from '@/shared/renderer/pola'
 import { Button, FormGroup, FormRow } from '@/shared/renderer/ui/components'
 
@@ -7,7 +7,24 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-export function DebugSection({ license }: { license: LicenseView | undefined }) {
+const UPDATER_DEBUG_STATES = [
+  ['up_to_date', 'Up to date'],
+  ['available', 'Available'],
+  ['downloading', 'Downloading'],
+  ['ready', 'Ready'],
+  ['not_in_applications', 'Not in Applications'],
+  ['self_built', 'Self-built'],
+  ['error', 'Error'],
+  ['reset', 'Reset']
+] as const
+
+export function DebugSection({
+  license,
+  updater
+}: {
+  license: LicenseView | undefined
+  updater: UpdaterView | undefined
+}) {
   const [working, setWorking] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -24,6 +41,8 @@ export function DebugSection({ license }: { license: LicenseView | undefined }) 
   }
 
   const setTrial = (daysAgo: number) => run('license.debug.setTrialDaysAgo', { daysAgo })
+  const setUpdateState = (state: (typeof UPDATER_DEBUG_STATES)[number][0]) =>
+    run('updater.debug.setState', { state })
 
   return (
     <div className="settings-section">
@@ -52,6 +71,22 @@ export function DebugSection({ license }: { license: LicenseView | undefined }) 
           <Button small disabled={working} onClick={() => void run('license.debug.resetTrial')}>
             Reset trial
           </Button>
+        </FormRow>
+        <FormRow
+          label="Updater preview"
+          sub={`Current status: ${updater ? `${updater.capability} · ${updater.status}` : 'unknown'}`}
+        >
+          {UPDATER_DEBUG_STATES.map(([state, label]) => (
+            <Button
+              key={state}
+              small
+              disabled={working}
+              data-testid={`updater-debug-${state}`}
+              onClick={() => void setUpdateState(state)}
+            >
+              {label}
+            </Button>
+          ))}
         </FormRow>
       </FormGroup>
     </div>

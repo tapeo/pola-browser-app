@@ -30,6 +30,7 @@ export interface LaunchOptions {
   windows?: 'background' | 'visible'
   onboarding?: boolean
   motion?: boolean
+  env?: Record<string, string>
 }
 
 function backgroundWindowsEnabled(options?: LaunchOptions): boolean {
@@ -65,6 +66,7 @@ export async function launchApp(options?: LaunchOptions): Promise<LaunchedApp> {
     cwd: projectRoot,
     env: {
       ...process.env,
+      ...(options?.env ?? {}),
       POLA_E2E: '1',
       POLA_E2E_WINDOWS: windowsMode,
       POLA_E2E_ONBOARDING: options?.onboarding === true ? '1' : '0',

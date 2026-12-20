@@ -291,6 +291,46 @@ export interface LicenseView {
   errorMessage: string | null
 }
 
+export type UpdaterCapability = 'ready' | 'dev_build' | 'self_built' | 'not_in_applications' | 'unsupported'
+
+export type UpdaterStatus =
+  | 'idle'
+  | 'checking'
+  | 'up_to_date'
+  | 'available'
+  | 'incompatible_os'
+  | 'downloading'
+  | 'verifying'
+  | 'installing'
+  | 'ready'
+  | 'error'
+
+export interface UpdaterReleaseView {
+  version: string
+  releasedAt: string
+  minMacOS: string
+  notes: string[]
+  notesUrl: string | null
+  downloadPageUrl: string | null
+}
+
+export interface UpdaterView {
+  capability: UpdaterCapability
+  status: UpdaterStatus
+  currentVersion: string
+  autoCheck: boolean
+  autoDownload: boolean
+  release: UpdaterReleaseView | null
+  progress: number | null
+  bytesDownloaded: number
+  totalBytes: number
+  lastCheckedAt: number | null
+  skippedVersion: string | null
+  dismissedVersion: string | null
+  downloadPageUrl: string
+  errorMessage: string | null
+}
+
 export interface OnboardingView {
   status: 'pending' | 'completed' | 'skipped' | 'preexisting'
   open: boolean
@@ -457,6 +497,7 @@ export interface ViewState {
   onboarding?: OnboardingView
   sync?: SyncView
   license?: LicenseView
+  updater?: UpdaterView
   version: string
 }
 
