@@ -1469,6 +1469,23 @@ function registerSpaces(ctx: FeatureContext): void {
     }
   })
   registerCommand({
+    id: 'spaces.newFolder',
+    title: 'New folder',
+    category: 'Spaces',
+    schema: z
+      .object({ spaceId: z.string().optional(), parentId: z.string().nullable().optional() })
+      .optional(),
+    run: (args?: { spaceId?: string; parentId?: string | null }) => {
+      ctxRef?.ui.push({
+        type: 'folder-new',
+        tabId: null,
+        spaceId: args?.spaceId ?? currentSpaceId(),
+        parentId: args?.parentId ?? null
+      })
+      return true
+    }
+  })
+  registerCommand({
     id: 'spaces.createFolder',
     title: 'New folder',
     category: 'Spaces',

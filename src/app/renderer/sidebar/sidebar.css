@@ -1199,6 +1199,63 @@
   flex: none;
 }
 
+.space-create-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-5);
+  background: var(--fill-2);
+  -webkit-app-region: no-drag;
+}
+
+.space-create-modal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  max-width: var(--extensions-menu-width);
+  padding: var(--space-3);
+  border: var(--border-hairline) solid var(--separator);
+  border-radius: var(--radius-lg);
+  background: var(--panel-bg);
+  box-shadow: var(--panel-shadow);
+  backdrop-filter: blur(var(--panel-blur));
+}
+
+.space-create-title {
+  padding: var(--space-1) var(--space-3) var(--space-2);
+  color: var(--label-2);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.space-create-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--control-height);
+  padding: 0 var(--space-3);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--label);
+  font-size: var(--text-body);
+  text-align: left;
+}
+
+.space-create-option:hover {
+  background: var(--fill-3);
+}
+
+.space-create-option:focus-visible {
+  box-shadow: 0 0 0 var(--focus-ring-width) var(--focus-ring);
+}
+
 .find-bar {
   position: absolute;
   top: var(--window-top-chrome, 0);

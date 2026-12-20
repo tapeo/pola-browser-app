@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { DragEvent } from 'react'
+import type { DragEvent, KeyboardEvent, ReactNode } from 'react'
 import type { ViewState } from '@/shared/common/types'
 import { invoke, useUiEvents } from '@/shared/renderer/pola'
+import { Icon } from '@/shared/renderer/ui/Icon'
 import { IconButton } from '@/shared/renderer/ui/components'
 import { getDraggingTab, setDraggingTab, subscribeDragging } from './drag'
 
@@ -38,7 +39,11 @@ export function SpacesFooter({ view }: Props) {
   const [renameAnchor, setRenameAnchor] = useState<Anchor | null>(null)
   const [pendingRenameId, setPendingRenameId] = useState<string | null>(null)
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
+  const [chooserOpen, setChooserOpen] = useState(false)
 
+  const createButtonRef = useRef<HTMLButtonElement | null>(null)
+  const spaceOptionRef = useRef<HTMLButtonElement | null>(null)
+  const folderOptionRef = useRef<HTMLButtonElement | null>(null)
   const buttonRefs = useRef(new Map<string, HTMLButtonElement>())
   const shownTipRef = useRef<string | null>(null)
   const tipTimer = useRef<number | null>(null)
@@ -219,6 +224,68 @@ export function SpacesFooter({ view }: Props) {
     hideTip()
   }
 
+  const dismissChooser = useCallback(() => {
+    setChooserOpen(false)
+    createButtonRef.current?.focus()
+  }, [])
+
+  useEffect(() => {
+    if (!chooserOpen) {
+      return
+    }
+    spaceOptionRef.current?.focus()
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape') {
+        return
+      }
+      event.preventDefault()
+      dismissChooser()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [chooserOpen, dismissChooser])
+
+  const handleChooserKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Tab') {
+      return
+    }
+    const options: HTMLButtonElement[] = []
+    if (spaceOptionRef.current) {
+      options.push(spaceOptionRef.current)
+    }
+    if (folderOptionRef.current) {
+      options.push(folderOptionRef.current)
+    }
+    if (options.length === 0) {
+      return
+    }
+    const current = options.indexOf(document.activeElement as HTMLButtonElement)
+    let next = current + 1
+    if (event.shiftKey) {
+      next = current - 1
+    }
+    if (next < 0) {
+      next = options.length - 1
+    }
+    if (next >= options.length) {
+      next = 0
+    }
+    event.preventDefault()
+    options[next].focus()
+  }
+
+  const createSpaceFromChooser = () => {
+    setChooserOpen(false)
+    void invoke('spaces.create')
+  }
+
+  const createFolderFromChooser = () => {
+    setChooserOpen(false)
+    void invoke('spaces.newFolder')
+  }
+
   const submitRename = () => {
     if (!renameSpaceId) {
       return
@@ -235,6 +302,46 @@ export function SpacesFooter({ view }: Props) {
   const floatingStyle = pos
     ? { left: pos.left, top: pos.top }
     : { left: 0, top: 0, visibility: 'hidden' as const }
+
+  let chooserNode: ReactNode = null
+  if (chooserOpen) {
+    chooserNode = (
+      <div className="space-create-scrim" onClick={dismissChooser}>
+        <div
+          className="space-create-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="space-create-title"
+          onClick={(event) => {
+            event.stopPropagation()
+          }}
+          onKeyDown={handleChooserKeyDown}
+        >
+          <div id="space-create-title" className="space-create-title">
+            Create new
+          </div>
+          <button
+            ref={spaceOptionRef}
+            type="button"
+            className="space-create-option"
+            onClick={createSpaceFromChooser}
+          >
+            <Icon name="plus" size={16} />
+            <span>Space</span>
+          </button>
+          <button
+            ref={folderOptionRef}
+            type="button"
+            className="space-create-option"
+            onClick={createFolderFromChooser}
+          >
+            <Icon name="folder" size={16} />
+            <span>Folder</span>
+          </button>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <>
@@ -324,8 +431,14 @@ export function SpacesFooter({ view }: Props) {
             </button>
           )
         })}
-        <IconButton icon="plus" label="New space" onClick={() => void invoke('spaces.create')} />
+        <IconButton
+          ref={createButtonRef}
+          icon="plus"
+          label="New space or folder"
+          onClick={() => setChooserOpen(true)}
+        />
       </div>
+      {chooserNode}
       {showRenameEl ? (
         <div ref={floatingRef} className="space-rename-popover" style={floatingStyle}>
           <input
