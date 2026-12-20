@@ -391,3 +391,7 @@
   font-size: var(--text-caption);
   color: var(--label-2);
 }
+
+.welcome-license-link {
+  margin-top: var(--space-4);
+}

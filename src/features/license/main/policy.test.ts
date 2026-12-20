@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { applyCheck, CLOCK_TOLERANCE_MS, OFFLINE_GRACE_MS, statusForRecord, type LicenseRecord } from './policy'
+import {
+  applyCheck,
+  CLOCK_TOLERANCE_MS,
+  OFFLINE_GRACE_MS,
+  statusForRecord,
+  TRIAL_MS,
+  trialDaysLeft,
+  trialEndsAt,
+  trialStatus,
+  type LicenseRecord
+} from './policy'
 
 const verifiedAt = 1_000_000_000
 const record: LicenseRecord = {
@@ -43,5 +53,25 @@ describe('license policy', () => {
     expect(next.status).toBe('active')
     expect(next.record).toEqual(record)
     expect(applyCheck('unreachable', record, verifiedAt + OFFLINE_GRACE_MS + 1).status).toBe('needs_connection')
+  })
+})
+
+describe('license trial', () => {
+  const start = 1_000_000_000
+
+  it('starts a seven-day trial and expires it by calendar day', () => {
+    expect(trialStatus(null, start)).toBe('not_activated')
+    expect(trialStatus(start, start)).toBe('trial')
+    expect(trialStatus(start, start + TRIAL_MS - 1)).toBe('trial')
+    expect(trialStatus(start, start + TRIAL_MS)).toBe('trial_expired')
+    expect(trialEndsAt(start)).toBe(start + 7 * 24 * 60 * 60 * 1000)
+  })
+
+  it('rounds the remaining trial days up', () => {
+    const day = 24 * 60 * 60 * 1000
+    expect(trialDaysLeft(start, start)).toBe(7)
+    expect(trialDaysLeft(start, start + 3 * day + 1)).toBe(4)
+    expect(trialDaysLeft(start, start + TRIAL_MS - 1)).toBe(1)
+    expect(trialDaysLeft(start, start + TRIAL_MS)).toBe(0)
   })
 })

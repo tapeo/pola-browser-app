@@ -11,7 +11,7 @@ import {
   type FetchLike,
   type LicenseServer
 } from './dodo'
-import { applyCheck, statusForRecord, type LicenseCheck, type LicenseRecord } from './policy'
+import { applyCheck, statusForRecord, trialDaysLeft, trialEndsAt, trialStatus, type LicenseCheck, type LicenseRecord } from './policy'
 import { LicenseRepo } from './store'
 import { forgetKey, readKey, storeKey } from './vault'
 
@@ -83,25 +83,30 @@ function saveRecord(record: LicenseRecord): void {
     draft.productId = record.productId ?? ''
     draft.activatedAt = record.activatedAt
     draft.verifiedAt = record.verifiedAt
+    draft.revoked = false
   })
   repo.flush()
 }
 
-function clearRecord(): void {
+function clearRecord(nextRevoked: boolean): void {
   forgetKey()
-  repo?.clear()
+  repo?.clearActivation(nextRevoked)
   repo?.flush()
 }
 
 export function buildLicenseView(): LicenseView {
   const stored = repo?.stored()
   const record = storedRecord()
-  let current = status
+  const now = Date.now()
+  let current: LicenseStatus
   if (revoked) {
     current = 'revoked'
-  } else if (!record) {
-    current = 'not_activated'
+  } else if (record) {
+    current = status === 'needs_connection' ? 'needs_connection' : 'active'
+  } else {
+    current = trialStatus(stored?.trialStartedAt ?? null, now)
   }
+  const trialStartedAt = stored?.trialStartedAt ?? null
   return {
     status: current,
     unlocked: current === 'active',
@@ -112,6 +117,9 @@ export function buildLicenseView(): LicenseView {
     activatedAt: record?.activatedAt ?? null,
     verifiedAt: record?.verifiedAt ?? null,
     offlineDays: OFFLINE_DAYS,
+    trialStartedAt,
+    trialEndsAt: trialStartedAt === null ? null : trialEndsAt(trialStartedAt),
+    trialDaysLeft: trialStartedAt !== null && !record ? trialDaysLeft(trialStartedAt, now) : null,
     purchaseUrl: PURCHASE_URL,
     errorMessage: null
   }
@@ -121,9 +129,15 @@ export function setupEngine(featureCtx: FeatureContext): void {
   ctx = featureCtx
   repo = new LicenseRepo(app.getPath('userData'))
   repo.load()
-  revoked = false
+  if (repo.stored().trialStartedAt === null) {
+    repo.update((draft) => {
+      draft.trialStartedAt = Date.now()
+    })
+    repo.flush()
+  }
+  revoked = repo.stored().revoked
   const record = storedRecord()
-  status = statusForRecord(record, Date.now())
+  status = record ? statusForRecord(record, Date.now()) : 'not_activated'
 }
 
 export async function verifyLicense(options?: { background?: boolean }): Promise<LicenseView> {
@@ -147,7 +161,7 @@ export async function verifyLicense(options?: { background?: boolean }): Promise
       saveRecord(next.record)
     } else {
       revoked = true
-      clearRecord()
+      clearRecord(true)
     }
     status = next.status
     notify()
@@ -199,7 +213,7 @@ export async function activate(key: string): Promise<LicenseView> {
 export async function deactivate(): Promise<LicenseView> {
   const record = storedRecord()
   if (!record) {
-    clearRecord()
+    clearRecord(false)
     revoked = false
     status = 'not_activated'
     notify()
@@ -212,7 +226,7 @@ export async function deactivate(): Promise<LicenseView> {
       instanceId: record.instanceId,
       fetchImpl: currentFetch()
     })
-    clearRecord()
+    clearRecord(false)
     revoked = false
     status = 'not_activated'
     notify()

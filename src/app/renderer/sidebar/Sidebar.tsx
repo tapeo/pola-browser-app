@@ -15,6 +15,7 @@ import { PanelHeader } from '@/features/side-panel/renderer'
 import { ExtensionsMenu } from '@/features/extensions/renderer'
 import { WebAuthnAccountChooser } from '@/features/webauthn/renderer'
 import { EmptyMemoryHint } from '@/features/memory/renderer'
+import { LicenseNotice } from '@/features/license/renderer'
 import { useLayoutMotion } from './useLayoutMotion'
 
 function startSidebarResize(event: React.MouseEvent<HTMLDivElement>, width: number, side: 'left' | 'right'): void {
@@ -189,6 +190,7 @@ function renderSidebarBlock(
   if (block === 'sidebar-footer') {
     return (
       <div className="sidebar-footer" data-part="sidebar-footer">
+        <LicenseNotice />
         <DownloadsButton view={view} />
         <SpacesFooter view={view} />
         <IconButton

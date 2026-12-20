@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { invoke } from '@/shared/renderer/pola'
 import { Button, FormGroup, FormRow, PopUpButton } from '@/shared/renderer/ui/components'
 import { foundText, useZenImport } from '@/features/zen-import/renderer'
 import { foundText as safariFoundText, useSafariImport } from '@/features/safari-import/renderer'
@@ -117,6 +118,11 @@ export function ImportStep(): ReactNode {
             {safariControl}
           </FormRow>
         </FormGroup>
+      </div>
+      <div className="welcome-license-link">
+        <Button variant="plain" small onClick={() => void invoke('shell.openSettings', { section: 'license' })}>
+          I already have a license
+        </Button>
       </div>
     </>
   )

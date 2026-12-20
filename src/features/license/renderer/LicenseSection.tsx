@@ -11,6 +11,13 @@ function formatTimestamp(timestamp: number | null): string {
   return new Date(timestamp).toLocaleString()
 }
 
+function formatDate(timestamp: number | null): string {
+  if (timestamp === null) {
+    return ''
+  }
+  return new Date(timestamp).toLocaleDateString()
+}
+
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
@@ -20,15 +27,13 @@ function KeyForm({
   working,
   onWorking,
   error,
-  onError,
-  showBuy
+  onError
 }: {
   license: LicenseView
   working: boolean
   onWorking: (next: boolean) => void
   error: string | null
   onError: (next: string | null) => void
-  showBuy: boolean
 }) {
   const [key, setKey] = useState('')
 
@@ -59,7 +64,11 @@ function KeyForm({
 
   return (
     <>
-      {error ? <div className="settings-error" data-testid="license-error">{error}</div> : null}
+      {error ? (
+        <div className="settings-error" data-testid="license-error">
+          {error}
+        </div>
+      ) : null}
       <FormGroup>
         <FormRow label="License key" sub="Paste the key from your purchase email">
           <TextField
@@ -78,18 +87,32 @@ function KeyForm({
           <Button variant="primary" disabled={!key.trim() || working} onClick={() => void activate()}>
             Activate
           </Button>
-          {showBuy ? (
-            <Button disabled={working} onClick={() => void buy()}>
-              Buy a license
-            </Button>
-          ) : null}
+          <Button disabled={working} onClick={() => void buy()}>
+            Buy a license
+          </Button>
         </FormRow>
       </FormGroup>
       <p className="settings-hint">
-        This Mac takes one activation of the key. Pola checks the key at launch and once a day, and keeps working
-        offline for up to {license.offlineDays} days from the last check.
+        This Mac takes one activation of the key. Pola checks the key at launch and once a day, and keeps working offline
+        for up to {license.offlineDays} days from the last check.
       </p>
     </>
+  )
+}
+
+function TrialBanner({ license }: { license: LicenseView }) {
+  if (license.status === 'trial') {
+    return (
+      <div className="settings-ok" data-testid="license-trial">
+        Free trial · {license.trialDaysLeft} {license.trialDaysLeft === 1 ? 'day' : 'days'} left · ends{' '}
+        {formatDate(license.trialEndsAt)}
+      </div>
+    )
+  }
+  return (
+    <div className="settings-warning" data-testid="license-trial-expired">
+      Your free trial has ended. Pola keeps working, but please buy a license to support development.
+    </div>
   )
 }
 
@@ -127,6 +150,8 @@ export function LicenseSection() {
     }
   }
 
+  const trialState = license.status === 'trial' || license.status === 'trial_expired'
+
   return (
     <div className="settings-section">
       <h2>License</h2>
@@ -134,6 +159,18 @@ export function LicenseSection() {
         Pola is paid software sold through Dodo Payments. The license key activates this Mac; your data stays on this
         Mac.
       </p>
+      {trialState ? (
+        <>
+          <TrialBanner license={license} />
+          <KeyForm
+            license={license}
+            working={working}
+            onWorking={setWorking}
+            error={error}
+            onError={setError}
+          />
+        </>
+      ) : null}
       {license.status === 'not_activated' ? (
         <KeyForm
           license={license}
@@ -141,7 +178,6 @@ export function LicenseSection() {
           onWorking={setWorking}
           error={error}
           onError={setError}
-          showBuy
         />
       ) : null}
       {license.status === 'revoked' ? (
@@ -156,7 +192,6 @@ export function LicenseSection() {
             onWorking={setWorking}
             error={error}
             onError={setError}
-            showBuy
           />
         </>
       ) : null}
@@ -168,7 +203,11 @@ export function LicenseSection() {
               and try again.
             </div>
           ) : null}
-          {error ? <div className="settings-error" data-testid="license-error">{error}</div> : null}
+          {error ? (
+            <div className="settings-error" data-testid="license-error">
+              {error}
+            </div>
+          ) : null}
           <FormGroup>
             <FormRow
               label={license.status === 'active' ? 'Active' : 'Connection needed'}

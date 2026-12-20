@@ -9,6 +9,8 @@ export interface LicenseStored {
   productId: string
   activatedAt: number | null
   verifiedAt: number | null
+  trialStartedAt: number | null
+  revoked: boolean
 }
 
 const licenseStoredSchema: z.ZodType<LicenseStored> = z.object({
@@ -18,7 +20,9 @@ const licenseStoredSchema: z.ZodType<LicenseStored> = z.object({
   email: z.string(),
   productId: z.string(),
   activatedAt: z.number().nullable(),
-  verifiedAt: z.number().nullable()
+  verifiedAt: z.number().nullable(),
+  trialStartedAt: z.number().nullable(),
+  revoked: z.boolean()
 })
 
 function defaultStored(): LicenseStored {
@@ -29,7 +33,9 @@ function defaultStored(): LicenseStored {
     email: '',
     productId: '',
     activatedAt: null,
-    verifiedAt: null
+    verifiedAt: null,
+    trialStartedAt: null,
+    revoked: false
   }
 }
 
@@ -62,7 +68,16 @@ export class LicenseRepo {
     this.handle.update(mutate)
   }
 
-  clear(): void {
-    this.handle.set(defaultStored())
+  clearActivation(revoked: boolean): void {
+    this.update((draft) => {
+      draft.keyBlob = null
+      draft.keyTail = ''
+      draft.instanceId = null
+      draft.email = ''
+      draft.productId = ''
+      draft.activatedAt = null
+      draft.verifiedAt = null
+      draft.revoked = revoked
+    })
   }
 }

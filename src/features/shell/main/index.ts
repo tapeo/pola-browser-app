@@ -278,7 +278,7 @@ export function isSettingsSection(section: string): boolean {
   return SECTIONS_WITH_DEEP_LINK.includes(section)
 }
 
-const SECTIONS_WITH_DEEP_LINK = ['general', 'profiles', 'appearance', 'panel', 'keybindings', 'extensions', 'downloads', 'search', 'history', 'sync', 'statistics', 'memory', 'import', 'about']
+const SECTIONS_WITH_DEEP_LINK = ['general', 'profiles', 'appearance', 'panel', 'keybindings', 'extensions', 'downloads', 'search', 'history', 'sync', 'statistics', 'memory', 'import', 'license', 'about']
 
 export function isSettingsContents(webContents: Electron.WebContents): boolean {
   if (!settingsWindow || settingsWindow.isDestroyed()) {

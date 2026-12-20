@@ -106,6 +106,16 @@
   font-size: var(--text-secondary);
 }
 
+.settings-warning {
+  padding: var(--space-4) var(--space-5);
+  margin-bottom: var(--space-5);
+  border-radius: var(--radius-md);
+  background: var(--fill-2);
+  color: var(--profile-yellow);
+  border: var(--border-hairline) solid var(--profile-yellow);
+  font-size: var(--text-secondary);
+}
+
 .settings-errors {
   margin-bottom: var(--space-5);
 }

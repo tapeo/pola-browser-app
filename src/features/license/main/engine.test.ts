@@ -100,6 +100,14 @@ describe('license feature', () => {
     fs.rmSync(dir, { recursive: true, force: true })
   })
 
+  it('starts a seven-day trial on first launch', () => {
+    const view = buildLicenseView()
+    expect(view.status).toBe('trial')
+    expect(view.trialDaysLeft).toBe(7)
+    expect(view.trialEndsAt).toBe((view.trialStartedAt ?? 0) + 7 * 24 * 60 * 60 * 1000)
+    expect(fs.readFileSync(path.join(dir, 'license.json'), 'utf8')).toContain('trialStartedAt')
+  })
+
   it('activates a key, stores it encrypted and shows the active license', async () => {
     const { fetchImpl, calls } = makeTransport((url) => {
       if (url.endsWith('/licenses/activate')) {
@@ -134,7 +142,8 @@ describe('license feature', () => {
       const result = await ctx.commands.execute('license.activate', { key: 'KEY-BAD' }, { source: 'ui' })
       expect(result.ok).toBe(false)
       expect(result.error).toContain(expected)
-      expect(buildLicenseView().status).toBe('not_activated')
+      expect(buildLicenseView().status).toBe('trial')
+      expect(buildLicenseView().keyTail).toBeNull()
     }
   })
 
@@ -182,7 +191,10 @@ describe('license feature', () => {
     expect(result.ok).toBe(true)
     expect(calls[0]?.url).toBe('https://test.dodopayments.com/licenses/deactivate')
     expect(calls[0]?.body).toEqual({ license_key: 'KEY-1234', license_key_instance_id: 'lki_new' })
-    expect(buildLicenseView().status).toBe('not_activated')
+    const view = buildLicenseView()
+    expect(view.status).toBe('trial')
+    expect(view.trialStartedAt).not.toBeNull()
+    expect(view.keyTail).toBeNull()
   })
 
   it('opens the purchase page', async () => {

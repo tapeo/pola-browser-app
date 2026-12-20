@@ -272,7 +272,7 @@ export interface SyncView {
   pendingRestart: boolean
 }
 
-export type LicenseStatus = 'not_activated' | 'active' | 'needs_connection' | 'revoked'
+export type LicenseStatus = 'not_activated' | 'trial' | 'trial_expired' | 'active' | 'needs_connection' | 'revoked'
 
 export interface LicenseView {
   status: LicenseStatus
@@ -284,6 +284,9 @@ export interface LicenseView {
   activatedAt: number | null
   verifiedAt: number | null
   offlineDays: number
+  trialStartedAt: number | null
+  trialEndsAt: number | null
+  trialDaysLeft: number | null
   purchaseUrl: string
   errorMessage: string | null
 }
