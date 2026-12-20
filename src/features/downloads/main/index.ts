@@ -5,6 +5,7 @@ import type { DownloadItem, Session, WebContents } from 'electron'
 import { z } from 'zod'
 import { MAX_DOWNLOADS } from '@/shared/common/constants'
 import { newId } from '@/shared/common/ids'
+import { resolvePlatform, sanitizeFilename } from '@/shared/common/platform'
 import type { DownloadItemView, DownloadState } from '@/shared/common/types'
 import type { FeatureContext } from '@/shared/main/feature'
 import { showMessage } from '@/shared/main/dialogs'
@@ -65,7 +66,7 @@ function addItem(item: DownloadItemView): void {
 }
 
 function uniquePath(dir: string, filename: string): string {
-  const safeName = filename.replace(/[/\\]/g, '_').replace(/^\.+/, '') || 'download'
+  const safeName = sanitizeFilename(filename, resolvePlatform(process.platform))
   const parsed = path.parse(safeName)
   let candidate = path.join(dir, safeName)
   let counter = 1

@@ -2,6 +2,7 @@ import '@/shared/renderer/ui/tokens.css'
 import '@/shared/renderer/ui/ui.css'
 import './panelresizer.css'
 import type { ViewState } from '@/shared/common/types'
+import { applyPlatformAttribute } from '@/shared/renderer/platform'
 import { sidebarInset } from '@/shared/common/sidebar'
 import { applyThemeView, createThemeApplyState, type ThemeApplyState } from '@/shared/renderer/theme'
 
@@ -21,6 +22,8 @@ function invoke(command: string, args?: unknown): void {
     }
   })
 }
+
+applyPlatformAttribute()
 
 const root = document.createElement('div')
 root.className = 'panel-resizer'

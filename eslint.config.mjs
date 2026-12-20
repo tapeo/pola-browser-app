@@ -62,6 +62,21 @@ const FEATURE_DEPS = {
   updater: []
 }
 
+const LEGACY_PLATFORM_FILES = [
+  'src/app/main/bootstrap.ts',
+  'src/features/arc-import/main/index.ts',
+  'src/features/chrome-import/main/index.ts',
+  'src/features/downloads/main/index.ts',
+  'src/features/permissions/main/index.ts',
+  'src/features/profiles/main/index.ts',
+  'src/features/safari-import/main/index.ts',
+  'src/features/shell/main/sidebar.ts',
+  'src/features/tabs/main/manager.ts',
+  'src/features/updater/main/capability.ts',
+  'src/features/webauthn/main/entitlements.ts',
+  'src/features/webauthn/main/index.ts'
+]
+
 const DEEP = ['@/features/*/main/*', '@/features/*/preload/*', '@/features/*/renderer/*', '@/app/*/*/*']
 
 function rule(patterns, message) {
@@ -173,5 +188,28 @@ for (const feature of FEATURES) {
     )
   })
 }
+
+configs.push({
+  files: ['src/**/*.{ts,tsx}'],
+  ignores: [
+    'src/**/platform.ts',
+    'src/**/*.darwin.ts',
+    'src/**/*.win32.ts',
+    'src/**/*.test.ts',
+    'src/app/preload/**',
+    ...LEGACY_PLATFORM_FILES
+  ],
+  rules: {
+    'no-restricted-properties': [
+      'error',
+      {
+        object: 'process',
+        property: 'platform',
+        message:
+          'Usa un driver di piattaforma: process.platform è consentito solo nei file platform.ts, *.darwin.ts e *.win32.ts'
+      }
+    ]
+  }
+})
 
 export default configs

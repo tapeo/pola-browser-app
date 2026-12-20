@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { BrowserWindow, Menu, app, shell } from 'electron'
 import { z } from 'zod'
+import { writeFileAtomicSync } from '@/shared/main/fs-atomic'
 import type { KeybindingCommandView, KeybindingError, KeybindingsView } from '@/shared/common/types'
 import type { FeatureContext } from '@/shared/main/feature'
 import {
@@ -114,10 +115,8 @@ function serializeOverrides(): string {
 function writeOverrides(): void {
   const content = serializeOverrides()
   lastWrittenContent = content
-  const tempPath = `${filePath}.tmp`
   fs.mkdirSync(path.dirname(filePath), { recursive: true })
-  fs.writeFileSync(tempPath, content, 'utf8')
-  fs.renameSync(tempPath, filePath)
+  writeFileAtomicSync(filePath, content)
 }
 
 function rebuild(): void {

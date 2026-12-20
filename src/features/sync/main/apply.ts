@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { z } from 'zod'
+import { writeFileAtomicSync } from '@/shared/main/fs-atomic'
 import type { SliceRegistration } from '@/shared/main/store'
 import { syncFilesSchema } from '../shared/schema'
 import { SYNCED_SLICES, isValidThemeFile } from '../shared/scope'
@@ -17,12 +18,6 @@ const pendingSchema = z.object({
   remoteModifiedAt: z.number().nullable(),
   remoteHash: z.string().nullable()
 })
-
-function writeAtomic(filePath: string, contents: string): void {
-  const temp = `${filePath}.tmp`
-  fs.writeFileSync(temp, contents, 'utf8')
-  fs.renameSync(temp, filePath)
-}
 
 function removeIfExists(filePath: string): void {
   try {
@@ -60,7 +55,7 @@ export function stagePending(dir: string, input: StageInput): void {
     remoteModifiedAt: input.remoteModifiedAt,
     remoteHash: input.remoteHash
   }
-  writeAtomic(path.join(dir, PENDING_FILE), JSON.stringify(payload))
+  writeFileAtomicSync(path.join(dir, PENDING_FILE), JSON.stringify(payload))
 }
 
 export type ApplyResult =
@@ -127,7 +122,7 @@ export function applyPending(dir: string, registrations: SliceRegistration[]): A
       // keep going: backup is best effort
     }
   }
-  writeAtomic(statePath, JSON.stringify({ version: 1, slices }))
+  writeFileAtomicSync(statePath, JSON.stringify({ version: 1, slices }))
 
   const themesDir = path.join(dir, 'themes')
   try {
@@ -140,14 +135,14 @@ export function applyPending(dir: string, registrations: SliceRegistration[]): A
       continue
     }
     try {
-      writeAtomic(path.join(themesDir, name), text)
+      writeFileAtomicSync(path.join(themesDir, name), text)
     } catch {
       // ignore a single failed theme file
     }
   }
   if (parsed.data.files.keybindings !== null) {
     try {
-      writeAtomic(path.join(dir, 'keybindings.json'), parsed.data.files.keybindings)
+      writeFileAtomicSync(path.join(dir, 'keybindings.json'), parsed.data.files.keybindings)
     } catch {
       // keybindings rewrite failed, keep local file
     }

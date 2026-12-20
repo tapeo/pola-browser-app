@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { z } from 'zod'
+import { renameSyncWithRetry, renameWithRetry } from '@/shared/main/fs-atomic'
 
 export interface SliceDef<T> {
   version: number
@@ -265,7 +266,7 @@ export class Store {
         await fs.promises.unlink(this.asyncTempPath).catch(() => undefined)
         return
       }
-      await fs.promises.rename(this.asyncTempPath, this.filePath)
+      await renameWithRetry(this.asyncTempPath, this.filePath)
       this.validFile = true
       if (generation !== this.generation) {
         this.dirty = true
@@ -311,7 +312,7 @@ export class Store {
       if (fs.existsSync(this.filePath) && (this.validFile || this.readStateFile(this.filePath))) {
         fs.copyFileSync(this.filePath, this.backupPath)
       }
-      fs.renameSync(this.tempPath, this.filePath)
+      renameSyncWithRetry(this.tempPath, this.filePath)
       this.dirty = false
       this.validFile = true
       this.generation += 1

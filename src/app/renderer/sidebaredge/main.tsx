@@ -1,5 +1,8 @@
 import { SIDEBAR_PEEK_DWELL_MS } from '@/shared/common/constants'
+import { applyPlatformAttribute } from '@/shared/renderer/platform'
 import './sidebaredge.css'
+
+applyPlatformAttribute()
 
 let timer: number | null = null
 
