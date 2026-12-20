@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { PROFILE_EMOJIS } from '@/shared/common/constants'
 import { nextEmoji, profileLabel } from '@/shared/common/profiles'
 import type { ViewState } from '@/shared/common/types'
@@ -357,24 +357,28 @@ export function Settings() {
   useThemeStyles(view)
   const [section, setSection] = useState<Section>('general')
   const [debugUnlocked, setDebugUnlocked] = useState(false)
+  const versionClicks = useRef({ count: 0, last: 0 })
   const requestedSection = view?.settingsSection
   const requestedRequest = view?.settingsSectionRequest
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.metaKey && event.altKey && event.code === 'KeyD') {
-        event.preventDefault()
-        setDebugUnlocked((unlocked) => {
-          const next = !unlocked
-          if (!next) {
-            setSection((current) => (current === 'debug' ? 'general' : current))
-          }
-          return next
-        })
+  const toggleDebug = () => {
+    setDebugUnlocked((unlocked) => {
+      const next = !unlocked
+      if (!next) {
+        setSection((current) => (current === 'debug' ? 'general' : current))
       }
+      return next
+    })
+  }
+  const handleVersionClick = () => {
+    const now = Date.now()
+    const state = versionClicks.current
+    state.count = now - state.last < 1500 ? state.count + 1 : 1
+    state.last = now
+    if (state.count >= 5) {
+      state.count = 0
+      toggleDebug()
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
+  }
   useEffect(() => {
     if (!requestedSection) {
       return
@@ -434,7 +438,13 @@ export function Settings() {
             <h2>About</h2>
             <FormGroup>
               <FormRow label="Version" sub="Pola" >
-                <span className="settings-row-value">{view.version}</span>
+                <span
+                  className="settings-row-value"
+                  data-testid="settings-version"
+                  onClick={handleVersionClick}
+                >
+                  {view.version}
+                </span>
               </FormRow>
               <FormRow label="License" sub="PolyForm Shield 1.0.0 (source-available)" />
               <FormRow label="Source code" sub="Read, build and modify for permitted purposes. Official signed builds are available at polabrowser.com." />

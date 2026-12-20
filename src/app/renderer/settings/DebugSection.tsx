@@ -29,7 +29,7 @@ export function DebugSection({ license }: { license: LicenseView | undefined }) 
     <div className="settings-section">
       <h2>Debug</h2>
       <p className="settings-hint">
-        Hidden tools for previews and development. Press ⌥⌘D in Settings to show or hide this section.
+        Hidden tools for previews and development. Click the version value five times quickly in Settings › About to show or hide this section.
       </p>
       {error ? <div className="settings-error">{error}</div> : null}
       <FormGroup>
