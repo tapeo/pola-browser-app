@@ -33,7 +33,7 @@ export POLA_GOOGLE_CLIENT_ID="your-client-id.apps.googleusercontent.com"
 export POLA_GOOGLE_CLIENT_SECRET="your-client-secret"
 ```
 
-`POLA_GOOGLE_CLIENT_SECRET` can be set at runtime or at build time; at build time `electron.vite.config.ts` inlines it into the main bundle. With no `POLA_GOOGLE_CLIENT_ID`, Settings › Cloud sync disables Sign in. The OAuth redirect uses a local loopback server (`127.0.0.1`) and the `drive.file`, `openid`, `email` and `profile` scopes.
+Both values can be set at runtime as overrides or at build time: `electron.vite.config.ts` inlines `POLA_GOOGLE_CLIENT_ID` and `POLA_GOOGLE_CLIENT_SECRET` into the main bundle (`__POLA_GOOGLE_CLIENT_ID__` / `__POLA_GOOGLE_CLIENT_SECRET__`), so a packaged build works without environment variables. With no client id, Settings › Cloud sync disables Sign in. The OAuth redirect uses a local loopback server (`127.0.0.1`) and the `drive.file`, `openid`, `email` and `profile` scopes.
 
 ## Automatic updates (official builds)
 
