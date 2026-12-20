@@ -1,0 +1,193 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const electronState = vi.hoisted(() => ({
+  dir: '',
+  packaged: false,
+  opened: [] as string[],
+  available: true,
+  encrypted: new Map<string, string>()
+}))
+
+vi.mock('electron', () => ({
+  app: {
+    getPath: () => electronState.dir,
+    get isPackaged() {
+      return electronState.packaged
+    }
+  },
+  shell: {
+    openExternal: async (url: string) => {
+      electronState.opened.push(url)
+    }
+  },
+  safeStorage: {
+    isEncryptionAvailable: () => electronState.available,
+    encryptString: (plain: string) => {
+      const blob = `enc:${Buffer.from(plain, 'utf8').toString('hex')}`
+      electronState.encrypted.set(blob, plain)
+      return Buffer.from(blob, 'utf8')
+    },
+    decryptString: (buffer: Buffer) => {
+      const blob = buffer.toString('utf8')
+      const plain = electronState.encrypted.get(blob)
+      if (!plain) {
+        throw new Error('cannot decrypt')
+      }
+      return plain
+    }
+  }
+}))
+
+import { CommandRegistry } from '@/shared/main/commands'
+import type { FeatureContext } from '@/shared/main/feature'
+import { PURCHASE_URL } from '../shared/constants'
+import { buildLicenseView, clearLicenseTestState, registerLicense, setLicenseTransport } from './index'
+import type { FetchLike } from './dodo'
+
+interface Call {
+  url: string
+  body: Record<string, string>
+}
+
+function makeCtx(): FeatureContext {
+  return {
+    store: {},
+    commands: new CommandRegistry(),
+    events: {},
+    layout: {},
+    view: { register: () => undefined, setBase: () => undefined, build: () => ({}) },
+    ui: { notify: () => undefined, push: () => undefined },
+    log: () => undefined,
+    version: '1.0.1'
+  } as unknown as FeatureContext
+}
+
+function makeTransport(handler: (url: string, body: Record<string, string>) => Response): { fetchImpl: FetchLike; calls: Call[] } {
+  const calls: Call[] = []
+  const fetchImpl: FetchLike = async (input, init) => {
+    const url = String(input)
+    const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, string>
+    calls.push({ url, body })
+    return handler(url, body)
+  }
+  return { fetchImpl, calls }
+}
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+describe('license feature', () => {
+  let ctx: FeatureContext
+  let dir: string
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pola-license-'))
+    electronState.dir = dir
+    electronState.packaged = false
+    electronState.opened = []
+    electronState.available = true
+    electronState.encrypted.clear()
+    ctx = makeCtx()
+    registerLicense(ctx)
+  })
+
+  afterEach(() => {
+    clearLicenseTestState()
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('activates a key, stores it encrypted and shows the active license', async () => {
+    const { fetchImpl, calls } = makeTransport((url) => {
+      if (url.endsWith('/licenses/activate')) {
+        return json({ id: 'lki_new', customer: { email: 'buyer@example.com' }, product_id: 'prod-1' }, 201)
+      }
+      return json({}, 404)
+    })
+    setLicenseTransport(fetchImpl)
+    const result = await ctx.commands.execute('license.activate', { key: '  KEY-1234  ' }, { source: 'ui' })
+    expect(result.ok).toBe(true)
+    expect(calls[0]?.url).toBe('https://test.dodopayments.com/licenses/activate')
+    expect(calls[0]?.body.license_key).toBe('KEY-1234')
+    expect(calls[0]?.body.name).toContain('Pola 1.0.1')
+    const view = buildLicenseView()
+    expect(view.status).toBe('active')
+    expect(view.keyTail).toBe('1234')
+    expect(view.email).toBe('buyer@example.com')
+    expect(view.productId).toBe('prod-1')
+    expect(view.unlocked).toBe(true)
+    const saved = fs.readFileSync(path.join(dir, 'license.json'), 'utf8')
+    expect(saved).not.toContain('KEY-1234')
+    expect(saved).toContain('lki_new')
+  })
+
+  it('rejects activation statuses with readable errors and stays not activated', async () => {
+    for (const [status, expected] of [
+      [404, 'does not exist'],
+      [403, 'not active'],
+      [422, 'as many Macs']
+    ] as const) {
+      setLicenseTransport(makeTransport(() => json({}, status)).fetchImpl)
+      const result = await ctx.commands.execute('license.activate', { key: 'KEY-BAD' }, { source: 'ui' })
+      expect(result.ok).toBe(false)
+      expect(result.error).toContain(expected)
+      expect(buildLicenseView().status).toBe('not_activated')
+    }
+  })
+
+  it('refreshes the verification date on a valid check and stays active on network errors', async () => {
+    setLicenseTransport(makeTransport(() => json({ id: 'lki_new', customer: { email: 'a@b.c' } }, 201)).fetchImpl)
+    await ctx.commands.execute('license.activate', { key: 'KEY-1234' }, { source: 'ui' })
+    const before = buildLicenseView().verifiedAt
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    setLicenseTransport(makeTransport(() => json({ valid: true })).fetchImpl)
+    const verified = await ctx.commands.execute('license.verify', undefined, { source: 'ui' })
+    expect(verified.ok).toBe(true)
+    expect(buildLicenseView().verifiedAt).toBeGreaterThan(before ?? 0)
+
+    setLicenseTransport(
+      makeTransport(() => {
+        throw new TypeError('fetch failed')
+      }).fetchImpl
+    )
+    const offline = await ctx.commands.execute('license.verify', undefined, { source: 'ui' })
+    expect(offline.ok).toBe(false)
+    expect(offline.error).toContain('could not reach')
+    expect(buildLicenseView().status).toBe('active')
+  })
+
+  it('revokes and clears the key when the server answers invalid', async () => {
+    setLicenseTransport(makeTransport(() => json({ id: 'lki_new' }, 201)).fetchImpl)
+    await ctx.commands.execute('license.activate', { key: 'KEY-1234' }, { source: 'ui' })
+    setLicenseTransport(makeTransport(() => json({ valid: false })).fetchImpl)
+    const result = await ctx.commands.execute('license.verify', undefined, { source: 'ui' })
+    expect(result.ok).toBe(true)
+    const view = buildLicenseView()
+    expect(view.status).toBe('revoked')
+    expect(view.unlocked).toBe(false)
+    expect(view.keyTail).toBeNull()
+    const saved = fs.readFileSync(path.join(dir, 'license.json'), 'utf8')
+    expect(saved).not.toContain('lki_new')
+  })
+
+  it('deactivates this Mac and frees the key', async () => {
+    setLicenseTransport(makeTransport(() => json({ id: 'lki_new' }, 201)).fetchImpl)
+    await ctx.commands.execute('license.activate', { key: 'KEY-1234' }, { source: 'ui' })
+    const { fetchImpl, calls } = makeTransport(() => json({}, 200))
+    setLicenseTransport(fetchImpl)
+    const result = await ctx.commands.execute('license.deactivate', undefined, { source: 'ui' })
+    expect(result.ok).toBe(true)
+    expect(calls[0]?.url).toBe('https://test.dodopayments.com/licenses/deactivate')
+    expect(calls[0]?.body).toEqual({ license_key: 'KEY-1234', license_key_instance_id: 'lki_new' })
+    expect(buildLicenseView().status).toBe('not_activated')
+  })
+
+  it('opens the purchase page', async () => {
+    const result = await ctx.commands.execute('license.openPurchase', undefined, { source: 'ui' })
+    expect(result.ok).toBe(true)
+    expect(electronState.opened).toEqual([PURCHASE_URL])
+  })
+})

@@ -134,6 +134,7 @@ import { registerStatistics, startStatistics, stopStatistics } from '@/features/
 import { registerHistory, startHistory, stopHistory } from '@/features/history/main'
 import { registerOnboarding, startOnboarding } from '@/features/onboarding/main'
 import { registerSync, startSync, stopSync } from '@/features/sync/main'
+import { registerLicense, startLicense, stopLicense } from '@/features/license/main'
 import { registerMemory } from '@/features/memory/main'
 
 export function buildFeatures(): Feature[] {
@@ -205,6 +206,12 @@ export function buildFeatures(): Feature[] {
       setup: (ctx: FeatureContext) => registerSync(ctx),
       start: (ctx: FeatureContext) => startSync(ctx),
       stop: () => stopSync()
+    },
+    {
+      name: 'license',
+      setup: (ctx: FeatureContext) => registerLicense(ctx),
+      start: (ctx: FeatureContext) => startLicense(ctx),
+      stop: () => stopLicense()
     }
   ]
 }

@@ -6,6 +6,7 @@ import { invokeOrThrow, usePolaView } from '@/shared/renderer/pola'
 import { useThemeStyles } from '@/shared/renderer/useThemeStyles'
 import { DefaultBrowserRow } from '@/features/default-browser/renderer'
 import { CloudSyncSection } from '@/features/sync/renderer'
+import { LicenseSection } from '@/features/license/renderer'
 import { WelcomeTourRow } from '@/features/onboarding/renderer'
 import { ExtensionsSection } from './ExtensionsSection'
 import { ImportSection } from './ImportSection'
@@ -34,7 +35,7 @@ import {
   TextField
 } from '@/shared/renderer/ui/components'
 
-type Section = 'general' | 'profiles' | 'appearance' | 'panel' | 'keybindings' | 'extensions' | 'downloads' | 'search' | 'history' | 'sync' | 'statistics' | 'memory' | 'import' | 'about'
+type Section = 'general' | 'profiles' | 'appearance' | 'panel' | 'keybindings' | 'extensions' | 'downloads' | 'search' | 'history' | 'sync' | 'statistics' | 'memory' | 'import' | 'license' | 'about'
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'general', label: 'General' },
@@ -50,6 +51,7 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: 'statistics', label: 'Statistics' },
   { id: 'memory', label: 'Memory' },
   { id: 'import', label: 'Import' },
+  { id: 'license', label: 'License' },
   { id: 'about', label: 'About' }
 ]
 
@@ -407,6 +409,7 @@ export function Settings() {
         {section === 'statistics' ? <StatisticsSection view={view} /> : null}
         {section === 'memory' ? <MemorySection view={view} /> : null}
         {section === 'import' ? <ImportSection /> : null}
+        {section === 'license' ? <LicenseSection /> : null}
         {section === 'about' ? (
           <div className="settings-section">
             <h2>About</h2>

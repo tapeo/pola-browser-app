@@ -272,6 +272,22 @@ export interface SyncView {
   pendingRestart: boolean
 }
 
+export type LicenseStatus = 'not_activated' | 'active' | 'needs_connection' | 'revoked'
+
+export interface LicenseView {
+  status: LicenseStatus
+  unlocked: boolean
+  keyTail: string | null
+  email: string | null
+  productId: string | null
+  deviceName: string
+  activatedAt: number | null
+  verifiedAt: number | null
+  offlineDays: number
+  purchaseUrl: string
+  errorMessage: string | null
+}
+
 export interface OnboardingView {
   status: 'pending' | 'completed' | 'skipped' | 'preexisting'
   open: boolean
@@ -437,6 +453,7 @@ export interface ViewState {
   settingsSectionRequest?: number
   onboarding?: OnboardingView
   sync?: SyncView
+  license?: LicenseView
   version: string
 }
 

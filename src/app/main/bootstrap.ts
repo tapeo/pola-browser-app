@@ -17,6 +17,7 @@ import { cleanUserAgent } from '@/features/profiles/main'
 import { getTabManager, getTabsSlice, setFaviconCacheProvider } from '@/features/tabs/main'
 import { getDialogCalls, setDialogStub } from '@/shared/main/dialogs'
 import { clearSyncTestState, flushSyncBeforeQuit, setSyncAuthState, setSyncTransport } from '@/features/sync/main'
+import { clearLicenseTestState, setLicenseTransport } from '@/features/license/main'
 import { setBrowserScopeResolver } from '@/features/keybindings/main'
 import { hasPictureInPicture } from '@/features/media/main'
 import { getActiveTabId, getSpacesSlice, setTabPictureInPictureResolver } from '@/features/spaces/main'
@@ -242,7 +243,9 @@ async function bootstrap(): Promise<void> {
       getDialogCalls,
       setSyncTransport,
       setSyncAuthState,
-      clearSyncTestState
+      clearSyncTestState,
+      setLicenseTransport,
+      clearLicenseTestState
     }
   }
   setTabPictureInPictureResolver(hasPictureInPicture)
