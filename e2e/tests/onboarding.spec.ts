@@ -141,6 +141,11 @@ test('onboarding: first launch steps through four screens and completes', async 
       `[...document.querySelectorAll('.welcome-import .ui-form-row-label span')].some((span) => span.textContent === 'Arc')`
     )
     expect(arcLabel).toBe(true)
+    const chromeLabel = await welcomeEval<boolean>(
+      app,
+      `[...document.querySelectorAll('.welcome-import .ui-form-row-label span')].some((span) => span.textContent === 'Chrome')`
+    )
+    expect(chromeLabel).toBe(true)
     const safariLabel = await welcomeEval<boolean>(
       app,
       `[...document.querySelectorAll('.welcome-import .ui-form-row-label span')].some((span) => span.textContent === 'Safari')`

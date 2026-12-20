@@ -17,6 +17,7 @@ const FEATURES = [
   'extensions',
   'zen-import',
   'arc-import',
+  'chrome-import',
   'safari-import',
   'suggestions',
   'webauthn',
@@ -45,13 +46,14 @@ const FEATURE_DEPS = {
   extensions: ['tabs', 'profiles', 'shell'],
   'zen-import': ['spaces', 'profiles', 'shell'],
   'arc-import': ['spaces', 'profiles', 'shell'],
+  'chrome-import': ['spaces', 'profiles', 'shell'],
   'safari-import': ['spaces', 'profiles', 'shell'],
   suggestions: ['profiles', 'shell'],
   webauthn: ['profiles', 'shell', 'tabs'],
   'default-browser': ['shell'],
   statistics: ['tabs', 'profiles', 'shell'],
   history: ['profiles', 'shell'],
-  onboarding: ['shell', 'navigation', 'zen-import', 'arc-import', 'safari-import', 'default-browser'],
+  onboarding: ['shell', 'navigation', 'zen-import', 'arc-import', 'chrome-import', 'safari-import', 'default-browser'],
   sync: ['shell'],
   memory: ['shell', 'tabs']
 }

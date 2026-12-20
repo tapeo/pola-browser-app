@@ -4,6 +4,7 @@ import { foundText, useZenImport } from '@/features/zen-import/renderer'
 import { foundText as safariFoundText, useSafariImport } from '@/features/safari-import/renderer'
 
 import { ArcImportRow } from './ArcImportRow'
+import { ChromeImportRow } from './ChromeImportRow'
 
 export function ImportStep(): ReactNode {
   const zenImport = useZenImport()
@@ -109,6 +110,7 @@ export function ImportStep(): ReactNode {
         </FormGroup>
       </div>
       <ArcImportRow />
+      <ChromeImportRow />
       <div className={safariClass}>
         <FormGroup>
           <FormRow label="Safari" sub={safariSubtitle}>

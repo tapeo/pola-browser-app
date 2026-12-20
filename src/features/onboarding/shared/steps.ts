@@ -7,7 +7,7 @@ export const ONBOARDING_STEPS: readonly OnboardingStep[] = [
     id: 'import',
     title: 'Welcome to Pola',
     body: 'Bring over the spaces, tabs and bookmarks you already use. Nothing in your other browser is changed, and tabs load only when you open them.',
-    note: 'Pola imports from Zen Browser, Arc and Safari. You can import later in Settings › Import.'
+    note: 'Pola imports from Zen Browser, Arc, Chrome and Safari. You can import later in Settings › Import.'
   },
   {
     id: 'theme',

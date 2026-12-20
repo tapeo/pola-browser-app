@@ -1,4 +1,5 @@
 import { ArcImportGroup } from '@/features/arc-import/renderer'
+import { ChromeImportGroup } from '@/features/chrome-import/renderer'
 import { SafariImportGroup } from '@/features/safari-import/renderer'
 import { ZenImportGroup } from '@/features/zen-import/renderer'
 
@@ -11,6 +12,7 @@ export function ImportSection() {
       </p>
       <ZenImportGroup />
       <ArcImportGroup />
+      <ChromeImportGroup />
       <SafariImportGroup />
     </div>
   )

@@ -42,6 +42,7 @@ describe('onboarding steps', () => {
   it('has a note on every step', () => {
     expect(ONBOARDING_STEPS[0].note).not.toBeNull()
     expect(ONBOARDING_STEPS[0].note).toContain('Arc')
+    expect(ONBOARDING_STEPS[0].note).toContain('Chrome')
     expect(ONBOARDING_STEPS[1].note).not.toBeNull()
     expect(ONBOARDING_STEPS[2].note).not.toBeNull()
     expect(ONBOARDING_STEPS[3].note).toContain('Settings › Statistics')

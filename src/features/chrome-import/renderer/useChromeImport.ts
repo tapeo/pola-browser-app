@@ -1,0 +1,168 @@
+import { useEffect, useState } from 'react'
+
+import { invokeOrThrow } from '@/shared/renderer/pola'
+
+import { CHROME_NOT_FOUND } from '../shared/messages'
+import type {
+  ChromeImportCounts,
+  ChromeProfileOption,
+  ChromeRunResult,
+  ChromeScanResult
+} from '../shared/types'
+
+export type ChromeImportStatus = 'checking' | 'missing' | 'failed' | 'ready'
+
+export interface ChromeImport {
+  status: ChromeImportStatus
+  profiles: ChromeProfileOption[]
+  selectedKey: string
+  counts: ChromeImportCounts | null
+  busy: boolean
+  error: string
+  ok: string
+  scan: (profileKey?: string) => Promise<void>
+  runImport: () => Promise<void>
+  changeProfile: (key: string) => void
+  checkAgain: () => void
+}
+
+function countLabel(count: number, singular: string, plural: string): string {
+  if (count === 1) {
+    return `${count} ${singular}`
+  }
+  return `${count} ${plural}`
+}
+
+export function foundText(counts: ChromeImportCounts): string {
+  const bookmarks = countLabel(counts.bookmarks, 'bookmark', 'bookmarks')
+  const folders = countLabel(counts.folders, 'folder', 'folders')
+  return `${bookmarks}, ${folders}`
+}
+
+export function importedText(
+  counts: ChromeImportCounts,
+  skipped: number,
+  truncated: number,
+  spaceName: string
+): string {
+  const bookmarks = countLabel(counts.bookmarks, 'bookmark', 'bookmarks')
+  let text = `Imported ${bookmarks} into the “${spaceName}” space.`
+  if (counts.folders > 0) {
+    const folders = countLabel(counts.folders, 'folder', 'folders')
+    text = `Imported ${bookmarks} and ${folders} into the “${spaceName}” space.`
+  }
+  if (skipped === 1) {
+    text += ' Skipped 1 bookmark that was a duplicate or not a web page.'
+  } else if (skipped > 1) {
+    text += ` Skipped ${skipped} bookmarks that were duplicates or not web pages.`
+  }
+  if (truncated > 0) {
+    text += ` ${truncated} more were left out because Pola imports up to 2,000 at a time.`
+  }
+  return text
+}
+
+function toMessage(caught: unknown): string {
+  if (caught instanceof Error) {
+    return caught.message
+  }
+  return String(caught)
+}
+
+export function useChromeImport(): ChromeImport {
+  const [status, setStatus] = useState<ChromeImportStatus>('checking')
+  const [profiles, setProfiles] = useState<ChromeProfileOption[]>([])
+  const [selectedKey, setSelectedKey] = useState('')
+  const [counts, setCounts] = useState<ChromeImportCounts | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [ok, setOk] = useState('')
+
+  const applyScan = (result: ChromeScanResult): void => {
+    if (result.status === 'ready') {
+      setStatus('ready')
+      setProfiles(result.profiles)
+      setSelectedKey(result.selectedKey)
+      setCounts(result.counts)
+      setError('')
+      return
+    }
+    setCounts(null)
+    setStatus(result.status)
+    if (result.status === 'missing') {
+      setProfiles([])
+      setSelectedKey('')
+      setError(CHROME_NOT_FOUND)
+      return
+    }
+    if (result.profiles) {
+      setProfiles(result.profiles)
+      setSelectedKey(result.selectedKey ?? '')
+    } else {
+      setProfiles([])
+      setSelectedKey('')
+    }
+    setError(result.error)
+  }
+
+  const scan = async (profileKey?: string): Promise<void> => {
+    setBusy(true)
+    setOk('')
+    setStatus('checking')
+    let args: { profileKey: string } | undefined
+    if (profileKey) {
+      args = { profileKey }
+    }
+    try {
+      const result = (await invokeOrThrow('chromeImport.scan', args)) as ChromeScanResult
+      applyScan(result)
+    } catch (caught) {
+      setStatus('failed')
+      setProfiles([])
+      setSelectedKey('')
+      setCounts(null)
+      setError(toMessage(caught))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  useEffect(() => {
+    void scan()
+  }, [])
+
+  const runImport = async (): Promise<void> => {
+    setBusy(true)
+    setOk('')
+    setError('')
+    let args: { profileKey: string } | undefined
+    if (selectedKey) {
+      args = { profileKey: selectedKey }
+    }
+    try {
+      const result = (await invokeOrThrow('chromeImport.run', args)) as ChromeRunResult
+      if (result.status === 'imported') {
+        setOk(importedText(result.counts, result.skipped, result.truncated, result.spaceName))
+      }
+    } catch (caught) {
+      setError(toMessage(caught))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const changeProfile = (key: string): void => {
+    setSelectedKey(key)
+    void scan(key)
+  }
+
+  const checkAgain = (): void => {
+    let key: string | undefined
+    if (selectedKey) {
+      key = selectedKey
+    }
+    void scan(key)
+  }
+
+  return { status, profiles, selectedKey, counts, busy, error, ok, scan, runImport, changeProfile, checkAgain }
+}

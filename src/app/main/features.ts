@@ -67,6 +67,31 @@ function registerLazyArcImport(ctx: FeatureContext): void {
   })
 }
 
+function registerLazyChromeImport(ctx: FeatureContext): void {
+  ctx.commands.register({
+    id: 'chromeImport.scan',
+    title: 'Check Chrome bookmarks',
+    category: 'Import',
+    scope: 'any',
+    schema: importArgsSchema,
+    run: async (args) => {
+      const mod = await import('@/features/chrome-import/main')
+      return mod.scanChromeImport((args as { profileKey?: string } | undefined)?.profileKey)
+    }
+  })
+  ctx.commands.register({
+    id: 'chromeImport.run',
+    title: 'Import from Chrome',
+    category: 'Import',
+    scope: 'any',
+    schema: importArgsSchema,
+    run: async (args) => {
+      const mod = await import('@/features/chrome-import/main')
+      return mod.runChromeImport((args as { profileKey?: string } | undefined)?.profileKey)
+    }
+  })
+}
+
 function registerLazySafariImport(ctx: FeatureContext): void {
   ctx.commands.register({
     id: 'safariImport.scan',
@@ -148,6 +173,7 @@ export function buildFeatures(): Feature[] {
     { name: 'spaces', setup: (ctx: FeatureContext) => registerSpacesFeature(ctx), start: () => startSpacesFeature() },
     { name: 'zen-import', setup: (ctx: FeatureContext) => registerLazyZenImport(ctx) },
     { name: 'arc-import', setup: (ctx: FeatureContext) => registerLazyArcImport(ctx) },
+    { name: 'chrome-import', setup: (ctx: FeatureContext) => registerLazyChromeImport(ctx) },
     { name: 'safari-import', setup: (ctx: FeatureContext) => registerLazySafariImport(ctx) },
     { name: 'navigation', setup: (ctx: FeatureContext) => registerNavigation(ctx), start: (ctx: FeatureContext) => startNavigation(ctx) },
     { name: 'find', setup: (ctx: FeatureContext) => registerFind(ctx) },
