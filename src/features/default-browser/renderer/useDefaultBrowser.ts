@@ -1,14 +1,22 @@
 import { useEffect, useState } from 'react'
 
+import { platformCopy, type PolaPlatform } from '@/shared/common/platform'
 import { invokeOrThrow } from '@/shared/renderer/pola'
+import { currentRendererPlatform } from '@/shared/renderer/platform'
 
 import type { DefaultBrowserStatus } from '../shared/types'
 
 export const INITIAL_DEFAULT_BROWSER_STATUS: DefaultBrowserStatus = { state: 'checking', currentName: null }
 
-export function subtitleFor(status: DefaultBrowserStatus, waiting: boolean, error: boolean): string {
+export function subtitleFor(
+  status: DefaultBrowserStatus,
+  waiting: boolean,
+  error: boolean,
+  platform: PolaPlatform = currentRendererPlatform()
+): string {
+  const copy = platformCopy(platform)
   if (error) {
-    return 'macOS did not accept the change. Try again.'
+    return `${copy.osName} did not accept the change. Try again.`
   }
   if (status.state === 'checking') {
     return 'Checking...'
@@ -23,7 +31,10 @@ export function subtitleFor(status: DefaultBrowserStatus, waiting: boolean, erro
     return 'Available only in the installed app.'
   }
   if (waiting) {
-    return 'Choose Pola in the macOS dialog to finish.'
+    if (platform === 'darwin') {
+      return 'Choose Pola in the macOS dialog to finish.'
+    }
+    return `Choose Pola in ${copy.systemSettings} to finish.`
   }
   if (status.currentName) {
     return `Links from other apps open in ${status.currentName}.`

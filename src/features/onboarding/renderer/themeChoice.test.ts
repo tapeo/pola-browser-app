@@ -33,6 +33,7 @@ function makeTheme(options?: ThemeOptions): ThemeSummary {
 describe('theme choice', () => {
   it('captions the system theme and every support combination', () => {
     expect(themeCaption(makeTheme({ source: 'system' }))).toBe('Matches macOS')
+    expect(themeCaption(makeTheme({ source: 'system' }), 'win32')).toBe('Matches Windows')
     expect(themeCaption(makeTheme({ supports: ['light', 'dark'] }))).toBe('Light and dark')
     expect(themeCaption(makeTheme({ supports: ['light'] }))).toBe('Light only')
     expect(themeCaption(makeTheme({ supports: ['dark'] }))).toBe('Dark only')

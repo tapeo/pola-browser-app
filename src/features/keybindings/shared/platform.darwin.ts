@@ -16,5 +16,7 @@ export const darwinKeybindingsProfile: KeybindingsProfile = {
   ],
   displayStyle: 'mac-symbols',
   cmdAccelerator: 'Command',
-  closeWindowKey: 'Cmd+W'
+  closeWindowKey: 'Cmd+W',
+  defaultKeyOverrides: {},
+  remapCmdToCtrl: false
 }

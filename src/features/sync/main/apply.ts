@@ -1,11 +1,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { z } from 'zod'
+import type { PolaPlatform } from '@/shared/common/platform'
 import { writeFileAtomicSync } from '@/shared/main/fs-atomic'
 import type { SliceRegistration } from '@/shared/main/store'
 import { syncFilesSchema } from '../shared/schema'
-import { SYNCED_SLICES, isValidThemeFile } from '../shared/scope'
-import { SYNC_TEXTS } from '../shared/texts'
+import { SYNCED_SLICES, isValidThemeFile, syncsKeybindingsFile } from '../shared/scope'
+import { syncTextsFor } from '../shared/texts'
 import type { RemoteSliceData, SyncEnvelope, SyncFiles } from '../shared/types'
 
 export const PENDING_FILE = 'state.pending-sync.json'
@@ -63,7 +64,12 @@ export type ApplyResult =
   | { status: 'applied'; remoteModifiedAt: number | null; remoteHash: string | null }
   | { status: 'error'; message: string }
 
-export function applyPending(dir: string, registrations: SliceRegistration[]): ApplyResult {
+export function applyPending(
+  dir: string,
+  registrations: SliceRegistration[],
+  platform: PolaPlatform = 'darwin'
+): ApplyResult {
+  const texts = syncTextsFor(platform)
   const pendingPath = path.join(dir, PENDING_FILE)
   if (!fs.existsSync(pendingPath)) {
     return { status: 'none' }
@@ -73,12 +79,12 @@ export function applyPending(dir: string, registrations: SliceRegistration[]): A
     raw = JSON.parse(fs.readFileSync(pendingPath, 'utf8'))
   } catch {
     removeIfExists(pendingPath)
-    return { status: 'error', message: SYNC_TEXTS.errors.unreadable }
+    return { status: 'error', message: texts.errors.unreadable }
   }
   const parsed = pendingSchema.safeParse(raw)
   if (!parsed.success) {
     removeIfExists(pendingPath)
-    return { status: 'error', message: SYNC_TEXTS.errors.unreadable }
+    return { status: 'error', message: texts.errors.unreadable }
   }
   const regs = new Map(registrations.map((registration) => [registration.name, registration]))
   const slices: Record<string, { v: number; data: unknown }> = {}
@@ -86,16 +92,16 @@ export function applyPending(dir: string, registrations: SliceRegistration[]): A
     const entry = parsed.data.slices[name]
     if (!entry) {
       removeIfExists(pendingPath)
-      return { status: 'error', message: SYNC_TEXTS.errors.unreadable }
+      return { status: 'error', message: texts.errors.unreadable }
     }
     const reg = regs.get(name)
     if (!reg) {
       removeIfExists(pendingPath)
-      return { status: 'error', message: SYNC_TEXTS.errors.newerVersion }
+      return { status: 'error', message: texts.errors.newerVersion }
     }
     if (entry.v > reg.version) {
       removeIfExists(pendingPath)
-      return { status: 'error', message: SYNC_TEXTS.errors.newerVersion }
+      return { status: 'error', message: texts.errors.newerVersion }
     }
     let candidate: unknown = entry.data
     if (entry.v !== reg.version && reg.migrate) {
@@ -103,13 +109,13 @@ export function applyPending(dir: string, registrations: SliceRegistration[]): A
         candidate = reg.migrate(entry.v, candidate)
       } catch {
         removeIfExists(pendingPath)
-        return { status: 'error', message: SYNC_TEXTS.errors.unreadable }
+        return { status: 'error', message: texts.errors.unreadable }
       }
     }
     const checked = reg.schema.safeParse(candidate)
     if (!checked.success) {
       removeIfExists(pendingPath)
-      return { status: 'error', message: SYNC_TEXTS.errors.unreadable }
+      return { status: 'error', message: texts.errors.unreadable }
     }
     slices[name] = { v: reg.version, data: checked.data }
   }
@@ -140,7 +146,7 @@ export function applyPending(dir: string, registrations: SliceRegistration[]): A
       // ignore a single failed theme file
     }
   }
-  if (parsed.data.files.keybindings !== null) {
+  if (syncsKeybindingsFile(platform) && parsed.data.files.keybindings !== null) {
     try {
       writeFileAtomicSync(path.join(dir, 'keybindings.json'), parsed.data.files.keybindings)
     } catch {

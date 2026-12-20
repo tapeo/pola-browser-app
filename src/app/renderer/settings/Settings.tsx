@@ -3,6 +3,7 @@ import { PROFILE_EMOJIS } from '@/shared/common/constants'
 import { nextEmoji, profileLabel } from '@/shared/common/profiles'
 import type { ViewState } from '@/shared/common/types'
 import { invokeOrThrow, usePolaView } from '@/shared/renderer/pola'
+import { shortcutForCommand } from '@/shared/renderer/platform'
 import { useThemeStyles } from '@/shared/renderer/useThemeStyles'
 import { DefaultBrowserRow } from '@/features/default-browser/renderer'
 import { CloudSyncSection } from '@/features/sync/renderer'
@@ -219,12 +220,14 @@ function PanelSection({ view }: { view: ViewState }) {
     }
   }
 
+  const togglePanelShortcut = shortcutForCommand(view, 'sidePanel.toggle')
   return (
     <div className="settings-section">
       <h2>Side panel</h2>
       <p className="settings-hint">
-        A page of your choice, shown to the right of the content. ⇧⌘E opens and closes it without reloading. If you
-        leave the URL empty, it opens your main search engine's home page.
+        A page of your choice, shown to the right of the content.
+        {togglePanelShortcut ? ` ${togglePanelShortcut} opens and closes it without reloading.` : ''} If you leave the
+        URL empty, it opens your main search engine's home page.
       </p>
       {error ? <div className="settings-error">{error}</div> : null}
       {saved ? <div className="settings-ok">Saved</div> : null}

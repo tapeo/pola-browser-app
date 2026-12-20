@@ -1,5 +1,7 @@
 import { z } from 'zod'
+import { platformCopy } from '@/shared/common/platform'
 import type { FeatureContext } from '@/shared/main/feature'
+import { licensePlatform } from './platform'
 import {
   activate,
   buildLicenseView,
@@ -37,7 +39,7 @@ export function registerLicense(ctx: FeatureContext): void {
   })
   ctx.commands.register({
     id: 'license.deactivate',
-    title: 'Deactivate this Mac',
+    title: `Deactivate ${platformCopy(licensePlatform).deviceNoun}`,
     category: 'License',
     scope: 'any',
     schema: z.undefined(),

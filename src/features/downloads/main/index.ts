@@ -5,7 +5,7 @@ import type { DownloadItem, Session, WebContents } from 'electron'
 import { z } from 'zod'
 import { MAX_DOWNLOADS } from '@/shared/common/constants'
 import { newId } from '@/shared/common/ids'
-import { sanitizeFilename } from '@/shared/common/platform'
+import { platformCopy, sanitizeFilename } from '@/shared/common/platform'
 import type { DownloadItemView, DownloadState } from '@/shared/common/types'
 import type { FeatureContext } from '@/shared/main/feature'
 import { showMessage } from '@/shared/main/dialogs'
@@ -365,7 +365,7 @@ export function registerDownloads(ctx: FeatureContext): void {
   })
   ctx.commands.register({
     id: 'downloads.reveal',
-    title: 'Show in Finder',
+    title: `Show in ${platformCopy(downloadsDriver.platform).fileManager}`,
     category: 'Downloads',
     scope: 'any',
     schema: z.object({ id: z.string() }),

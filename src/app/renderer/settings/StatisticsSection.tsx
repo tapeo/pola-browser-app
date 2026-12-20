@@ -4,6 +4,7 @@ import { profileLabel } from '@/shared/common/profiles'
 import { formatDuration, formatVisits } from '@/shared/common/format'
 import type { StatsRange, StatsSummary, ViewState } from '@/shared/common/types'
 import { invokeOrThrow } from '@/shared/renderer/pola'
+import { currentPlatformCopy } from '@/shared/renderer/platform'
 import { Button, FormGroup, FormRow, PopUpButton, SectionHeader, Switch } from '@/shared/renderer/ui/components'
 
 const WEEKDAY_SHORT = new Intl.DateTimeFormat('en', { weekday: 'short' })
@@ -200,7 +201,9 @@ export function StatisticsSection({ view }: { view: ViewState }) {
   return (
     <div className="settings-section">
       <h2>Statistics</h2>
-      <p className="settings-hint">Time and visits on the sites you open, kept only on this Mac.</p>
+      <p className="settings-hint">
+        Time and visits on the sites you open, kept only on {currentPlatformCopy().deviceNoun}.
+      </p>
       <div className="stats-controls">
         <PopUpButton
           aria-label="Range"

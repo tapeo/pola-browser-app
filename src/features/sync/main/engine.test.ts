@@ -305,7 +305,7 @@ describe('sync engine', () => {
     const conflictCall = electronState.dialogCalls[electronState.dialogCalls.length - 1]
     expect(conflictCall.title).toBe('Sync conflict')
     expect(conflictCall.buttons).toEqual(['Cancel', 'Use This Computer', 'Use Remote'])
-    expect(conflictCall.detail).toContain('This Mac: 1 spaces, 0 tabs, 1 profiles')
+    expect(conflictCall.detail).toContain(': 1 spaces, 0 tabs, 1 profiles')
     expect(buildSyncView().status).toBe('idle')
     const uploadsAfterCancel = fakeDrive.uploads.length
     await runSync('auto')

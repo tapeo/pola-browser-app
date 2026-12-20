@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { RECOMMENDED_EXTENSIONS } from './recommendedExtensions'
-import { ONBOARDING_STEPS, WELCOME_STEP_COUNT } from './steps'
+import { ONBOARDING_STEPS, WELCOME_STEP_COUNT, onboardingStepsFor } from './steps'
 
 const ALLOWED_CAPITALS = ['Pola', 'Zen', 'Safari', 'Settings', 'Mac']
 
@@ -63,5 +63,12 @@ describe('onboarding steps', () => {
     expect(ids.has('ddkjiahejlhfcafbddmgiahcphecmpfh')).toBe(true)
     expect(ids.has('pejdijmoenmkgeppbflobdenhhabjlaj')).toBe(true)
     expect(ids.has('cjpalhdlnbpafiamejdnhcphjbkeiagm')).toBe(false)
+  })
+
+  it('adapts onboarding copy for Windows', () => {
+    const winSteps = onboardingStepsFor('win32')
+    expect(winSteps[0].note).not.toContain('Safari')
+    expect(winSteps[1].body).toContain('Windows appearance')
+    expect(winSteps[3].note).toContain('this PC')
   })
 })

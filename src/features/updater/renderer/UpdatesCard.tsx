@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import type { UpdaterView } from '@/shared/common/types'
 import { invokeOrThrow } from '@/shared/renderer/pola'
+import { currentPlatformCopy } from '@/shared/renderer/platform'
 import { Button, FormGroup, FormRow, ProgressBar, Switch } from '@/shared/renderer/ui/components'
 import { useUpdater } from './useUpdater'
 
@@ -27,7 +28,7 @@ function capabilityMessage(view: UpdaterView): string | null {
     return 'Move Pola to the Applications folder to enable automatic updates'
   }
   if (view.capability === 'unsupported') {
-    return 'Automatic updates are available on macOS only'
+    return 'Automatic updates are not available on this platform'
   }
   return null
 }
@@ -55,17 +56,19 @@ function statusText(view: UpdaterView): { title: string; sub: string | null } {
     case 'verifying':
       return { title: 'Verifying update…', sub: 'Checking the checksum of the downloaded update' }
     case 'installing':
-      return { title: 'Preparing update…', sub: 'Handing the update to macOS' }
+      return { title: 'Preparing update…', sub: `Handing the update to ${currentPlatformCopy().osName}` }
     case 'ready':
       return {
         title: view.release ? `Pola ${view.release.version} is ready` : 'Update ready',
         sub: 'Restart Pola to finish installing'
       }
-    case 'incompatible_os':
+    case 'incompatible_os': {
+      const osName = currentPlatformCopy().osName
       return {
-        title: view.release ? `Pola ${view.release.version} needs macOS ${view.release.minMacOS}` : 'Update needs a newer macOS',
+        title: view.release ? `Pola ${view.release.version} needs ${osName} ${view.release.minMacOS}` : `Update needs a newer ${osName}`,
         sub: 'Download the latest installer from polabrowser.com instead'
       }
+    }
     case 'error':
       return { title: 'Update check failed', sub: view.errorMessage }
     case 'idle':

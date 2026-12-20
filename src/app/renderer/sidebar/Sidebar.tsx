@@ -4,6 +4,7 @@ import type { ViewState } from '@/shared/common/types'
 import { DEFAULT_SIDEBAR_ORDER } from '@/shared/common/themeLayout'
 import type { HideablePartName, SidebarBlockName } from '@/shared/common/themeLayout'
 import { invoke, usePolaView, useUiEvents } from '@/shared/renderer/pola'
+import { shortcutForCommand, withShortcutTitle } from '@/shared/renderer/platform'
 import { IconButton } from '@/shared/renderer/ui/components'
 import { useThemeStyles } from '@/shared/renderer/useThemeStyles'
 import { NavButtons, UrlBar } from '@/features/navigation/renderer'
@@ -161,7 +162,7 @@ function renderSidebarBlock(
         <IconButton
           icon="panelRight"
           label="Side panel"
-          title="Side panel (⇧⌘E)"
+          title={withShortcutTitle('Side panel', shortcutForCommand(view, 'sidePanel.toggle'))}
           active={view.panel.open}
           className="nav-panel-toggle"
           onClick={() => void invoke('sidePanel.toggle')}
@@ -196,7 +197,7 @@ function renderSidebarBlock(
         <IconButton
           icon="settings"
           label="Settings"
-          title="Settings (⌘,)"
+          title={withShortcutTitle('Settings', shortcutForCommand(view, 'shell.openSettings'))}
           onClick={() => void invoke('shell.openSettings')}
         />
       </div>
@@ -219,12 +220,13 @@ function SidebarContent({ view }: { view: ViewState }) {
   if (view.themes) {
     sidebarSide = view.themes.layout.sidebarPosition
   }
+  const toggleSidebarShortcut = shortcutForCommand(view, 'shell.toggleSidebar')
   let sidebarButtonIcon: 'panelLeftClose' | 'panelRightClose' | 'panelLeftOpen' | 'panelRightOpen' = 'panelLeftClose'
   let sidebarButtonLabel = 'Hide sidebar'
-  let sidebarButtonTitle = 'Hide sidebar (⌃⌘S)'
+  let sidebarButtonTitle = withShortcutTitle('Hide sidebar', toggleSidebarShortcut)
   if (view.sidebarPeek) {
     sidebarButtonLabel = 'Keep sidebar open'
-    sidebarButtonTitle = 'Keep sidebar open (⌃⌘S)'
+    sidebarButtonTitle = withShortcutTitle('Keep sidebar open', toggleSidebarShortcut)
     if (sidebarSide === 'right') {
       sidebarButtonIcon = 'panelRightOpen'
     } else {

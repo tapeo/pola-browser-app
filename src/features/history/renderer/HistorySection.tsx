@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { profileLabel } from '@/shared/common/profiles'
 import type { ViewState } from '@/shared/common/types'
 import { invokeOrThrow } from '@/shared/renderer/pola'
+import { currentPlatformCopy } from '@/shared/renderer/platform'
 import { Button, FormGroup, FormRow, PopUpButton, SectionHeader, Switch, TextField } from '@/shared/renderer/ui/components'
 import {
   PAGE_SIZE,
@@ -278,7 +279,7 @@ export function HistorySection({ view }: { view: ViewState }) {
   return (
     <div className="settings-section">
       <h2>History</h2>
-      <p className="settings-hint">Pages you visited, per profile, kept only on this Mac for 90 days.</p>
+      <p className="settings-hint">Pages you visited, per profile, kept only on {currentPlatformCopy().deviceNoun} for 90 days.</p>
       {errorBox}
       <FormGroup>
         <FormRow label="Save history">

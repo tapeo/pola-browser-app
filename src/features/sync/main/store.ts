@@ -4,6 +4,7 @@ import { Store, type SliceHandle } from '@/shared/main/store'
 import { syncAccountSchema, syncSettingsSchema } from '../shared/schema'
 import { sanitizeDeviceName } from '../shared/scope'
 import type { SyncAccountStored, SyncSettings } from '../shared/types'
+import { syncPlatform } from './platform'
 
 function defaultSettings(): SyncSettings {
   return {
@@ -14,7 +15,7 @@ function defaultSettings(): SyncSettings {
     lastKnownRemoteHash: null,
     lastLocalHash: null,
     deviceId: randomUUID(),
-    deviceName: sanitizeDeviceName(hostname()),
+    deviceName: sanitizeDeviceName(hostname(), syncPlatform),
     pendingApply: false,
     pendingRemoteModifiedAt: null,
     pendingRemoteHash: null,
@@ -53,7 +54,7 @@ export class SyncRepo {
       this.settingsHandle.update((draft) => {
         draft.deviceId = randomUUID()
         if (!draft.deviceName) {
-          draft.deviceName = sanitizeDeviceName(hostname())
+          draft.deviceName = sanitizeDeviceName(hostname(), syncPlatform)
         }
       })
     }

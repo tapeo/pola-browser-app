@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { folderNameFromPath, formatBytes } from '@/shared/common/format'
 import type { DownloadItemView, ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
+import { currentPlatformCopy, shortcutForCommand, withShortcutTitle } from '@/shared/renderer/platform'
 import { Icon } from '@/shared/renderer/ui/Icon'
 import { IconButton, ProgressBar, ProgressRing } from '@/shared/renderer/ui/components'
 import { isActive, itemIcon, progressPercent } from './downloadItem'
@@ -55,7 +56,7 @@ function activeBar(view: ViewState) {
         <button
           type="button"
           className="download-bar-info"
-          title="Show downloads (⌥⌘L)"
+          title={withShortcutTitle('Show downloads', shortcutForCommand(view, 'downloads.togglePanel'))}
           onClick={() => void invoke('downloads.togglePanel')}
         >
           <span className="download-bar-title">{title}</span>
@@ -117,7 +118,7 @@ function recentTerminalBar(view: ViewState, now: number, dismissed: string[], di
         <button
           type="button"
           className="download-bar-info"
-          title="Show downloads (⌥⌘L)"
+          title={withShortcutTitle('Show downloads', shortcutForCommand(view, 'downloads.togglePanel'))}
           onClick={() => void invoke('downloads.togglePanel')}
         >
           <span className="download-bar-title">{latest.filename}</span>
@@ -126,7 +127,12 @@ function recentTerminalBar(view: ViewState, now: number, dismissed: string[], di
           </span>
         </button>
         <div className="download-bar-actions">
-          <IconButton small icon="reveal" label="Show in Finder" onClick={() => void invoke('downloads.reveal', { id: latest.id })} />
+          <IconButton
+            small
+            icon="reveal"
+            label={`Show in ${currentPlatformCopy().fileManager}`}
+            onClick={() => void invoke('downloads.reveal', { id: latest.id })}
+          />
           <IconButton small icon="close" label="Dismiss" onClick={() => dismiss(latest.id)} />
         </div>
       </div>
@@ -188,7 +194,7 @@ export function DownloadsButton({ view }: Props) {
       <IconButton
         icon="download"
         label="Downloads"
-        title="Downloads (⌥⌘L)"
+        title={withShortcutTitle('Downloads', shortcutForCommand(view, 'downloads.togglePanel'))}
         onClick={() => void invoke('downloads.togglePanel')}
       />
       {active.length > 0 && (

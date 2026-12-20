@@ -1,6 +1,7 @@
 import { displayUrl } from '@/shared/common/url'
 import type { ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
+import { shortcutForCommand } from '@/shared/renderer/platform'
 import { IconButton } from '@/shared/renderer/ui/components'
 
 interface Props {
@@ -34,8 +35,9 @@ export function UrlBar({ view }: Props) {
     void invoke('navigation.focusUrl')
   }
 
+  const newTabShortcut = shortcutForCommand(view, 'tabs.new')
   let inputValue = ''
-  let placeholder = 'Press ⌘T to open a tab'
+  let placeholder = newTabShortcut ? `Press ${newTabShortcut} to open a tab` : 'Open a tab'
   if (activeRecord) {
     inputValue = displayUrl(activeRecord.url)
     placeholder = 'Search or enter address'

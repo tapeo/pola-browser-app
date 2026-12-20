@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import type { ThemeSummary, ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
+import { currentRendererPlatform } from '@/shared/renderer/platform'
 import { isOnboardingChoice, modeForTheme, previewSwatches, themeCaption } from './themeChoice'
 
 function Preview({ theme, swatches }: { theme: ThemeSummary; swatches: string[] }): ReactNode {
@@ -51,12 +52,13 @@ export function ThemeStep({ view }: { view: ViewState }): ReactNode {
     }
   }
 
+  const platform = currentRendererPlatform()
   const pickable = themesView.themes.filter((theme) => isOnboardingChoice(theme, themesView.resolvedId))
   return (
     <div className="welcome-theme-grid" role="radiogroup" aria-label="Theme">
       {pickable.map((theme) => {
         const active = theme.id === themesView.resolvedId
-        const caption = themeCaption(theme)
+        const caption = themeCaption(theme, platform)
         let cardClass = 'welcome-theme-card'
         if (active) {
           cardClass += ' active'

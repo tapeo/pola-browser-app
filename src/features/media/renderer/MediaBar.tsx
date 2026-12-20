@@ -1,5 +1,6 @@
 import type { ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
+import { shortcutForCommand, withShortcutTitle } from '@/shared/renderer/platform'
 import { IconButton } from '@/shared/renderer/ui/components'
 
 interface Props {
@@ -50,7 +51,7 @@ export function MediaBar({ view }: Props) {
             small
             icon="pip"
             label="Picture-in-Picture"
-            title="Picture-in-Picture (⌥⌘P)"
+            title={withShortcutTitle('Picture-in-Picture', shortcutForCommand(view, 'media.pip'))}
             onClick={() => void invoke('media.pip', { tabId: bar.tabId })}
           />
         ) : null}

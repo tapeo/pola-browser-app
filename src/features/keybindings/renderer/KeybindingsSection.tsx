@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { KeybindingCommandView, ViewState } from '@/shared/common/types'
+import { platformCopy } from '@/shared/common/platform'
 import { invoke } from '@/shared/renderer/pola'
 import { currentRendererPlatform } from '@/shared/renderer/platform'
 import { displayKey, isValidKeyString, normalizeInput } from '@/features/keybindings/shared/keys'
 import { Button, FormGroup, IconButton, Keycap, SectionHeader, TextField } from '@/shared/renderer/ui/components'
 
 const platform = currentRendererPlatform()
+const copy = platformCopy(platform)
 
 interface Props {
   view: ViewState
@@ -163,19 +165,23 @@ export function KeybindingsSection({ view }: Props) {
         setMessage('')
         return
       }
-      const normalized = normalizeInput({
-        key: event.key,
-        code: event.code,
-        control: event.ctrlKey,
-        alt: event.altKey,
-        shift: event.shiftKey,
-        meta: event.metaKey
-      })
+      const normalized = normalizeInput(
+        {
+          key: event.key,
+          code: event.code,
+          control: event.ctrlKey,
+          alt: event.altKey,
+          shift: event.shiftKey,
+          meta: event.metaKey,
+          altGraph: event.getModifierState?.('AltGraph')
+        },
+        platform
+      )
       if (!normalized) {
         return
       }
       if (!isValidKeyString(normalized, platform)) {
-        setMessage(`${displayKey(normalized, platform)} is not a valid key or is reserved by macOS`)
+        setMessage(`${displayKey(normalized, platform)} is not a valid key or is reserved by ${copy.osName}`)
         return
       }
       const conflicts = bindings.commands.filter((command) => command.id !== recordingId && command.keys.includes(normalized))

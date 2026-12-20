@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { BrowserWindow, Menu, app, shell } from 'electron'
 import { z } from 'zod'
+import { platformCapabilities } from '@/shared/common/platform'
 import { writeFileAtomicSync } from '@/shared/main/fs-atomic'
 import type { KeybindingCommandView, KeybindingError, KeybindingsView } from '@/shared/common/types'
 import type { FeatureContext } from '@/shared/main/feature'
@@ -13,6 +14,7 @@ import {
   type Overrides
 } from '@/features/keybindings/shared/keymap'
 import { isValidKeyString, normalizeInput, normalizeKeyString, toElectronAccelerator } from '@/features/keybindings/shared/keys'
+import { resolveDefaultKeys } from '@/features/keybindings/shared/platform'
 import { keybindingsPlatform, keybindingsProfile } from './platform'
 
 const overridesSchema = z.record(z.string(), z.union([z.string(), z.array(z.string()), z.null()]))
@@ -49,12 +51,7 @@ function commandInputs() {
     return def.schema.safeParse(undefined).success
   })
   return bindable.map((def, index) => {
-    let defaultKeys: string[] = []
-    if (typeof def.defaultKeys === 'string') {
-      defaultKeys = [def.defaultKeys]
-    } else if (Array.isArray(def.defaultKeys)) {
-      defaultKeys = def.defaultKeys
-    }
+    const defaultKeys = resolveDefaultKeys(def.id, def.defaultKeys, keybindingsPlatform)
     return {
       id: def.id,
       title: def.title,
@@ -154,10 +151,10 @@ function effectiveKeysFor(commandId: string): string[] {
     }
   }
   const def = ctxRef?.commands.get(commandId)
-  if (!def || !def.defaultKeys) {
+  if (!def) {
     return []
   }
-  const defaults = typeof def.defaultKeys === 'string' ? [def.defaultKeys] : def.defaultKeys
+  const defaults = resolveDefaultKeys(def.id, def.defaultKeys, keybindingsPlatform)
   const normalized: string[] = []
   for (const item of defaults) {
     const key = normalizeKeyString(item)
@@ -188,13 +185,7 @@ function setKeys(commandId: string, value: string | string[] | null, stealFrom?:
         continue
       }
       const remaining = effectiveKeysFor(otherId).filter((key) => key !== newKey)
-      const otherDefaultsRaw = otherDef.defaultKeys
-      let otherDefaults: string[] = []
-      if (typeof otherDefaultsRaw === 'string') {
-        otherDefaults = [otherDefaultsRaw]
-      } else if (Array.isArray(otherDefaultsRaw)) {
-        otherDefaults = otherDefaultsRaw
-      }
+      const otherDefaults = resolveDefaultKeys(otherDef.id, otherDef.defaultKeys, keybindingsPlatform)
       const otherDefaultsNormalized = otherDefaults
         .map((item) => normalizeKeyString(item))
         .filter((item): item is string => item !== null)
@@ -259,6 +250,14 @@ function buildCommandItem(command: EffectiveCommand, labelOverride?: string): El
 }
 
 function rebuildMenu(): void {
+  if (!platformCapabilities(keybindingsPlatform).hasGlobalMenuBar) {
+    try {
+      Menu.setApplicationMenu(null)
+    } catch {
+      return
+    }
+    return
+  }
   const buildTemplate = (withAccelerators: boolean): Electron.Menu => {
     const makeItem = (commandId: string, labelOverride?: string): Electron.MenuItemConstructorOptions => {
       const command = keymap.commands.find((item) => item.id === commandId)
@@ -414,14 +413,18 @@ function onBeforeInput(contents: Electron.WebContents, event: Electron.Event, in
   if (input.type !== 'keyDown') {
     return
   }
-  const normalized = normalizeInput({
-    key: input.key,
-    code: input.code,
-    control: input.control,
-    alt: input.alt,
-    shift: input.shift,
-    meta: input.meta
-  })
+  const normalized = normalizeInput(
+    {
+      key: input.key,
+      code: input.code,
+      control: input.control,
+      alt: input.alt,
+      shift: input.shift,
+      meta: input.meta,
+      altGraph: input.modifiers?.includes('altgraph')
+    },
+    keybindingsPlatform
+  )
   if (!normalized) {
     return
   }

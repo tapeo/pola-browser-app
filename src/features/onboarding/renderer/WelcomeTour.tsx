@@ -2,8 +2,9 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import type { ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
+import { currentRendererPlatform } from '@/shared/renderer/platform'
 import { Button } from '@/shared/renderer/ui/components'
-import { ONBOARDING_STEPS, WELCOME_STEP_COUNT } from '../shared/steps'
+import { onboardingStepsFor, WELCOME_STEP_COUNT } from '../shared/steps'
 import type { OnboardingOutcome, OnboardingStepId } from '../shared/types'
 import { DefaultBrowserStep } from './DefaultBrowserStep'
 import { ExtensionsStep } from './ExtensionsStep'
@@ -28,8 +29,9 @@ export function WelcomeTour({ view }: { view: ViewState }) {
   const [index, setIndex] = useState(0)
   const primaryRef = useRef<HTMLButtonElement | null>(null)
   const titleId = useId()
-  const step = ONBOARDING_STEPS[index]
-  const lastStep = index === ONBOARDING_STEPS.length - 1
+  const steps = onboardingStepsFor(currentRendererPlatform())
+  const step = steps[index]
+  const lastStep = index === steps.length - 1
 
   useEffect(() => {
     const button = primaryRef.current

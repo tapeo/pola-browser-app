@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
+import type { PolaPlatform } from '@/shared/common/platform'
 import type { Settings } from '@/shared/common/types'
 import type { SliceRegistration } from '@/shared/main/store'
 import {
@@ -19,7 +20,8 @@ import {
   MAX_THEME_FILES,
   sanitizeFiles,
   SYNCED_SLICES,
-  isSyncedSlice
+  isSyncedSlice,
+  syncsKeybindingsFile
 } from '../shared/scope'
 import type { RemoteSliceData, SyncConflictCounts, SyncEnvelope, SyncFiles, SyncSliceEntry } from '../shared/types'
 
@@ -27,7 +29,7 @@ export function contentHash(slices: Record<string, SyncSliceEntry>, files: SyncF
   return createHash('sha256').update(JSON.stringify({ slices, files })).digest('hex')
 }
 
-export function readSyncedFiles(dir: string): SyncFiles {
+export function readSyncedFiles(dir: string, platform: PolaPlatform = 'darwin'): SyncFiles {
   const themes: Record<string, string> = {}
   const themesDir = path.join(dir, 'themes')
   try {
@@ -51,14 +53,14 @@ export function readSyncedFiles(dir: string): SyncFiles {
     // no themes folder yet
   }
   let keybindings: string | null = null
-  try {
-    const filePath = path.join(dir, 'keybindings.json')
-    const stat = fs.statSync(filePath)
-    if (stat.isFile() && stat.size <= MAX_KEYBINDINGS_BYTES) {
-      keybindings = fs.readFileSync(filePath, 'utf8')
-    }
-  } catch {
-    // no keybindings file yet
+  if (syncsKeybindingsFile(platform)) {
+    try {
+      const filePath = path.join(dir, 'keybindings.json')
+      const stat = fs.statSync(filePath)
+      if (stat.isFile() && stat.size <= MAX_KEYBINDINGS_BYTES) {
+        keybindings = fs.readFileSync(filePath, 'utf8')
+      }
+    } catch {}
   }
   return sanitizeFiles({ themes, keybindings })
 }
@@ -71,6 +73,7 @@ export function buildLocalEnvelope(options: {
   deviceName: string
   appVersion: string
   now: number
+  platform?: PolaPlatform
 }): SyncEnvelope {
   const slices: Record<string, SyncSliceEntry> = {}
   for (const name of SYNCED_SLICES) {
@@ -84,7 +87,7 @@ export function buildLocalEnvelope(options: {
     }
     slices[name] = { v: current.version, data }
   }
-  const files = readSyncedFiles(options.dir)
+  const files = readSyncedFiles(options.dir, options.platform ?? 'darwin')
   return {
     format: SYNC_FORMAT,
     formatVersion: SYNC_FORMAT_VERSION,

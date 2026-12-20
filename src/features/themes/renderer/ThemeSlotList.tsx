@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { isFeaturedBuiltin } from '@/shared/common/themeCatalog'
 import type { ThemeMode, ThemeSlot, ThemeSummary, ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
+import { currentPlatformCopy } from '@/shared/renderer/platform'
 import { Button, FormGroup, FormRow } from '@/shared/renderer/ui/components'
 
 function sourceLabel(theme: ThemeSummary): string {
@@ -102,10 +103,10 @@ function ThemeRow({
   )
 }
 
-function slotHint(slot: ThemeSlot, mode: ThemeMode): string {
+function slotHint(slot: ThemeSlot, mode: ThemeMode, osName: string): string {
   if (slot === 'light') {
     if (mode === 'system') {
-      return 'Used when macOS is in light mode.'
+      return `Used when ${osName} is in light mode.`
     }
     if (mode === 'light') {
       return 'Used all the time.'
@@ -113,7 +114,7 @@ function slotHint(slot: ThemeSlot, mode: ThemeMode): string {
     return 'Not used while appearance is Always dark.'
   }
   if (mode === 'system') {
-    return 'Used when macOS is in dark mode.'
+    return `Used when ${osName} is in dark mode.`
   }
   if (mode === 'dark') {
     return 'Used all the time.'
@@ -134,7 +135,7 @@ export function ThemeSlotList({ view, slot }: { view: ViewState; slot: ThemeSlot
     return null
   }
   const title = slotTitle(slot)
-  const hint = slotHint(slot, themesView.mode)
+  const hint = slotHint(slot, themesView.mode, currentPlatformCopy().osName)
   let selectedId = themesView.lightId
   let status = themesView.lightStatus
   if (slot === 'dark') {

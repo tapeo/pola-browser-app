@@ -1,11 +1,14 @@
 import { invokeOrThrow } from '@/shared/renderer/pola'
+import { currentRendererPlatform } from '@/shared/renderer/platform'
 import { Button, FormGroup, FormRow, Switch } from '@/shared/renderer/ui/components'
-import { SYNC_TEXTS } from '../shared/texts'
+import { syncTextsFor } from '../shared/texts'
 import { useCloudSync } from './useCloudSync'
+
+const texts = syncTextsFor(currentRendererPlatform())
 
 function formatLastSync(timestamp: number | null): string {
   if (timestamp === null) {
-    return SYNC_TEXTS.neverSynced
+    return texts.neverSynced
   }
   const diff = Date.now() - timestamp
   if (diff < 60000) {
@@ -31,48 +34,48 @@ export function CloudSyncSection() {
   if (!sync) {
     return (
       <div className="settings-section">
-        <h2>{SYNC_TEXTS.title}</h2>
+        <h2>{texts.title}</h2>
       </div>
     )
   }
   const syncing = sync.status === 'syncing'
   return (
     <div className="settings-section">
-      <h2>{SYNC_TEXTS.title}</h2>
-      <p className="settings-hint">{SYNC_TEXTS.hint}</p>
+      <h2>{texts.title}</h2>
+      <p className="settings-hint">{texts.hint}</p>
       {!sync.configured && !sync.signedIn ? (
         <div className="settings-hint" data-testid="sync-not-configured">
-          {SYNC_TEXTS.notConfigured}
+          {texts.notConfigured}
         </div>
       ) : null}
-      {sync.status === 'conflict' ? <div className="settings-error">{SYNC_TEXTS.conflictBanner}</div> : null}
+      {sync.status === 'conflict' ? <div className="settings-error">{texts.conflictBanner}</div> : null}
       {sync.errorMessage ? <div className="settings-error">{sync.errorMessage}</div> : null}
-      {sync.pendingRestart ? <div className="settings-ok">{SYNC_TEXTS.restartBanner}</div> : null}
+      {sync.pendingRestart ? <div className="settings-ok">{texts.restartBanner}</div> : null}
       <FormGroup>
         {sync.signedIn && sync.account ? (
           <FormRow label={sync.account.name || 'Google Account'} sub={sync.account.email}>
             <Button small disabled={syncing} onClick={() => run('sync.signOut')}>
-              {SYNC_TEXTS.signOut}
+              {texts.signOut}
             </Button>
           </FormRow>
         ) : (
-          <FormRow label={SYNC_TEXTS.signIn}>
+          <FormRow label={texts.signIn}>
             <Button
               small
               variant="primary"
               disabled={!sync.configured}
               onClick={() => run('sync.signIn')}
             >
-              {SYNC_TEXTS.signIn}
+              {texts.signIn}
             </Button>
           </FormRow>
         )}
         <FormRow
-          label={SYNC_TEXTS.enable}
+          label={texts.enable}
           sub={sync.enabled ? 'Cloud sync is enabled' : 'Cloud sync is disabled'}
         >
           <Switch
-            label={SYNC_TEXTS.enable}
+            label={texts.enable}
             checked={sync.enabled}
             disabled={!sync.signedIn || syncing}
             onChange={(next) => run('sync.setEnabled', { enabled: next })}
@@ -81,22 +84,22 @@ export function CloudSyncSection() {
         {sync.signedIn ? (
           <>
             <FormRow
-              label={`${SYNC_TEXTS.lastSyncPrefix} ${formatLastSync(sync.lastSyncAt)}`}
+              label={`${texts.lastSyncPrefix} ${formatLastSync(sync.lastSyncAt)}`}
               sub={sync.lastSyncAt !== null && sync.lastSyncDeviceName ? `from ${sync.lastSyncDeviceName}` : undefined}
             />
-            <FormRow label={SYNC_TEXTS.syncNow}>
+            <FormRow label={texts.syncNow}>
               <Button
                 variant="primary"
                 disabled={syncing}
                 onClick={() => run('sync.now')}
               >
-                {syncing ? SYNC_TEXTS.syncing : SYNC_TEXTS.syncNow}
+                {syncing ? texts.syncing : texts.syncNow}
               </Button>
               <Button disabled={syncing} onClick={() => run('sync.upload')}>
-                {SYNC_TEXTS.upload}
+                {texts.upload}
               </Button>
               <Button disabled={syncing} onClick={() => run('sync.download')}>
-                {SYNC_TEXTS.download}
+                {texts.download}
               </Button>
             </FormRow>
           </>

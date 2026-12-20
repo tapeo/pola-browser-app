@@ -1,3 +1,4 @@
+import { platformCopy, type PolaPlatform } from '@/shared/common/platform'
 import { isFeaturedBuiltin } from '@/shared/common/themeCatalog'
 import type { ThemeMode, ThemeSlot, ThemeSummary } from '@/shared/common/types'
 
@@ -15,9 +16,9 @@ export function isOnboardingChoice(theme: ThemeSummary, resolvedId: string): boo
   return true
 }
 
-export function themeCaption(theme: ThemeSummary): string {
+export function themeCaption(theme: ThemeSummary, platform: PolaPlatform = 'darwin'): string {
   if (theme.source === 'system') {
-    return 'Matches macOS'
+    return `Matches ${platformCopy(platform).osName}`
   }
   const light = theme.supports.includes('light')
   const dark = theme.supports.includes('dark')

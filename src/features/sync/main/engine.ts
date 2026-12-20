@@ -1,13 +1,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { app, shell } from 'electron'
+import { platformCopy } from '@/shared/common/platform'
 import type { Settings, SyncStatus, SyncView } from '@/shared/common/types'
 import { showMessage } from '@/shared/main/dialogs'
 import type { FeatureContext } from '@/shared/main/feature'
 import { AUTH_TIMEOUT_MS, resolveClientId, resolveClientSecret } from '../shared/config'
 import { DRIVE_FILE_NAME, DRIVE_FOLDER_NAME, DRIVE_MIME } from '../shared/schema'
 import { isSyncedSlice, repairReferences, sanitizeFiles } from '../shared/scope'
-import { SYNC_TEXTS } from '../shared/texts'
+import { syncTextsFor } from '../shared/texts'
 import type { SyncAccountInfo, SyncEnvelope, SyncFiles } from '../shared/types'
 import { applyPending, stagePending } from './apply'
 import { decideSync, type SyncMode } from './conflict'
@@ -27,8 +28,13 @@ import {
 } from './google-auth'
 import { startCallbackServer } from './oauth-server'
 import { buildLocalEnvelope, decodeEnvelope, encodeEnvelope, type DecodeResult } from './payload'
+import { syncPlatform } from './platform'
 import { SyncRepo } from './store'
 import { forgetTokens, readTokens, storeTokens } from './tokens'
+
+const texts = syncTextsFor(syncPlatform)
+const localDeviceNoun = platformCopy(syncPlatform).deviceNoun
+const localDeviceLabel = localDeviceNoun[0].toUpperCase() + localDeviceNoun.slice(1)
 
 const AUTO_START_DELAY_MS = 1500
 const DEBOUNCE_MS = 3000
@@ -190,7 +196,8 @@ function makeLocalEnvelope(): SyncEnvelope {
     deviceId: settings.deviceId,
     deviceName: settings.deviceName,
     appVersion: ctx!.version,
-    now: Date.now()
+    now: Date.now(),
+    platform: syncPlatform
   })
 }
 
@@ -207,18 +214,18 @@ function localCounts(): { spaces: number; tabs: number; profiles: number } {
 
 function errorToMessage(error: unknown): string {
   if (error instanceof OAuthExpiredError) {
-    return SYNC_TEXTS.errors.expired
+    return texts.errors.expired
   }
   if (error instanceof DriveError && error.status === 401) {
-    return SYNC_TEXTS.errors.notSignedIn
+    return texts.errors.notSignedIn
   }
   if (error instanceof Error) {
     if (error.name === 'TimeoutError' || error instanceof TypeError || error.message.includes('fetch failed')) {
-      return SYNC_TEXTS.errors.network
+      return texts.errors.network
     }
     return error.message
   }
-  return SYNC_TEXTS.errors.network
+  return texts.errors.network
 }
 
 function formatDate(timestamp: number): string {
@@ -247,10 +254,10 @@ async function confirmDialog(copy: {
 async function conflictDialog(detail: string): Promise<'local' | 'remote' | 'cancel'> {
   const result = await showMessage(null, {
     type: 'question',
-    title: SYNC_TEXTS.conflict.title,
-    message: SYNC_TEXTS.conflict.message,
+    title: texts.conflict.title,
+    message: texts.conflict.message,
     detail,
-    buttons: [SYNC_TEXTS.conflict.cancel, SYNC_TEXTS.conflict.local, SYNC_TEXTS.conflict.remote],
+    buttons: [texts.conflict.cancel, texts.conflict.local, texts.conflict.remote],
     defaultId: 0,
     cancelId: 0
   })
@@ -380,11 +387,12 @@ async function handleConflict(
   }
   const local = localCounts()
   const remote = decoded.counts
-  const device = decoded.envelope.deviceName || 'another Mac'
+  const fallbackRemoteDevice = syncPlatform === 'darwin' ? 'another Mac' : 'another device'
+  const device = decoded.envelope.deviceName || fallbackRemoteDevice
   const detail =
     `Remote copy from ${formatDate(remoteFile.modifiedAt)} (${device}).\n` +
     `Remote: ${remote.spaces} spaces, ${remote.tabs} tabs, ${remote.profiles} profiles\n` +
-    `This Mac: ${local.spaces} spaces, ${local.tabs} tabs, ${local.profiles} profiles`
+    `${localDeviceLabel}: ${local.spaces} spaces, ${local.tabs} tabs, ${local.profiles} profiles`
   const choice = await conflictDialog(detail)
   if (choice === 'local') {
     const drive = driveClient()
@@ -412,7 +420,7 @@ async function performSync(mode: SyncMode, noDialogs: boolean): Promise<void> {
     const bytes = await drive.downloadFile(remoteFile.id)
     const result = decodeEnvelope(bytes, ctx.store.listSlices())
     if (!result.ok) {
-      setStatus('error', result.code === 'newer' ? SYNC_TEXTS.errors.newerVersion : SYNC_TEXTS.errors.unreadable)
+      setStatus('error', result.code === 'newer' ? texts.errors.newerVersion : texts.errors.unreadable)
       return
     }
     decoded = result
@@ -446,7 +454,7 @@ async function performSync(mode: SyncMode, noDialogs: boolean): Promise<void> {
     return
   }
   if (action === 'forceUpload') {
-    if (!(await confirmDialog(SYNC_TEXTS.uploadConfirm))) {
+    if (!(await confirmDialog(texts.uploadConfirm))) {
       setStatus('idle', null)
       return
     }
@@ -455,10 +463,10 @@ async function performSync(mode: SyncMode, noDialogs: boolean): Promise<void> {
   }
   if (action === 'forceDownload') {
     if (!remoteFile || !decoded) {
-      setStatus('error', SYNC_TEXTS.errors.noRemote)
+      setStatus('error', texts.errors.noRemote)
       return
     }
-    if (!(await confirmDialog(SYNC_TEXTS.downloadConfirm))) {
+    if (!(await confirmDialog(texts.downloadConfirm))) {
       setStatus('idle', null)
       return
     }
@@ -484,7 +492,7 @@ export async function runSync(mode: SyncMode, options?: { noDialogs?: boolean })
     if (mode === 'auto') {
       return
     }
-    setStatus('error', SYNC_TEXTS.errors.notSignedIn)
+    setStatus('error', texts.errors.notSignedIn)
     return
   }
   syncing = true
@@ -495,7 +503,7 @@ export async function runSync(mode: SyncMode, options?: { noDialogs?: boolean })
     if (error instanceof OAuthExpiredError || (error instanceof DriveError && error.status === 401)) {
       const signedInAfter = isSignedIn()
       if (!signedInAfter) {
-        setStatus('error', SYNC_TEXTS.errors.expired)
+        setStatus('error', texts.errors.expired)
       } else {
         setStatus('error', errorToMessage(error))
       }
@@ -518,7 +526,7 @@ export function setEnabled(enabled: boolean): boolean {
     return false
   }
   if (enabled && !isSignedIn()) {
-    setStatus('error', SYNC_TEXTS.errors.notSignedIn)
+    setStatus('error', texts.errors.notSignedIn)
     return false
   }
   repo.updateSettings((draft) => {
@@ -544,7 +552,7 @@ export async function signIn(): Promise<boolean> {
   }
   const clientId = resolveClientId(process.env)
   if (!clientId) {
-    setStatus('error', SYNC_TEXTS.notConfigured)
+    setStatus('error', texts.notConfigured)
     return false
   }
   const clientSecret = resolveClientSecret(process.env)
@@ -608,7 +616,7 @@ export async function signOut(): Promise<boolean> {
   if (!ctx || !repo) {
     return false
   }
-  if (!(await confirmDialog(SYNC_TEXTS.signOutConfirm))) {
+  if (!(await confirmDialog(texts.signOutConfirm))) {
     return false
   }
   const tokens = parseStoredTokens()
@@ -663,7 +671,7 @@ export function setupEngine(featureCtx: FeatureContext): void {
   repo = new SyncRepo(dir)
   repo.load()
   freshInstall = !fs.existsSync(path.join(dir, 'state.json'))
-  const pending = applyPending(dir, featureCtx.store.listSlices())
+  const pending = applyPending(dir, featureCtx.store.listSlices(), syncPlatform)
   if (pending.status === 'applied') {
     repo.updateSettings((draft) => {
       draft.pendingApply = false

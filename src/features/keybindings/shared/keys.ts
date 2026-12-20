@@ -8,6 +8,7 @@ export interface KeyInput {
   alt: boolean
   shift: boolean
   meta: boolean
+  altGraph?: boolean
 }
 
 export interface ParsedKey {
@@ -245,8 +246,28 @@ function tokenFromCode(code: string): string | null {
   return null
 }
 
-export function normalizeInput(input: KeyInput): string | null {
+export function isAltGrInput(input: KeyInput, platform: PolaPlatform = 'darwin'): boolean {
+  if (input.altGraph) {
+    return true
+  }
+  if (platform !== 'win32') {
+    return false
+  }
+  if (!input.control || !input.alt || input.meta) {
+    return false
+  }
+  const key = input.key || ''
+  if (key.length === 1 && key.charCodeAt(0) > 0x7f) {
+    return true
+  }
+  return false
+}
+
+export function normalizeInput(input: KeyInput, platform: PolaPlatform = 'darwin'): string | null {
   if (!input) {
+    return null
+  }
+  if (isAltGrInput(input, platform)) {
     return null
   }
   const code = input.code || ''

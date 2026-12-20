@@ -1,5 +1,6 @@
 import { hostname } from 'node:os'
 import { app, shell } from 'electron'
+import { platformCopy } from '@/shared/common/platform'
 import type { FeatureContext } from '@/shared/main/feature'
 import type { LicenseStatus, LicenseView } from '@/shared/common/types'
 import { INITIAL_CHECK_DELAY_MS, OFFLINE_DAYS, PURCHASE_URL, RECHECK_INTERVAL_MS } from '../shared/constants'
@@ -13,6 +14,7 @@ import {
 } from './dodo'
 import { applyCheck, statusForRecord, trialDaysLeft, trialEndsAt, trialStatus, type LicenseCheck, type LicenseRecord } from './policy'
 import { LicenseRepo } from './store'
+import { licensePlatform } from './platform'
 import { forgetKey, readKey, storeKey } from './vault'
 
 let ctx: FeatureContext | null = null
@@ -44,7 +46,8 @@ function serverForBuild(): LicenseServer {
 
 function deviceLabel(version: string): string {
   const name = hostname().replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim()
-  const label = name ? `${name} · Pola ${version}` : `Mac · Pola ${version}`
+  const fallback = licensePlatform === 'darwin' ? 'Mac' : licensePlatform === 'win32' ? 'PC' : platformCopy(licensePlatform).osName
+  const label = name ? `${name} · Pola ${version}` : `${fallback} · Pola ${version}`
   return label.slice(0, 100)
 }
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { MemorySnapshot, MemoryTabUsage, ViewState } from '@/shared/common/types'
 import { invoke, invokeOrThrow } from '@/shared/renderer/pola'
+import { currentPlatformCopy } from '@/shared/renderer/platform'
 import { Button, FormGroup, IconButton, SectionHeader } from '@/shared/renderer/ui/components'
 import { Icon } from '@/shared/renderer/ui/Icon'
 import { formatMemory } from '../shared/memory'
@@ -188,7 +189,10 @@ export function MemorySection({ view }: { view: ViewState }) {
   return (
     <div className="settings-section">
       <h2>Memory</h2>
-      <p className="settings-hint">Estimated memory used by Pola processes on this Mac, not the Activity Monitor footprint.</p>
+      <p className="settings-hint">
+        Estimated memory used by Pola processes on {currentPlatformCopy().deviceNoun}, not the{' '}
+        {currentPlatformCopy().taskMonitor} footprint.
+      </p>
       <div className="stats-controls">{unloadControl}</div>
       {errorBox}
       {content}

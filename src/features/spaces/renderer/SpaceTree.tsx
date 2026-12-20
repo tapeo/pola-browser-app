@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import type { ViewState } from '@/shared/common/types'
 import { invoke, useUiEvents } from '@/shared/renderer/pola'
+import { shortcutForCommand } from '@/shared/renderer/platform'
 import { Button } from '@/shared/renderer/ui/components'
 import { rootItems } from '../shared/rootOrder'
 import type { DropMark } from '../shared/sidebarDrop'
@@ -338,7 +339,9 @@ export function SpaceTree({ view }: Props) {
         ))}
       </div>
       {allSpaceIds.length === 0 ? (
-        <div className="empty-hint">Press ⌘T to open a tab</div>
+        <div className="empty-hint">
+          {shortcutForCommand(view, 'tabs.new') ? `Press ${shortcutForCommand(view, 'tabs.new')} to open a tab` : 'Open a tab'}
+        </div>
       ) : null}
     </div>
   )

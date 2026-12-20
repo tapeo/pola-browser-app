@@ -2,6 +2,7 @@ import { tildifyPath } from '@/shared/common/format'
 import { profileLabel } from '@/shared/common/profiles'
 import type { DownloadItemView, ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
+import { currentPlatformCopy } from '@/shared/renderer/platform'
 import { Button, IconButton, ProgressBar, SectionHeader } from '@/shared/renderer/ui/components'
 import { Icon } from '@/shared/renderer/ui/Icon'
 import { isActive, progressPercent } from './downloadItem'
@@ -132,7 +133,7 @@ function DownloadRow({ item, view, bucket, now }: RowProps) {
           <IconButton
             small
             icon="reveal"
-            label="Show in Finder"
+            label={`Show in ${currentPlatformCopy().fileManager}`}
             className="download-action-primary"
             onClick={() => void invoke('downloads.reveal', { id: item.id })}
           />

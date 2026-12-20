@@ -1,3 +1,4 @@
+import { platformCopy, type PolaPlatform } from '@/shared/common/platform'
 import type { PanelState, Settings } from '@/shared/common/types'
 import type { RemoteSliceData, SyncFiles } from './types'
 
@@ -8,17 +9,28 @@ export const MAX_KEYBINDINGS_BYTES = 256 * 1024
 export const MAX_THEME_FILE_BYTES = 256 * 1024
 export const MAX_THEME_FILES = 100
 
+export function syncsKeybindingsFile(platform: PolaPlatform): boolean {
+  return platform === 'darwin'
+}
+
 export function isSyncedSlice(name: string): name is SyncedSliceName {
   return (SYNCED_SLICES as readonly string[]).includes(name)
 }
 
-export function sanitizeDeviceName(raw: string): string {
+function capitalize(value: string): string {
+  if (!value) {
+    return value
+  }
+  return value[0].toUpperCase() + value.slice(1)
+}
+
+export function sanitizeDeviceName(raw: string, platform: PolaPlatform = 'darwin'): string {
   const cleaned = raw
     .replace(/[\u0000-\u001f\u007f]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 64)
-  return cleaned || 'This Mac'
+  return cleaned || capitalize(platformCopy(platform).deviceNoun)
 }
 
 export function exportSettings(settings: Settings): Settings {

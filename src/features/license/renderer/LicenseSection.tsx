@@ -1,8 +1,16 @@
 import { useState } from 'react'
 import type { LicenseView } from '@/shared/common/types'
 import { invokeOrThrow } from '@/shared/renderer/pola'
+import { currentPlatformCopy } from '@/shared/renderer/platform'
 import { Button, FormGroup, FormRow, TextField } from '@/shared/renderer/ui/components'
 import { useLicense } from './useLicense'
+
+function capitalize(value: string): string {
+  if (!value) {
+    return value
+  }
+  return value[0].toUpperCase() + value.slice(1)
+}
 
 function formatTimestamp(timestamp: number | null): string {
   if (timestamp === null) {
@@ -93,8 +101,8 @@ function KeyForm({
         </FormRow>
       </FormGroup>
       <p className="settings-hint">
-        This Mac takes one activation of the key. Pola checks the key at launch and once a day, and keeps working offline
-        for up to {license.offlineDays} days from the last check.
+        {capitalize(currentPlatformCopy().deviceNoun)} takes one activation of the key. Pola checks the key at launch
+        and once a day, and keeps working offline for up to {license.offlineDays} days from the last check.
       </p>
     </>
   )
@@ -151,13 +159,15 @@ export function LicenseSection() {
   }
 
   const trialState = license.status === 'trial' || license.status === 'trial_expired'
+  const deviceNoun = currentPlatformCopy().deviceNoun
+  const deviceTitle = capitalize(deviceNoun)
 
   return (
     <div className="settings-section">
       <h2>License</h2>
       <p className="settings-hint">
-        Pola is paid software sold through Dodo Payments. The license key activates this Mac; your data stays on this
-        Mac.
+        Pola is paid software sold through Dodo Payments. The license key activates {deviceNoun}; your data stays on{' '}
+        {deviceNoun}.
       </p>
       {trialState ? (
         <>
@@ -217,14 +227,14 @@ export function LicenseSection() {
               <span className="settings-row-value">•••• {license.keyTail ?? '????'}</span>
             </FormRow>
             {license.email ? <FormRow label="Bought by" sub={license.email} /> : null}
-            <FormRow label="This Mac" sub={license.deviceName} />
+            <FormRow label={deviceTitle} sub={license.deviceName} />
             <FormRow label="Last verified" sub={formatTimestamp(license.verifiedAt)} />
             <FormRow label="License actions">
               <Button variant="primary" disabled={working} onClick={() => void run('license.verify')}>
                 {license.status === 'needs_connection' ? 'Try again' : 'Verify now'}
               </Button>
               <Button disabled={working} onClick={() => void run('license.deactivate')}>
-                Deactivate this Mac
+                Deactivate {deviceNoun}
               </Button>
               <Button disabled={working} onClick={() => void buy()}>
                 Buy a license
