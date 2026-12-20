@@ -48,8 +48,14 @@ export function tabDropBounds(layout: LayoutSnapshot, sidebarPosition: SidebarPo
   if (overlayWidth <= 0) {
     return null
   }
-  const overlay: Rect = { x: overlayX, y: 0, width: overlayWidth, height: windowHeight }
+  const chromeTop = Math.min(roundNonNegative(layout.chromeTop), windowHeight)
+  const contentHeight = roundNonNegative(windowHeight - chromeTop)
+  if (contentHeight <= 0) {
+    return null
+  }
+  const overlay: Rect = { x: overlayX, y: chromeTop, width: overlayWidth, height: contentHeight }
   const topInset = Math.min(roundNonNegative(layout.topInset), windowHeight)
+  const findOffset = roundNonNegative(topInset - chromeTop)
   const openPanel = layout.targetRightWidth > 0 && !layout.rightClosing
   if (openPanel) {
     let panelLocalX = overlayWidth
@@ -63,15 +69,15 @@ export function tabDropBounds(layout: LayoutSnapshot, sidebarPosition: SidebarPo
       overlay,
       main: {
         x: 0,
-        y: topInset,
+        y: findOffset,
         width: roundNonNegative(panelLocalX),
-        height: roundNonNegative(windowHeight - topInset)
+        height: roundNonNegative(contentHeight - findOffset)
       },
       panel: {
         x: panelLocalX,
         y: 0,
         width: roundNonNegative(overlayWidth - panelLocalX),
-        height: windowHeight
+        height: contentHeight
       },
       panelMode: 'open'
     }
@@ -82,15 +88,15 @@ export function tabDropBounds(layout: LayoutSnapshot, sidebarPosition: SidebarPo
     overlay,
     main: {
       x: 0,
-      y: topInset,
+      y: findOffset,
       width: panelLocalX,
-      height: roundNonNegative(windowHeight - topInset)
+      height: roundNonNegative(contentHeight - findOffset)
     },
     panel: {
       x: panelLocalX,
       y: 0,
       width: panelWidth,
-      height: windowHeight
+      height: contentHeight
     },
     panelMode: 'closed'
   }

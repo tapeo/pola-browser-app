@@ -6,19 +6,21 @@ export function panelResizerBounds(layout: LayoutSnapshot): Rect | null {
   if (layout.rightAnimating || !layout.panel) {
     return null
   }
+  const top = Math.max(0, Math.min(layout.chromeTop, layout.windowHeight))
   return {
     x: layout.panel.x - 1,
-    y: 0,
+    y: top,
     width: PANEL_RESIZER_WIDTH,
-    height: layout.windowHeight
+    height: Math.max(0, layout.windowHeight - top)
   }
 }
 
 export function panelResizerShieldBounds(layout: LayoutSnapshot): Rect {
+  const top = Math.max(0, Math.min(layout.chromeTop, layout.windowHeight))
   return {
     x: 0,
-    y: 0,
+    y: top,
     width: layout.windowWidth,
-    height: layout.windowHeight
+    height: Math.max(0, layout.windowHeight - top)
   }
 }

@@ -30,25 +30,30 @@ export function sidebarEdgeBounds(layout: LayoutSnapshot, position: SidebarPosit
   if (!eligible || layout.sidebarWidth > 0) {
     return null
   }
+  const top = Math.max(0, Math.min(layout.chromeTop, layout.windowHeight))
+  const height = Math.max(0, layout.windowHeight - top)
+  if (height <= 0) {
+    return null
+  }
   if (position === 'right') {
     return {
       x: layout.windowWidth - SIDEBAR_PEEK_EDGE_WIDTH,
-      y: 0,
+      y: top,
       width: SIDEBAR_PEEK_EDGE_WIDTH,
-      height: layout.windowHeight
+      height
     }
   }
   return {
     x: 0,
-    y: 0,
+    y: top,
     width: SIDEBAR_PEEK_EDGE_WIDTH,
-    height: layout.windowHeight
+    height
   }
 }
 
 export function isInPeekZone(cursor: ScreenPoint, contentBounds: ContentBounds, layout: LayoutSnapshot, position: SidebarPosition): boolean {
   const relativeY = cursor.y - contentBounds.y
-  if (relativeY < 0 || relativeY > contentBounds.height) {
+  if (relativeY < layout.chromeTop || relativeY > contentBounds.height) {
     return false
   }
   const reach = Math.max(layout.sidebarWidth, layout.targetSidebarWidth) + CONTENT_DIVIDER + SIDEBAR_PEEK_TOLERANCE

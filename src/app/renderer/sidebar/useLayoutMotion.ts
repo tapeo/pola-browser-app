@@ -81,6 +81,8 @@ function applyViewVars(view: ViewState, cache: Map<string, string>): void {
   const root = document.documentElement.style
   const sidebarWidth = view.settings.sidebarWidth
   const panelWidth = view.panel.width
+  const chromeTop = view.htmlFullScreen ? 0 : (view.windowChromeTop ?? 0)
+  setVar(cache, root, '--window-top-chrome', `${chromeTop}px`)
   setVar(cache, root, '--sidebar-width', `${sidebarWidth}px`)
   setVar(cache, root, '--panel-width', `${panelWidth}px`)
   let sidebarLive = 0

@@ -33,7 +33,7 @@ const CAPABILITIES: Record<PolaPlatform, PlatformCapabilities> = {
   },
   linux: {
     windowControlsSide: 'right',
-    hasTopTitleBar: true,
+    hasTopTitleBar: false,
     hasGlobalMenuBar: false,
     supportsSafariImport: false,
     primaryModifier: 'Ctrl'

@@ -1,5 +1,20 @@
 @import './tokens.generated.css';
 
+:root[data-platform='win32'] {
+  --font-mono: 'Cascadia Mono', Consolas, ui-monospace, monospace;
+}
+
+:root[data-backdrop='opaque'] {
+  --chrome-bg: var(--window-bg);
+  --sidebar-bg: var(--chrome-bg);
+}
+
+@media (max-resolution: 1.49dppx) {
+  :root[data-platform='win32'] {
+    --border-hairline: var(--border-width);
+  }
+}
+
 *,
 *::before,
 *::after {

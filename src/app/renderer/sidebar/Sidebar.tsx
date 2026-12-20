@@ -237,6 +237,7 @@ function SidebarContent({ view }: { view: ViewState }) {
   if (view.htmlFullScreen) {
     return <div className="app-root fullscreen" />
   }
+  const hasTopTitleBar = (view.windowChromeTop ?? 0) > 0
   const licenseCardActive = view.license?.status === 'trial_expired' || view.license?.status === 'revoked'
 
   let rootClassName = 'app-root'
@@ -295,7 +296,7 @@ function SidebarContent({ view }: { view: ViewState }) {
     sidebarAside = (
       <aside className="sidebar" data-region="sidebar">
         <div className="sidebar-inner">
-          <div className="titlebar-drag" />
+          {!hasTopTitleBar ? <div className="titlebar-drag" /> : null}
           {blocks}
         </div>
       </aside>
@@ -319,6 +320,24 @@ function SidebarContent({ view }: { view: ViewState }) {
       {placeholderNode}
     </div>
   )
+  let topTitleBar: ReactNode = null
+  if (hasTopTitleBar) {
+    const revealIcon = sidebarSide === 'right' ? 'panelRightOpen' : 'panelLeftOpen'
+    topTitleBar = (
+      <header className="window-titlebar" data-region="titlebar">
+        {!sidebarShown ? (
+          <IconButton
+            small
+            icon={revealIcon}
+            label="Show sidebar"
+            title="Show sidebar"
+            onClick={() => void invoke('shell.toggleSidebar')}
+          />
+        ) : null}
+        <span className="window-titlebar-title">Pola</span>
+      </header>
+    )
+  }
   return (
     <div
       className={rootClassName}
@@ -327,6 +346,7 @@ function SidebarContent({ view }: { view: ViewState }) {
       data-panel-animating={panelAnimatingAttr}
       data-panel-closing={panelClosingAttr}
     >
+      {topTitleBar}
       {sidebarAside}
       {sidebarResizer}
       {contentPlaceholder}

@@ -13,9 +13,34 @@
   color: var(--label);
 }
 
-.sidebar {
+.window-titlebar {
   position: absolute;
   top: 0;
+  left: 0;
+  right: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--window-top-chrome, var(--win-titlebar-height));
+  padding: 0 var(--win-overlay-width) 0 var(--space-4);
+  background: var(--chrome-bg);
+  border-bottom: var(--content-divider-width) solid var(--separator);
+  -webkit-app-region: drag;
+}
+
+.window-titlebar-title {
+  font-size: var(--text-secondary);
+  font-weight: var(--font-weight-medium);
+  color: var(--label-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar {
+  position: absolute;
+  top: var(--window-top-chrome, 0);
   left: 0;
   bottom: 0;
   z-index: 2;
@@ -35,9 +60,13 @@
   opacity: var(--sidebar-content-opacity, 1);
 }
 
+:root[data-platform='win32'] .sidebar-inner {
+  padding-top: var(--space-3);
+}
+
 .sidebar-resizer {
   position: absolute;
-  top: 0;
+  top: var(--window-top-chrome, 0);
   bottom: 0;
   width: var(--sidebar-resizer-width);
   cursor: col-resize;
@@ -56,7 +85,7 @@
 
 .content-placeholder {
   position: absolute;
-  top: 0;
+  top: var(--window-top-chrome, 0);
   bottom: 0;
   left: var(--sidebar-live-width, 0);
   right: var(--panel-live-width, 0);
@@ -1172,7 +1201,7 @@
 
 .find-bar {
   position: absolute;
-  top: 0;
+  top: var(--window-top-chrome, 0);
   left: var(--tab-live-left, 0);
   right: var(--tab-live-right, 0);
   z-index: 30;
@@ -1233,7 +1262,7 @@
 
 .panel-header-slot {
   position: absolute;
-  top: 0;
+  top: var(--window-top-chrome, 0);
   right: 0;
   width: var(--panel-live-width, 0);
   height: var(--panel-header-height);
@@ -1277,7 +1306,7 @@
 
 .webauthn-sheet {
   position: absolute;
-  top: 0;
+  top: var(--window-top-chrome, 0);
   left: 0;
   bottom: 0;
   z-index: 60;

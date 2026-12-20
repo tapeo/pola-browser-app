@@ -9,6 +9,7 @@ function layout(overrides: Partial<LayoutSnapshot> = {}): LayoutSnapshot {
     windowHeight: 800,
     sidebarWidth: 268,
     rightWidth: 0,
+    chromeTop: 0,
     topInset: 0,
     divider: 1,
     tab: { x: 269, y: 0, width: 931, height: 800 },
@@ -60,6 +61,15 @@ describe('panelResizerBounds', () => {
   it('returns null while the panel is animating', () => {
     expect(panelResizerBounds(layout({ rightWidth: 400, panel: { x: 800, y: 0, width: 400, height: 800 }, rightAnimating: true }))).toBeNull()
   })
+
+  it('starts below the window top chrome when present', () => {
+    expect(panelResizerBounds({ ...openLayout(), chromeTop: 32 })).toEqual({
+      x: 799,
+      y: 32,
+      width: PANEL_RESIZER_WIDTH,
+      height: 768
+    })
+  })
 })
 
 describe('panelResizerShieldBounds', () => {
@@ -69,6 +79,15 @@ describe('panelResizerShieldBounds', () => {
       y: 0,
       width: 1200,
       height: 800
+    })
+  })
+
+  it('excludes the window top chrome when present', () => {
+    expect(panelResizerShieldBounds({ ...openLayout(), chromeTop: 32 })).toEqual({
+      x: 0,
+      y: 32,
+      width: 1200,
+      height: 768
     })
   })
 })

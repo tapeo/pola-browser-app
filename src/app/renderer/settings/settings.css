@@ -29,6 +29,27 @@
   -webkit-app-region: drag;
 }
 
+:root[data-platform='win32'] .settings-root {
+  position: relative;
+  padding-top: var(--win-titlebar-height);
+}
+
+:root[data-platform='win32'] .settings-root::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--win-titlebar-height);
+  background: var(--chrome-bg);
+  -webkit-app-region: drag;
+}
+
+:root[data-platform='win32'] .settings-drag {
+  height: var(--space-3);
+  -webkit-app-region: no-drag;
+}
+
 .settings-nav-item {
   height: var(--row-height);
   padding: 0 var(--space-4);

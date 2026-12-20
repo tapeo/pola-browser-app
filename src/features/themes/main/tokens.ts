@@ -25,7 +25,9 @@ export const MAX_THEME_FILES = 100
 export const MAX_CSS_CHARS = 65536
 
 export const FIXED_CSS_VARS: Record<string, string> = {
-  'radius-capsule': '999px'
+  'radius-capsule': '999px',
+  'win-titlebar-height': '32px',
+  'win-overlay-width': '138px'
 }
 
 export const REGION_NAMES = [

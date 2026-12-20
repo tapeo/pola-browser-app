@@ -3,15 +3,16 @@ import { SIDEBAR_PEEK_CLOSE_DELAY_MS, SIDEBAR_PEEK_EDGE_WIDTH, SIDEBAR_PEEK_TOLE
 import { isInPeekZone, shouldEndPeek, sidebarEdgeBounds } from './sidebarPeekBounds'
 import type { LayoutSnapshot } from '@/shared/main/layout'
 
-function makeLayout(sidebarWidth: number, targetSidebarWidth = sidebarWidth): LayoutSnapshot {
+function makeLayout(sidebarWidth: number, targetSidebarWidth = sidebarWidth, chromeTop = 0): LayoutSnapshot {
   return {
     windowWidth: 1000,
     windowHeight: 800,
     sidebarWidth,
     rightWidth: 0,
-    topInset: 0,
+    chromeTop,
+    topInset: chromeTop,
     divider: 1,
-    tab: { x: sidebarWidth, y: 0, width: 1000 - sidebarWidth, height: 800 },
+    tab: { x: sidebarWidth, y: chromeTop, width: 1000 - sidebarWidth, height: 800 - chromeTop },
     panel: null,
     panelView: null,
     htmlFullScreen: false,
@@ -50,6 +51,21 @@ describe('sidebarEdgeBounds', () => {
     expect(sidebarEdgeBounds(makeLayout(0), 'left', false)).toBeNull()
     expect(sidebarEdgeBounds(makeLayout(0), 'right', false)).toBeNull()
   })
+
+  it('starts below the window top chrome when present', () => {
+    expect(sidebarEdgeBounds(makeLayout(0, 0, 32), 'left', true)).toEqual({
+      x: 0,
+      y: 32,
+      width: SIDEBAR_PEEK_EDGE_WIDTH,
+      height: 768
+    })
+    expect(sidebarEdgeBounds(makeLayout(0, 0, 32), 'right', true)).toEqual({
+      x: 1000 - SIDEBAR_PEEK_EDGE_WIDTH,
+      y: 32,
+      width: SIDEBAR_PEEK_EDGE_WIDTH,
+      height: 768
+    })
+  })
 })
 
 describe('isInPeekZone', () => {
@@ -68,6 +84,8 @@ describe('isInPeekZone', () => {
   it('rejects points outside the window vertically', () => {
     expect(isInPeekZone({ x: 100, y: 49 }, bounds, makeLayout(0), 'left')).toBe(false)
     expect(isInPeekZone({ x: 100, y: 851 }, bounds, makeLayout(0), 'left')).toBe(false)
+    expect(isInPeekZone({ x: 100, y: 70 }, bounds, makeLayout(0, 0, 32), 'left')).toBe(false)
+    expect(isInPeekZone({ x: 100, y: 82 }, bounds, makeLayout(0, 0, 32), 'left')).toBe(true)
   })
 
   it('covers the revealed sidebar width while peeking', () => {

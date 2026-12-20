@@ -9,6 +9,7 @@ function snapshot(overrides: Partial<LayoutSnapshot> = {}): LayoutSnapshot {
     windowHeight: 800,
     sidebarWidth: 268,
     rightWidth: 0,
+    chromeTop: 0,
     topInset: 0,
     divider: 1,
     tab: { x: 269, y: 0, width: 931, height: 800 },
@@ -113,5 +114,12 @@ describe('tabDropBounds', () => {
     const zones = tabDropBounds(snapshot({ topInset: 40 }), 'left')
     expect(zones?.main).toEqual({ x: 0, y: 40, width: 698, height: 760 })
     expect(zones?.panel).toEqual({ x: 698, y: 0, width: 233, height: 800 })
+  })
+
+  it('starts the overlay below the window top chrome and offsets find bar locally', () => {
+    const zones = tabDropBounds(snapshot({ chromeTop: 32, topInset: 72 }), 'left')
+    expect(zones?.overlay).toEqual({ x: 269, y: 32, width: 931, height: 768 })
+    expect(zones?.main).toEqual({ x: 0, y: 40, width: 698, height: 728 })
+    expect(zones?.panel).toEqual({ x: 698, y: 0, width: 233, height: 768 })
   })
 })

@@ -182,6 +182,8 @@
   --welcome-stats-time-width: 48px;
   --welcome-stats-visits-width: 60px;
   --radius-capsule: 999px;
+  --win-titlebar-height: 32px;
+  --win-overlay-width: 138px;
 }
 
 @media (prefers-color-scheme: dark) {

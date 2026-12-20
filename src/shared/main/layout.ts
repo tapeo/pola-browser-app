@@ -14,6 +14,7 @@ export interface LayoutSnapshot {
   windowHeight: number
   sidebarWidth: number
   rightWidth: number
+  chromeTop: number
   topInset: number
   divider: number
   tab: Rect
@@ -148,6 +149,7 @@ export class LayoutRegistry {
         windowHeight: height,
         sidebarWidth: 0,
         rightWidth: 0,
+        chromeTop: 0,
         topInset: 0,
         divider: 0,
         tab: { x: 0, y: 0, width, height },
@@ -170,7 +172,10 @@ export class LayoutRegistry {
     const sidebarWidth = this.motion.value('sidebar')
     const rightWidth = this.motion.value('panel')
     const panelSpan = this.motion.fullSpan('panel')
-    const topInset = this.regionValue('top')
+    const chromeTop = Math.min(this.regionValue('chrome-top'), height)
+    const findTop = this.regionValue('top')
+    const topInset = Math.min(chromeTop + findTop, height)
+    const panelHeight = Math.max(0, height - chromeTop)
     const divider = CONTENT_DIVIDER
     const motionFields = this.motionFields()
     if (this.sidebarPosition === 'right') {
@@ -183,16 +188,16 @@ export class LayoutRegistry {
       let panelView: Rect | null = null
       if (rightWidth > 0) {
         contentRight = contentRight - rightWidth - divider
-        panel = { x: contentRight + divider, y: 0, width: rightWidth, height }
+        panel = { x: contentRight + divider, y: chromeTop, width: rightWidth, height: panelHeight }
         let viewWidth = rightWidth
         if (sidebarWidth === 0) {
           viewWidth = Math.max(rightWidth, panelSpan)
         }
         panelView = {
           x: panel.x,
-          y: PANEL_HEADER_HEIGHT,
+          y: chromeTop + PANEL_HEADER_HEIGHT,
           width: viewWidth,
-          height: panel.height - PANEL_HEADER_HEIGHT
+          height: Math.max(0, panel.height - PANEL_HEADER_HEIGHT)
         }
       }
       const tabWidth = Math.max(0, contentRight - contentLeft)
@@ -203,6 +208,7 @@ export class LayoutRegistry {
         windowHeight: height,
         sidebarWidth,
         rightWidth,
+        chromeTop,
         topInset,
         divider,
         tab,
@@ -221,13 +227,13 @@ export class LayoutRegistry {
     let panelView: Rect | null = null
     if (rightWidth > 0) {
       contentRight = width - rightWidth - divider
-      panel = { x: width - rightWidth, y: 0, width: rightWidth, height }
+      panel = { x: width - rightWidth, y: chromeTop, width: rightWidth, height: panelHeight }
       const viewWidth = Math.max(rightWidth, panelSpan)
       panelView = {
         x: panel.x,
-        y: PANEL_HEADER_HEIGHT,
+        y: chromeTop + PANEL_HEADER_HEIGHT,
         width: viewWidth,
-        height: panel.height - PANEL_HEADER_HEIGHT
+        height: Math.max(0, panel.height - PANEL_HEADER_HEIGHT)
       }
     }
     const tabWidth = Math.max(0, contentRight - contentLeft)
@@ -243,6 +249,7 @@ export class LayoutRegistry {
       windowHeight: height,
       sidebarWidth,
       rightWidth,
+      chromeTop,
       topInset,
       divider,
       tab,

@@ -29,6 +29,7 @@ export interface ThemeApplyState {
   themeId: string | null
   sidebarSide: string | null
   density: string | null
+  backdrop: string | null
 }
 
 export function createThemeApplyState(): ThemeApplyState {
@@ -38,7 +39,8 @@ export function createThemeApplyState(): ThemeApplyState {
     theme: '',
     themeId: null,
     sidebarSide: null,
-    density: null
+    density: null,
+    backdrop: null
   }
 }
 
@@ -93,6 +95,20 @@ export function applyThemeView(view: ViewState, prev: ThemeApplyState): void {
       root.dataset.density = density
     }
     prev.density = density
+  }
+  let backdrop: string | null = null
+  if (view.nativeBackdrop === false) {
+    backdrop = 'opaque'
+  } else if (view.nativeBackdrop === true) {
+    backdrop = 'native'
+  }
+  if (prev.backdrop !== backdrop) {
+    if (backdrop === null) {
+      delete root.dataset.backdrop
+    } else {
+      root.dataset.backdrop = backdrop
+    }
+    prev.backdrop = backdrop
   }
   for (const key of [...prev.vars.keys()]) {
     if (merged[key] === undefined) {

@@ -280,3 +280,25 @@ describe('LayoutRegistry motion', () => {
     expect(snapshot.panelView?.width).toBe(300)
   })
 })
+
+describe('LayoutRegistry chrome-top region', () => {
+  it('offsets tabs, panel and panel view below chrome-top and collapses in html fullscreen', () => {
+    const layout = makeLayout()
+    layout.registerRegion('chrome-top', () => 32)
+    const snapshot = layout.compute()
+    expect(snapshot.chromeTop).toBe(32)
+    expect(snapshot.topInset).toBe(72)
+    expect(snapshot.tab.y).toBe(72)
+    expect(snapshot.tab.height).toBe(728)
+    expect(snapshot.panel?.y).toBe(32)
+    expect(snapshot.panel?.height).toBe(768)
+    expect(snapshot.panelView?.y).toBe(68)
+    expect(snapshot.panelView?.height).toBe(732)
+
+    layout.setWindowProvider(() => ({ width: 1000, height: 800, htmlFullScreen: true, sidebarVisible: true }))
+    const fsSnapshot = layout.compute()
+    expect(fsSnapshot.chromeTop).toBe(0)
+    expect(fsSnapshot.topInset).toBe(0)
+    expect(fsSnapshot.tab).toEqual({ x: 0, y: 0, width: 1000, height: 800 })
+  })
+})

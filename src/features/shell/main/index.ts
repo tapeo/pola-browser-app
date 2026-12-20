@@ -1,15 +1,15 @@
-import { BrowserWindow, app, dialog, shell, systemPreferences } from 'electron'
+import { BrowserWindow, app, dialog, nativeTheme, shell, systemPreferences } from 'electron'
 import { z } from 'zod'
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, SIDEBAR_TRAFFIC_LIGHTS_MIN_WIDTH } from '@/shared/common/constants'
 import { downloadPromptSchema, migrateSettingsSlice, settingsSchema } from '@/shared/common/settings'
-import type { Settings } from '@/shared/common/types'
+import type { Settings, WindowMaterial } from '@/shared/common/types'
 import { createDefaultWindowState, windowStateSchema, type WindowState } from '@/shared/common/window-state'
 import { mainOutPath } from '@/shared/main/app-paths'
 import { backgroundWindowOptions, isBackgroundWindows, presentWindow } from '@/shared/main/background-windows'
 import type { FeatureContext } from '@/shared/main/feature'
 import type { SliceHandle } from '@/shared/main/store'
 import { registerSidebar } from './sidebar'
-import { shellWindowDriver } from './platform'
+import { shellWindowDriver, type WindowThemeOverlay } from './platform'
 import { isSidebarPeeking, onSidebarPeekSettingsChange, setupSidebarPeek } from './sidebarPeek'
 
 let ctxRef: FeatureContext | null = null
@@ -22,6 +22,37 @@ let htmlFullScreen = false
 let cachedContentBounds: Electron.Rectangle | null = null
 let quitting = false
 let closing = false
+let windowTheme: WindowThemeOverlay = { dark: false }
+
+function syncAllWindowThemes(): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    shellWindowDriver.applyWindowTheme(mainWindow, windowTheme)
+  }
+  for (const aux of auxiliaryWindows) {
+    if (!aux.isDestroyed()) {
+      shellWindowDriver.applyWindowTheme(aux, windowTheme)
+    }
+  }
+}
+
+function updateWindowThemeFromEvent(payload: unknown): void {
+  if (!payload || typeof payload !== 'object') {
+    return
+  }
+  const data = payload as {
+    dark?: unknown
+    vars?: Record<string, string>
+    material?: WindowMaterial
+  }
+  const dark = typeof data.dark === 'boolean' ? data.dark : nativeTheme.shouldUseDarkColors
+  const symbolColor = data.vars?.label
+  let backgroundColor: string | undefined
+  if (data.material && !data.material.vibrancy) {
+    backgroundColor = data.material.backgroundColor
+  }
+  windowTheme = { dark, symbolColor, backgroundColor }
+  syncAllWindowThemes()
+}
 
 export function getMainWindow(): BrowserWindow | null {
   return mainWindow
@@ -193,7 +224,7 @@ export function createAuxiliaryWindow(page: 'settings' | 'downloads' | 'welcome'
     y: options.y,
     title: options.title,
     show: false,
-    ...shellWindowDriver.auxiliaryWindowChromeOptions(options.trafficLightPosition),
+    ...shellWindowDriver.auxiliaryWindowChromeOptions(options.trafficLightPosition, windowTheme),
     resizable: !options.fixed,
     minimizable: !options.fixed,
     maximizable: !options.fixed,
@@ -210,6 +241,7 @@ export function createAuxiliaryWindow(page: 'settings' | 'downloads' | 'welcome'
     }
   })
   auxiliaryWindows.add(window)
+  shellWindowDriver.configureWindow(window)
   window.once('ready-to-show', () => {
     if (!window.isDestroyed()) {
       presentWindow(window)
@@ -320,16 +352,21 @@ export function registerShell(ctx: FeatureContext): void {
     schema: windowStateSchema,
     createDefault: createDefaultWindowState
   })
+  ctx.layout.registerRegion('chrome-top', () => shellWindowDriver.topChromeHeight())
   ctx.layout.registerRegion('left', () => {
     if (!mainWindow || mainWindow.isDestroyed()) {
       return readSettings().sidebarWidth
     }
     return readSettings().sidebarWidth
   })
+  ctx.events.on('theme.updated', updateWindowThemeFromEvent)
+  windowTheme = { dark: nativeTheme.shouldUseDarkColors }
   ctx.view.register(() => ({
     settings: readSettings(),
     homeDir: app.getPath('home'),
     htmlFullScreen,
+    windowChromeTop: shellWindowDriver.topChromeHeight(),
+    nativeBackdrop: shellWindowDriver.supportsNativeBackdrop(),
     sidebarShown: readSettings().sidebarVisible || ctx.layout.isSidebarHeld(),
     sidebarPeek: isSidebarPeeking(),
     settingsSection,
@@ -440,7 +477,7 @@ export function startShell(ctx: FeatureContext): void {
     minHeight: 440,
     title: app.getName(),
     show: false,
-    ...shellWindowDriver.mainWindowChromeOptions(),
+    ...shellWindowDriver.mainWindowChromeOptions(windowTheme),
     ...backgroundWindowOptions(),
     webPreferences: {
       preload: shellPreloadPath(),
@@ -457,6 +494,15 @@ export function startShell(ctx: FeatureContext): void {
   }
   const window = new BrowserWindow(options)
   mainWindow = window
+  shellWindowDriver.configureWindow(window)
+  const onNativeThemeUpdated = (): void => {
+    if (windowTheme.dark === nativeTheme.shouldUseDarkColors) {
+      return
+    }
+    windowTheme = { ...windowTheme, dark: nativeTheme.shouldUseDarkColors }
+    syncAllWindowThemes()
+  }
+  nativeTheme.on('updated', onNativeThemeUpdated)
   const updateContentBounds = (): void => {
     if (window.isDestroyed()) {
       cachedContentBounds = null
@@ -534,6 +580,7 @@ export function startShell(ctx: FeatureContext): void {
     })
   })
   window.on('closed', () => {
+    nativeTheme.off('updated', onNativeThemeUpdated)
     closing = true
     cachedContentBounds = null
     ctx.layout.stopMotion()

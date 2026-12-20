@@ -485,6 +485,8 @@ export interface ViewState {
   mediaBar: MediaBarView | null
   mutedTabs: Record<string, boolean>
   htmlFullScreen: boolean
+  windowChromeTop?: number
+  nativeBackdrop?: boolean
   sidebarShown: boolean
   sidebarPeek: boolean
   sidebarAnimating: boolean

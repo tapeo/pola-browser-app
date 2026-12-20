@@ -165,6 +165,11 @@ function recompute(): void {
     currentLayout = resolved.layout
     currentCss = resolved.css
     ctxRef?.layout.setSidebarPosition(resolved.layout.sidebarPosition)
+    ctxRef?.events.emit('theme.updated', {
+      dark,
+      vars: resolved.vars,
+      material: resolved.material
+    })
     ctxRef?.ui.notify()
   }
   recomputing = false

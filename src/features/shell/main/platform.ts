@@ -8,16 +8,53 @@ export interface TrafficLightPosition {
   y: number
 }
 
+export interface WindowThemeOverlay {
+  dark: boolean
+  symbolColor?: string
+  backgroundColor?: string
+}
+
 export interface ShellWindowDriver {
-  mainWindowChromeOptions(): Partial<BrowserWindowConstructorOptions>
-  auxiliaryWindowChromeOptions(trafficLightPosition?: TrafficLightPosition): Partial<BrowserWindowConstructorOptions>
+  mainWindowChromeOptions(theme?: WindowThemeOverlay): Partial<BrowserWindowConstructorOptions>
+  auxiliaryWindowChromeOptions(
+    trafficLightPosition?: TrafficLightPosition,
+    theme?: WindowThemeOverlay
+  ): Partial<BrowserWindowConstructorOptions>
+  topChromeHeight(): number
+  supportsNativeBackdrop(): boolean
+  configureWindow(window: BrowserWindow): void
+  applyWindowTheme(window: BrowserWindow, theme: WindowThemeOverlay): void
   applySidebarTrafficLights(window: BrowserWindow, shown: boolean): void
+}
+
+const linuxShellWindowDriver: ShellWindowDriver = {
+  mainWindowChromeOptions() {
+    return {}
+  },
+  auxiliaryWindowChromeOptions() {
+    return {}
+  },
+  topChromeHeight() {
+    return 0
+  },
+  supportsNativeBackdrop() {
+    return false
+  },
+  configureWindow() {
+    return
+  },
+  applyWindowTheme() {
+    return
+  },
+  applySidebarTrafficLights() {
+    return
+  }
 }
 
 const DRIVERS: Record<PolaPlatform, ShellWindowDriver> = {
   darwin: darwinShellWindowDriver,
   win32: win32ShellWindowDriver,
-  linux: win32ShellWindowDriver
+  linux: linuxShellWindowDriver
 }
 
 export function shellWindowDriverFor(platform: PolaPlatform): ShellWindowDriver {

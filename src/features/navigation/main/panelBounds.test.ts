@@ -19,6 +19,7 @@ function snapshot(overrides: Partial<LayoutSnapshot> = {}): LayoutSnapshot {
     windowHeight: 1000,
     sidebarWidth: 269,
     rightWidth: 0,
+    chromeTop: 0,
     topInset: 0,
     divider: 1,
     tab: { x: 270, y: 0, width: 1560, height: 1000 },

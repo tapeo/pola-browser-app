@@ -24,6 +24,18 @@ export const darwinShellWindowDriver: ShellWindowDriver = {
       visualEffectState: 'active'
     }
   },
+  topChromeHeight() {
+    return 0
+  },
+  supportsNativeBackdrop() {
+    return true
+  },
+  configureWindow() {
+    return
+  },
+  applyWindowTheme() {
+    return
+  },
   applySidebarTrafficLights(window, shown) {
     if (window.isDestroyed()) {
       return
