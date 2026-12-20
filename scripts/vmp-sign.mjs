@@ -14,23 +14,22 @@ export default async function afterPack(context) {
       fs.rmSync(staleProfile, { force: true })
     }
   }
-  const evsPath = process.env.EVS_ACCOUNT_NAME
-  const password = process.env.EVS_PASSWD
-  if (!evsPath || !password) {
+  const accountName = (process.env.EVS_ACCOUNT_NAME ?? '').trim()
+  const password = (process.env.EVS_PASSWD ?? '').trim()
+  if (!accountName || !password) {
     console.log('[pola] VMP signing skipped: EVS_ACCOUNT_NAME and EVS_PASSWD are not set. DRM sites will not work in this build.')
     return
   }
-  const tool = path.join(appOutDir, appName, 'Contents', 'MacOS', 'castlabs_evs.vmp')
-  if (!process.env.EVS_LD_LIBRARY_PATH) {
-    console.log('[pola] VMP signing skipped: EVS_LD_LIBRARY_PATH is not set.')
-    return
-  }
+  const python = (process.env.EVS_PYTHON ?? 'python3').trim()
   const { execFileSync } = await import('node:child_process')
-  execFileSync(tool, ['sign-pkg', path.join(appOutDir, appName)], {
+  // castLabs EVS signs the ECS package layout and must run before codesign on macOS.
+  execFileSync(python, ['-m', 'castlabs_evs.vmp', '-n', 'sign-pkg', appOutDir], {
     stdio: 'inherit',
     env: {
       ...process.env,
-      LD_LIBRARY_PATH: process.env.EVS_LD_LIBRARY_PATH
+      EVS_NO_ASK: '1',
+      EVS_ACCOUNT_NAME: accountName,
+      EVS_PASSWD: password
     }
   })
 }

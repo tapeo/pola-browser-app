@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { tmpdir } from 'node:os'
-import { app, ipcMain } from 'electron'
+import { app, components, ipcMain } from 'electron'
 import type { CommandResult, LayoutFrameEvent, UiEvent, ViewState } from '@/shared/common/types'
 import { isBackgroundWindows } from '@/shared/main/background-windows'
 import { CommandRegistry } from '@/shared/main/commands'
@@ -68,6 +68,13 @@ function setupApplicationMenuFallback(): void {
 
 async function bootstrap(): Promise<void> {
   await app.whenReady()
+  if (!webAuthnSelfCheck && process.env.POLA_E2E !== '1' && typeof components?.whenReady === 'function') {
+    try {
+      await components.whenReady()
+    } catch (error) {
+      console.warn('[pola] Widevine component not ready', error)
+    }
+  }
   if (process.platform === 'darwin' && !app.isPackaged && app.dock) {
     app.dock.setIcon(path.join(app.getAppPath(), 'resources', 'icon.png'))
   }

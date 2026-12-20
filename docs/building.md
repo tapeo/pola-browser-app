@@ -73,7 +73,7 @@ With all of these set, `scripts/patch-dev-app.mjs` embeds the provisioning profi
 
 ## Widevine DRM
 
-Widevine content needs castLabs VMP signing at packaging time. Set `EVS_ACCOUNT_NAME`, `EVS_PASSWD` and `EVS_LD_LIBRARY_PATH` in the environment when running the packaging step. Without them `scripts/vmp-sign.mjs` skips VMP signing and DRM sites do not play; the rest of the browser still works.
+Widevine content needs castLabs VMP signing at packaging time. Install the EVS client in a virtualenv (`python3 -m venv evs-venv && evs-venv/bin/pip install castlabs-evs`), create or log in to a free EVS account (`evs-venv/bin/python -m castlabs_evs.account signup` or `reauth`), then set `EVS_ACCOUNT_NAME`, `EVS_PASSWD` and `EVS_PYTHON` (path to that virtualenv's `python`, default `python3`). `scripts/vmp-sign.mjs` runs `python -m castlabs_evs.vmp -n sign-pkg <appOutDir>` in `afterPack`, before codesigning (macOS requires VMP signing before codesign). Without EVS credentials the hook skips signing and DRM sites do not play; the rest of the browser still works.
 
 ## Official build differences
 
