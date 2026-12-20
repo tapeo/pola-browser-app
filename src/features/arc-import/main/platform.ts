@@ -7,14 +7,24 @@ export interface ArcImportDriver {
   dataDir(): string
 }
 
+const unsupportedArcImportDriver: ArcImportDriver = {
+  isSupported() {
+    return false
+  },
+  dataDir() {
+    return ''
+  }
+}
+
 const DRIVERS: Record<PolaPlatform, ArcImportDriver> = {
   darwin: darwinArcImportDriver,
   win32: win32ArcImportDriver,
-  linux: win32ArcImportDriver
+  linux: unsupportedArcImportDriver
 }
 
 export function arcImportDriverFor(platform: PolaPlatform): ArcImportDriver {
   return DRIVERS[platform]
 }
 
-export const arcImportDriver = arcImportDriverFor(resolvePlatform(process.platform))
+export const arcImportPlatform = resolvePlatform(process.platform)
+export const arcImportDriver = arcImportDriverFor(arcImportPlatform)

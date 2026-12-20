@@ -1,3 +1,5 @@
+import { isWindowsDrivePath } from './platform'
+
 export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes <= 0) {
     return '0 B'
@@ -84,15 +86,28 @@ export function tildifyPath(target: string, home: string): string {
   if (!target || !home) {
     return target
   }
-  if (target === home) {
+  const trimmedHome = home.replace(/[\\/]+$/, '')
+  if (!trimmedHome) {
+    return target
+  }
+  const windowsLike = isWindowsDrivePath(trimmedHome) || home.includes('\\')
+  if (windowsLike) {
+    const normHome = trimmedHome.replace(/\\/g, '/').toLowerCase()
+    const normTarget = target.replace(/\\/g, '/').toLowerCase()
+    if (normTarget === normHome) {
+      return '~'
+    }
+    if (normTarget.startsWith(`${normHome}/`)) {
+      return `~${target.slice(trimmedHome.length)}`
+    }
+    return target
+  }
+  if (target === trimmedHome) {
     return '~'
   }
-  let prefix = home
-  if (!prefix.endsWith('/')) {
-    prefix = `${prefix}/`
-  }
+  const prefix = `${trimmedHome}/`
   if (target.startsWith(prefix)) {
-    return `~${target.slice(home.length)}`
+    return `~${target.slice(trimmedHome.length)}`
   }
   return target
 }

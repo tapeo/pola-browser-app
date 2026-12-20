@@ -103,4 +103,30 @@ describe('zen profile scan', () => {
       fs.rmSync(dir, { recursive: true, force: true })
     }
   })
+
+  it('normalizes Windows backslash paths and matches install default case-insensitively', () => {
+    const dir = makeDataDir()
+    try {
+      const ini = [
+        '[Install308046B0AF4A39CB]',
+        'Default=Profiles\\RELEASE',
+        '[Profile0]',
+        'Name=Work',
+        'IsRelative=1',
+        'Path=Profiles\\release',
+        '[Profile1]',
+        'Name=Other',
+        'IsRelative=1',
+        'Path=Profiles\\other'
+      ].join('\r\n')
+      touch(path.join(dir, 'profiles.ini'), ini)
+      touch(path.join(dir, 'Profiles', 'release', 'zen-sessions.jsonlz4'), 'release')
+      touch(path.join(dir, 'Profiles', 'other', 'zen-sessions.jsonlz4'), 'other')
+      const found = scanZenProfiles(dir)
+      expect(found.profiles.map((profile) => profile.name)).toEqual(['Work', 'Other'])
+      expect(found.defaultKey).toBe('Profiles\\release')
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
 })

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 
+import { currentRendererPlatform } from '@/shared/renderer/platform'
 import { invokeOrThrow } from '@/shared/renderer/pola'
 
-import { ARC_NOT_FOUND } from '../shared/messages'
+import { arcNotFoundMessage } from '../shared/messages'
 import type {
   ArcImportCounts,
   ArcProfileOption,
@@ -94,7 +95,7 @@ export function useArcImport(): ArcImport {
     setCounts(null)
     setStatus(result.status)
     if (result.status === 'missing') {
-      setError(ARC_NOT_FOUND)
+      setError(arcNotFoundMessage(currentRendererPlatform()))
       return
     }
     setError(result.error)

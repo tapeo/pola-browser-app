@@ -9,16 +9,16 @@ import { getSpacesImportState, importSpaces, recoverImportedIcons } from '@/feat
 
 import {
   CHROME_EMPTY,
-  CHROME_NOT_FOUND,
   CHROME_PROFILE_GONE,
-  CHROME_UNREADABLE
+  CHROME_UNREADABLE,
+  chromeNotFoundMessage
 } from '../shared/messages'
 import type { ChromeRunResult, ChromeScanResult } from '../shared/types'
 import { loadChromeBookmarks } from './chrome-bookmarks'
 import { chromeFaviconFor, loadChromeIcons } from './chrome-icons'
 import { buildChromeImportPlan, type ChromeImportPlan } from './chrome-plan'
 import { chromeProfileOptions, resolveChromeProfile, scanChromeProfiles } from './chrome-profiles'
-import { chromeImportDriver } from './platform'
+import { chromeImportDriver, chromeImportPlatform } from './platform'
 
 interface Prepared {
   result: ChromeScanResult
@@ -98,7 +98,7 @@ function scan(profileKey?: string): ChromeScanResult {
 
 function scanError(result: ChromeScanResult): string {
   if (result.status === 'missing') {
-    return CHROME_NOT_FOUND
+    return chromeNotFoundMessage(chromeImportPlatform)
   }
   if (result.status === 'failed') {
     return result.error

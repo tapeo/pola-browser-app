@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
-import { LaunchUrlQueue, toFileUrl, toIncomingUrl, toLaunchUrl } from './launch-urls'
+import { LaunchUrlQueue, isRejectedLaunchScheme, toFileUrl, toIncomingUrl, toLaunchUrl } from './launch-urls'
 
 const temporaryFiles: string[] = []
 
@@ -65,6 +65,20 @@ describe('toLaunchUrl', () => {
     expect(toLaunchUrl('mailto:person@example.com')).toBeNull()
     expect(toLaunchUrl(path.join(path.dirname(file), 'missing.html'))).toBeNull()
     expect(toLaunchUrl('--flag')).toBeNull()
+  })
+
+  it('treats Windows drive paths as files rather than unknown URL schemes', () => {
+    expect(isRejectedLaunchScheme('C:\\Users\\mario\\report.html')).toBe(false)
+    expect(isRejectedLaunchScheme('d:/notes/index.html')).toBe(false)
+    expect(isRejectedLaunchScheme('mailto:person@example.com')).toBe(true)
+
+    const seen: string[] = []
+    const resolved = toLaunchUrl('C:\\Users\\mario\\report.html', '/working/dir', (candidate) => {
+      seen.push(candidate)
+      return 'file:///C:/Users/mario/report.html'
+    })
+    expect(resolved).toBe('file:///C:/Users/mario/report.html')
+    expect(seen).toEqual(['C:\\Users\\mario\\report.html'])
   })
 })
 

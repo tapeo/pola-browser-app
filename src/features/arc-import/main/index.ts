@@ -9,12 +9,12 @@ import { getDefaultProfileId } from '@/features/profiles/main'
 import { getMainWindow } from '@/features/shell/main'
 import { getSpacesImportState, importSpaces, recoverImportedIcons } from '@/features/spaces/main'
 
-import { ARC_EMPTY, ARC_NOT_FOUND, ARC_PROFILE_GONE, ARC_UNREADABLE } from '../shared/messages'
+import { ARC_EMPTY, ARC_PROFILE_GONE, ARC_UNREADABLE, arcNotFoundMessage } from '../shared/messages'
 import type { ArcRunResult, ArcScanResult } from '../shared/types'
 import { buildArcImportPlan, type ArcImportPlan } from './arc-plan'
 import { listArcProfiles, loadArcProfileNames, resolveArcProfile } from './arc-profiles'
 import { loadArcSidebar } from './arc-sidebar'
-import { arcImportDriver } from './platform'
+import { arcImportDriver, arcImportPlatform } from './platform'
 
 interface Prepared {
   result: ArcScanResult
@@ -74,7 +74,7 @@ function scan(profileKey?: string): ArcScanResult {
 
 function scanError(result: ArcScanResult): string {
   if (result.status === 'missing') {
-    return ARC_NOT_FOUND
+    return arcNotFoundMessage(arcImportPlatform)
   }
   if (result.status === 'failed') {
     return result.error

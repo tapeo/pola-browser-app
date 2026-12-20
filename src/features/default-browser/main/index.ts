@@ -39,12 +39,24 @@ export async function readDefaultBrowserStatus(): Promise<DefaultBrowserStatus> 
   return { state: 'other', currentName }
 }
 
+function focusMainWindow(): void {
+  const window = getMainWindow()
+  if (!window || window.isDestroyed()) {
+    return
+  }
+  if (window.isMinimized()) {
+    window.restore()
+  }
+  window.show()
+  window.focus()
+}
+
 export async function makeDefaultBrowser(): Promise<boolean> {
   const status = await readDefaultBrowserStatus()
   if (status.state !== 'other') {
     return false
   }
-  return defaultBrowserDriver.setAsDefaultProtocols()
+  return await defaultBrowserDriver.setAsDefaultProtocols()
 }
 
 export function captureOpenUrls(): void {
@@ -60,11 +72,16 @@ export function captureOpenUrls(): void {
     }
   })
   app.on('second-instance', (_event, argv, workingDirectory) => {
+    let openedAny = false
     for (const arg of argv.slice(1)) {
       const url = toLaunchUrl(arg, workingDirectory)
       if (url) {
         launchQueue.push(url)
+        openedAny = true
       }
+    }
+    if (!openedAny) {
+      focusMainWindow()
     }
   })
   for (const arg of process.argv.slice(1)) {
@@ -89,11 +106,7 @@ function openIncomingUrl(url: string): void {
       ctxRef?.log(`Could not open incoming URL: ${result.error}`)
     }
   })
-  if (window.isMinimized()) {
-    window.restore()
-  }
-  window.show()
-  window.focus()
+  focusMainWindow()
 }
 
 export function registerDefaultBrowser(ctx: FeatureContext): void {

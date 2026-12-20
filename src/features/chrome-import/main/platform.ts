@@ -7,14 +7,24 @@ export interface ChromeImportDriver {
   dataDir(): string
 }
 
+const unsupportedChromeImportDriver: ChromeImportDriver = {
+  isSupported() {
+    return false
+  },
+  dataDir() {
+    return ''
+  }
+}
+
 const DRIVERS: Record<PolaPlatform, ChromeImportDriver> = {
   darwin: darwinChromeImportDriver,
   win32: win32ChromeImportDriver,
-  linux: win32ChromeImportDriver
+  linux: unsupportedChromeImportDriver
 }
 
 export function chromeImportDriverFor(platform: PolaPlatform): ChromeImportDriver {
   return DRIVERS[platform]
 }
 
-export const chromeImportDriver = chromeImportDriverFor(resolvePlatform(process.platform))
+export const chromeImportPlatform = resolvePlatform(process.platform)
+export const chromeImportDriver = chromeImportDriverFor(chromeImportPlatform)

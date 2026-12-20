@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
 
+import { currentPlatformCopy } from '@/shared/renderer/platform'
 import { invokeOrThrow } from '@/shared/renderer/pola'
 
 import type { ZenImportCounts, ZenProfileOption, ZenRunResult, ZenScanResult } from '../shared/types'
-
-const NOT_FOUND = 'Zen Browser data was not found on this Mac.'
 
 export interface ZenImport {
   profiles: ZenProfileOption[]
@@ -66,7 +65,7 @@ export function useZenImport(): ZenImport {
       setProfiles([])
       setSelectedKey('')
       setCounts(null)
-      setError(NOT_FOUND)
+      setError(`Zen Browser data was not found on ${currentPlatformCopy().deviceNoun}.`)
       return
     }
     if ('error' in result) {

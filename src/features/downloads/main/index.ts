@@ -5,11 +5,12 @@ import type { DownloadItem, Session, WebContents } from 'electron'
 import { z } from 'zod'
 import { MAX_DOWNLOADS } from '@/shared/common/constants'
 import { newId } from '@/shared/common/ids'
-import { platformCopy, sanitizeFilename } from '@/shared/common/platform'
+import { platformCopy } from '@/shared/common/platform'
 import type { DownloadItemView, DownloadState } from '@/shared/common/types'
 import type { FeatureContext } from '@/shared/main/feature'
 import { showMessage } from '@/shared/main/dialogs'
 import { getMainWindow, getSettings } from '@/features/shell/main'
+import { reservedPathKey, resolveUniqueDownloadPath } from './paths'
 import { chooseDownloadPath } from './prompt'
 import { toggleDownloadsWindow } from './window'
 import { downloadsDriver } from './platform'
@@ -67,15 +68,7 @@ function addItem(item: DownloadItemView): void {
 }
 
 function uniquePath(dir: string, filename: string): string {
-  const safeName = sanitizeFilename(filename, downloadsDriver.platform)
-  const parsed = path.parse(safeName)
-  let candidate = path.join(dir, safeName)
-  let counter = 1
-  while (fs.existsSync(candidate) || reservedPaths.has(candidate)) {
-    candidate = path.join(dir, `${parsed.name} (${counter})${parsed.ext}`)
-    counter += 1
-  }
-  return candidate
+  return resolveUniqueDownloadPath(dir, filename, downloadsDriver.platform, reservedPaths)
 }
 
 function mapState(item: DownloadItem, electronState: string): DownloadState {
@@ -141,7 +134,7 @@ function attachToSession(profileId: string, profileSession: Session): void {
       return
     }
     const savePath = chosen
-    reservedPaths.add(savePath)
+    reservedPaths.add(reservedPathKey(savePath, downloadsDriver.platform))
     item.setSavePath(savePath)
     const id = newId('dl')
     activeDownloads.set(id, item)
@@ -188,9 +181,9 @@ function attachToSession(profileId: string, profileSession: Session): void {
     })
     item.once('done', (_event, state) => {
       activeDownloads.delete(id)
-      reservedPaths.delete(savePath)
+      reservedPaths.delete(reservedPathKey(savePath, downloadsDriver.platform))
       const finalPath = item.getSavePath()
-      reservedPaths.delete(finalPath)
+      reservedPaths.delete(reservedPathKey(finalPath, downloadsDriver.platform))
       updateItem(id, (entry) => {
         entry.state = mapState(item, state)
         entry.receivedBytes = item.getReceivedBytes()

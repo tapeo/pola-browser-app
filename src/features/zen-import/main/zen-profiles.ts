@@ -134,9 +134,10 @@ export function scanZenProfiles(dataDir: string): ZenProfileScan {
   const parsed = parseProfilesIni(text)
   const profiles: ZenProfile[] = []
   for (const profile of parsed.profiles) {
-    let dir = path.resolve(dataDir, profile.path)
+    const normalizedPath = profile.path.replace(/[\\/]+/g, path.sep)
+    let dir = path.resolve(dataDir, normalizedPath)
     if (!profile.isRelative) {
-      dir = path.resolve(profile.path)
+      dir = path.resolve(normalizedPath)
     }
     const sessionFile = sessionFileFor(dir)
     if (!sessionFile) {
@@ -156,11 +157,21 @@ export function scanZenProfiles(dataDir: string): ZenProfileScan {
   let defaultKey: string | null = null
   if (profiles.length > 0) {
     if (parsed.installDefaultPath) {
-      const installDir = path.resolve(dataDir, parsed.installDefaultPath)
+      const normalizedInstall = parsed.installDefaultPath.replace(/[\\/]+/g, path.sep)
+      const installDir = path.resolve(dataDir, normalizedInstall)
       for (const profile of profiles) {
         if (profile.dir === installDir) {
           defaultKey = profile.key
           break
+        }
+      }
+      if (!defaultKey) {
+        const lowerInstallDir = installDir.toLowerCase()
+        for (const profile of profiles) {
+          if (profile.dir.toLowerCase() === lowerInstallDir) {
+            defaultKey = profile.key
+            break
+          }
         }
       }
     }

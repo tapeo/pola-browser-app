@@ -1,4 +1,10 @@
-export const ARC_NOT_FOUND = 'Arc data was not found on this Mac.'
+import { platformCopy, type PolaPlatform } from '@/shared/common/platform'
+
+export function arcNotFoundMessage(platform: PolaPlatform = 'darwin'): string {
+  return `Arc data was not found on ${platformCopy(platform).deviceNoun}.`
+}
+
+export const ARC_NOT_FOUND = arcNotFoundMessage('darwin')
 
 export const ARC_UNREADABLE = 'Arc data could not be read. Quit Arc and check again.'
 

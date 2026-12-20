@@ -7,10 +7,17 @@ export interface DownloadsDriver {
   notifyDownloadCompleted(filePath: string): void
 }
 
+const linuxDownloadsDriver: DownloadsDriver = {
+  platform: 'linux',
+  notifyDownloadCompleted() {
+    return
+  }
+}
+
 const DRIVERS: Record<PolaPlatform, DownloadsDriver> = {
   darwin: darwinDownloadsDriver,
   win32: win32DownloadsDriver,
-  linux: win32DownloadsDriver
+  linux: linuxDownloadsDriver
 }
 
 export function downloadsDriverFor(platform: PolaPlatform): DownloadsDriver {

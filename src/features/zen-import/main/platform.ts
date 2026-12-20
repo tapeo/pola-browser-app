@@ -17,4 +17,5 @@ export function zenImportDriverFor(platform: PolaPlatform): ZenImportDriver {
   return DRIVERS[platform]
 }
 
-export const zenImportDriver = zenImportDriverFor(resolvePlatform(process.platform))
+export const zenImportPlatform = resolvePlatform(process.platform)
+export const zenImportDriver = zenImportDriverFor(zenImportPlatform)

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { invoke } from '@/shared/renderer/pola'
+import { currentPlatformCapabilities } from '@/shared/renderer/platform'
 import { Button, FormGroup, FormRow, PopUpButton } from '@/shared/renderer/ui/components'
 import { foundText, useZenImport } from '@/features/zen-import/renderer'
 import { foundText as safariFoundText, useSafariImport } from '@/features/safari-import/renderer'
@@ -7,9 +8,62 @@ import { foundText as safariFoundText, useSafariImport } from '@/features/safari
 import { ArcImportRow } from './ArcImportRow'
 import { ChromeImportRow } from './ChromeImportRow'
 
+function SafariImportRow(): ReactNode {
+  const safariImport = useSafariImport()
+
+  let safariSubtitle = 'Looking for Safari bookmarks...'
+  if (safariImport.ok) {
+    safariSubtitle = safariImport.ok
+  } else if (safariImport.error) {
+    safariSubtitle = safariImport.error
+  } else if (safariImport.counts) {
+    safariSubtitle = `Found ${safariFoundText(safariImport.counts)}.`
+  }
+
+  let safariControl: ReactNode = null
+  if (safariImport.ok) {
+    safariControl = <span className="welcome-value">Imported</span>
+  } else if (safariImport.error) {
+    if (safariImport.status === 'denied') {
+      safariControl = (
+        <Button small disabled={safariImport.busy} onClick={() => void safariImport.openAccess()}>
+          Open System Settings
+        </Button>
+      )
+    } else {
+      safariControl = (
+        <Button small onClick={safariImport.checkAgain}>
+          Check again
+        </Button>
+      )
+    }
+  } else if (safariImport.counts) {
+    safariControl = (
+      <Button small disabled={safariImport.busy} onClick={() => void safariImport.runImport()}>
+        Import
+      </Button>
+    )
+  }
+
+  let safariClass = 'welcome-import'
+  if (safariImport.error) {
+    safariClass += ' has-error'
+  }
+
+  return (
+    <div className={safariClass}>
+      <FormGroup>
+        <FormRow label="Safari" sub={safariSubtitle}>
+          {safariControl}
+        </FormRow>
+      </FormGroup>
+    </div>
+  )
+}
+
 export function ImportStep(): ReactNode {
   const zenImport = useZenImport()
-  const safariImport = useSafariImport()
+  const showSafari = currentPlatformCapabilities().supportsSafariImport
 
   let zenSubtitle = 'Looking for Zen Browser data...'
   if (zenImport.ok) {
@@ -57,47 +111,9 @@ export function ImportStep(): ReactNode {
     )
   }
 
-  let safariSubtitle = 'Looking for Safari bookmarks...'
-  if (safariImport.ok) {
-    safariSubtitle = safariImport.ok
-  } else if (safariImport.error) {
-    safariSubtitle = safariImport.error
-  } else if (safariImport.counts) {
-    safariSubtitle = `Found ${safariFoundText(safariImport.counts)}.`
-  }
-
-  let safariControl: ReactNode = null
-  if (safariImport.ok) {
-    safariControl = <span className="welcome-value">Imported</span>
-  } else if (safariImport.error) {
-    if (safariImport.status === 'denied') {
-      safariControl = (
-        <Button small disabled={safariImport.busy} onClick={() => void safariImport.openAccess()}>
-          Open System Settings
-        </Button>
-      )
-    } else {
-      safariControl = (
-        <Button small onClick={safariImport.checkAgain}>
-          Check again
-        </Button>
-      )
-    }
-  } else if (safariImport.counts) {
-    safariControl = (
-      <Button small disabled={safariImport.busy} onClick={() => void safariImport.runImport()}>
-        Import
-      </Button>
-    )
-  }
-
   let zenClass = 'welcome-import'
   if (zenImport.error) {
     zenClass += ' has-error'
-  }
-  let safariClass = 'welcome-import'
-  if (safariImport.error) {
-    safariClass += ' has-error'
   }
 
   return (
@@ -112,13 +128,7 @@ export function ImportStep(): ReactNode {
       </div>
       <ArcImportRow />
       <ChromeImportRow />
-      <div className={safariClass}>
-        <FormGroup>
-          <FormRow label="Safari" sub={safariSubtitle}>
-            {safariControl}
-          </FormRow>
-        </FormGroup>
-      </div>
+      {showSafari ? <SafariImportRow /> : null}
       <div className="welcome-license-link">
         <Button variant="plain" small onClick={() => void invoke('shell.openSettings', { section: 'license' })}>
           I already have a license

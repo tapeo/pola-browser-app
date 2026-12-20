@@ -1,6 +1,7 @@
 import { BrowserWindow } from 'electron'
 import { z } from 'zod'
 
+import { platformCopy } from '@/shared/common/platform'
 import type { FeatureContext } from '@/shared/main/feature'
 import { showMessage } from '@/shared/main/dialogs'
 import { getDefaultProfileId } from '@/features/profiles/main'
@@ -11,9 +12,11 @@ import type { ZenRunResult, ZenScanResult } from '../shared/types'
 import { buildZenImportPlan, type ZenImportPlan } from './zen-plan'
 import { resolveZenProfile, scanZenProfiles, type ZenProfile } from './zen-profiles'
 import { ZenSessionError, loadZenSession } from './zen-session'
-import { zenImportDriver } from './platform'
+import { zenImportDriver, zenImportPlatform } from './platform'
 
-const NOT_FOUND = 'Zen Browser data was not found on this Mac.'
+function zenNotFoundMessage(): string {
+  return `Zen Browser data was not found on ${platformCopy(zenImportPlatform).deviceNoun}.`
+}
 const PROFILE_GONE = 'That Zen profile is no longer available. Check again and retry.'
 const EMPTY_PROFILE = 'No spaces or tabs to import were found in this Zen profile.'
 
@@ -89,7 +92,7 @@ function tabCount(count: number): string {
 async function run(profileKey?: string): Promise<ZenRunResult> {
   const found = scanZenProfiles(zenImportDriver.dataDir())
   if (found.profiles.length === 0) {
-    throw new Error(NOT_FOUND)
+    throw new Error(zenNotFoundMessage())
   }
   const profile = resolveZenProfile(found, profileKey)
   if (!profile) {

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 
+import { currentRendererPlatform } from '@/shared/renderer/platform'
 import { invokeOrThrow } from '@/shared/renderer/pola'
 
-import { CHROME_NOT_FOUND } from '../shared/messages'
+import { chromeNotFoundMessage } from '../shared/messages'
 import type {
   ChromeImportCounts,
   ChromeProfileOption,
@@ -92,7 +93,7 @@ export function useChromeImport(): ChromeImport {
     if (result.status === 'missing') {
       setProfiles([])
       setSelectedKey('')
-      setError(CHROME_NOT_FOUND)
+      setError(chromeNotFoundMessage(currentRendererPlatform()))
       return
     }
     if (result.profiles) {

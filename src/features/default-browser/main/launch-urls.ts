@@ -1,8 +1,17 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { isWindowsDrivePath } from '@/shared/common/platform'
 
 const ACCEPTED_PROTOCOLS = new Set(['http:', 'https:', 'file:'])
+const URL_SCHEME_PREFIX = /^[a-zA-Z][a-zA-Z0-9+.-]*:/
+
+export function isRejectedLaunchScheme(raw: string): boolean {
+  if (isWindowsDrivePath(raw)) {
+    return false
+  }
+  return URL_SCHEME_PREFIX.test(raw)
+}
 
 export function toIncomingUrl(raw: string): string | null {
   let parsed: URL
@@ -36,21 +45,25 @@ export function toFileUrl(filePath: string): string | null {
   return pathToFileURL(resolved).href
 }
 
-export function toLaunchUrl(raw: string, baseDir?: string): string | null {
+export function toLaunchUrl(
+  raw: string,
+  baseDir?: string,
+  fileUrlResolver: (candidate: string) => string | null = toFileUrl
+): string | null {
   const url = toIncomingUrl(raw)
   if (url) {
     return url
   }
-  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(raw)) {
+  if (isRejectedLaunchScheme(raw)) {
     return null
   }
   let candidate: string
-  if (baseDir) {
+  if (baseDir && !isWindowsDrivePath(raw)) {
     candidate = path.resolve(baseDir, raw)
   } else {
     candidate = raw
   }
-  return toFileUrl(candidate)
+  return fileUrlResolver(candidate)
 }
 
 export class LaunchUrlQueue {

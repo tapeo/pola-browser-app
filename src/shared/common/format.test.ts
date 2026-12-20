@@ -28,6 +28,7 @@ describe('folderNameFromPath', () => {
     expect(folderNameFromPath('')).toBe('')
     expect(folderNameFromPath('/Users/me/Downloads/')).toBe('me')
     expect(folderNameFromPath('/Users/me/Downloads/notes.txt/')).toBe('Downloads')
+    expect(folderNameFromPath('C:\\Users\\me\\Downloads\\notes.txt')).toBe('Downloads')
   })
 })
 
@@ -38,6 +39,7 @@ describe('dirPathFromFilePath', () => {
     expect(dirPathFromFilePath('file.txt')).toBe('')
     expect(dirPathFromFilePath('')).toBe('')
     expect(dirPathFromFilePath('/Users/me/Downloads/notes.txt/')).toBe('/Users/me/Downloads')
+    expect(dirPathFromFilePath('C:\\Users\\me\\Downloads\\notes.txt')).toBe('C:\\Users\\me\\Downloads')
   })
 })
 
@@ -73,5 +75,14 @@ describe('tildifyPath', () => {
   it('returns empty or home-less values unchanged', () => {
     expect(tildifyPath('', '/Users/me')).toBe('')
     expect(tildifyPath('/Users/me/Downloads', '')).toBe('/Users/me/Downloads')
+  })
+
+  it('handles Windows backslash paths and case-insensitive home prefixes', () => {
+    expect(tildifyPath('C:\\Users\\me\\Downloads', 'C:\\Users\\me')).toBe('~\\Downloads')
+    expect(tildifyPath('c:\\users\\me\\Downloads', 'C:\\Users\\me')).toBe('~\\Downloads')
+    expect(tildifyPath('C:\\Users\\me', 'C:\\Users\\me')).toBe('~')
+    expect(tildifyPath('C:\\Users\\me\\Downloads', 'C:\\Users\\me\\')).toBe('~\\Downloads')
+    expect(tildifyPath('C:\\Users\\me2\\Downloads', 'C:\\Users\\me')).toBe('C:\\Users\\me2\\Downloads')
+    expect(tildifyPath('D:\\Downloads', 'C:\\Users\\me')).toBe('D:\\Downloads')
   })
 })
