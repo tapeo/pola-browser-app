@@ -1,7 +1,8 @@
-import { nativeTheme, systemPreferences } from 'electron'
+import { nativeTheme } from 'electron'
 import { z } from 'zod'
 import type { AppearanceState } from '@/shared/common/types'
 import type { FeatureContext } from '@/shared/main/feature'
+import { appearanceDriver } from './platform'
 
 const appearanceSchema = z.object({
   dark: z.boolean(),
@@ -60,7 +61,7 @@ const FALLBACK_DARK: Record<string, string> = {
 
 let ctxRef: FeatureContext | null = null
 let handle: { get(): AppearanceState; update(mutate: (draft: AppearanceState) => void): void } | null = null
-let nativeSubscriptions: number[] = []
+let unsubscribeColorChanges: (() => void) | null = null
 
 function normalizeHex(value: unknown, fallback: string): string {
   if (typeof value !== 'string') {
@@ -79,25 +80,12 @@ function normalizeHex(value: unknown, fallback: string): string {
   return fallback
 }
 
-function systemColor(name: Parameters<typeof systemPreferences.getColor>[0], fallback: string): string {
-  try {
-    const value = systemPreferences.getColor(name)
-    if (value) {
-      return value
-    }
-  } catch {
-    return fallback
-  }
-  return fallback
+function systemColor(name: Parameters<typeof appearanceDriver.systemColor>[0], fallback: string): string {
+  return appearanceDriver.systemColor(name, fallback)
 }
 
 function accentColor(fallback: string): string {
-  try {
-    const value = systemPreferences.getAccentColor()
-    return normalizeHex(value, fallback)
-  } catch {
-    return fallback
-  }
+  return normalizeHex(appearanceDriver.accentColor(), fallback)
 }
 
 function labelLuminance(value: string): number | null {
@@ -182,24 +170,13 @@ export function registerAppearance(ctx: FeatureContext): void {
 
 export function startAppearance(): void {
   nativeTheme.on('updated', refresh)
-  try {
-    nativeSubscriptions = [
-      systemPreferences.subscribeNotification('AppleColorPreferencesChangedNotification', refresh),
-      systemPreferences.subscribeNotification('AppleInterfaceThemeChangedNotification', refresh)
-    ]
-  } catch {
-    nativeSubscriptions = []
-  }
+  unsubscribeColorChanges = appearanceDriver.subscribeColorChanges(refresh)
 }
 
 export function stopAppearance(): void {
   nativeTheme.off('updated', refresh)
-  for (const id of nativeSubscriptions) {
-    try {
-      systemPreferences.unsubscribeNotification(id)
-    } catch {
-      continue
-    }
+  if (unsubscribeColorChanges) {
+    unsubscribeColorChanges()
+    unsubscribeColorChanges = null
   }
-  nativeSubscriptions = []
 }

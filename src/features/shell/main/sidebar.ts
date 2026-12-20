@@ -1,4 +1,3 @@
-import type { BrowserWindow } from 'electron'
 import { z } from 'zod'
 import type { FeatureContext } from '@/shared/main/feature'
 
@@ -24,17 +23,4 @@ export function registerSidebar(ctx: FeatureContext, deps: SidebarToggleDeps): v
       return true
     }
   })
-}
-
-let lastTrafficLightsShown: boolean | null = null
-
-export function applySidebarTrafficLights(window: BrowserWindow, shown: boolean): void {
-  if (process.platform !== 'darwin' || window.isDestroyed()) {
-    return
-  }
-  if (lastTrafficLightsShown === shown) {
-    return
-  }
-  lastTrafficLightsShown = shown
-  window.setWindowButtonVisibility(shown)
 }

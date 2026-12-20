@@ -1,4 +1,5 @@
 import type { KeybindingError } from '@/shared/common/types'
+import type { PolaPlatform } from '@/shared/common/platform'
 import { isValidKeyString, normalizeKeyString } from '@/features/keybindings/shared/keys'
 
 export type OverrideValue = string | string[] | null
@@ -36,7 +37,7 @@ export interface ParseOverridesResult {
   errors: KeybindingError[]
 }
 
-function normalizeKeyList(value: string | string[]): string[] | null {
+function normalizeKeyList(value: string | string[], platform: PolaPlatform): string[] | null {
   const list = Array.isArray(value) ? value : [value]
   const result: string[] = []
   for (const item of list) {
@@ -44,7 +45,7 @@ function normalizeKeyList(value: string | string[]): string[] | null {
       return null
     }
     const normalized = normalizeKeyString(item)
-    if (!normalized || !isValidKeyString(normalized)) {
+    if (!normalized || !isValidKeyString(normalized, platform)) {
       return null
     }
     if (!result.includes(normalized)) {
@@ -54,7 +55,7 @@ function normalizeKeyList(value: string | string[]): string[] | null {
   return result
 }
 
-export function parseOverridesFile(raw: unknown): ParseOverridesResult {
+export function parseOverridesFile(raw: unknown, platform: PolaPlatform = 'darwin'): ParseOverridesResult {
   const errors: KeybindingError[] = []
   const overrides: Overrides = {}
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -70,7 +71,7 @@ export function parseOverridesFile(raw: unknown): ParseOverridesResult {
       errors.push({ commandId, key: null, message: 'Invalid value: use a string, an array or null' })
       continue
     }
-    const normalized = normalizeKeyList(value as string | string[])
+    const normalized = normalizeKeyList(value as string | string[], platform)
     if (!normalized) {
       errors.push({ commandId, key: null, message: 'Invalid key' })
       continue
@@ -80,7 +81,7 @@ export function parseOverridesFile(raw: unknown): ParseOverridesResult {
   return { overrides, errors }
 }
 
-export function computeKeymap(inputs: KeymapCommandInput[], rawOverrides: Overrides): EffectiveKeymap {
+export function computeKeymap(inputs: KeymapCommandInput[], rawOverrides: Overrides, platform: PolaPlatform = 'darwin'): EffectiveKeymap {
   const errors: KeybindingError[] = []
   const knownIds = new Set(inputs.map((input) => input.id))
   const commands = new Map<string, EffectiveCommand>()
@@ -89,7 +90,7 @@ export function computeKeymap(inputs: KeymapCommandInput[], rawOverrides: Overri
     const defaults: string[] = []
     for (const rawKey of input.defaultKeys) {
       const normalized = normalizeKeyString(rawKey)
-      if (normalized && isValidKeyString(normalized) && !defaults.includes(normalized)) {
+      if (normalized && isValidKeyString(normalized, platform) && !defaults.includes(normalized)) {
         defaults.push(normalized)
       }
     }
@@ -116,7 +117,7 @@ export function computeKeymap(inputs: KeymapCommandInput[], rawOverrides: Overri
       validOverrides[commandId] = null
       continue
     }
-    const normalized = normalizeKeyList(value)
+    const normalized = normalizeKeyList(value, platform)
     if (!normalized) {
       errors.push({ commandId, key: null, message: 'Invalid key' })
       continue

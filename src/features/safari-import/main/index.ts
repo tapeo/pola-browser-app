@@ -1,6 +1,3 @@
-import os from 'node:os'
-import path from 'node:path'
-
 import { BrowserWindow, shell } from 'electron'
 import { z } from 'zod'
 
@@ -15,8 +12,8 @@ import type { SafariRunResult, SafariScanResult } from '../shared/types'
 import { loadSafariBookmarks } from './safari-bookmarks'
 import { loadSafariIcons } from './safari-icons'
 import { buildSafariImportPlan, type SafariImportPlan } from './safari-plan'
+import { safariImportDriver } from './platform'
 
-const ACCESS_SETTINGS_URL = 'x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles'
 const MAX_BOOKMARKS = 2000
 
 interface Prepared {
@@ -24,19 +21,11 @@ interface Prepared {
   plan: SafariImportPlan | null
 }
 
-function bookmarksPath(): string {
-  return path.join(os.homedir(), 'Library', 'Safari', 'Bookmarks.plist')
-}
-
-function faviconCachePath(): string {
-  return path.join(os.homedir(), 'Library', 'Safari', 'Favicon Cache')
-}
-
 async function prepare(): Promise<Prepared> {
-  if (process.platform !== 'darwin') {
+  if (!safariImportDriver.isSupported()) {
     return { result: { status: 'missing' }, plan: null }
   }
-  const loaded = await loadSafariBookmarks(bookmarksPath())
+  const loaded = await loadSafariBookmarks(safariImportDriver.bookmarksPath())
   if (loaded.status !== 'ready') {
     if (loaded.status === 'failed') {
       return { result: { status: 'failed', error: SAFARI_UNREADABLE }, plan: null }
@@ -44,7 +33,7 @@ async function prepare(): Promise<Prepared> {
     return { result: { status: loaded.status }, plan: null }
   }
   const existing = getSpacesImportState()
-  const favicons = loadSafariIcons(faviconCachePath())
+  const favicons = loadSafariIcons(safariImportDriver.faviconCachePath())
   const plan = buildSafariImportPlan(loaded.bookmarks, {
     spaceNames: existing.spaceNames,
     profileId: getDefaultProfileId(),
@@ -140,7 +129,7 @@ export async function runSafariImport(): Promise<SafariRunResult> {
 }
 
 export async function openSafariImportAccessSettings(): Promise<void> {
-  await shell.openExternal(ACCESS_SETTINGS_URL)
+  await shell.openExternal(safariImportDriver.accessSettingsUrl())
 }
 
 export function registerSafariImport(ctx: FeatureContext): void {
@@ -167,7 +156,7 @@ export function registerSafariImport(ctx: FeatureContext): void {
     scope: 'any',
     schema: z.undefined(),
     run: async () => {
-      await shell.openExternal(ACCESS_SETTINGS_URL)
+      await shell.openExternal(safariImportDriver.accessSettingsUrl())
       return true
     }
   })

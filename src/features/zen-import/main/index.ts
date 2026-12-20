@@ -1,6 +1,4 @@
-import path from 'node:path'
-
-import { app, BrowserWindow } from 'electron'
+import { BrowserWindow } from 'electron'
 import { z } from 'zod'
 
 import type { FeatureContext } from '@/shared/main/feature'
@@ -13,6 +11,7 @@ import type { ZenRunResult, ZenScanResult } from '../shared/types'
 import { buildZenImportPlan, type ZenImportPlan } from './zen-plan'
 import { resolveZenProfile, scanZenProfiles, type ZenProfile } from './zen-profiles'
 import { ZenSessionError, loadZenSession } from './zen-session'
+import { zenImportDriver } from './platform'
 
 const NOT_FOUND = 'Zen Browser data was not found on this Mac.'
 const PROFILE_GONE = 'That Zen profile is no longer available. Check again and retry.'
@@ -20,10 +19,6 @@ const EMPTY_PROFILE = 'No spaces or tabs to import were found in this Zen profil
 
 const scanSchema = z.object({ profileKey: z.string().optional() }).optional()
 const runSchema = z.object({ profileKey: z.string().optional() }).optional()
-
-function zenDataDir(): string {
-  return path.join(app.getPath('appData'), 'zen')
-}
 
 async function planFor(profile: ZenProfile): Promise<ZenImportPlan> {
   const session = await loadZenSession(profile.sessionFile)
@@ -36,7 +31,10 @@ async function planFor(profile: ZenProfile): Promise<ZenImportPlan> {
 }
 
 async function scan(profileKey?: string): Promise<ZenScanResult> {
-  const found = scanZenProfiles(zenDataDir())
+  if (!zenImportDriver.isSupported()) {
+    return { found: false }
+  }
+  const found = scanZenProfiles(zenImportDriver.dataDir())
   if (found.profiles.length === 0) {
     if (profileKey) {
       return { found: true, error: PROFILE_GONE }
@@ -89,7 +87,7 @@ function tabCount(count: number): string {
 }
 
 async function run(profileKey?: string): Promise<ZenRunResult> {
-  const found = scanZenProfiles(zenDataDir())
+  const found = scanZenProfiles(zenImportDriver.dataDir())
   if (found.profiles.length === 0) {
     throw new Error(NOT_FOUND)
   }

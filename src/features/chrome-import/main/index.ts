@@ -1,6 +1,4 @@
-import path from 'node:path'
-
-import { app, BrowserWindow } from 'electron'
+import { BrowserWindow } from 'electron'
 import { z } from 'zod'
 
 import type { FeatureContext } from '@/shared/main/feature'
@@ -20,6 +18,7 @@ import { loadChromeBookmarks } from './chrome-bookmarks'
 import { chromeFaviconFor, loadChromeIcons } from './chrome-icons'
 import { buildChromeImportPlan, type ChromeImportPlan } from './chrome-plan'
 import { chromeProfileOptions, resolveChromeProfile, scanChromeProfiles } from './chrome-profiles'
+import { chromeImportDriver } from './platform'
 
 interface Prepared {
   result: ChromeScanResult
@@ -31,15 +30,11 @@ const scanSchema = z.object({ profileKey: z.string().optional() }).optional()
 const runSchema = z.object({ profileKey: z.string().optional() }).optional()
 const MAX_BOOKMARKS_TEXT = '2,000'
 
-function chromeDir(): string {
-  return path.join(app.getPath('appData'), 'Google', 'Chrome')
-}
-
 function prepare(profileKey?: string): Prepared {
-  if (process.platform !== 'darwin') {
+  if (!chromeImportDriver.isSupported()) {
     return { result: { status: 'missing' }, plan: null, profileDir: null }
   }
-  const scan = scanChromeProfiles(chromeDir())
+  const scan = scanChromeProfiles(chromeImportDriver.dataDir())
   if (!scan.exists || (scan.profiles.length === 0 && !profileKey)) {
     return { result: { status: 'missing' }, plan: null, profileDir: null }
   }

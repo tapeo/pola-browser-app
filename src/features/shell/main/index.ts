@@ -8,7 +8,8 @@ import { mainOutPath } from '@/shared/main/app-paths'
 import { backgroundWindowOptions, isBackgroundWindows, presentWindow } from '@/shared/main/background-windows'
 import type { FeatureContext } from '@/shared/main/feature'
 import type { SliceHandle } from '@/shared/main/store'
-import { applySidebarTrafficLights, registerSidebar } from './sidebar'
+import { registerSidebar } from './sidebar'
+import { shellWindowDriver } from './platform'
 import { isSidebarPeeking, onSidebarPeekSettingsChange, setupSidebarPeek } from './sidebarPeek'
 
 let ctxRef: FeatureContext | null = null
@@ -21,14 +22,6 @@ let htmlFullScreen = false
 let cachedContentBounds: Electron.Rectangle | null = null
 let quitting = false
 let closing = false
-// The native window material is fixed at creation: toggling vibrancy or the
-// background color at runtime (for example when switching from an opaque theme
-// to System) leaves stale transparent layers and black artifacts in the
-// compositor. Opaque themes paint their opaque chrome-bg in CSS instead.
-const WINDOW_MATERIAL_OPTIONS = {
-  vibrancy: 'sidebar',
-  backgroundColor: '#00000000'
-} as const
 
 export function getMainWindow(): BrowserWindow | null {
   return mainWindow
@@ -200,15 +193,12 @@ export function createAuxiliaryWindow(page: 'settings' | 'downloads' | 'welcome'
     y: options.y,
     title: options.title,
     show: false,
-    titleBarStyle: 'hiddenInset',
-    trafficLightPosition: options.trafficLightPosition ?? { x: 16, y: 15 },
+    ...shellWindowDriver.auxiliaryWindowChromeOptions(options.trafficLightPosition),
     resizable: !options.fixed,
     minimizable: !options.fixed,
     maximizable: !options.fixed,
     fullscreenable: !options.fixed,
     parent: options.parent,
-    ...WINDOW_MATERIAL_OPTIONS,
-    visualEffectState: 'active',
     ...backgroundWindowOptions(),
     webPreferences: {
       preload: barePreloadPath(),
@@ -450,10 +440,7 @@ export function startShell(ctx: FeatureContext): void {
     minHeight: 440,
     title: app.getName(),
     show: false,
-    titleBarStyle: 'hiddenInset',
-    trafficLightPosition: { x: 16, y: 15 },
-    ...WINDOW_MATERIAL_OPTIONS,
-    visualEffectState: 'active',
+    ...shellWindowDriver.mainWindowChromeOptions(),
     ...backgroundWindowOptions(),
     webPreferences: {
       preload: shellPreloadPath(),
@@ -487,7 +474,7 @@ export function startShell(ctx: FeatureContext): void {
     if (ctx.layout.getSidebarPosition() === 'left') {
       shown = shown && ctx.layout.compute().sidebarWidth >= SIDEBAR_TRAFFIC_LIGHTS_MIN_WIDTH
     }
-    applySidebarTrafficLights(window, shown)
+    shellWindowDriver.applySidebarTrafficLights(window, shown)
   }
   ctx.layout.onChange(syncTrafficLights)
   syncTrafficLights()

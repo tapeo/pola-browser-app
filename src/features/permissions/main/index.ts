@@ -1,5 +1,6 @@
-import { dialog, systemPreferences } from 'electron'
+import { dialog } from 'electron'
 import { z } from 'zod'
+import { permissionsDriver } from './platform'
 import type { Session } from 'electron'
 import type { FeatureContext } from '@/shared/main/feature'
 
@@ -64,20 +65,8 @@ function storeDecision(profileId: string, origin: string, permission: string, de
   })
 }
 
-async function requestSystemMediaAccess(permission: string): Promise<boolean> {
-  if (process.platform !== 'darwin') {
-    return true
-  }
-  try {
-    if (permission === 'media') {
-      const camera = await systemPreferences.askForMediaAccess('camera')
-      const microphone = await systemPreferences.askForMediaAccess('microphone')
-      return camera || microphone
-    }
-  } catch {
-    return false
-  }
-  return true
+function requestSystemMediaAccess(permission: string): Promise<boolean> {
+  return permissionsDriver.requestSystemMediaAccess(permission)
 }
 
 function attachToSession(profileId: string, profileSession: Session): void {

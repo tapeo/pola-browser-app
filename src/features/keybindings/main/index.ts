@@ -13,6 +13,7 @@ import {
   type Overrides
 } from '@/features/keybindings/shared/keymap'
 import { isValidKeyString, normalizeInput, normalizeKeyString, toElectronAccelerator } from '@/features/keybindings/shared/keys'
+import { keybindingsPlatform, keybindingsProfile } from './platform'
 
 const overridesSchema = z.record(z.string(), z.union([z.string(), z.array(z.string()), z.null()]))
 
@@ -81,7 +82,7 @@ function loadFromDisk(initial: boolean): void {
       return
     }
     const parsed = JSON.parse(text) as unknown
-    const result = parseOverridesFile(parsed)
+    const result = parseOverridesFile(parsed, keybindingsPlatform)
     overrides = result.overrides
     fileErrors = result.errors
     lastWrittenContent = text
@@ -121,7 +122,7 @@ function writeOverrides(): void {
 
 function rebuild(): void {
   const inputs = commandInputs()
-  keymap = computeKeymap(inputs, overrides)
+  keymap = computeKeymap(inputs, overrides, keybindingsPlatform)
   rebuildMenu()
   ctxRef?.ui.notify()
 }
@@ -134,7 +135,7 @@ function normalizeNewKeys(value: string | string[] | null): string[] | null | un
   const result: string[] = []
   for (const item of list) {
     const normalized = normalizeKeyString(item)
-    if (!normalized || !isValidKeyString(normalized)) {
+    if (!normalized || !isValidKeyString(normalized, keybindingsPlatform)) {
       return undefined
     }
     if (!result.includes(normalized)) {
@@ -240,7 +241,7 @@ function openKeybindingsFile(): boolean {
 }
 
 function buildCommandItem(command: EffectiveCommand, labelOverride?: string): Electron.MenuItemConstructorOptions {
-  const accelerator = command.keys.length > 0 ? toElectronAccelerator(command.keys[0]) : null
+  const accelerator = command.keys.length > 0 ? toElectronAccelerator(command.keys[0], keybindingsPlatform) : null
   const item: Electron.MenuItemConstructorOptions = {
     label: labelOverride ?? command.title,
     registerAccelerator: false,
@@ -446,7 +447,7 @@ function onBeforeInput(contents: Electron.WebContents, event: Electron.Event, in
       return
     }
   }
-  if (normalized === 'Cmd+W' && !isBrowser()) {
+  if (normalized === keybindingsProfile.closeWindowKey && !isBrowser()) {
     event.preventDefault()
     const window = BrowserWindow.fromWebContents(contents)
     if (window && !window.isDestroyed()) {
@@ -536,7 +537,7 @@ export function startKeybindings(): void {
     // schema is used only for typing validation of stored file shape
   }
   const inputs = commandInputs()
-  keymap = computeKeymap(inputs, overrides)
+  keymap = computeKeymap(inputs, overrides, keybindingsPlatform)
   app.on('web-contents-created', (_event, contents) => {
     contents.on('before-input-event', (event, input) => {
       onBeforeInput(contents, event, input)

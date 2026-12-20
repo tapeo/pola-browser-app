@@ -4,6 +4,7 @@ import type { FeatureContext } from '@/shared/main/feature'
 import { getMainWindow } from '@/features/shell/main'
 import type { DefaultBrowserStatus } from '../shared/types'
 import { LaunchUrlQueue, toFileUrl, toLaunchUrl } from './launch-urls'
+import { defaultBrowserDriver } from './platform'
 
 let ctxRef: FeatureContext | null = null
 const launchQueue = new LaunchUrlQueue()
@@ -31,7 +32,7 @@ export async function readDefaultBrowserStatus(): Promise<DefaultBrowserStatus> 
   if (isDefaultBrowser()) {
     return { state: 'default', currentName: null }
   }
-  if (!app.isInApplicationsFolder()) {
+  if (!defaultBrowserDriver.isInApplicationsFolder()) {
     return { state: 'outside-applications', currentName: null }
   }
   const currentName = await currentBrowserName()
@@ -43,9 +44,7 @@ export async function makeDefaultBrowser(): Promise<boolean> {
   if (status.state !== 'other') {
     return false
   }
-  const httpRegistered = app.setAsDefaultProtocolClient('http')
-  const httpsRegistered = app.setAsDefaultProtocolClient('https')
-  return httpRegistered && httpsRegistered
+  return defaultBrowserDriver.setAsDefaultProtocols()
 }
 
 export function captureOpenUrls(): void {

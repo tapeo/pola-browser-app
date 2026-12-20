@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { KeybindingCommandView, ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
+import { currentRendererPlatform } from '@/shared/renderer/platform'
 import { displayKey, isValidKeyString, normalizeInput } from '@/features/keybindings/shared/keys'
 import { Button, FormGroup, IconButton, Keycap, SectionHeader, TextField } from '@/shared/renderer/ui/components'
+
+const platform = currentRendererPlatform()
 
 interface Props {
   view: ViewState
@@ -54,7 +57,7 @@ function fieldContent(command: KeybindingCommandView, recording: boolean): React
   return (
     <span className="keycap-row">
       {command.keys.map((key) => (
-        <Keycap key={key}>{displayKey(key)}</Keycap>
+        <Keycap key={key}>{displayKey(key, platform)}</Keycap>
       ))}
     </span>
   )
@@ -102,7 +105,7 @@ function KeybindingRow({ command, recording, onRecord, onCancel }: RowProps) {
 
   let conflictNote: ReactNode = null
   if (hasConflict) {
-    const keys = command.conflicts.map(displayKey).join(', ')
+    const keys = command.conflicts.map((key) => displayKey(key, platform)).join(', ')
     conflictNote = <span className="keybinding-conflict">{keys} is used by another command</span>
   }
 
@@ -171,15 +174,15 @@ export function KeybindingsSection({ view }: Props) {
       if (!normalized) {
         return
       }
-      if (!isValidKeyString(normalized)) {
-        setMessage(`${displayKey(normalized)} is not a valid key or is reserved by macOS`)
+      if (!isValidKeyString(normalized, platform)) {
+        setMessage(`${displayKey(normalized, platform)} is not a valid key or is reserved by macOS`)
         return
       }
       const conflicts = bindings.commands.filter((command) => command.id !== recordingId && command.keys.includes(normalized))
       let stealFrom: string[] = []
       if (conflicts.length > 0) {
         const names = conflicts.map((command) => `"${command.title}"`).join(', ')
-        const accepted = window.confirm(`${displayKey(normalized)} is already used by ${names}. Replace it?`)
+        const accepted = window.confirm(`${displayKey(normalized, platform)} is already used by ${names}. Replace it?`)
         if (!accepted) {
           stopRecording()
           setMessage('')

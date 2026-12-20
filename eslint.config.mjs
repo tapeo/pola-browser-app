@@ -64,15 +64,8 @@ const FEATURE_DEPS = {
 
 const LEGACY_PLATFORM_FILES = [
   'src/app/main/bootstrap.ts',
-  'src/features/arc-import/main/index.ts',
-  'src/features/chrome-import/main/index.ts',
-  'src/features/downloads/main/index.ts',
-  'src/features/permissions/main/index.ts',
   'src/features/profiles/main/index.ts',
-  'src/features/safari-import/main/index.ts',
-  'src/features/shell/main/sidebar.ts',
   'src/features/tabs/main/manager.ts',
-  'src/features/updater/main/capability.ts',
   'src/features/webauthn/main/entitlements.ts',
   'src/features/webauthn/main/index.ts'
 ]

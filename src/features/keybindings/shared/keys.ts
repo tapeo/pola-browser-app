@@ -1,3 +1,6 @@
+import type { PolaPlatform } from '@/shared/common/platform'
+import { keybindingsProfileFor } from './platform'
+
 export interface KeyInput {
   key: string
   code: string
@@ -68,20 +71,6 @@ const NAMED_CANONICAL: Record<string, string> = {
   pageup: 'PageUp',
   pagedown: 'PageDown'
 }
-
-export const RESERVED_KEYS = [
-  'Cmd+Q',
-  'Cmd+H',
-  'Alt+Cmd+H',
-  'Cmd+M',
-  'Cmd+`',
-  'Cmd+C',
-  'Cmd+V',
-  'Cmd+X',
-  'Cmd+Z',
-  'Shift+Cmd+Z',
-  'Cmd+A'
-]
 
 function canonicalizeToken(raw: string): string | null {
   const token = raw.trim()
@@ -217,7 +206,7 @@ export function normalizeKeyString(raw: string): string | null {
   return parsed.canonical
 }
 
-export function isValidKeyString(raw: string): boolean {
+export function isValidKeyString(raw: string, platform: PolaPlatform = 'darwin'): boolean {
   const parsed = parseKeyString(raw)
   if (!parsed) {
     return false
@@ -226,7 +215,7 @@ export function isValidKeyString(raw: string): boolean {
   if (!hasModifier && !/^F([1-9]|1[0-9]|20)$/.test(parsed.token)) {
     return false
   }
-  if (RESERVED_KEYS.includes(parsed.canonical)) {
+  if (keybindingsProfileFor(platform).reservedKeys.includes(parsed.canonical)) {
     return false
   }
   return true
@@ -308,11 +297,24 @@ const DISPLAY_SYMBOLS: Record<string, string> = {
   End: '↘'
 }
 
-export function displayKey(raw: string): string {
-  const parsed = parseKeyString(raw)
-  if (!parsed) {
-    return raw
-  }
+const TEXT_DISPLAY_TOKENS: Record<string, string> = {
+  Left: '←',
+  Right: '→',
+  Up: '↑',
+  Down: '↓',
+  Space: 'Space',
+  Tab: 'Tab',
+  Enter: 'Enter',
+  Escape: 'Esc',
+  Backspace: 'Backspace',
+  Delete: 'Del',
+  PageUp: 'PageUp',
+  PageDown: 'PageDown',
+  Home: 'Home',
+  End: 'End'
+}
+
+function displayMacKey(parsed: ParsedKey): string {
   let text = ''
   if (parsed.ctrl) {
     text += '⌃'
@@ -330,20 +332,55 @@ export function displayKey(raw: string): string {
   return text
 }
 
-export function displayKeys(keys: string[]): string {
-  return keys.map(displayKey).join('  ')
+function displayTextKey(parsed: ParsedKey): string {
+  const parts: string[] = []
+  if (parsed.ctrl) {
+    parts.push('Ctrl')
+  }
+  if (parsed.alt) {
+    parts.push('Alt')
+  }
+  if (parsed.shift) {
+    parts.push('Shift')
+  }
+  if (parsed.cmd) {
+    parts.push('Cmd')
+  }
+  let token = parsed.token
+  if (TEXT_DISPLAY_TOKENS[token]) {
+    token = TEXT_DISPLAY_TOKENS[token]
+  }
+  parts.push(token)
+  return parts.join('+')
 }
 
-export function toElectronAccelerator(raw: string): string | null {
+export function displayKey(raw: string, platform: PolaPlatform = 'darwin'): string {
+  const parsed = parseKeyString(raw)
+  if (!parsed) {
+    return raw
+  }
+  const profile = keybindingsProfileFor(platform)
+  if (profile.displayStyle === 'mac-symbols') {
+    return displayMacKey(parsed)
+  }
+  return displayTextKey(parsed)
+}
+
+export function displayKeys(keys: string[], platform: PolaPlatform = 'darwin'): string {
+  return keys.map((key) => displayKey(key, platform)).join('  ')
+}
+
+export function toElectronAccelerator(raw: string, platform: PolaPlatform = 'darwin'): string | null {
   const parsed = parseKeyString(raw)
   if (!parsed) {
     return null
   }
+  const profile = keybindingsProfileFor(platform)
   const modifiers: string[] = []
   if (parsed.cmd) {
-    modifiers.push('Command')
+    modifiers.push(profile.cmdAccelerator)
   }
-  if (parsed.ctrl) {
+  if (parsed.ctrl && !modifiers.includes('Control')) {
     modifiers.push('Control')
   }
   if (parsed.alt) {

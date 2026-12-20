@@ -1,6 +1,6 @@
 import path from 'node:path'
 
-import { app, BrowserWindow } from 'electron'
+import { BrowserWindow } from 'electron'
 import { z } from 'zod'
 
 import type { FeatureContext } from '@/shared/main/feature'
@@ -14,6 +14,7 @@ import type { ArcRunResult, ArcScanResult } from '../shared/types'
 import { buildArcImportPlan, type ArcImportPlan } from './arc-plan'
 import { listArcProfiles, loadArcProfileNames, resolveArcProfile } from './arc-profiles'
 import { loadArcSidebar } from './arc-sidebar'
+import { arcImportDriver } from './platform'
 
 interface Prepared {
   result: ArcScanResult
@@ -24,15 +25,11 @@ const scanSchema = z.object({ profileKey: z.string().optional() }).optional()
 const runSchema = z.object({ profileKey: z.string().optional() }).optional()
 const MAX_TABS_TEXT = '2,000'
 
-function arcDir(): string {
-  return path.join(app.getPath('appData'), 'Arc')
-}
-
 function prepare(profileKey?: string): Prepared {
-  if (process.platform !== 'darwin') {
+  if (!arcImportDriver.isSupported()) {
     return { result: { status: 'missing' }, plan: null }
   }
-  const dir = arcDir()
+  const dir = arcImportDriver.dataDir()
   const loaded = loadArcSidebar(path.join(dir, 'StorableSidebar.json'))
   if (loaded.status === 'missing') {
     return { result: { status: 'missing' }, plan: null }
