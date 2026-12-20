@@ -1438,18 +1438,55 @@
   pointer-events: none;
 }
 
-.license-notice {
-  margin-left: auto;
-  padding: var(--space-1) var(--space-2);
+.license-banner {
+  display: block;
+  width: 100%;
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-3);
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--profile-yellow);
   font-family: var(--font-sans);
   font-size: var(--text-caption);
+  text-align: left;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
 }
 
-.license-notice:hover {
+.license-banner:hover {
   background: var(--fill-4);
+}
+
+.license-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--fill-3);
+  border: var(--border-hairline) solid var(--profile-yellow);
+  flex-shrink: 0;
+  animation: media-in var(--duration-medium) var(--ease-swift);
+}
+
+.license-card-title {
+  font-size: var(--text-secondary);
+  font-weight: var(--font-weight-semibold);
+  color: var(--label);
+}
+
+.license-card-message {
+  font-size: var(--text-caption);
+  color: var(--label-2);
+}
+
+.license-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
 }

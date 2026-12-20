@@ -190,7 +190,6 @@ function renderSidebarBlock(
   if (block === 'sidebar-footer') {
     return (
       <div className="sidebar-footer" data-part="sidebar-footer">
-        <LicenseNotice />
         <DownloadsButton view={view} />
         <SpacesFooter view={view} />
         <IconButton
@@ -277,6 +276,9 @@ function SidebarContent({ view }: { view: ViewState }) {
     }
     const blocks: ReactNode[] = []
     for (const block of sidebarOrder) {
+      if (block === 'sidebar-footer') {
+        blocks.push(<LicenseNotice key="license-notice" />)
+      }
       const hidden = hiddenParts.includes(block as HideablePartName)
       if (hidden && block !== 'tab-list') {
         continue
