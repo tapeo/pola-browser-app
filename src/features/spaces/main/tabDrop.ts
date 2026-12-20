@@ -1,0 +1,358 @@
+import { WebContentsView, app, webContents } from 'electron'
+import { z } from 'zod'
+import type { FeatureContext } from '@/shared/main/feature'
+import type { TabDragEvent } from '@/shared/common/types'
+import {
+  focusMainContent,
+  getMainWindow,
+  loadRendererContents,
+  registerRendererContents,
+  barePreloadPath
+} from '@/features/shell/main'
+import { getTabManager, getTabsSlice } from '@/features/tabs/main'
+import { tabDropBounds, type TabDropZones } from './tabDropBounds'
+
+export interface TabDropHost {
+  activateTab(tabId: string): void
+}
+
+let ctxRef: FeatureContext | null = null
+let hostRef: TabDropHost | null = null
+let dropView: WebContentsView | null = null
+let unregisterDropContents: (() => void) | null = null
+let dropViewAttached = false
+let dragTabId: string | null = null
+let currentEvent: TabDragEvent | null = null
+let lastKey = ''
+let lastFocusedContents: Electron.WebContents | null = null
+let focusTrackingStarted = false
+let windowClosedListener: (() => void) | null = null
+
+function trackFocus(contents: Electron.WebContents): void {
+  contents.on('focus', () => {
+    if (dropView && contents === dropView.webContents) {
+      return
+    }
+    lastFocusedContents = contents
+  })
+}
+
+function startFocusTracking(): void {
+  if (focusTrackingStarted) {
+    return
+  }
+  focusTrackingStarted = true
+  app.on('web-contents-created', (_event, contents) => {
+    trackFocus(contents)
+  })
+  for (const contents of webContents.getAllWebContents()) {
+    trackFocus(contents)
+  }
+}
+
+function restoreFocus(): void {
+  const target = lastFocusedContents
+  if (target && !target.isDestroyed() && (!dropView || target !== dropView.webContents)) {
+    target.focus()
+    return
+  }
+  focusMainContent()
+}
+
+function destroyDropView(): void {
+  const view = dropView
+  if (!view) {
+    dropViewAttached = false
+    return
+  }
+  dropView = null
+  dropViewAttached = false
+  if (unregisterDropContents) {
+    unregisterDropContents()
+    unregisterDropContents = null
+  }
+  const window = getMainWindow()
+  if (window && !window.isDestroyed()) {
+    try {
+      window.contentView.removeChildView(view)
+    } catch (error) {
+      console.warn('[pola] tab drop view removal failed', error)
+    }
+  }
+  try {
+    if (!view.webContents.isDestroyed()) {
+      view.webContents.close()
+    }
+  } catch (error) {
+    console.warn('[pola] tab drop view close failed', error)
+  }
+}
+
+function detachDropView(): void {
+  const view = dropView
+  const window = getMainWindow()
+  if (!view || view.webContents.isDestroyed()) {
+    dropViewAttached = false
+    return
+  }
+  view.setVisible(false)
+  view.setBounds({ x: 0, y: 0, width: 0, height: 0 })
+  if (dropViewAttached && window && !window.isDestroyed()) {
+    try {
+      window.contentView.removeChildView(view)
+    } catch (error) {
+      console.warn('[pola] tab drop view detach failed', error)
+    }
+  }
+  dropViewAttached = false
+}
+
+function ensureDropView(): WebContentsView | null {
+  if (dropView && !dropView.webContents.isDestroyed()) {
+    return dropView
+  }
+  if (dropView) {
+    destroyDropView()
+  }
+  const window = getMainWindow()
+  if (!window || window.isDestroyed()) {
+    return null
+  }
+  const created = new WebContentsView({
+    webPreferences: {
+      preload: barePreloadPath(),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+      spellcheck: false,
+      v8CacheOptions: 'bypassHeatCheck'
+    }
+  })
+  created.setBackgroundColor('#00000000')
+  window.contentView.addChildView(created)
+  created.setBounds({ x: 0, y: 0, width: 0, height: 0 })
+  created.setVisible(false)
+  dropViewAttached = true
+  created.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  created.webContents.on('render-process-gone', () => {
+    if (dropView !== created) {
+      return
+    }
+    destroyDropView()
+    endTabDrag()
+  })
+  created.webContents.on('did-finish-load', () => {
+    if (dropView !== created) {
+      return
+    }
+    if (dragTabId === null) {
+      detachDropView()
+      return
+    }
+    if (currentEvent) {
+      created.webContents.send('pola:ui', currentEvent)
+    }
+  })
+  unregisterDropContents = registerRendererContents(created.webContents)
+  dropView = created
+  loadRendererContents(created.webContents, 'tabdrop')
+  return created
+}
+
+function detachDragWindow(): void {
+  const window = getMainWindow()
+  if (!window || window.isDestroyed()) {
+    windowClosedListener = null
+    return
+  }
+  if (windowClosedListener) {
+    window.off('closed', windowClosedListener)
+  }
+  windowClosedListener = null
+}
+
+function attachDragWindow(): void {
+  const window = getMainWindow()
+  if (!window || window.isDestroyed()) {
+    return
+  }
+  detachDragWindow()
+  const onEnd = () => {
+    endTabDrag(true)
+  }
+  windowClosedListener = onEnd
+  window.on('closed', onEnd)
+}
+
+function emitDrag(zones: TabDropZones): void {
+  if (!ctxRef || dragTabId === null) {
+    return
+  }
+  const event: TabDragEvent = {
+    type: 'tab-drag',
+    active: true,
+    tabId: dragTabId,
+    main: zones.main,
+    panel: zones.panel,
+    panelMode: zones.panelMode
+  }
+  currentEvent = event
+  const key = JSON.stringify(event)
+  if (key === lastKey) {
+    return
+  }
+  lastKey = key
+  ctxRef.ui.push(event)
+}
+
+function refreshDrag(raise = false): void {
+  if (!ctxRef || dragTabId === null) {
+    return
+  }
+  const zones = tabDropBounds(ctxRef.layout.compute(), ctxRef.layout.getSidebarPosition())
+  if (!zones) {
+    endTabDrag(true)
+    return
+  }
+  const view = ensureDropView()
+  const window = getMainWindow()
+  if (!view || !window || window.isDestroyed()) {
+    endTabDrag(true)
+    return
+  }
+  if (raise || !dropViewAttached) {
+    window.contentView.addChildView(view)
+    dropViewAttached = true
+  }
+  view.setBounds(zones.overlay)
+  view.setVisible(true)
+  emitDrag(zones)
+}
+
+function endTabDrag(restore = false): void {
+  const wasActive = dragTabId !== null
+  dragTabId = null
+  currentEvent = null
+  lastKey = ''
+  detachDragWindow()
+  detachDropView()
+  ctxRef?.layout.setSidebarHold('tab-drag', false)
+  if (wasActive) {
+    ctxRef?.ui.push({
+      type: 'tab-drag',
+      active: false,
+      tabId: null,
+      main: null,
+      panel: null,
+      panelMode: 'closed'
+    })
+    getTabManager().refreshVisibleViews()
+  }
+  if (wasActive && restore) {
+    restoreFocus()
+  }
+}
+
+function focusTab(tabId: string): void {
+  const manager = getTabManager()
+  const contents = manager.getWebContents(tabId)
+  if (contents && !contents.isDestroyed()) {
+    contents.focus()
+    return
+  }
+  focusMainContent()
+}
+
+export function setupTabDrop(ctx: FeatureContext, host: TabDropHost): void {
+  ctxRef = ctx
+  hostRef = host
+  startFocusTracking()
+  ctx.layout.onChange(() => {
+    if (dragTabId !== null) {
+      refreshDrag(false)
+    }
+  })
+  ctx.events.on('tab.closed', (payload) => {
+    const data = payload as { tabId?: string }
+    if (dragTabId !== null && data.tabId === dragTabId) {
+      endTabDrag(true)
+    }
+  })
+  ctx.commands.register({
+    id: 'spaces.tabDragStart',
+    title: 'Start dragging a tab to the browser areas',
+    category: 'Spaces',
+    scope: 'any',
+    schema: z.object({ tabId: z.string() }),
+    run: (args) => {
+      if (!getTabsSlice().tabs[args.tabId]) {
+        return false
+      }
+      const zones = tabDropBounds(ctx.layout.compute(), ctx.layout.getSidebarPosition())
+      if (!zones) {
+        return false
+      }
+      if (dragTabId !== null) {
+        endTabDrag()
+      }
+      ctx.layout.setSidebarHold('tab-drag', true)
+      dragTabId = args.tabId
+      attachDragWindow()
+      refreshDrag(true)
+      return dragTabId !== null
+    }
+  })
+  ctx.commands.register({
+    id: 'spaces.tabDragDrop',
+    title: 'Drop a dragged tab on the browser areas',
+    category: 'Spaces',
+    scope: 'any',
+    schema: z.object({ tabId: z.string().optional(), target: z.enum(['main', 'panel']) }),
+    run: async (args) => {
+      const tabId = args.tabId ?? dragTabId
+      endTabDrag()
+      if (!tabId || !getTabsSlice().tabs[tabId]) {
+        return false
+      }
+      const manager = getTabManager()
+      if (args.target === 'main') {
+        hostRef?.activateTab(tabId)
+        focusTab(tabId)
+        return true
+      }
+      const result = await ctx.commands.execute(
+        'tabs.showInPanel',
+        { tabId, openPanel: true },
+        { source: 'spaces' }
+      )
+      manager.refreshVisibleViews()
+      if (!result.ok || result.result !== true) {
+        return false
+      }
+      if (manager.getDockedTabId() === tabId) {
+        const contents = manager.getWebContents(tabId)
+        const panelReady = ctx.layout.compute().panelView !== null
+        if (panelReady && contents && !contents.isDestroyed()) {
+          contents.focus()
+        } else {
+          focusMainContent()
+        }
+      } else {
+        focusMainContent()
+      }
+      return true
+    }
+  })
+  ctx.commands.register({
+    id: 'spaces.tabDragEnd',
+    title: 'End dragging a tab',
+    category: 'Spaces',
+    scope: 'any',
+    schema: z.object({}),
+    run: () => {
+      const wasActive = dragTabId !== null
+      endTabDrag(wasActive)
+      return true
+    }
+  })
+}

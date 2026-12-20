@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest'
+import { RECOMMENDED_EXTENSIONS } from './recommendedExtensions'
+import { ONBOARDING_STEPS, WELCOME_STEP_COUNT } from './steps'
+
+const ALLOWED_CAPITALS = ['Pola', 'Zen', 'Safari', 'Settings', 'Mac']
+
+describe('onboarding steps', () => {
+  it('has four steps in order with unique ids', () => {
+    expect(ONBOARDING_STEPS).toHaveLength(WELCOME_STEP_COUNT)
+    expect(WELCOME_STEP_COUNT).toBe(4)
+    expect(ONBOARDING_STEPS.map((step) => step.id)).toEqual(['import', 'theme', 'extensions', 'default-browser'])
+    const ids = new Set(ONBOARDING_STEPS.map((step) => step.id))
+    expect(ids.size).toBe(4)
+  })
+
+  it('uses no dashes in any string', () => {
+    for (const step of ONBOARDING_STEPS) {
+      const strings = [step.title, step.body]
+      if (step.note) {
+        strings.push(step.note)
+      }
+      for (const text of strings) {
+        expect(text.includes('—')).toBe(false)
+        expect(text.includes('–')).toBe(false)
+      }
+    }
+  })
+
+  it('keeps titles in sentence case', () => {
+    for (const step of ONBOARDING_STEPS) {
+      const words = step.title.split(' ')
+      for (const word of words.slice(1)) {
+        const first = word[0]
+        if (ALLOWED_CAPITALS.includes(word)) {
+          continue
+        }
+        expect(first).toBe(first.toLowerCase())
+      }
+    }
+  })
+
+  it('has a note on every step', () => {
+    expect(ONBOARDING_STEPS[0].note).not.toBeNull()
+    expect(ONBOARDING_STEPS[0].note).toContain('Arc')
+    expect(ONBOARDING_STEPS[1].note).not.toBeNull()
+    expect(ONBOARDING_STEPS[2].note).not.toBeNull()
+    expect(ONBOARDING_STEPS[3].note).toContain('Settings › Statistics')
+  })
+
+  it('offers recommended extensions with valid unique ids and clean copy', () => {
+    expect(RECOMMENDED_EXTENSIONS).toHaveLength(5)
+    const ids = new Set(RECOMMENDED_EXTENSIONS.map((extension) => extension.id))
+    expect(ids.size).toBe(5)
+    for (const extension of RECOMMENDED_EXTENSIONS) {
+      expect(extension.id).toMatch(/^[a-p]{32}$/)
+      expect(extension.name.includes('—')).toBe(false)
+      expect(extension.name.includes('–')).toBe(false)
+      expect(extension.description.includes('—')).toBe(false)
+      expect(extension.description.includes('–')).toBe(false)
+      expect(extension.description[0]).toBe(extension.description[0].toUpperCase())
+    }
+    expect(ids.has('ddkjiahejlhfcafbddmgiahcphecmpfh')).toBe(true)
+    expect(ids.has('pejdijmoenmkgeppbflobdenhhabjlaj')).toBe(true)
+    expect(ids.has('cjpalhdlnbpafiamejdnhcphjbkeiagm')).toBe(false)
+  })
+})

@@ -1,0 +1,641 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { BrowserWindow, Menu, app, shell } from 'electron'
+import { z } from 'zod'
+import type { KeybindingCommandView, KeybindingError, KeybindingsView } from '@/shared/common/types'
+import type { FeatureContext } from '@/shared/main/feature'
+import {
+  computeKeymap,
+  parseOverridesFile,
+  type EffectiveCommand,
+  type EffectiveKeymap,
+  type Overrides
+} from '@/features/keybindings/shared/keymap'
+import { isValidKeyString, normalizeInput, normalizeKeyString, toElectronAccelerator } from '@/features/keybindings/shared/keys'
+
+const overridesSchema = z.record(z.string(), z.union([z.string(), z.array(z.string()), z.null()]))
+
+let ctxRef: FeatureContext | null = null
+let filePath = ''
+let overrides: Overrides = {}
+let fileErrors: KeybindingError[] = []
+let keymap: EffectiveKeymap = { commands: [], keyToCommand: {}, errors: [] }
+let capturing = false
+let lastWrittenContent: string | null = null
+let watching = false
+let watcher: fs.FSWatcher | null = null
+let pollTimer: ReturnType<typeof setInterval> | null = null
+let reloadTimer: ReturnType<typeof setTimeout> | null = null
+let browserScopeResolver: ((contents: Electron.WebContents) => boolean) | null = null
+
+export function setBrowserScopeResolver(resolver: (contents: Electron.WebContents) => boolean): void {
+  browserScopeResolver = resolver
+}
+
+export function getKeybindingsFilePath(): string {
+  return filePath
+}
+
+function commandInputs() {
+  if (!ctxRef) {
+    return []
+  }
+  const bindable = ctxRef.commands.all().filter((def) => {
+    if (def.category === 'Shortcuts') {
+      return false
+    }
+    return def.schema.safeParse(undefined).success
+  })
+  return bindable.map((def, index) => {
+    let defaultKeys: string[] = []
+    if (typeof def.defaultKeys === 'string') {
+      defaultKeys = [def.defaultKeys]
+    } else if (Array.isArray(def.defaultKeys)) {
+      defaultKeys = def.defaultKeys
+    }
+    return {
+      id: def.id,
+      title: def.title,
+      category: def.category,
+      defaultKeys,
+      scope: def.scope ?? 'browser',
+      order: index
+    }
+  })
+}
+
+function loadFromDisk(initial: boolean): void {
+  fileErrors = []
+  if (!fs.existsSync(filePath)) {
+    overrides = {}
+    return
+  }
+  try {
+    const text = fs.readFileSync(filePath, 'utf8')
+    if (initial) {
+      lastWrittenContent = text
+    }
+    if (!text.trim()) {
+      overrides = {}
+      return
+    }
+    const parsed = JSON.parse(text) as unknown
+    const result = parseOverridesFile(parsed)
+    overrides = result.overrides
+    fileErrors = result.errors
+    lastWrittenContent = text
+  } catch {
+    overrides = {}
+    fileErrors = [{ commandId: null, key: null, message: 'keybindings.json is not valid JSON, using the default shortcuts' }]
+  }
+}
+
+function serializeOverrides(): string {
+  const output: Record<string, string | string[] | null> = {}
+  for (const commandId of Object.keys(overrides).sort()) {
+    const value = overrides[commandId]
+    if (value === null) {
+      output[commandId] = null
+      continue
+    }
+    if (Array.isArray(value)) {
+      if (value.length === 1) {
+        output[commandId] = value[0]
+      } else {
+        output[commandId] = value
+      }
+      continue
+    }
+    output[commandId] = value
+  }
+  return `${JSON.stringify(output, null, 2)}\n`
+}
+
+function writeOverrides(): void {
+  const content = serializeOverrides()
+  lastWrittenContent = content
+  const tempPath = `${filePath}.tmp`
+  fs.mkdirSync(path.dirname(filePath), { recursive: true })
+  fs.writeFileSync(tempPath, content, 'utf8')
+  fs.renameSync(tempPath, filePath)
+}
+
+function rebuild(): void {
+  const inputs = commandInputs()
+  keymap = computeKeymap(inputs, overrides)
+  rebuildMenu()
+  ctxRef?.ui.notify()
+}
+
+function normalizeNewKeys(value: string | string[] | null): string[] | null | undefined {
+  if (value === null) {
+    return null
+  }
+  const list = Array.isArray(value) ? value : [value]
+  const result: string[] = []
+  for (const item of list) {
+    const normalized = normalizeKeyString(item)
+    if (!normalized || !isValidKeyString(normalized)) {
+      return undefined
+    }
+    if (!result.includes(normalized)) {
+      result.push(normalized)
+    }
+  }
+  return result
+}
+
+function effectiveKeysFor(commandId: string): string[] {
+  const findIn = (map: EffectiveKeymap) => map.commands.find((command) => command.id === commandId)?.keys ?? []
+  if (overrides[commandId] !== undefined) {
+    const current = findIn(keymap)
+    if (current.length > 0 || overrides[commandId] === null) {
+      return current
+    }
+  }
+  const def = ctxRef?.commands.get(commandId)
+  if (!def || !def.defaultKeys) {
+    return []
+  }
+  const defaults = typeof def.defaultKeys === 'string' ? [def.defaultKeys] : def.defaultKeys
+  const normalized: string[] = []
+  for (const item of defaults) {
+    const key = normalizeKeyString(item)
+    if (key) {
+      normalized.push(key)
+    }
+  }
+  return normalized
+}
+
+function setKeys(commandId: string, value: string | string[] | null, stealFrom?: string[]): boolean {
+  const def = ctxRef?.commands.get(commandId)
+  if (!def) {
+    throw new Error('Unknown command')
+  }
+  const normalized = normalizeNewKeys(value)
+  if (normalized === undefined) {
+    throw new Error('Invalid or reserved key')
+  }
+  const newKey = normalized && normalized.length === 1 ? normalized[0] : null
+  if (stealFrom && newKey) {
+    for (const otherId of stealFrom) {
+      if (otherId === commandId) {
+        continue
+      }
+      const otherDef = ctxRef?.commands.get(otherId)
+      if (!otherDef) {
+        continue
+      }
+      const remaining = effectiveKeysFor(otherId).filter((key) => key !== newKey)
+      const otherDefaultsRaw = otherDef.defaultKeys
+      let otherDefaults: string[] = []
+      if (typeof otherDefaultsRaw === 'string') {
+        otherDefaults = [otherDefaultsRaw]
+      } else if (Array.isArray(otherDefaultsRaw)) {
+        otherDefaults = otherDefaultsRaw
+      }
+      const otherDefaultsNormalized = otherDefaults
+        .map((item) => normalizeKeyString(item))
+        .filter((item): item is string => item !== null)
+      if (remaining.length === 0) {
+        overrides[otherId] = null
+      } else if (remaining.length === otherDefaultsNormalized.length && remaining.every((key, index) => key === otherDefaultsNormalized[index])) {
+        delete overrides[otherId]
+      } else {
+        overrides[otherId] = remaining
+      }
+    }
+  }
+  if (normalized === null) {
+    overrides[commandId] = null
+  } else if (normalized) {
+    overrides[commandId] = normalized
+  }
+  writeOverrides()
+  rebuild()
+  return true
+}
+
+function resetKeys(commandId: string): boolean {
+  delete overrides[commandId]
+  writeOverrides()
+  rebuild()
+  return true
+}
+
+function resetAllKeys(): boolean {
+  overrides = {}
+  writeOverrides()
+  fileErrors = []
+  rebuild()
+  return true
+}
+
+function openKeybindingsFile(): boolean {
+  if (!fs.existsSync(filePath)) {
+    writeOverrides()
+  }
+  void shell.openPath(filePath)
+  return true
+}
+
+function buildCommandItem(command: EffectiveCommand, labelOverride?: string): Electron.MenuItemConstructorOptions {
+  const accelerator = command.keys.length > 0 ? toElectronAccelerator(command.keys[0]) : null
+  const item: Electron.MenuItemConstructorOptions = {
+    label: labelOverride ?? command.title,
+    registerAccelerator: false,
+    click: () => {
+      void ctxRef?.commands.execute(command.id, undefined, { source: 'menu' })
+    }
+  }
+  if (accelerator) {
+    item.accelerator = accelerator
+  }
+  if (command.keys.length === 0) {
+    item.enabled = false
+  }
+  return item
+}
+
+function rebuildMenu(): void {
+  const buildTemplate = (withAccelerators: boolean): Electron.Menu => {
+    const makeItem = (commandId: string, labelOverride?: string): Electron.MenuItemConstructorOptions => {
+      const command = keymap.commands.find((item) => item.id === commandId)
+      if (!command) {
+        return { label: labelOverride ?? commandId, enabled: false }
+      }
+      const item = buildCommandItem(command, labelOverride)
+      if (!withAccelerators) {
+        delete item.accelerator
+      }
+      return item
+    }
+    const findCommands = (category: string, ids: string[]): Electron.MenuItemConstructorOptions[] => {
+      return ids
+        .map((id) => keymap.commands.find((command) => command.id === id && command.category === category))
+        .filter((command): command is EffectiveCommand => command !== undefined)
+        .map((command) => makeItem(command.id))
+    }
+    const appName = app.getName()
+    const template: Electron.MenuItemConstructorOptions[] = [
+      {
+        label: appName,
+        submenu: [
+          { role: 'about', label: `About ${appName}` },
+          { type: 'separator' },
+          makeItem('onboarding.open'),
+          makeItem('shell.openSettings'),
+          { type: 'separator' },
+          { role: 'hide', label: `Hide ${appName}` },
+          { role: 'hideOthers', label: 'Hide others' },
+          { role: 'unhide', label: 'Show all' },
+          { type: 'separator' },
+          { role: 'quit', label: `Quit ${appName}` }
+        ]
+      },
+      {
+        label: 'File',
+        submenu: [
+          makeItem('tabs.new'),
+          makeItem('tabs.closeOrUnload'),
+          makeItem('tabs.reopenClosed'),
+          { type: 'separator' },
+          makeItem('tabs.pinToggle'),
+          { type: 'separator' },
+          makeItem('navigation.focusUrl')
+        ]
+      },
+      {
+        label: 'Edit',
+        submenu: [
+          { role: 'undo', label: 'Undo' },
+          { role: 'redo', label: 'Redo' },
+          { type: 'separator' },
+          { role: 'cut', label: 'Cut' },
+          { role: 'copy', label: 'Copy' },
+          { role: 'paste', label: 'Paste' },
+          { role: 'selectAll', label: 'Select all' },
+          { type: 'separator' },
+          ...findCommands('Find', ['find.open', 'find.next', 'find.prev'])
+        ]
+      },
+      {
+        label: 'View',
+        submenu: [
+          ...findCommands('Navigation', ['tabs.reload', 'tabs.hardReload']),
+          { type: 'separator' },
+          ...findCommands('Navigation', ['tabs.zoomIn', 'tabs.zoomOut', 'tabs.zoomReset']),
+          { type: 'separator' },
+          makeItem('shell.toggleSidebar'),
+          makeItem('sidePanel.toggle'),
+          makeItem('media.pip'),
+          { type: 'separator' },
+          {
+            label: 'Toggle custom theme CSS',
+            click: () => void ctxRef?.commands.execute('themes.toggleCustomCss', undefined, { source: 'menu' })
+          },
+          { type: 'separator' },
+          makeItem('tabs.devtools'),
+          { type: 'separator' },
+          { role: 'togglefullscreen', label: 'Full screen' }
+        ]
+      },
+      {
+        label: 'Tab',
+        submenu: [
+          makeItem('tabs.pinToggle'),
+          makeItem('tabs.switchRecent'),
+          makeItem('tabs.next'),
+          makeItem('tabs.prev'),
+          { type: 'separator' },
+          {
+            label: 'Go to tab',
+            submenu: Array.from({ length: 9 }, (_item, index) => {
+              const number = index + 1
+              return makeItem(`tabs.activate${number}`, number === 9 ? 'Last tab' : `Tab ${number}`)
+            })
+          }
+        ]
+      },
+      {
+        label: 'Spaces',
+        submenu: [
+          {
+            label: 'Go to space',
+            submenu: Array.from({ length: 9 }, (_item, index) => {
+              const number = index + 1
+              return makeItem(`spaces.activate${number}`, `Space ${number}`)
+            })
+          }
+        ]
+      },
+      {
+        label: 'Window',
+        submenu: [
+          { role: 'minimize', label: 'Minimize' },
+          { role: 'zoom', label: 'Zoom' },
+          { type: 'separator' },
+          makeItem('downloads.togglePanel'),
+          { type: 'separator' },
+          { role: 'front', label: 'Bring all to front' }
+        ]
+      }
+    ]
+    try {
+      return Menu.buildFromTemplate(template)
+    } catch {
+      if (withAccelerators) {
+        return buildTemplate(false)
+      }
+      return Menu.buildFromTemplate([])
+    }
+  }
+  try {
+    Menu.setApplicationMenu(buildTemplate(true))
+  } catch {
+    try {
+      Menu.setApplicationMenu(buildTemplate(false))
+    } catch {
+      return
+    }
+  }
+}
+
+function isBrowserContents(contents: Electron.WebContents): boolean {
+  if (!browserScopeResolver) {
+    return false
+  }
+  return browserScopeResolver(contents)
+}
+
+function onBeforeInput(contents: Electron.WebContents, event: Electron.Event, input: Electron.Input): void {
+  if (input.type !== 'keyDown') {
+    return
+  }
+  const normalized = normalizeInput({
+    key: input.key,
+    code: input.code,
+    control: input.control,
+    alt: input.alt,
+    shift: input.shift,
+    meta: input.meta
+  })
+  if (!normalized) {
+    return
+  }
+  if (capturing) {
+    return
+  }
+  let browser: boolean | null = null
+  const isBrowser = (): boolean => {
+    if (browser === null) {
+      browser = isBrowserContents(contents)
+    }
+    return browser
+  }
+  const commandId = keymap.keyToCommand[normalized]
+  if (commandId) {
+    const command = keymap.commands.find((item) => item.id === commandId)
+    if (command && (command.scope === 'any' || isBrowser())) {
+      event.preventDefault()
+      if (input.isAutoRepeat && commandId !== 'tabs.next' && commandId !== 'tabs.prev' && !commandId.startsWith('tabs.zoom')) {
+        return
+      }
+      void ctxRef?.commands.execute(commandId, undefined, { source: 'keybinding' })
+      return
+    }
+  }
+  if (normalized === 'Cmd+W' && !isBrowser()) {
+    event.preventDefault()
+    const window = BrowserWindow.fromWebContents(contents)
+    if (window && !window.isDestroyed()) {
+      window.close()
+    }
+  }
+}
+
+export function buildKeybindingsView(): KeybindingsView {
+  const commands: KeybindingCommandView[] = keymap.commands.map((command) => ({
+    id: command.id,
+    title: command.title,
+    category: command.category,
+    keys: command.keys,
+    defaultKeys: command.defaultKeys,
+    overridden: command.overridden,
+    disabled: command.disabled,
+    conflicts: command.conflicts
+  }))
+  const errors: KeybindingError[] = [...fileErrors, ...keymap.errors.filter((error) => !fileErrors.some((item) => item.message === error.message && item.commandId === error.commandId))]
+  return {
+    commands,
+    errors,
+    capturing,
+    filePath
+  }
+}
+
+export function registerKeybindings(ctx: FeatureContext): void {
+  ctxRef = ctx
+  filePath = path.join(app.getPath('userData'), 'keybindings.json')
+  ctx.view.register(() => ({ keybindings: buildKeybindingsView() }))
+
+  ctx.commands.register({
+    id: 'keybindings.set',
+    title: 'Set shortcut',
+    category: 'Shortcuts',
+    scope: 'any',
+    schema: z.object({
+      commandId: z.string(),
+      keys: z.union([z.string(), z.array(z.string()), z.null()]),
+      stealFrom: z.array(z.string()).optional()
+    }),
+    run: (args) => setKeys(args.commandId, args.keys, args.stealFrom)
+  })
+  ctx.commands.register({
+    id: 'keybindings.reset',
+    title: 'Reset shortcut',
+    category: 'Shortcuts',
+    scope: 'any',
+    schema: z.object({ commandId: z.string() }),
+    run: (args) => resetKeys(args.commandId)
+  })
+  ctx.commands.register({
+    id: 'keybindings.resetAll',
+    title: 'Reset all shortcuts',
+    category: 'Shortcuts',
+    scope: 'any',
+    schema: z.undefined(),
+    run: () => resetAllKeys()
+  })
+  ctx.commands.register({
+    id: 'keybindings.setCapture',
+    title: 'Record shortcut',
+    category: 'Shortcuts',
+    scope: 'any',
+    schema: z.object({ active: z.boolean() }),
+    run: (args) => {
+      capturing = args.active
+      ctx.ui.notify()
+      return true
+    }
+  })
+  ctx.commands.register({
+    id: 'keybindings.openFile',
+    title: 'Open keybindings.json',
+    category: 'Shortcuts',
+    scope: 'any',
+    schema: z.undefined(),
+    run: () => openKeybindingsFile()
+  })
+}
+
+export function startKeybindings(): void {
+  loadFromDisk(true)
+  if (overridesSchema && filePath) {
+    // schema is used only for typing validation of stored file shape
+  }
+  const inputs = commandInputs()
+  keymap = computeKeymap(inputs, overrides)
+  app.on('web-contents-created', (_event, contents) => {
+    contents.on('before-input-event', (event, input) => {
+      onBeforeInput(contents, event, input)
+    })
+  })
+  setImmediate(() => {
+    if (!ctxRef) {
+      return
+    }
+    rebuildMenu()
+    initKeybindingsWatch(ctxRef)
+  })
+}
+
+function initKeybindingsWatch(ctx: FeatureContext): void {
+  if (!filePath) {
+    return
+  }
+  const checkFile = () => {
+    if (!watching || !fs.existsSync(filePath)) {
+      return
+    }
+    try {
+      const text = fs.readFileSync(filePath, 'utf8')
+      if (text === lastWrittenContent) {
+        return
+      }
+      loadFromDisk(false)
+      rebuild()
+    } catch {
+      // ignore transient read errors
+    }
+  }
+  const scheduleCheck = () => {
+    if (reloadTimer) {
+      clearTimeout(reloadTimer)
+    }
+    reloadTimer = setTimeout(() => {
+      reloadTimer = null
+      checkFile()
+    }, 200)
+  }
+  const startPolling = () => {
+    if (pollTimer) {
+      return
+    }
+    pollTimer = setInterval(checkFile, 2000)
+  }
+  const startWatching = () => {
+    if (watching) {
+      return
+    }
+    watching = true
+    const fileName = path.basename(filePath)
+    try {
+      watcher = fs.watch(path.dirname(filePath), (_eventType, changed) => {
+        if (changed && changed.toString() !== fileName) {
+          return
+        }
+        scheduleCheck()
+      })
+      watcher.on('error', () => {
+        if (watcher) {
+          watcher.close()
+          watcher = null
+        }
+        startPolling()
+      })
+    } catch {
+      startPolling()
+    }
+  }
+  fs.mkdirSync(path.dirname(filePath), { recursive: true })
+  if (!fs.existsSync(filePath)) {
+    writeOverrides()
+  }
+  startWatching()
+  ctx.ui.notify()
+}
+
+export function stopKeybindings(): void {
+  if (!watching) {
+    return
+  }
+  watching = false
+  if (watcher) {
+    watcher.close()
+    watcher = null
+  }
+  if (pollTimer) {
+    clearInterval(pollTimer)
+    pollTimer = null
+  }
+  if (reloadTimer) {
+    clearTimeout(reloadTimer)
+    reloadTimer = null
+  }
+}
+
+export function getEffectiveKeys(commandId: string): string[] {
+  return keymap.keyToCommand ? keymap.commands.find((command) => command.id === commandId)?.keys ?? [] : []
+}

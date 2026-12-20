@@ -1,0 +1,17 @@
+import { ArcImportGroup } from '@/features/arc-import/renderer'
+import { SafariImportGroup } from '@/features/safari-import/renderer'
+import { ZenImportGroup } from '@/features/zen-import/renderer'
+
+export function ImportSection() {
+  return (
+    <div className="settings-section">
+      <h2>Import</h2>
+      <p className="settings-hint">
+        Bring your tabs and bookmarks from another browser. Nothing in the other browser is changed, and you can keep it open.
+      </p>
+      <ZenImportGroup />
+      <ArcImportGroup />
+      <SafariImportGroup />
+    </div>
+  )
+}

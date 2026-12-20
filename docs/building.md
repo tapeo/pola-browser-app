@@ -1,0 +1,58 @@
+# Building Pola from source
+
+Pola is source-available under PolyForm Shield 1.0.0. You can clone the repository, read the code and build your own copy for permitted purposes. Official signed and notarized builds are sold at [polabrowser.com](https://polabrowser.com) and include the features listed at the end of this page.
+
+## Requirements
+
+- macOS on Apple Silicon
+- Node.js 22.12 or later
+- pnpm
+
+## Development and local build
+
+```bash
+pnpm install
+pnpm dev          # development, runs as Pola Dev
+pnpm typecheck
+pnpm lint
+pnpm test
+pnpm build        # build into out/
+pnpm app install  # build the arm64 DMG and install it into /Applications
+```
+
+`pnpm install` builds the native WebAuthn addon when possible and patches the Electron dev bundle. Without signing variables, `pnpm dev` runs as an unsigned `Pola Dev` (`com.polabrowser.pola.dev`) in `~/Library/Application Support/Pola Dev`.
+
+The local DMG from `pnpm app install` is ad-hoc signed and is not notarized. On first launch, right-click the app and choose Open, or run `xattr -dr com.apple.quarantine /Applications/Pola.app`. If you have a Developer ID Application certificate in your login keychain, set `POLA_SIGN_IDENTITY` (the full identity name shown by `security find-identity -v -p codesigning`) to sign the local DMG with it; this keeps a stable signature for the `Pola Safe Storage` keychain item. `scripts/dist.mjs` falls back to the ad-hoc signature when the variable is unset.
+
+## Cloud Sync (Google Drive)
+
+Builds from source do not include the vendor's Google OAuth client. Create your own Desktop OAuth client in Google Cloud Console and enable the Drive API, then set:
+
+```bash
+export POLA_GOOGLE_CLIENT_ID="your-client-id.apps.googleusercontent.com"
+export POLA_GOOGLE_CLIENT_SECRET="your-client-secret"
+```
+
+`POLA_GOOGLE_CLIENT_SECRET` can be set at runtime or at build time; at build time `electron.vite.config.ts` inlines it into the main bundle. With no `POLA_GOOGLE_CLIENT_ID`, Settings › Cloud sync disables Sign in. The OAuth redirect uses a local loopback server (`127.0.0.1`) and the `drive.file`, `openid`, `email` and `profile` scopes.
+
+## Native passkeys and iCloud Passwords in development
+
+Native browser passkeys and Apple's `PasswordManagerBrowserExtensionHelper` need a Developer ID provisioning profile with the `com.apple.developer.web-browser.public-key-credential` capability, plus a release entitlements plist containing your team identifier and keychain access group. If you have your own Apple Developer account, set:
+
+```bash
+export POLA_SIGN_IDENTITY="Developer ID Application: Your Name (YOURTEAMID)"
+export POLA_TEAM_ID="YOURTEAMID"
+export POLA_BUNDLE_ID="com.example.pola"              # must match your App ID and profile
+export POLA_PROVISIONING_PROFILE="/path/outside/repo/profile.provisionprofile"
+export POLA_RELEASE_ENTITLEMENTS="/path/outside/repo/entitlements.mac.release.plist"
+```
+
+With all of these set, `scripts/patch-dev-app.mjs` embeds the provisioning profile and signs the dev bundle with Hardened Runtime. Missing variables or `POLA_DEV_SIGN=0` keep the unsigned `com.polabrowser.pola.dev` fallback.
+
+## Widevine DRM
+
+Widevine content needs castLabs VMP signing at packaging time. Set `EVS_ACCOUNT_NAME`, `EVS_PASSWD` and `EVS_LD_LIBRARY_PATH` in the environment when running the packaging step. Without them `scripts/vmp-sign.mjs` skips VMP signing and DRM sites do not play; the rest of the browser still works.
+
+## Official build differences
+
+Official builds from [polabrowser.com](https://polabrowser.com) are signed with the vendor's Developer ID and notarized, include native iCloud Passkeys and iCloud Passwords, Widevine VMP signing, the official Google Drive OAuth client and the update channel. The private release pipeline used to produce them is not part of this repository.

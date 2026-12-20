@@ -1,0 +1,36 @@
+import { PROFILE_EMOJIS } from './constants'
+import type { Profile } from './types'
+
+interface StoredProfileV1 {
+  id: string
+  name: string
+  color: string
+  createdAt: number
+}
+
+export function nextEmoji(used: string[]): string {
+  for (const option of PROFILE_EMOJIS) {
+    if (!used.includes(option.emoji)) {
+      return option.emoji
+    }
+  }
+  return PROFILE_EMOJIS[0].emoji
+}
+
+export function profileLabel(profile: Pick<Profile, 'emoji' | 'name'>): string {
+  return `${profile.emoji} ${profile.name}`
+}
+
+export function migrateProfilesSlice(version: number, data: unknown): unknown {
+  if (version !== 1) {
+    return data
+  }
+  const stored = data as { profiles: StoredProfileV1[] }
+  const used: string[] = []
+  const profiles = stored.profiles.map((profile) => {
+    const emoji = nextEmoji(used)
+    used.push(emoji)
+    return { ...profile, emoji }
+  })
+  return { profiles }
+}

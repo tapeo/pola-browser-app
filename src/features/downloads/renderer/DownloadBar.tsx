@@ -1,0 +1,201 @@
+import { useEffect, useState } from 'react'
+import { folderNameFromPath, formatBytes } from '@/shared/common/format'
+import type { DownloadItemView, ViewState } from '@/shared/common/types'
+import { invoke } from '@/shared/renderer/pola'
+import { Icon } from '@/shared/renderer/ui/Icon'
+import { IconButton, ProgressBar, ProgressRing } from '@/shared/renderer/ui/components'
+import { isActive, itemIcon, progressPercent } from './downloadItem'
+
+interface Props {
+  view: ViewState
+}
+
+const FINISHED_VISIBLE_MS = 8000
+
+function activeBar(view: ViewState) {
+  const active = view.downloads.filter(isActive)
+  let icon = <Icon name="download" size={20} />
+  let title = ''
+  let stateText = ''
+  let progress = 0
+  let tooltip = ''
+  if (active.length === 1) {
+    const item = active[0]
+    icon = itemIcon(item, 24)
+    title = item.filename
+    tooltip = item.path
+    const folder = folderNameFromPath(item.path)
+    if (item.state === 'paused') {
+      stateText = `Paused · ${folder}`
+    } else if (item.totalBytes > 0) {
+      stateText = `${formatBytes(item.receivedBytes)} of ${formatBytes(item.totalBytes)} · ${folder}`
+    } else {
+      stateText = `${formatBytes(item.receivedBytes)} · ${folder}`
+    }
+    progress = progressPercent(item)
+  } else {
+    let received = 0
+    let total = 0
+    for (const item of active) {
+      received += item.receivedBytes
+      total += item.totalBytes
+    }
+    title = `${active.length} downloads`
+    if (total > 0) {
+      stateText = `${formatBytes(received)} of ${formatBytes(total)}`
+      progress = Math.max(0, Math.min(100, (received / total) * 100))
+    } else {
+      stateText = formatBytes(received)
+    }
+  }
+  return (
+    <div className="download-bar" data-testid="download-bar" data-part="download-bar">
+      <div className="download-bar-main">
+        <span className="download-bar-icon">{icon}</span>
+        <button
+          type="button"
+          className="download-bar-info"
+          title="Show downloads (⌥⌘L)"
+          onClick={() => void invoke('downloads.togglePanel')}
+        >
+          <span className="download-bar-title">{title}</span>
+          <span className="download-bar-state" title={tooltip}>
+            {stateText}
+          </span>
+        </button>
+      </div>
+      <ProgressBar percent={progress} />
+    </div>
+  )
+}
+
+function recentTerminalBar(view: ViewState, now: number, dismissed: string[], dismiss: (id: string) => void) {
+  let latest: DownloadItemView | null = null
+  for (const item of view.downloads) {
+    if (dismissed.includes(item.id)) {
+      continue
+    }
+    let eligible = false
+    if (item.state === 'completed') {
+      if (item.endedAt !== null && now - item.endedAt <= FINISHED_VISIBLE_MS) {
+        eligible = true
+      }
+    } else if (item.state === 'interrupted') {
+      eligible = true
+    }
+    if (!eligible) {
+      continue
+    }
+    if (!latest) {
+      latest = item
+      continue
+    }
+    let candidateEndedAt = item.endedAt
+    if (candidateEndedAt === null) {
+      candidateEndedAt = 0
+    }
+    let latestEndedAt = latest.endedAt
+    if (latestEndedAt === null) {
+      latestEndedAt = 0
+    }
+    if (candidateEndedAt > latestEndedAt) {
+      latest = item
+    }
+  }
+  if (!latest) {
+    return null
+  }
+  const folder = folderNameFromPath(latest.path)
+  let stateText = `Saved to ${folder}`
+  if (latest.state === 'interrupted') {
+    stateText = 'Download failed'
+  }
+  return (
+    <div className="download-bar" data-testid="download-bar" data-part="download-bar">
+      <div className="download-bar-main">
+        <span className="download-bar-icon">{itemIcon(latest, 24)}</span>
+        <button
+          type="button"
+          className="download-bar-info"
+          title="Show downloads (⌥⌘L)"
+          onClick={() => void invoke('downloads.togglePanel')}
+        >
+          <span className="download-bar-title">{latest.filename}</span>
+          <span className="download-bar-state" title={latest.path}>
+            {stateText}
+          </span>
+        </button>
+        <div className="download-bar-actions">
+          <IconButton small icon="reveal" label="Show in Finder" onClick={() => void invoke('downloads.reveal', { id: latest.id })} />
+          <IconButton small icon="close" label="Dismiss" onClick={() => dismiss(latest.id)} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function DownloadBar({ view }: Props) {
+  const [now, setNow] = useState(() => Date.now())
+  const [dismissed, setDismissed] = useState<string[]>([])
+
+  useEffect(() => {
+    let latestEndedAt = 0
+    for (const item of view.downloads) {
+      if (item.state === 'completed' && item.endedAt !== null && item.endedAt > latestEndedAt) {
+        latestEndedAt = item.endedAt
+      }
+    }
+    if (latestEndedAt === 0) {
+      return
+    }
+    const remaining = latestEndedAt + FINISHED_VISIBLE_MS - Date.now()
+    if (remaining <= 0) {
+      return
+    }
+    const timer = setTimeout(() => setNow(Date.now()), remaining)
+    return () => clearTimeout(timer)
+  }, [view.downloads])
+
+  const hasActive = view.downloads.some(isActive)
+  if (hasActive) {
+    return activeBar(view)
+  }
+  const dismiss = (id: string) => {
+    setDismissed((ids) => {
+      if (ids.includes(id)) {
+        return ids
+      }
+      return [...ids, id]
+    })
+  }
+  return recentTerminalBar(view, now, dismissed, dismiss)
+}
+
+export function DownloadsButton({ view }: Props) {
+  const active = view.downloads.filter(isActive)
+  let progress = 0
+  let total = 0
+  for (const item of active) {
+    total += item.totalBytes
+    progress += item.receivedBytes
+  }
+  let percent = 0
+  if (total > 0) {
+    percent = Math.round((progress / total) * 100)
+  }
+  return (
+    <span className="downloads-button-wrap">
+      <IconButton
+        icon="download"
+        label="Downloads"
+        title="Downloads (⌥⌘L)"
+        onClick={() => void invoke('downloads.togglePanel')}
+      />
+      {active.length > 0 && (
+        <span className="downloads-ring">
+          <ProgressRing percent={percent} size={28} />
+        </span>
+      )}
+    </span>
+  )
+}

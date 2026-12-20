@@ -1,0 +1,231 @@
+export type TabPlacementKind = 'essential' | 'pinned' | 'regular'
+
+export interface TabMenuProfile {
+  id: string
+  name: string
+}
+
+export interface TabMenuSpace {
+  id: string
+  label: string
+}
+
+export interface TabMenuInput {
+  tabId: string
+  kind: TabPlacementKind
+  muted: boolean
+  hasAudio: boolean
+  canPictureInPicture: boolean
+  loaded: boolean
+  canResetPinnedUrl: boolean
+  canSetPinnedUrl: boolean
+  canReloadIcon: boolean
+  profiles: TabMenuProfile[]
+  currentProfileId: string | null
+  otherSpaces: TabMenuSpace[]
+}
+
+export interface TabMenuSeparator {
+  type: 'separator'
+}
+
+export interface TabMenuCommand {
+  type: 'command'
+  label: string
+  enabled: boolean
+  commandId: string
+  args: Record<string, string>
+}
+
+export interface TabMenuRadio {
+  type: 'radio'
+  label: string
+  checked: boolean
+  commandId: string
+  args: Record<string, string>
+}
+
+export interface TabMenuSubmenu {
+  type: 'submenu'
+  label: string
+  enabled: boolean
+  items: TabMenuItem[]
+}
+
+export interface TabMenuNewFolder {
+  type: 'newFolder'
+  label: string
+}
+
+export type TabMenuItem =
+  | TabMenuSeparator
+  | TabMenuCommand
+  | TabMenuRadio
+  | TabMenuSubmenu
+  | TabMenuNewFolder
+
+function muteLabel(muted: boolean): string {
+  if (muted) {
+    return 'Unmute tab'
+  }
+  return 'Mute tab'
+}
+
+function pinnedUrlGroup(input: TabMenuInput): TabMenuItem[] {
+  if (input.kind === 'regular') {
+    return []
+  }
+  return [
+    {
+      type: 'command',
+      label: 'Reset to pinned URL',
+      enabled: input.canResetPinnedUrl,
+      commandId: 'tabs.restorePinnedUrl',
+      args: { tabId: input.tabId }
+    },
+    {
+      type: 'command',
+      label: 'Use current page as pinned URL',
+      enabled: input.canSetPinnedUrl,
+      commandId: 'tabs.setPinnedUrl',
+      args: { tabId: input.tabId }
+    }
+  ]
+}
+
+function profileSubmenu(input: TabMenuInput): TabMenuSubmenu {
+  const items = input.profiles.map((profile): TabMenuRadio => ({
+    type: 'radio',
+    label: profile.name,
+    checked: profile.id === input.currentProfileId,
+    commandId: 'tabs.openInProfile',
+    args: { tabId: input.tabId, profileId: profile.id }
+  }))
+  return { type: 'submenu', label: 'Change profile', enabled: true, items }
+}
+
+function tabGroup(input: TabMenuInput): TabMenuItem[] {
+  const items: TabMenuItem[] = []
+  if (input.hasAudio) {
+    items.push({
+      type: 'command',
+      label: muteLabel(input.muted),
+      enabled: true,
+      commandId: 'media.muteToggle',
+      args: { tabId: input.tabId }
+    })
+  }
+  if (input.canPictureInPicture) {
+    items.push({
+      type: 'command',
+      label: 'Picture-in-Picture',
+      enabled: true,
+      commandId: 'media.pip',
+      args: { tabId: input.tabId }
+    })
+  }
+  items.push(profileSubmenu(input))
+  items.push({
+    type: 'command',
+    label: 'Reload icon',
+    enabled: input.canReloadIcon,
+    commandId: 'tabs.reloadIcon',
+    args: { tabId: input.tabId }
+  })
+  return items
+}
+
+function moveToSpaceSubmenu(input: TabMenuInput): TabMenuSubmenu {
+  const items = input.otherSpaces.map((space): TabMenuCommand => ({
+    type: 'command',
+    label: space.label,
+    enabled: true,
+    commandId: 'tabs.moveToSpace',
+    args: { tabId: input.tabId, spaceId: space.id }
+  }))
+  return { type: 'submenu', label: 'Move to space', enabled: items.length > 0, items }
+}
+
+function placementGroup(input: TabMenuInput): TabMenuItem[] {
+  if (input.kind === 'essential') {
+    return [
+      {
+        type: 'command',
+        label: 'Pin to space',
+        enabled: true,
+        commandId: 'tabs.pinToSpace',
+        args: { tabId: input.tabId }
+      },
+      {
+        type: 'command',
+        label: 'Remove from essentials',
+        enabled: true,
+        commandId: 'tabs.removeEssential',
+        args: { tabId: input.tabId }
+      }
+    ]
+  }
+  let pinLabel = 'Pin to space'
+  if (input.kind === 'pinned') {
+    pinLabel = 'Unpin'
+  }
+  return [
+    {
+      type: 'command',
+      label: pinLabel,
+      enabled: true,
+      commandId: 'tabs.pinToggle',
+      args: { tabId: input.tabId }
+    },
+    {
+      type: 'command',
+      label: 'Add to essentials',
+      enabled: true,
+      commandId: 'tabs.makeEssential',
+      args: { tabId: input.tabId }
+    },
+    moveToSpaceSubmenu(input),
+    { type: 'newFolder', label: 'Move to new folder' }
+  ]
+}
+
+function endGroup(input: TabMenuInput): TabMenuItem[] {
+  const items: TabMenuItem[] = []
+  if (input.kind !== 'regular') {
+    items.push({
+      type: 'command',
+      label: 'Unload',
+      enabled: input.loaded,
+      commandId: 'tabs.unload',
+      args: { tabId: input.tabId }
+    })
+  }
+  items.push({
+    type: 'command',
+    label: 'Close',
+    enabled: true,
+    commandId: 'tabs.close',
+    args: { tabId: input.tabId }
+  })
+  return items
+}
+
+function joinGroups(groups: TabMenuItem[][]): TabMenuItem[] {
+  const items: TabMenuItem[] = []
+  for (const group of groups) {
+    if (group.length === 0) {
+      continue
+    }
+    if (items.length > 0) {
+      items.push({ type: 'separator' })
+    }
+    for (const item of group) {
+      items.push(item)
+    }
+  }
+  return items
+}
+
+export function buildTabMenuItems(input: TabMenuInput): TabMenuItem[] {
+  return joinGroups([pinnedUrlGroup(input), tabGroup(input), placementGroup(input), endGroup(input)])
+}

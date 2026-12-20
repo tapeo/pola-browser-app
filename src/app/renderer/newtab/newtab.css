@@ -1,0 +1,225 @@
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+
+body {
+  overflow: hidden;
+  color: var(--label);
+  font-family: var(--font-sans);
+}
+
+.new-tab-overlay {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+}
+
+.new-tab-panel {
+  box-sizing: border-box;
+  min-height: var(--newtab-panel-min-height);
+  display: flex;
+  flex-direction: column;
+  border: var(--border-hairline) solid var(--separator);
+  border-radius: calc(var(--radius-lg) + var(--space-1));
+  background: var(--window-bg);
+  box-shadow: var(--panel-shadow);
+  overflow: hidden;
+  opacity: 0;
+}
+
+.new-tab-panel.is-open {
+  animation: new-tab-in var(--duration-fast) var(--ease-swift) both;
+}
+
+@keyframes new-tab-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--space-2) * -1));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.new-tab-input-row {
+  height: var(--newtab-input-height);
+  flex: 0 0 var(--newtab-input-height);
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  padding: 0 var(--space-8);
+}
+
+.new-tab-leading-icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--label-3);
+  transition: color var(--duration-fast) var(--ease-swift);
+}
+
+.new-tab-input-row:focus-within .new-tab-leading-icon {
+  color: var(--label-2);
+}
+
+.new-tab-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--label);
+  font-family: var(--font-sans);
+  font-size: var(--text-title);
+  font-weight: var(--font-weight-regular);
+  letter-spacing: -0.01em;
+  caret-color: var(--accent);
+}
+
+.new-tab-input::placeholder {
+  color: var(--placeholder);
+}
+
+.new-tab-input:focus-visible {
+  box-shadow: none;
+}
+
+.new-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
+  color: var(--label-3);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+
+.new-tab-open-tabs {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-top: var(--border-hairline) solid var(--separator);
+  background: var(--window-bg);
+}
+
+.new-tab-open-tabs .suggestion-list-panel {
+  border-top: none;
+  padding-top: 0;
+}
+
+.new-tab-open-tabs-label {
+  flex-shrink: 0;
+  padding: var(--space-4) calc(var(--space-2) + var(--space-5)) var(--space-1);
+  color: var(--label-3);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.new-tab-footer {
+  height: var(--newtab-footer-height);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: 0 var(--space-8);
+  border-top: var(--border-hairline) solid var(--separator);
+  background: var(--fill-4);
+}
+
+.new-tab-footer.is-edit {
+  justify-content: flex-end;
+}
+
+.new-tab-profile-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.new-tab-profile-label {
+  color: var(--label-2);
+  font-size: var(--text-caption);
+}
+
+.new-tab-profile-chip {
+  transition: background var(--duration-fast) var(--ease-swift);
+}
+
+.new-tab-profile-chip:active {
+  background: var(--fill-2);
+}
+
+.new-tab-profile-emoji {
+  font-size: var(--text-secondary);
+  line-height: 1;
+}
+
+.new-tab-profile-name {
+  max-width: var(--newtab-name-width);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.new-tab-profile-chevron {
+  color: var(--label-2);
+  flex-shrink: 0;
+}
+
+.new-tab-hints {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  flex-shrink: 0;
+  color: var(--label-3);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+
+.new-tab-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  transition: color var(--duration-fast) var(--ease-swift);
+}
+
+.new-tab-hint.ready {
+  color: var(--label-2);
+}
+
+.new-tab-hints .ui-keycap {
+  height: var(--keycap-size-sm);
+  min-width: var(--keycap-size-sm);
+  font-size: var(--text-micro);
+}
+
+@media (max-width: 480px) {
+  .new-tab-hints {
+    display: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .new-tab-badge {
+    display: none;
+  }
+
+  .new-tab-profile-name {
+    max-width: var(--newtab-name-width-sm);
+  }
+}

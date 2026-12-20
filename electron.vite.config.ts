@@ -1,0 +1,60 @@
+import { resolve } from 'node:path'
+import { defineConfig } from 'electron-vite'
+import react from '@vitejs/plugin-react'
+
+const sharedAlias = { '@': resolve(__dirname, 'src') }
+
+const googleClientSecret = (process.env.POLA_GOOGLE_CLIENT_SECRET ?? '').trim()
+
+export default defineConfig({
+  main: {
+    resolve: { alias: sharedAlias },
+    define: {
+      __POLA_GOOGLE_CLIENT_SECRET__: JSON.stringify(googleClientSecret)
+    },
+    build: {
+      minify: true,
+      externalizeDeps: { exclude: ['zod', 'tldts'] },
+      rollupOptions: {
+        input: { index: resolve(__dirname, 'src/app/main/entry.ts') }
+      }
+    }
+  },
+  preload: {
+    resolve: { alias: sharedAlias },
+    build: {
+      minify: true,
+      externalizeDeps: false,
+      rollupOptions: {
+        input: {
+          shell: resolve(__dirname, 'src/app/preload/shell.ts'),
+          tab: resolve(__dirname, 'src/app/preload/tab.ts'),
+          bare: resolve(__dirname, 'src/app/preload/bare.ts'),
+          identity: resolve(__dirname, 'src/features/profiles/preload/identity.ts'),
+          extensionsCompat: resolve(__dirname, 'src/features/extensions/preload/compat.ts')
+        },
+        output: { format: 'cjs', entryFileNames: '[name].js' }
+      }
+    }
+  },
+  renderer: {
+    root: resolve(__dirname, 'src/app/renderer'),
+    resolve: { alias: sharedAlias },
+    plugins: [react()],
+    build: {
+      minify: true,
+      rollupOptions: {
+        input: {
+          sidebar: resolve(__dirname, 'src/app/renderer/sidebar/index.html'),
+          settings: resolve(__dirname, 'src/app/renderer/settings/index.html'),
+          downloads: resolve(__dirname, 'src/app/renderer/downloads/index.html'),
+          newtab: resolve(__dirname, 'src/app/renderer/newtab/index.html'),
+          panelresizer: resolve(__dirname, 'src/app/renderer/panelresizer/index.html'),
+          sidebaredge: resolve(__dirname, 'src/app/renderer/sidebaredge/index.html'),
+          tabdrop: resolve(__dirname, 'src/app/renderer/tabdrop/index.html'),
+          welcome: resolve(__dirname, 'src/app/renderer/welcome/index.html')
+        }
+      }
+    }
+  }
+})

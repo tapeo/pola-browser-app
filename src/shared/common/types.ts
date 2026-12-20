@@ -1,0 +1,482 @@
+import type { HideablePartName, SidebarBlockName } from './themeLayout'
+
+export type TabKind = 'essential' | 'pinned' | 'regular'
+
+export interface Rect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export interface Profile {
+  id: string
+  name: string
+  emoji: string
+  color: string
+  createdAt: number
+}
+
+export interface Space {
+  id: string
+  name: string
+  emoji: string
+  defaultProfileId: string
+}
+
+export interface Folder {
+  id: string
+  spaceId: string
+  name: string
+  collapsed: boolean
+  order: number
+  parentId: string | null
+}
+
+export interface Placement {
+  kind: TabKind
+  spaceId: string | null
+  folderId: string | null
+  order: number
+}
+
+export interface SpacesImportSpace {
+  name: string
+  emoji: string
+  defaultProfileId: string
+}
+
+export interface SpacesImportFolder {
+  name: string
+  collapsed: boolean
+  space: number
+  parent: number | null
+  order: number
+}
+
+
+export interface SpacesImportTab {
+  profileId: string
+  url: string
+  title: string
+  favicon: string
+  pinnedUrl: string
+  lastActiveAt: number
+  kind: TabKind
+  space: number | null
+  folder: number | null
+  rootOrder: number | null
+  active: boolean
+}
+
+export interface SpacesImport {
+  spaces: SpacesImportSpace[]
+  folders: SpacesImportFolder[]
+  tabs: SpacesImportTab[]
+}
+
+export interface HistoryEntry {
+  url: string
+  title: string
+  pageState?: string
+}
+
+export interface TabHistory {
+  entries: HistoryEntry[]
+  index: number
+}
+
+export interface TabRecord {
+  id: string
+  profileId: string
+  url: string
+  title: string
+  favicon: string
+  pinnedUrl: string
+  pinnedFavicon: string
+  history: TabHistory | null
+  lastActiveAt: number
+}
+
+export interface TabRuntime {
+  loaded: boolean
+  loading: boolean
+  canGoBack: boolean
+  canGoForward: boolean
+  audible: boolean
+  crashed: boolean
+  faviconPending: boolean
+}
+
+export interface TabView {
+  record: TabRecord
+  runtime: TabRuntime
+  placement: Placement | null
+}
+
+export type DownloadState = 'progressing' | 'paused' | 'completed' | 'cancelled' | 'interrupted'
+
+export interface DownloadItemView {
+  id: string
+  profileId: string
+  url: string
+  filename: string
+  path: string
+  state: DownloadState
+  receivedBytes: number
+  totalBytes: number
+  startedAt: number
+  endedAt: number | null
+  icon?: string
+}
+
+export type DownloadPrompt = 'confirm' | 'saveAs' | 'never'
+
+export interface Settings {
+  searchEngine: string
+  customSearchUrl: string
+  downloadDir: string
+  downloadPrompt: DownloadPrompt
+  sidebarWidth: number
+  sidebarVisible: boolean
+  suggestionsEnabled: boolean
+  statisticsEnabled: boolean
+  historyEnabled: boolean
+}
+
+export type StatsRange = 'today' | 'week' | 'month'
+
+export interface StatsSite {
+  host: string
+  favicon: string
+  ms: number
+  visits: number
+}
+
+export interface StatsDay {
+  date: string
+  ms: number
+}
+
+export interface StatsSummary {
+  totalMs: number
+  sites: number
+  visits: number
+  days: StatsDay[]
+  top: StatsSite[]
+}
+
+export interface PanelState {
+  url: string
+  profileId: string | null
+  width: number
+  open: boolean
+}
+
+export type ExtensionProfileState = 'on' | 'off' | 'error'
+
+export interface StoreInstallResult {
+  status: 'installed' | 'already-installed' | 'in-progress' | 'failed'
+  error?: string
+}
+
+export interface ExtensionInfo {
+  id: string
+  name: string
+  version: string
+  source: 'store' | 'folder'
+  path: string
+  available: boolean
+  hasOptions: boolean
+  profiles: Record<string, ExtensionProfileState>
+}
+
+export interface MemoryTabUsage {
+  tabIds: string[]
+  title: string
+  favicon: string
+  bytes: number
+  tabCount: number
+  active: boolean
+  audible: boolean
+}
+
+export interface MemorySnapshot {
+  totalBytes: number
+  loadedTabs: number
+  inactiveTabs: number
+  tabsBytes: number
+  browserBytes: number
+  tabs: MemoryTabUsage[]
+}
+
+export interface MediaInfo {
+  title: string
+  artist: string
+  artwork: string
+  playing: boolean
+  hasVideo: boolean
+  canPrev: boolean
+  canNext: boolean
+}
+
+export interface MediaBarView extends MediaInfo {
+  tabId: string
+  favicon: string
+  muted: boolean
+}
+
+export interface FindView {
+  open: boolean
+  query: string
+  matches: number
+  activeMatch: number
+}
+
+export interface WebAuthnAccountView {
+  credentialId: string
+  displayName: string
+  name: string
+}
+
+export interface WebAuthnAccountPrompt {
+  id: string
+  relyingPartyId: string
+  accounts: WebAuthnAccountView[]
+}
+
+export type WebAuthnMode = 'native' | 'touchID' | 'off'
+
+export interface WebAuthnView {
+  mode: WebAuthnMode
+  prompt: WebAuthnAccountPrompt | null
+}
+
+export type SyncStatus = 'disabled' | 'idle' | 'syncing' | 'success' | 'error' | 'conflict'
+
+export interface SyncAccountView {
+  name: string
+  email: string
+  picture: string
+}
+
+export interface SyncView {
+  configured: boolean
+  signedIn: boolean
+  account: SyncAccountView | null
+  enabled: boolean
+  status: SyncStatus
+  errorMessage: string | null
+  lastSyncAt: number | null
+  lastSyncDeviceName: string | null
+  pendingRestart: boolean
+}
+
+export interface OnboardingView {
+  status: 'pending' | 'completed' | 'skipped' | 'preexisting'
+  open: boolean
+}
+
+export interface NewTabState {
+  open: boolean
+  mode: 'new' | 'edit'
+  url: string
+  requestId: number
+}
+
+export interface KeybindingError {
+  commandId: string | null
+  key: string | null
+  message: string
+}
+
+export interface KeybindingCommandView {
+  id: string
+  title: string
+  category: string
+  keys: string[]
+  defaultKeys: string[]
+  overridden: boolean
+  disabled: boolean
+  conflicts: string[]
+}
+
+export interface KeybindingsView {
+  commands: KeybindingCommandView[]
+  errors: KeybindingError[]
+  capturing: boolean
+  filePath: string
+}
+
+export interface AppearanceState {
+  dark: boolean
+  colors: Record<string, string>
+}
+
+export type ThemeAppearance = 'system' | 'light' | 'dark'
+export type ThemeMode = 'system' | 'light' | 'dark'
+export type ThemeSlot = 'light' | 'dark'
+export type ThemeSlotStatus = 'ok' | 'missing' | 'unsupported'
+export type ThemeSource = 'system' | 'builtin' | 'user'
+export type ThemeStatus = 'ok' | 'warning' | 'error'
+
+export interface WindowMaterial {
+  vibrancy: boolean
+  material?: string
+  backgroundColor: string
+}
+
+export type SidebarPosition = 'left' | 'right'
+export type ThemeDensity = 'comfortable' | 'compact'
+
+export interface ThemeLayoutView {
+  sidebarPosition: SidebarPosition
+  density: ThemeDensity
+  sidebarOrder: SidebarBlockName[]
+  hiddenParts: HideablePartName[]
+}
+
+export interface ThemeSwatches {
+  light: string[]
+  dark: string[]
+}
+
+export interface ThemeSummary {
+  id: string
+  name: string
+  source: ThemeSource
+  appearance: ThemeAppearance
+  supports: ThemeSlot[]
+  status: ThemeStatus
+  issues: string[]
+  swatches: ThemeSwatches
+  hasCss: boolean
+  fileName?: string
+}
+
+export interface ThemeCssRecipe {
+  title: string
+  css: string
+}
+
+export type ThemeImportConflictMode = 'ask' | 'replace' | 'keepBoth'
+
+export interface ThemeImportInvalid {
+  status: 'invalid'
+  issues: string[]
+}
+
+export interface ThemeImportConflict {
+  status: 'conflict'
+  id: string
+  name: string
+  fileName: string
+}
+
+export interface ThemeImportAdded {
+  status: 'added'
+  id: string
+  name: string
+  fileName: string
+  replaced: boolean
+  warnings: string[]
+  hasCss: boolean
+}
+
+export type ThemeImportResult = ThemeImportInvalid | ThemeImportConflict | ThemeImportAdded
+
+export interface ThemesViewState {
+  mode: ThemeMode
+  slot: ThemeSlot
+  lightId: string
+  darkId: string
+  lightStatus: ThemeSlotStatus
+  darkStatus: ThemeSlotStatus
+  resolvedId: string
+  dir: string
+  customCss: boolean
+  themes: ThemeSummary[]
+  vars: Record<string, string>
+  icons: Record<string, string>
+  layout: ThemeLayoutView
+  css: string
+}
+
+export interface ViewState {
+  ready: boolean
+  appearance?: AppearanceState
+  themes?: ThemesViewState
+  profiles: Profile[]
+  spaces: Space[]
+  folders: Folder[]
+  tabs: Record<string, TabView>
+  placements: Record<string, Placement>
+  activeSpaceId: string
+  activeTabIdBySpace: Record<string, string | null>
+  activeTabId: string | null
+  panelTabId: string | null
+  activeProfileId: string
+  activeWebContentsId: number | null
+  settings: Settings
+  homeDir: string
+  panel: PanelState
+  downloads: DownloadItemView[]
+  keybindings: KeybindingsView
+  extensions: ExtensionInfo[]
+  mediaBar: MediaBarView | null
+  mutedTabs: Record<string, boolean>
+  htmlFullScreen: boolean
+  sidebarShown: boolean
+  sidebarPeek: boolean
+  sidebarAnimating: boolean
+  panelAnimating: boolean
+  find: FindView
+  webauthn: WebAuthnView
+  newTab: NewTabState
+  settingsSection?: string
+  settingsSectionRequest?: number
+  onboarding?: OnboardingView
+  sync?: SyncView
+  version: string
+}
+
+export interface CommandResult {
+  ok: boolean
+  result?: unknown
+  error?: string
+}
+
+export interface UiEvent {
+  type: string
+  [key: string]: unknown
+}
+
+export interface LayoutFrameEvent extends UiEvent {
+  type: 'layout-frame'
+  sidebarWidth: number
+  targetSidebarWidth: number
+  sidebarProgress: number
+  sidebarAnimating: boolean
+  sidebarClosing: boolean
+  rightWidth: number
+  targetRightWidth: number
+  rightProgress: number
+  rightAnimating: boolean
+  rightClosing: boolean
+  tabLeft: number
+  tabRight: number
+  divider: number
+}
+
+export type TabDropZone = 'main' | 'panel'
+
+export type TabDropPanelMode = 'open' | 'closed'
+
+export interface TabDragEvent extends UiEvent {
+  type: 'tab-drag'
+  active: boolean
+  tabId: string | null
+  main: Rect | null
+  panel: Rect | null
+  panelMode: TabDropPanelMode
+}

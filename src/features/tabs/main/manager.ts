@@ -1,0 +1,1956 @@
+import { Menu, clipboard, nativeImage, type ContextMenuParams, type MenuItem } from 'electron'
+import { WebContentsView } from 'electron'
+import type { WebContents } from 'electron'
+import { MAX_HISTORY_ENTRIES } from '@/shared/common/constants'
+import type { TabRuntime, TabView } from '@/shared/common/types'
+import { hasAllowedScheme, sameOrigin } from '@/shared/common/url'
+import { backgroundWindowOptions, isBackgroundWindows, presentWindow } from '@/shared/main/background-windows'
+import type { FeatureContext } from '@/shared/main/feature'
+import { getWebAuthnMode } from '@/shared/main/web-authn-mode'
+import {
+  getProfile,
+  getSession,
+  profileIdentityArguments,
+  resolveProfileId
+} from '@/features/profiles/main'
+import { mainOutPath } from '@/shared/main/app-paths'
+import { getMainWindow, isHtmlFullScreen, isMainWindowClosing, setHtmlFullScreen } from '@/features/shell/main'
+import { WEBAUTHN_MODE_ARGUMENT } from '@/features/webauthn/shared/contract'
+import { createTabRecord, trimHistory, type TabsSlice } from './state'
+import { decodeFavicon } from './favicon'
+import { faviconCandidates, isSvgFaviconUrl } from './favicon-candidates'
+import { declaredIconsFromHtml } from './favicon-html'
+import { ensureDevToolsDocked } from './devtools'
+import { isPopupFeatures } from './popupFeatures'
+
+const FAVICON_FETCH_TIMEOUT_MS = 8000
+const FAVICON_PAGE_MAX_CHARS = 1_000_000
+const RECOVER_ICON_CONCURRENCY = 6
+
+function canViewFrameSource(url: string): boolean {
+  return url.startsWith('http://') || url.startsWith('https://') || url.startsWith('file://')
+}
+
+const FAVICON_LINKS_SCRIPT = `(() => {
+  const iconTokens = ['icon', 'apple-touch-icon', 'apple-touch-icon-precomposed']
+  const hrefs = new Set()
+  for (const link of Array.from(document.querySelectorAll('link[href]'))) {
+    const rel = (link.getAttribute('rel') || '').toLowerCase().split(/\\s+/)
+    if (!rel.some((token) => iconTokens.includes(token)) || !link.href) {
+      continue
+    }
+    const type = (link.getAttribute('type') || '').toLowerCase()
+    const path = link.href.toLowerCase().split(/[?#]/)[0]
+    if (type.includes('svg') || path.endsWith('.svg')) {
+      continue
+    }
+    hrefs.add(link.href)
+  }
+  return Array.from(hrefs)
+})()`
+
+export interface TabHooks {
+  onTabCreated(tabId: string, webContents: WebContents): void
+  onTabSelected(tabId: string, webContents: WebContents): void
+  onTabRemoved(tabId: string, webContents: WebContents): void
+  getContextMenuItems(webContents: WebContents, params: ContextMenuParams): MenuItem[]
+}
+
+export interface PopupTabRequest {
+  url: string
+  disposition: string
+  profileId: string
+}
+
+export interface PopupTabResult {
+  tabId: string
+}
+
+export type PopupTabHandler = (request: PopupTabRequest) => PopupTabResult | null
+export type OpenUrlHandler = (url: string, background: boolean) => void
+export type FaviconCacheProvider = (profileId: string, url: string) => string
+
+interface RuntimeEntry {
+  view: WebContentsView | null
+  webContentsId: number | null
+  loading: boolean
+  canGoBack: boolean
+  canGoForward: boolean
+  audible: boolean
+  crashed: boolean
+  faviconRequestId: number
+  faviconGeneration: number
+  faviconPending: boolean
+  faviconActiveRequestId: number
+  faviconFoundGeneration: number
+  pendingNav: 'reload' | 'history' | null
+  restoring: boolean
+  lastNavIndex: number | null
+  lastNavUrl: string | null
+  bounds: { x: number; y: number; width: number; height: number } | null
+  faviconUrls: string[]
+}
+
+const EMPTY_RUNTIME: TabRuntime = {
+  loaded: false,
+  loading: false,
+  canGoBack: false,
+  canGoForward: false,
+  audible: false,
+  crashed: false,
+  faviconPending: false
+}
+
+function firstHttpUrl(...urls: string[]): string | null {
+  for (const url of urls) {
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      return url
+    }
+  }
+  return null
+}
+
+export function tabPreloadPath(): string {
+  return mainOutPath('preload', 'tab.js')
+}
+
+let cachedTabArguments: string[] | null = null
+
+function tabArguments(): string[] {
+  if (!cachedTabArguments) {
+    cachedTabArguments = [`${WEBAUTHN_MODE_ARGUMENT}${getWebAuthnMode()}`, ...profileIdentityArguments()]
+  }
+  return cachedTabArguments
+}
+
+export class TabManager {
+  private ctx: FeatureContext
+  private tabsHandle: { get(): TabsSlice; update(mutate: (draft: TabsSlice) => void): void }
+  private runtimes = new Map<string, RuntimeEntry>()
+  private tabByWebContentsId = new Map<number, string>()
+  private activeTabId: string | null = null
+  private hooks: TabHooks | null = null
+  private popupHandler: PopupTabHandler | null = null
+  private openUrlHandler: OpenUrlHandler | null = null
+  private faviconCacheProvider: FaviconCacheProvider | null = null
+  private internalRemovalIds = new Set<number>()
+  private backgroundAdoptions = new Set<string>()
+  private dockedTabId: string | null = null
+  private startedAt = Date.now()
+  private warmOrder: string[] = []
+  private warmTimers = new Map<string, ReturnType<typeof setTimeout>>()
+  private readonly warmKeep = 2
+  private readonly warmGraceMs = 10000
+  private spareViews = new Map<string, WebContentsView>()
+  private spareTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
+  private knownTabViews(): Set<WebContentsView> {
+    const views = new Set<WebContentsView>()
+    for (const entry of this.runtimes.values()) {
+      if (entry.view) {
+        views.add(entry.view)
+      }
+    }
+    for (const view of this.spareViews.values()) {
+      views.add(view)
+    }
+    return views
+  }
+
+  private raiseTabView(view: WebContentsView): void {
+    const window = getMainWindow()
+    if (!window || window.isDestroyed()) {
+      return
+    }
+    try {
+      const contentView = window.contentView
+      const children = [...(contentView.children as Electron.View[])]
+      const tabViews = this.knownTabViews()
+      let topTab: Electron.View | null = null
+      for (let i = children.length - 1; i >= 0; i -= 1) {
+        const child = children[i]
+        if (tabViews.has(child as WebContentsView)) {
+          topTab = child
+          break
+        }
+      }
+      if (topTab === view) {
+        return
+      }
+      const overlays: Electron.View[] = []
+      for (const child of children) {
+        if (tabViews.has(child as WebContentsView)) {
+          continue
+        }
+        try {
+          if (child.getVisible()) {
+            overlays.push(child)
+          }
+        } catch {
+          // ignore
+        }
+      }
+      contentView.addChildView(view)
+      for (const overlay of overlays) {
+        contentView.addChildView(overlay)
+      }
+    } catch {
+      // z-order is an optimization
+    }
+  }
+
+  private setViewBounds(entry: RuntimeEntry, rect: { x: number; y: number; width: number; height: number }): void {
+    if (!entry.view) {
+      return
+    }
+    const current = entry.bounds
+    if (
+      current &&
+      current.x === rect.x &&
+      current.y === rect.y &&
+      current.width === rect.width &&
+      current.height === rect.height
+    ) {
+      return
+    }
+    entry.bounds = { ...rect }
+    try {
+      entry.view.setBounds(rect)
+    } catch {
+      // view may be closing
+    }
+  }
+
+  private clearWarm(tabId: string): void {
+    const timer = this.warmTimers.get(tabId)
+    if (timer) {
+      clearTimeout(timer)
+      this.warmTimers.delete(tabId)
+    }
+    if (this.warmOrder.includes(tabId)) {
+      this.warmOrder = this.warmOrder.filter((id) => id !== tabId)
+    }
+  }
+
+  private hideWarmTab(tabId: string): void {
+    if (this.activeTabId === tabId || this.dockedTabId === tabId) {
+      return
+    }
+    const entry = this.runtimes.get(tabId)
+    if (!entry || !entry.view) {
+      return
+    }
+    try {
+      if (entry.view.getVisible()) {
+        entry.view.setVisible(false)
+      }
+    } catch {
+      // view may be closing
+    }
+  }
+
+  private markWarm(tabId: string): void {
+    const entry = this.runtimes.get(tabId)
+    if (!entry || !entry.view || entry.audible) {
+      this.clearWarm(tabId)
+      this.hideWarmTab(tabId)
+      return
+    }
+    const existing = this.warmTimers.get(tabId)
+    if (existing) {
+      clearTimeout(existing)
+    }
+    this.warmOrder = [tabId, ...this.warmOrder.filter((id) => id !== tabId)]
+    while (this.warmOrder.length > this.warmKeep) {
+      const evicted = this.warmOrder.pop()
+      if (evicted) {
+        this.clearWarm(evicted)
+        this.hideWarmTab(evicted)
+      }
+    }
+    const timer = setTimeout(() => {
+      this.warmTimers.delete(tabId)
+      this.warmOrder = this.warmOrder.filter((id) => id !== tabId)
+      this.hideWarmTab(tabId)
+    }, this.warmGraceMs)
+    this.warmTimers.set(tabId, timer)
+  }
+
+  isInternalRemoval(webContentsId: number): boolean {
+    return this.internalRemovalIds.has(webContentsId)
+  }
+
+  isBackgroundAdoption(tabId: string): boolean {
+    return this.backgroundAdoptions.has(tabId)
+  }
+
+  private isWebContentsDestroyed(webContents: WebContents | null | undefined): boolean {
+    if (!webContents) {
+      return true
+    }
+    try {
+      return webContents.isDestroyed()
+    } catch {
+      return true
+    }
+  }
+
+  private callTabRemovedHook(tabId: string, webContents: WebContents, webContentsId: number): void {
+    if (this.isWebContentsDestroyed(webContents)) {
+      return
+    }
+    this.internalRemovalIds.add(webContentsId)
+    try {
+      this.hooks?.onTabRemoved(tabId, webContents)
+    } catch (error) {
+      console.error('[pola] tab removal hook failed', error)
+    } finally {
+      this.internalRemovalIds.delete(webContentsId)
+    }
+  }
+
+  constructor(ctx: FeatureContext, tabsHandle: { get(): TabsSlice; update(mutate: (draft: TabsSlice) => void): void }) {
+    this.ctx = ctx
+    this.tabsHandle = tabsHandle
+  }
+
+  start(): void {
+    this.ctx.events.on('active-tab-changed', (payload) => {
+      const data = payload as { tabId: string | null }
+      this.applyActiveTab(data.tabId)
+    })
+    this.ctx.layout.onChange(() => {
+      this.applyBounds()
+    })
+  }
+
+  setHooks(hooks: TabHooks): void {
+    this.hooks = hooks
+  }
+
+  setPopupTabHandler(handler: PopupTabHandler): void {
+    this.popupHandler = handler
+  }
+
+  setOpenUrlHandler(handler: OpenUrlHandler): void {
+    this.openUrlHandler = handler
+  }
+
+  setFaviconCacheProvider(provider: FaviconCacheProvider): void {
+    this.faviconCacheProvider = provider
+  }
+
+  getRecord(tabId: string) {
+    return this.tabsHandle.get().tabs[tabId]
+  }
+
+  addRecord(tabId: string, profileId: string, url: string) {
+    const resolvedProfile = resolveProfileId(profileId)
+    const record = createTabRecord(tabId, resolvedProfile, url)
+    this.tabsHandle.update((draft) => {
+      draft.tabs[tabId] = record
+    })
+    this.runtimes.set(tabId, this.createRuntimeEntry())
+    return record
+  }
+
+  addRecords(
+    items: {
+      tabId: string
+      profileId: string
+      url: string
+      title: string
+      favicon: string
+      pinnedUrl: string
+      lastActiveAt: number
+    }[]
+  ): void {
+    if (items.length === 0) {
+      return
+    }
+    this.tabsHandle.update((draft) => {
+      for (const item of items) {
+        const resolvedProfile = resolveProfileId(item.profileId)
+        const record = createTabRecord(item.tabId, resolvedProfile, item.url)
+        record.title = item.title
+        record.favicon = item.favicon
+        record.pinnedUrl = item.pinnedUrl
+        let pinnedFavicon = ''
+        if (item.pinnedUrl && item.pinnedUrl === item.url) {
+          pinnedFavicon = item.favicon
+        }
+        record.pinnedFavicon = pinnedFavicon
+        record.lastActiveAt = item.lastActiveAt
+        draft.tabs[item.tabId] = record
+        this.runtimes.set(item.tabId, this.createRuntimeEntry())
+      }
+    })
+  }
+
+  updateRecord(tabId: string, mutate: (record: TabsSlice['tabs'][string]) => void): void {
+    if (!this.tabsHandle.get().tabs[tabId]) {
+      return
+    }
+    this.tabsHandle.update((draft) => {
+      const record = draft.tabs[tabId]
+      if (record) {
+        mutate(record)
+      }
+    })
+  }
+
+  private createRuntimeEntry(): RuntimeEntry {
+    return {
+      ...EMPTY_RUNTIME,
+      view: null,
+      webContentsId: null,
+      faviconRequestId: 0,
+      faviconGeneration: 0,
+      faviconActiveRequestId: 0,
+      faviconFoundGeneration: -1,
+      pendingNav: null,
+      restoring: false,
+      lastNavIndex: null,
+      lastNavUrl: null,
+      bounds: null,
+      faviconUrls: []
+    }
+  }
+
+  private runtime(tabId: string): RuntimeEntry {
+    let entry = this.runtimes.get(tabId)
+    if (!entry) {
+      entry = this.createRuntimeEntry()
+      this.runtimes.set(tabId, entry)
+    }
+    return entry
+  }
+
+  getRuntime(tabId: string): TabRuntime {
+    const entry = this.runtimes.get(tabId)
+    if (!entry) {
+      return { ...EMPTY_RUNTIME }
+    }
+    const loaded = entry.view !== null && !entry.crashed
+    return {
+      loaded,
+      loading: entry.loading,
+      canGoBack: entry.canGoBack,
+      canGoForward: entry.canGoForward,
+      audible: entry.audible,
+      crashed: entry.crashed,
+      faviconPending: entry.faviconPending
+    }
+  }
+
+  getActiveTabId(): string | null {
+    return this.activeTabId
+  }
+
+  getDockedTabId(): string | null {
+    return this.dockedTabId
+  }
+
+  refreshVisibleViews(): void {
+    const layout = this.ctx.layout.compute()
+    if (this.activeTabId) {
+      const activeEntry = this.runtimes.get(this.activeTabId)
+      const view = activeEntry?.view
+      if (view && !this.isWebContentsDestroyed(view.webContents)) {
+        if (!view.getVisible()) {
+          view.setVisible(true)
+        }
+        if (process.platform === 'darwin' && layout.tab.width > 1) {
+          activeEntry.bounds = null
+          view.setBounds({ ...layout.tab, width: layout.tab.width - 1 })
+        }
+        if (activeEntry) {
+          this.setViewBounds(activeEntry, layout.tab)
+        }
+        try {
+          view.webContents.invalidate()
+        } catch {
+          // The view may be closing.
+        }
+      }
+    }
+    if (this.dockedTabId && this.dockedTabId !== this.activeTabId) {
+      const dockedEntry = this.runtimes.get(this.dockedTabId)
+      const view = dockedEntry?.view
+      if (view && !this.isWebContentsDestroyed(view.webContents) && layout.panelView) {
+        if (!view.getVisible()) {
+          view.setVisible(true)
+        }
+        if (dockedEntry) {
+          this.setViewBounds(dockedEntry, layout.panelView)
+        }
+        try {
+          view.webContents.invalidate()
+        } catch {
+          // The view may be closing.
+        }
+      }
+    }
+  }
+
+  dockTab(tabId: string): boolean {
+    const record = this.getRecord(tabId)
+    if (!record) {
+      return false
+    }
+    const layout = this.ctx.layout.compute()
+    if (layout.targetRightWidth <= 0) {
+      return false
+    }
+    const entry = this.ensureView(tabId)
+    if (!entry || !entry.view) {
+      return false
+    }
+    const previousId = this.dockedTabId
+    if (previousId && previousId !== tabId && previousId !== this.activeTabId) {
+      const previous = this.runtimes.get(previousId)
+      if (previous && previous.view) {
+        previous.view.setVisible(false)
+      }
+    }
+    this.dockedTabId = tabId
+    this.clearWarm(tabId)
+    if (layout.panelView) {
+      this.setViewBounds(entry, layout.panelView)
+      if (!entry.view.getVisible()) {
+        entry.view.setVisible(true)
+      }
+    } else if (entry.view.getVisible()) {
+      entry.view.setVisible(false)
+    }
+    this.ctx.events.emit('tab.docked', { tabId })
+    this.ctx.ui.notify()
+    return true
+  }
+
+  undockTab(): void {
+    const tabId = this.dockedTabId
+    if (!tabId) {
+      return
+    }
+    const entry = this.runtimes.get(tabId)
+    if (entry && entry.view && this.activeTabId !== tabId && entry.view.getVisible()) {
+      entry.view.setVisible(false)
+    }
+    this.dockedTabId = null
+    this.ctx.events.emit('tab.undocked', { tabId })
+    this.ctx.ui.notify()
+  }
+
+  getWebContents(tabId: string): WebContents | null {
+    const entry = this.runtimes.get(tabId)
+    if (!entry || !entry.view) {
+      return null
+    }
+    return entry.view.webContents
+  }
+
+  getActiveWebContents(): WebContents | null {
+    if (!this.activeTabId) {
+      return null
+    }
+    return this.getWebContents(this.activeTabId)
+  }
+
+  getTabView(tabId: string): TabView | null {
+    const record = this.getRecord(tabId)
+    if (!record) {
+      return null
+    }
+    return {
+      record,
+      runtime: this.getRuntime(tabId),
+      placement: null
+    }
+  }
+
+  openUrl(tabId: string, url: string): void {
+    const record = this.getRecord(tabId)
+    if (!record) {
+      return
+    }
+    const entry = this.runtime(tabId)
+    entry.faviconGeneration += 1
+    entry.faviconActiveRequestId = 0
+    entry.faviconPending = true
+    entry.pendingNav = null
+    entry.restoring = false
+    entry.lastNavIndex = null
+    entry.lastNavUrl = null
+    this.updateRecord(tabId, (draft) => {
+      draft.url = url
+      draft.history = null
+      draft.title = ''
+      draft.favicon = ''
+    })
+    this.ctx.ui.notify()
+    if (entry.view) {
+      entry.crashed = false
+      void entry.view.webContents.loadURL(url)
+      return
+    }
+    this.ensureView(tabId)
+  }
+
+  activateTab(tabId: string): void {
+    this.applyActiveTab(tabId)
+  }
+
+  applyActiveTab(tabId: string | null): void {
+    if (tabId && !this.getRecord(tabId)) {
+      tabId = null
+    }
+    if (tabId && tabId === this.dockedTabId) {
+      this.undockTab()
+    }
+    const previous = this.activeTabId
+    if (previous && previous !== tabId && previous !== this.dockedTabId) {
+      if (tabId === null) {
+        this.clearWarm(previous)
+        this.hideWarmTab(previous)
+      } else {
+        this.markWarm(previous)
+      }
+    }
+    if (tabId) {
+      this.clearWarm(tabId)
+    }
+    this.activeTabId = tabId
+    if (!tabId) {
+      this.ctx.ui.notify()
+      this.ctx.events.emit('tab.activated', { tabId: null })
+      return
+    }
+    const entry = this.ensureView(tabId)
+    if (!entry) {
+      return
+    }
+    if (entry.crashed) {
+      entry.crashed = false
+      const record = this.getRecord(tabId)
+      if (record && entry.view) {
+        void entry.view.webContents.loadURL(record.url || 'about:blank')
+      }
+    }
+    const view = entry.view
+    if (!view) {
+      return
+    }
+    const layout = this.ctx.layout.compute()
+    this.raiseTabView(view)
+    this.setViewBounds(entry, layout.tab)
+    if (!view.getVisible()) {
+      view.setVisible(true)
+    }
+    this.ctx.ui.notify()
+    this.ctx.events.emit('tab.activated', { tabId })
+    setImmediate(() => {
+      if (this.runtimes.get(tabId) !== entry) {
+        return
+      }
+      try {
+        view.webContents.focus()
+      } catch {
+        // ignore
+      }
+      this.hooks?.onTabSelected(tabId, view.webContents)
+      this.updateRecord(tabId, (draft) => {
+        draft.lastActiveAt = Date.now()
+      })
+    })
+  }
+
+  private applyBounds(): void {
+    const layout = this.ctx.layout.compute()
+    for (const [tabId, entry] of this.runtimes) {
+      if (!entry.view) {
+        continue
+      }
+      if (tabId === this.dockedTabId) {
+        if (layout.panelView) {
+          this.setViewBounds(entry, layout.panelView)
+          if (!entry.view.getVisible()) {
+            entry.view.setVisible(true)
+          }
+        } else if (entry.view.getVisible()) {
+          entry.view.setVisible(false)
+        }
+        continue
+      }
+      if (entry.view.getVisible()) {
+        this.setViewBounds(entry, layout.tab)
+      }
+    }
+  }
+
+  private takeSpareView(profileId: string, profileSession: Electron.Session): WebContentsView | null {
+    const spare = this.spareViews.get(profileId)
+    if (!spare) {
+      return null
+    }
+    this.spareViews.delete(profileId)
+    const timer = this.spareTimers.get(profileId)
+    if (timer) {
+      clearTimeout(timer)
+      this.spareTimers.delete(profileId)
+    }
+    try {
+      if (spare.webContents.isDestroyed()) {
+        return null
+      }
+    } catch {
+      return null
+    }
+    try {
+      spare.webContents.stop()
+    } catch {
+      return null
+    }
+    this.scheduleSpareView(profileId, profileSession)
+    return spare
+  }
+
+  private scheduleSpareView(profileId: string, profileSession: Electron.Session): void {
+    if (this.spareTimers.has(profileId)) {
+      return
+    }
+    const timer = setTimeout(() => {
+      this.spareTimers.delete(profileId)
+      this.ensureSpareView(profileId, profileSession)
+    }, 120)
+    this.spareTimers.set(profileId, timer)
+  }
+
+  private ensureSpareView(profileId: string, profileSession: Electron.Session): void {
+    const existing = this.spareViews.get(profileId)
+    if (existing) {
+      try {
+        if (!existing.webContents.isDestroyed()) {
+          return
+        }
+      } catch {
+        // fallthrough and recreate
+      }
+      this.spareViews.delete(profileId)
+    }
+    const window = getMainWindow()
+    if (!window || window.isDestroyed()) {
+      return
+    }
+    try {
+      const view = new WebContentsView({
+        webPreferences: {
+          session: profileSession,
+          preload: tabPreloadPath(),
+          additionalArguments: tabArguments(),
+          contextIsolation: true,
+          sandbox: true,
+          nodeIntegration: false,
+          nodeIntegrationInSubFrames: true,
+          spellcheck: true
+        }
+      })
+      window.contentView.addChildView(view, 0)
+      view.setVisible(false)
+      void view.webContents.loadURL('about:blank').catch(() => undefined)
+      this.spareViews.set(profileId, view)
+    } catch {
+      // spare view is an optimization only
+    }
+  }
+
+  private releaseSpareViews(): void {
+    for (const timer of this.spareTimers.values()) {
+      clearTimeout(timer)
+    }
+    this.spareTimers.clear()
+    for (const view of this.spareViews.values()) {
+      try {
+        if (!view.webContents.isDestroyed()) {
+          view.webContents.close()
+        }
+      } catch {
+        // ignore
+      }
+    }
+    this.spareViews.clear()
+  }
+
+  ensureView(tabId: string): RuntimeEntry | null {
+    const record = this.getRecord(tabId)
+    if (!record) {
+      return null
+    }
+    const entry = this.runtime(tabId)
+    if (entry.view) {
+      return entry
+    }
+    const window = getMainWindow()
+    if (!window || window.isDestroyed()) {
+      return null
+    }
+    const profileSession = getSession(record.profileId)
+    const spare = this.takeSpareView(record.profileId, profileSession)
+    const view =
+      spare ??
+      new WebContentsView({
+        webPreferences: {
+          session: profileSession,
+          preload: tabPreloadPath(),
+          additionalArguments: tabArguments(),
+          contextIsolation: true,
+          sandbox: true,
+          nodeIntegration: false,
+          nodeIntegrationInSubFrames: true,
+          spellcheck: true
+        }
+      })
+    entry.view = view
+    entry.bounds = null
+    entry.crashed = false
+    this.attachWebContents(tabId, view)
+    if (!spare) {
+      window.contentView.addChildView(view)
+    }
+    view.setVisible(false)
+    view.webContents.setAudioMuted(this.isMuted(tabId))
+    const restoring = Boolean(record.history && record.history.entries.length > 0) || record.lastActiveAt < this.startedAt
+    const begin = () => {
+      if (entry.view !== view || view.webContents.isDestroyed()) {
+        return
+      }
+      this.loadInitial(tabId, view.webContents, record.history, record.url, restoring)
+    }
+    if (!spare && Object.keys(this.tabsHandle.get().tabs).length >= 2) {
+      this.scheduleSpareView(record.profileId, profileSession)
+    }
+    begin()
+    return entry
+  }
+
+  private isMuted(tabId: string): boolean {
+    const mutedMap = this.ctx.store.getEntry('media')?.data as { muted?: Record<string, boolean> } | undefined
+    return Boolean(mutedMap?.muted?.[tabId])
+  }
+
+  private loadInitial(
+    tabId: string,
+    webContents: WebContents,
+    history: TabsSlice['tabs'][string]['history'],
+    url: string,
+    restoring: boolean
+  ): void {
+    this.runtime(tabId).restoring = restoring
+    if (history && history.entries.length > 0) {
+      void webContents.navigationHistory
+        .restore({ entries: history.entries, index: history.index })
+        .catch(() => {
+          void webContents.loadURL(url || 'about:blank')
+        })
+      return
+    }
+    void webContents.loadURL(url || 'about:blank')
+  }
+
+  adoptView(tabId: string, view: WebContentsView, closeOnMissingWindow = true): void {
+    const window = getMainWindow()
+    if (!window || window.isDestroyed()) {
+      if (closeOnMissingWindow && !this.isWebContentsDestroyed(view.webContents)) {
+        view.webContents.close()
+      }
+      return
+    }
+    const entry = this.runtime(tabId)
+    entry.view = view
+    entry.crashed = false
+    window.contentView.addChildView(view)
+    view.setVisible(false)
+    this.attachWebContents(tabId, view)
+    if (this.activeTabId === tabId && this.runtimes.get(tabId) === entry) {
+      const layout = this.ctx.layout.compute()
+      this.setViewBounds(entry, layout.tab)
+      view.setVisible(true)
+    }
+  }
+
+  private attachWebContents(tabId: string, view: WebContentsView): void {
+    const webContents = view.webContents
+    const webContentsId = webContents.id
+    const entry = this.runtime(tabId)
+    if (entry.webContentsId !== null && entry.webContentsId !== webContentsId) {
+      this.tabByWebContentsId.delete(entry.webContentsId)
+    }
+    entry.webContentsId = webContentsId
+    this.tabByWebContentsId.set(webContentsId, tabId)
+    webContents.once('destroyed', () => {
+      this.handleWebContentsDestroyed(tabId, entry, webContentsId)
+    })
+    this.hooks?.onTabCreated(tabId, webContents)
+    this.ctx.events.emit('tab.view-created', { tabId, webContents, webContentsId })
+
+    webContents.on('page-title-updated', (_event, title) => {
+      this.updateRecord(tabId, (draft) => {
+        draft.title = title
+      })
+      const record = this.getRecord(tabId)
+      if (record?.url) {
+        this.ctx.events.emit('tab.metadata-updated', {
+          tabId,
+          profileId: record.profileId,
+          url: record.url,
+          title
+        })
+      }
+      this.ctx.ui.notify()
+    })
+
+    webContents.on('page-favicon-updated', (_event, favicons) => {
+      const entry = this.runtime(tabId)
+      entry.faviconUrls = Array.isArray(favicons) ? favicons.filter((url): url is string => typeof url === 'string') : []
+      void this.refreshFavicon(tabId)
+    })
+
+    webContents.on('did-start-navigation', (event) => {
+      if (!event.isMainFrame || event.isSameDocument) {
+        return
+      }
+      const entry = this.runtime(tabId)
+      entry.faviconGeneration += 1
+      entry.faviconActiveRequestId = 0
+      entry.faviconUrls = []
+      const record = this.getRecord(tabId)
+      if (!record) {
+        return
+      }
+      if (event.url === 'about:blank') {
+        entry.faviconPending = false
+        this.updateRecord(tabId, (draft) => {
+          draft.favicon = ''
+        })
+        this.ctx.ui.notify()
+        return
+      }
+      if (event.url && event.url !== record.url) {
+        entry.faviconPending = true
+        this.updateRecord(tabId, (draft) => {
+          draft.url = event.url
+          draft.favicon = ''
+        })
+        this.ctx.ui.notify()
+      }
+    })
+
+    webContents.on('did-navigate', (_event, url) => {
+      this.onNavigated(tabId, webContents, url)
+    })
+
+    webContents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
+      if (isMainFrame) {
+        this.onNavigated(tabId, webContents, url, true)
+        void this.refreshFavicon(tabId)
+      }
+    })
+
+    webContents.on('did-finish-load', () => {
+      void this.refreshFavicon(tabId, true)
+    })
+
+    webContents.on('did-start-loading', () => {
+      const entry = this.runtime(tabId)
+      entry.loading = true
+      this.ctx.ui.notify()
+    })
+
+    webContents.on('did-stop-loading', () => {
+      const entry = this.runtime(tabId)
+      entry.loading = false
+      const nav = this.navigationState(webContents)
+      entry.canGoBack = nav.canBack
+      entry.canGoForward = nav.canForward
+      const record = this.getRecord(tabId)
+      if (record) {
+        const liveTitle = webContents.getTitle()
+        if (liveTitle && !record.title) {
+          this.updateRecord(tabId, (draft) => {
+            draft.title = liveTitle
+          })
+          this.ctx.events.emit('tab.metadata-updated', {
+            tabId,
+            profileId: record.profileId,
+            url: record.url,
+            title: liveTitle
+          })
+        }
+      }
+      if (entry.faviconPending && entry.faviconActiveRequestId === 0) {
+        entry.faviconPending = false
+      }
+      entry.restoring = false
+      this.captureHistory(tabId, webContents)
+      this.ctx.ui.notify()
+    })
+
+    webContents.on('did-fail-load', (_event, errorCode, _description, _url, isMainFrame) => {
+      if (!isMainFrame || errorCode === -3) {
+        return
+      }
+      const entry = this.runtime(tabId)
+      entry.faviconPending = false
+      entry.faviconActiveRequestId = 0
+      this.ctx.ui.notify()
+    })
+
+    webContents.on('audio-state-changed', (event) => {
+      const entry = this.runtime(tabId)
+      entry.audible = event.audible
+      this.ctx.events.emit('tab.audible-changed', { tabId, audible: event.audible })
+      this.ctx.ui.notify()
+    })
+
+    webContents.on('render-process-gone', () => {
+      const entry = this.runtime(tabId)
+      entry.crashed = true
+      entry.loading = false
+      entry.audible = false
+      entry.faviconPending = false
+      entry.faviconActiveRequestId = 0
+      this.ctx.events.emit('tab.crashed', { tabId })
+      this.ctx.ui.notify()
+    })
+
+    webContents.on('enter-html-full-screen', () => {
+      if (this.dockedTabId === tabId) {
+        return
+      }
+      setHtmlFullScreen(true)
+    })
+
+    webContents.on('leave-html-full-screen', () => {
+      if (this.dockedTabId === tabId) {
+        return
+      }
+      setHtmlFullScreen(false)
+    })
+
+    webContents.on('context-menu', (_event, params) => {
+      this.showPageContextMenu(tabId, webContents, params)
+    })
+
+    webContents.setWindowOpenHandler((details) => this.handleWindowOpen(tabId, details))
+    webContents.on('did-create-window', (window) => {
+      if (isBackgroundWindows()) {
+        presentWindow(window)
+      }
+    })
+  }
+
+  private navigationState(webContents: WebContents): { canBack: boolean; canForward: boolean } {
+    try {
+      const length = webContents.navigationHistory.length()
+      const index = webContents.navigationHistory.getActiveIndex()
+      return {
+        canBack: index > 0,
+        canForward: index >= 0 && index < length - 1
+      }
+    } catch {
+      return {
+        canBack: webContents.navigationHistory.canGoBack(),
+        canForward: webContents.navigationHistory.canGoForward()
+      }
+    }
+  }
+
+  goBack(tabId: string): boolean {
+    const webContents = this.getWebContents(tabId)
+    if (!webContents) {
+      return false
+    }
+    const nav = this.navigationState(webContents)
+    if (!nav.canBack) {
+      return false
+    }
+    const index = webContents.navigationHistory.getActiveIndex()
+    this.runtime(tabId).pendingNav = 'history'
+    void webContents.navigationHistory.goToIndex(index - 1)
+    return true
+  }
+
+  goForward(tabId: string): boolean {
+    const webContents = this.getWebContents(tabId)
+    if (!webContents) {
+      return false
+    }
+    const nav = this.navigationState(webContents)
+    if (!nav.canForward) {
+      return false
+    }
+    const index = webContents.navigationHistory.getActiveIndex()
+    this.runtime(tabId).pendingNav = 'history'
+    void webContents.navigationHistory.goToIndex(index + 1)
+    return true
+  }
+
+  private onNavigated(tabId: string, webContents: WebContents, url: string, isInPage = false): void {
+    const entry = this.runtime(tabId)
+    const nav = this.navigationState(webContents)
+    entry.canGoBack = nav.canBack
+    entry.canGoForward = nav.canForward
+    const record = this.getRecord(tabId)
+    const profileId = record?.profileId ?? ''
+    const title = record?.title ?? ''
+    const previousUrl = entry.lastNavUrl ?? ''
+    let index = -1
+    try {
+      index = webContents.navigationHistory.getActiveIndex()
+    } catch {
+      index = -1
+    }
+    const pending = entry.pendingNav
+    let isReload = pending === 'reload'
+    let isBackForward = pending === 'history'
+    if (
+      !isReload &&
+      !isBackForward &&
+      entry.lastNavIndex !== null &&
+      index >= 0 &&
+      index === entry.lastNavIndex &&
+      previousUrl === url
+    ) {
+      isReload = true
+    }
+    const isRestore = entry.restoring
+    entry.pendingNav = null
+    if (index >= 0) {
+      entry.lastNavIndex = index
+    }
+    entry.lastNavUrl = url
+    if (isRestore) {
+      entry.restoring = false
+    }
+    this.updateRecord(tabId, (draft) => {
+      draft.url = url
+    })
+    const hashOnly = isInPage && previousUrl !== '' && stripHash(previousUrl) === stripHash(url)
+    if (profileId && !hashOnly) {
+      const visitTitle = isInPage || previousUrl === url ? title : ''
+      this.ctx.events.emit('tab.navigated', {
+        tabId,
+        profileId,
+        url,
+        title: visitTitle,
+        isInPage,
+        isRestore,
+        isReload,
+        isBackForward,
+        isDocked: this.dockedTabId === tabId
+      })
+    }
+    this.ctx.ui.notify()
+  }
+
+  private captureHistory(tabId: string, webContents: WebContents): void {
+    try {
+      const rawEntries = webContents.navigationHistory.getAllEntries()
+      if (rawEntries.length === 0) {
+        return
+      }
+      const entries = rawEntries.map((entry) => ({
+        url: entry.url,
+        title: entry.title,
+        pageState: entry.pageState
+      }))
+      const index = webContents.navigationHistory.getActiveIndex()
+      const trimmed = trimHistory({ entries, index }, MAX_HISTORY_ENTRIES)
+      this.updateRecord(tabId, (draft) => {
+        draft.history = trimmed
+      })
+    } catch {
+      return
+    }
+  }
+
+  private isStaleFaviconRequest(tabId: string, entry: RuntimeEntry, requestId: number, generation: number): boolean {
+    return this.runtimes.get(tabId) !== entry || entry.faviconRequestId !== requestId || entry.faviconGeneration !== generation
+  }
+
+  private async refreshFavicon(tabId: string, finalCall = false, force = false): Promise<void> {
+    const record = this.getRecord(tabId)
+    const entry = this.runtime(tabId)
+    const webContents = this.getWebContents(tabId)
+    if (!record || !webContents || webContents.isDestroyed()) {
+      if (finalCall) {
+        entry.faviconPending = false
+        this.ctx.ui.notify()
+      }
+      return
+    }
+    const committedUrl = webContents.getURL()
+    if (!committedUrl || committedUrl === 'about:blank' || committedUrl !== record.url) {
+      if (finalCall) {
+        entry.faviconPending = false
+        this.ctx.ui.notify()
+      }
+      return
+    }
+    if (!force && finalCall && entry.faviconFoundGeneration === entry.faviconGeneration && record.favicon !== '') {
+      entry.faviconPending = false
+      this.ctx.ui.notify()
+      return
+    }
+    entry.faviconRequestId += 1
+    const requestId = entry.faviconRequestId
+    const generation = entry.faviconGeneration
+    entry.faviconActiveRequestId = requestId
+    let declared: unknown = entry.faviconUrls.length > 0 ? entry.faviconUrls : null
+    if (!declared) {
+      try {
+        declared = await webContents.executeJavaScript(FAVICON_LINKS_SCRIPT, false)
+      } catch {
+        declared = null
+      }
+    }
+    if (this.isStaleFaviconRequest(tabId, entry, requestId, generation)) {
+      return
+    }
+    for (const candidate of faviconCandidates(declared, committedUrl)) {
+      const favicon = await this.loadFavicon(record.profileId, candidate)
+      if (this.isStaleFaviconRequest(tabId, entry, requestId, generation)) {
+        return
+      }
+      if (!favicon) {
+        continue
+      }
+      entry.faviconActiveRequestId = 0
+      entry.faviconPending = false
+      entry.faviconFoundGeneration = generation
+      this.applyFavicon(tabId, favicon)
+      return
+    }
+    this.settleFaviconRequest(tabId, entry, requestId, generation, finalCall)
+  }
+
+  async reloadIcon(tabId: string): Promise<boolean> {
+    const record = this.getRecord(tabId)
+    if (!record) {
+      return false
+    }
+    if (this.getWebContents(tabId)) {
+      const entry = this.runtime(tabId)
+      entry.faviconPending = true
+      this.ctx.ui.notify()
+      await this.refreshFavicon(tabId, true, true)
+      return true
+    }
+    return this.recoverIcon(tabId, record)
+  }
+
+  private async resolveIcon(profileId: string, sourceUrl: string, stale?: () => boolean): Promise<string | null> {
+    let favicon: string | null = null
+    const cached = this.faviconCacheProvider?.(profileId, sourceUrl) ?? ''
+    if (cached.startsWith('data:image/')) {
+      favicon = cached
+    }
+    if (!favicon) {
+      const page = await this.fetchPageIcons(profileId, sourceUrl)
+      if (stale?.()) {
+        return null
+      }
+      const pageUrl = page?.pageUrl ?? sourceUrl
+      const declared = page?.declared ?? null
+      for (const candidate of faviconCandidates(declared, pageUrl)) {
+        favicon = await this.loadFavicon(profileId, candidate)
+        if (stale?.()) {
+          return null
+        }
+        if (favicon) {
+          break
+        }
+      }
+    }
+    return favicon
+  }
+
+  private async recoverIcon(tabId: string, record: TabsSlice['tabs'][string]): Promise<boolean> {
+    const sourceUrl = firstHttpUrl(record.url, record.pinnedUrl)
+    if (!sourceUrl) {
+      return false
+    }
+    const entry = this.runtime(tabId)
+    const generation = entry.faviconGeneration
+    entry.faviconRequestId += 1
+    const requestId = entry.faviconRequestId
+    entry.faviconActiveRequestId = requestId
+    entry.faviconPending = true
+    this.ctx.ui.notify()
+    const stale = (): boolean => this.isStaleFaviconRequest(tabId, entry, requestId, generation)
+    const favicon = await this.resolveIcon(record.profileId, sourceUrl, stale)
+    if (stale()) {
+      return false
+    }
+    entry.faviconActiveRequestId = 0
+    entry.faviconPending = false
+    if (!favicon) {
+      this.ctx.ui.notify()
+      return false
+    }
+    this.applyFavicon(tabId, favicon)
+    return true
+  }
+
+  async recoverTabsIcons(tabIds: string[]): Promise<void> {
+    const groups = new Map<string, { profileId: string; sourceUrl: string; tabIds: string[] }>()
+    for (const tabId of tabIds) {
+      const record = this.getRecord(tabId)
+      if (!record || record.favicon !== '') {
+        continue
+      }
+      const sourceUrl = firstHttpUrl(record.url, record.pinnedUrl)
+      if (!sourceUrl) {
+        continue
+      }
+      let key = `${record.profileId}:${sourceUrl}`
+      try {
+        key = `${record.profileId}:${new URL(sourceUrl).origin}`
+      } catch {
+        key = `${record.profileId}:${sourceUrl}`
+      }
+      const group = groups.get(key)
+      if (group) {
+        group.tabIds.push(tabId)
+        continue
+      }
+      groups.set(key, { profileId: record.profileId, sourceUrl, tabIds: [tabId] })
+    }
+    const queue = Array.from(groups.values())
+    const workerCount = Math.min(RECOVER_ICON_CONCURRENCY, queue.length)
+    const worker = async (): Promise<void> => {
+      while (queue.length > 0) {
+        const group = queue.shift()
+        if (!group) {
+          return
+        }
+        const favicon = await this.resolveIcon(group.profileId, group.sourceUrl)
+        if (!favicon) {
+          continue
+        }
+        for (const tabId of group.tabIds) {
+          const record = this.getRecord(tabId)
+          if (!record || record.favicon !== '') {
+            continue
+          }
+          this.applyFavicon(tabId, favicon)
+        }
+      }
+    }
+    await Promise.all(Array.from({ length: workerCount }, () => worker()))
+  }
+
+  private async fetchPageIcons(profileId: string, pageUrl: string): Promise<{ pageUrl: string; declared: string[] } | null> {
+    try {
+      const profileSession = getSession(profileId)
+      const response = await profileSession.fetch(pageUrl, {
+        signal: AbortSignal.timeout(FAVICON_FETCH_TIMEOUT_MS),
+        headers: { Accept: 'text/html,application/xhtml+xml' }
+      })
+      if (!response.ok) {
+        await response.body?.cancel()
+        return null
+      }
+      const contentType = (response.headers.get('content-type') ?? '').toLowerCase()
+      if (contentType && !contentType.includes('html') && !contentType.includes('xml')) {
+        await response.body?.cancel()
+        return null
+      }
+      const length = Number(response.headers.get('content-length'))
+      if (Number.isFinite(length) && length > FAVICON_PAGE_MAX_CHARS) {
+        await response.body?.cancel()
+        return null
+      }
+      const html = (await response.text()).slice(0, FAVICON_PAGE_MAX_CHARS)
+      const finalUrl = response.url || pageUrl
+      return { pageUrl: finalUrl, declared: declaredIconsFromHtml(html, finalUrl) }
+    } catch {
+      return null
+    }
+  }
+
+  private applyFavicon(tabId: string, favicon: string): void {
+    this.updateRecord(tabId, (draft) => {
+      draft.favicon = favicon
+      const samePage = draft.pinnedUrl !== '' && draft.url === draft.pinnedUrl
+      const emptyPinnedIconOnSameSite =
+        draft.pinnedUrl !== '' && draft.pinnedFavicon === '' && sameOrigin(draft.url, draft.pinnedUrl)
+      if (samePage || emptyPinnedIconOnSameSite) {
+        draft.pinnedFavicon = favicon
+      }
+    })
+    const updated = this.getRecord(tabId)
+    if (updated?.url) {
+      this.ctx.events.emit('tab.metadata-updated', {
+        tabId,
+        profileId: updated.profileId,
+        url: updated.url,
+        favicon
+      })
+    }
+    this.ctx.ui.notify()
+  }
+
+  private settleFaviconRequest(tabId: string, entry: RuntimeEntry, requestId: number, generation: number, finalCall: boolean): void {
+    if (this.isStaleFaviconRequest(tabId, entry, requestId, generation)) {
+      return
+    }
+    entry.faviconActiveRequestId = 0
+    if (!finalCall && entry.loading) {
+      return
+    }
+    entry.faviconPending = false
+    this.ctx.ui.notify()
+  }
+
+  private async loadFavicon(profileId: string, url: string): Promise<string | null> {
+    if (!url || url === 'data:,' || url === 'data:' || isSvgFaviconUrl(url)) {
+      return null
+    }
+    if (url.startsWith('data:')) {
+      if (!url.startsWith('data:image/')) {
+        return null
+      }
+      const image = nativeImage.createFromDataURL(url)
+      if (image.isEmpty()) {
+        return null
+      }
+      return url
+    }
+    if (!url.startsWith('http')) {
+      return null
+    }
+    try {
+      const profileSession = getSession(profileId)
+      const response = await profileSession.fetch(url, { signal: AbortSignal.timeout(FAVICON_FETCH_TIMEOUT_MS) })
+      if (!response.ok) {
+        return null
+      }
+      const contentType = (response.headers.get('content-type') ?? '').toLowerCase()
+      if (contentType.includes('image/svg')) {
+        await response.body?.cancel()
+        return null
+      }
+      const buffer = Buffer.from(await response.arrayBuffer())
+      if (buffer.length === 0 || buffer.length > 300000) {
+        return null
+      }
+      const image = decodeFavicon(buffer)
+      if (!image) {
+        return null
+      }
+      return image.resize({ width: 32, height: 32 }).toDataURL()
+    } catch {
+      return null
+    }
+  }
+
+  private clearDocked(tabId: string): void {
+    if (this.dockedTabId !== tabId) {
+      return
+    }
+    this.dockedTabId = null
+    this.ctx.events.emit('tab.undocked', { tabId })
+  }
+
+  private handleWebContentsDestroyed(tabId: string, entry: RuntimeEntry, webContentsId: number): void {
+    if (this.runtimes.get(tabId) !== entry) {
+      return
+    }
+    this.clearDocked(tabId)
+    const view = entry.view
+    const window = getMainWindow()
+    if (view && window && !window.isDestroyed()) {
+      try {
+        window.contentView.removeChildView(view)
+      } catch {
+        // The view may already be detached.
+      }
+    }
+    this.clearWarm(tabId)
+    this.runtimes.delete(tabId)
+    if (entry.webContentsId === webContentsId) {
+      this.tabByWebContentsId.delete(webContentsId)
+    }
+    entry.view = null
+    if (this.activeTabId === tabId) {
+      this.activeTabId = null
+      if (isHtmlFullScreen()) {
+        setHtmlFullScreen(false)
+      }
+    }
+    if (isMainWindowClosing()) {
+      return
+    }
+    this.ctx.events.emit('tab.view-destroyed', { tabId, webContentsId })
+    setImmediate(() => {
+      if (!this.tabsHandle.get().tabs[tabId]) {
+        return
+      }
+      void this.ctx.commands.execute('tabs.close', { tabId }, { source: 'page' })
+    })
+  }
+
+  unloadTab(tabId: string, options?: { discardHistory?: boolean }): void {
+    this.clearDocked(tabId)
+    const entry = this.runtimes.get(tabId)
+    if (!entry || !entry.view) {
+      if (entry) {
+        this.runtimes.delete(tabId)
+        entry.view = null
+      }
+      return
+    }
+    const view = entry.view
+    const webContents = view.webContents
+    const webContentsId = entry.webContentsId
+    const dead = this.isWebContentsDestroyed(webContents)
+    if (!dead && !entry.crashed && !options?.discardHistory && webContents) {
+      this.captureHistory(tabId, webContents)
+    }
+    const window = getMainWindow()
+    if (window && !window.isDestroyed()) {
+      try {
+        window.contentView.removeChildView(view)
+      } catch {
+        // The view may already be detached.
+      }
+    }
+    this.clearWarm(tabId)
+    if (!dead && webContents && webContentsId !== null) {
+      this.callTabRemovedHook(tabId, webContents, webContentsId)
+    }
+    this.runtimes.delete(tabId)
+    if (webContentsId !== null) {
+      this.tabByWebContentsId.delete(webContentsId)
+      this.ctx.events.emit('tab.view-destroyed', { tabId, webContentsId })
+    }
+    entry.view = null
+    if (!dead && webContents) {
+      try {
+        webContents.close()
+      } catch {
+        // Already destroyed.
+      }
+    }
+    if (this.activeTabId === tabId) {
+      this.activeTabId = null
+      if (isHtmlFullScreen()) {
+        setHtmlFullScreen(false)
+      }
+    }
+    this.ctx.events.emit('tab.unloaded', { tabId })
+    this.ctx.ui.notify()
+  }
+
+  destroyView(tabId: string): void {
+    this.clearDocked(tabId)
+    const entry = this.runtimes.get(tabId)
+    if (!entry) {
+      return
+    }
+    const view = entry.view
+    if (!view) {
+      this.runtimes.delete(tabId)
+      return
+    }
+    let webContents: WebContents | null = null
+    try {
+      webContents = view.webContents ?? null
+    } catch {
+      webContents = null
+    }
+    const webContentsId = entry.webContentsId
+    const dead = this.isWebContentsDestroyed(webContents)
+    const window = getMainWindow()
+    if (window && !window.isDestroyed()) {
+      try {
+        window.contentView.removeChildView(view)
+      } catch {
+        // The view may already be detached.
+      }
+    }
+    this.clearWarm(tabId)
+    if (!dead && webContents && webContentsId !== null) {
+      this.callTabRemovedHook(tabId, webContents, webContentsId)
+    }
+    this.runtimes.delete(tabId)
+    if (webContentsId !== null) {
+      this.tabByWebContentsId.delete(webContentsId)
+      this.ctx.events.emit('tab.view-destroyed', { tabId, webContentsId })
+    }
+    entry.view = null
+    if (!dead && webContents) {
+      try {
+        webContents.close()
+      } catch {
+        // Already destroyed.
+      }
+    }
+    if (this.activeTabId === tabId) {
+      this.activeTabId = null
+      if (isHtmlFullScreen()) {
+        setHtmlFullScreen(false)
+      }
+    }
+  }
+
+  removeRecord(tabId: string): void {
+    this.destroyView(tabId)
+    this.tabsHandle.update((draft) => {
+      delete draft.tabs[tabId]
+    })
+    if (Object.keys(this.tabsHandle.get().tabs).length <= 1) {
+      this.releaseSpareViews()
+    }
+  }
+
+  reload(tabId: string, ignoreCache: boolean): void {
+    const wc = this.getWebContents(tabId)
+    if (!wc) {
+      return
+    }
+    this.runtime(tabId).pendingNav = 'reload'
+    if (ignoreCache) {
+      wc.reloadIgnoringCache()
+      return
+    }
+    wc.reload()
+  }
+
+  private parsePopupFeatures(features: string): { width: number; height: number } {
+    let width = 520
+    let height = 640
+    const widthMatch = /width=(\d+)/i.exec(features)
+    const heightMatch = /height=(\d+)/i.exec(features)
+    if (widthMatch) {
+      width = Math.max(320, Math.min(1600, Number(widthMatch[1])))
+    }
+    if (heightMatch) {
+      height = Math.max(240, Math.min(1200, Number(heightMatch[1])))
+    }
+    return { width, height }
+  }
+
+  private handleWindowOpen(tabId: string, details: Electron.HandlerDetails): Electron.WindowOpenHandlerResponse {
+    const record = this.getRecord(tabId)
+    if (!record) {
+      return { action: 'deny' }
+    }
+    if (isPopupFeatures(details.features ?? '')) {
+      const size = this.parsePopupFeatures(details.features)
+      const profileSession = getSession(record.profileId)
+      const options: Electron.BrowserWindowConstructorOptions = {
+        width: size.width,
+        height: size.height,
+        show: true,
+        minimizable: false,
+        maximizable: false,
+        ...backgroundWindowOptions(),
+        webPreferences: {
+          session: profileSession,
+          preload: tabPreloadPath(),
+          additionalArguments: tabArguments(),
+          contextIsolation: true,
+          sandbox: true,
+          nodeIntegration: false,
+          nodeIntegrationInSubFrames: true
+        }
+      }
+      return { action: 'allow', overrideBrowserWindowOptions: options }
+    }
+    if (!this.popupHandler) {
+      return { action: 'deny' }
+    }
+    const profileSession = getSession(record.profileId)
+    const popupHandler = this.popupHandler
+    return {
+      action: 'allow',
+      createWindow: (options: Electron.BrowserWindowConstructorOptions) => {
+        const guest = (options as unknown as { webContents?: WebContents }).webContents ?? null
+        const webPreferences: Electron.WebPreferences = {
+          ...(options.webPreferences ?? {}),
+          session: profileSession,
+          preload: tabPreloadPath(),
+          additionalArguments: tabArguments(),
+          contextIsolation: true,
+          sandbox: true,
+          nodeIntegration: false,
+          nodeIntegrationInSubFrames: true
+        }
+        let view: WebContentsView
+        if (guest) {
+          view = new WebContentsView({ webContents: guest, webPreferences })
+        } else {
+          view = new WebContentsView({ webPreferences })
+        }
+        const createdView = view
+        const createdContents = view.webContents
+        let result: PopupTabResult | null = null
+        try {
+          result = popupHandler({
+            url: details.url,
+            disposition: details.disposition,
+            profileId: record.profileId
+          })
+        } catch (error) {
+          console.warn('[pola] popup tab handler failed', error)
+          result = null
+        }
+        if (!result) {
+          console.warn('[pola] popup tab not created')
+          if (!guest && !this.isWebContentsDestroyed(createdContents)) {
+            createdContents.close()
+          }
+          return createdContents
+        }
+        const newTabId = result.tabId
+        const activate = details.disposition !== 'background-tab'
+        if (!activate) {
+          this.backgroundAdoptions.add(newTabId)
+        }
+        try {
+          this.adoptView(newTabId, createdView, !guest)
+        } finally {
+          this.backgroundAdoptions.delete(newTabId)
+        }
+        if (!guest) {
+          const entry = this.runtime(newTabId)
+          entry.pendingNav = null
+          const loadOptions: Electron.LoadURLOptions = {}
+          if (details.referrer) {
+            loadOptions.httpReferrer = details.referrer
+          }
+          if (details.postBody) {
+            loadOptions.postData = details.postBody.data
+            loadOptions.extraHeaders = `Content-Type: ${details.postBody.contentType}`
+          }
+          void createdContents.loadURL(details.url, loadOptions).catch(() => undefined)
+        }
+        setImmediate(() => {
+          if (guest) {
+            this.recoverPopupGuest(newTabId, guest, details)
+          }
+          if (activate) {
+            this.ctx.events.emit('popup.tab-created', { tabId: newTabId, activate: true })
+          }
+        })
+        return createdContents
+      }
+    }
+  }
+
+  private recoverPopupGuest(tabId: string, guest: WebContents, details: Electron.HandlerDetails): void {
+    if (this.isWebContentsDestroyed(guest) || this.getWebContents(tabId) !== guest) {
+      return
+    }
+    const entry = this.runtime(tabId)
+    const url = details.url
+    const httpUrl = url.startsWith('http://') || url.startsWith('https://')
+    if (!details.postBody && httpUrl && guest.getURL() === '' && !guest.isLoading()) {
+      const loadOptions: Electron.LoadURLOptions = {}
+      if (details.referrer) {
+        loadOptions.httpReferrer = details.referrer
+      }
+      void guest.loadURL(url, loadOptions).catch(() => undefined)
+    }
+    entry.loading = guest.isLoading()
+    const nav = this.navigationState(guest)
+    entry.canGoBack = nav.canBack
+    entry.canGoForward = nav.canForward
+    this.ctx.ui.notify()
+  }
+
+  private showPageContextMenu(tabId: string, webContents: WebContents, params: ContextMenuParams): void {
+    const window = getMainWindow()
+    if (!window || window.isDestroyed()) {
+      return
+    }
+    const template: Electron.MenuItemConstructorOptions[] = []
+    if (params.linkURL) {
+      template.push({
+        label: 'Open link in new tab',
+        click: () => {
+          this.openUrlHandler?.(params.linkURL, false)
+        }
+      })
+      template.push({
+        label: 'Copy link address',
+        click: () => {
+          clipboard.writeText(params.linkURL)
+        }
+      })
+      template.push({ type: 'separator' })
+    }
+    if (params.mediaType === 'image' && params.srcURL) {
+      template.push({
+        label: 'Open image in new tab',
+        click: () => {
+          this.openUrlHandler?.(params.srcURL, false)
+        }
+      })
+      template.push({
+        label: 'Save image…',
+        click: () => {
+          webContents.downloadURL(params.srcURL)
+        }
+      })
+      template.push({ type: 'separator' })
+    }
+    if (params.isEditable) {
+      template.push(
+        { label: 'Cut', role: 'cut' },
+        { label: 'Copy', role: 'copy' },
+        { label: 'Paste', role: 'paste' },
+        { label: 'Select all', role: 'selectAll' },
+        { type: 'separator' }
+      )
+    } else if (params.selectionText) {
+      template.push({ label: 'Copy', role: 'copy' }, { type: 'separator' })
+    }
+    const frame = params.frame
+    let isSubframe = false
+    if (frame) {
+      isSubframe = frame.parent !== null
+    } else {
+      isSubframe = Boolean(params.frameURL && params.frameURL !== params.pageURL)
+    }
+    let frameUrl = params.frameURL
+    if (frame && frame.url) {
+      frameUrl = frame.url
+    }
+    if (isSubframe && frameUrl && hasAllowedScheme(frameUrl)) {
+      template.push({
+        label: 'Open frame in new tab',
+        click: () => {
+          this.openUrlHandler?.(frameUrl, false)
+        }
+      })
+      template.push({
+        label: 'Copy frame address',
+        click: () => {
+          clipboard.writeText(frameUrl)
+        }
+      })
+      if (canViewFrameSource(frameUrl)) {
+        template.push({
+          label: 'View frame source',
+          click: () => {
+            this.openUrlHandler?.(`view-source:${frameUrl}`, false)
+          }
+        })
+      }
+      template.push({ type: 'separator' })
+    }
+    const extensionItems = this.hooks?.getContextMenuItems(webContents, params) ?? []
+    if (extensionItems.length > 0) {
+      for (const item of extensionItems) {
+        template.push(item as unknown as Electron.MenuItemConstructorOptions)
+      }
+      template.push({ type: 'separator' })
+    }
+    template.push(
+      {
+        label: 'Back',
+        enabled: webContents.navigationHistory.canGoBack(),
+        click: () => {
+          this.goBack(tabId)
+        }
+      },
+      {
+        label: 'Forward',
+        enabled: webContents.navigationHistory.canGoForward(),
+        click: () => {
+          this.goForward(tabId)
+        }
+      },
+      {
+        label: 'Reload',
+        click: () => {
+          this.reload(tabId, false)
+        }
+      },
+      { type: 'separator' },
+      {
+        label: 'Inspect element',
+        click: () => {
+          ensureDevToolsDocked(webContents)
+          webContents.inspectElement(params.x, params.y)
+        }
+      }
+    )
+    const menu = Menu.buildFromTemplate(template)
+    menu.popup({ window })
+  }
+
+  getProfileOfTab(tabId: string): string | null {
+    const record = this.getRecord(tabId)
+    if (!record) {
+      return null
+    }
+    if (getProfile(record.profileId)) {
+      return record.profileId
+    }
+    return null
+  }
+
+  findTabIdByWebContentsId(webContentsId: number): string | null {
+    return this.tabByWebContentsId.get(webContentsId) ?? null
+  }
+
+  listRuntimes(): { tabId: string; runtime: TabRuntime; webContents: WebContents | null; webContentsId: number | null }[] {
+    const result: { tabId: string; runtime: TabRuntime; webContents: WebContents | null; webContentsId: number | null }[] = []
+    for (const tabId of Object.keys(this.tabsHandle.get().tabs)) {
+      const entry = this.runtimes.get(tabId)
+      let webContents: WebContents | null = null
+      if (entry && entry.view) {
+        try {
+          webContents = entry.view.webContents ?? null
+        } catch {
+          webContents = null
+        }
+        if (this.isWebContentsDestroyed(webContents)) {
+          webContents = null
+        }
+      }
+      result.push({
+        tabId,
+        runtime: this.getRuntime(tabId),
+        webContents,
+        webContentsId: entry ? entry.webContentsId : null
+      })
+    }
+    return result
+  }
+}
+
+function stripHash(url: string): string {
+  const index = url.indexOf('#')
+  if (index === -1) {
+    return url
+  }
+  return url.slice(0, index)
+}
+
+let managerRef: TabManager | null = null
+
+export function setTabManager(manager: TabManager): void {
+  managerRef = manager
+}
+
+export function getTabManager(): TabManager {
+  if (!managerRef) {
+    throw new Error('TabManager not initialized')
+  }
+  return managerRef
+}

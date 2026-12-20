@@ -1,0 +1,443 @@
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
+import { MAX_NEW_TAB_PANEL_HEIGHT, NEW_TAB_PANEL_HEIGHT, NEW_TAB_SHADOW_INSET } from '@/shared/common/constants'
+import { hasAllowedScheme, looksLikeHost, looksLikeLocalhost, resolveInput, toSearchUrl } from '@/shared/common/url'
+import type { UiEvent, ViewState } from '@/shared/common/types'
+import { invoke, useUiEvents } from '@/shared/renderer/pola'
+import { Keycap } from '@/shared/renderer/ui/components'
+import { Icon } from '@/shared/renderer/ui/Icon'
+import {
+  SuggestionList,
+  moveSuggestionSelection,
+  useSuggestionSelection,
+  useSuggestions
+} from '@/features/suggestions/renderer'
+import type { SuggestionItem } from '@/features/suggestions/shared/types'
+import { openTabSuggestions } from './openTabs'
+
+interface Props {
+  view: ViewState
+}
+
+const OVERLAY_STYLE: CSSProperties = {
+  padding: `${NEW_TAB_SHADOW_INSET.top}px ${NEW_TAB_SHADOW_INSET.right}px ${NEW_TAB_SHADOW_INSET.bottom}px ${NEW_TAB_SHADOW_INSET.left}px`
+}
+
+const PANEL_STYLE: CSSProperties = {
+  maxHeight: MAX_NEW_TAB_PANEL_HEIGHT
+}
+
+function kindOfInput(text: string): 'url' | 'search' {
+  if (hasAllowedScheme(text) || looksLikeLocalhost(text) || looksLikeHost(text)) {
+    return 'url'
+  }
+  return 'search'
+}
+
+export function NewTabPanel({ view }: Props) {
+  const activeSpace = view.spaces.find((space) => space.id === view.activeSpaceId)
+  const defaultProfileId = activeSpace ? activeSpace.defaultProfileId : view.profiles[0]?.id ?? ''
+  const activeTab = view.activeTabId ? view.tabs[view.activeTabId] : null
+  const activeRecord = activeTab ? activeTab.record : null
+  const editing = view.newTab.mode === 'edit'
+  const [value, setValue] = useState('')
+  const [dirty, setDirty] = useState(false)
+  const [profileId, setProfileId] = useState(defaultProfileId)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const inputRef = useRef<HTMLInputElement | null>(null)
+  const panelRef = useRef<HTMLDivElement | null>(null)
+  const lastOpenKeyRef = useRef('')
+  const pendingSelectRef = useRef(0)
+
+  const focusInput = (select = false) => {
+    requestAnimationFrame(() => {
+      const input = inputRef.current
+      if (!input) {
+        return
+      }
+      if (!select && document.activeElement === input) {
+        return
+      }
+      input.focus()
+      if (select) {
+        input.select()
+      }
+    })
+  }
+
+  useUiEvents((event: UiEvent) => {
+    if (event.type === 'new-tab-focus') {
+      focusInput()
+      return
+    }
+    if (event.type === 'new-tab-profile' && typeof event.profileId === 'string') {
+      setProfileId(event.profileId)
+      focusInput()
+      return
+    }
+    if (event.type === 'profile-menu-closed') {
+      setMenuOpen(false)
+      focusInput()
+    }
+  })
+
+  useEffect(() => {
+    if (!view.newTab.open) {
+      lastOpenKeyRef.current = ''
+      pendingSelectRef.current = 0
+      setValue('')
+      setDirty(false)
+      return
+    }
+    const openKey = `${view.newTab.requestId}:${view.newTab.mode}:${view.newTab.url}`
+    if (openKey === lastOpenKeyRef.current) {
+      return
+    }
+    lastOpenKeyRef.current = openKey
+    let nextValue = ''
+    let nextProfileId = defaultProfileId
+    if (view.newTab.mode === 'edit') {
+      nextValue = view.newTab.url
+      if (activeRecord) {
+        nextProfileId = activeRecord.profileId
+      }
+    }
+    setValue(nextValue)
+    setDirty(false)
+    setProfileId(nextProfileId)
+    if (view.newTab.mode === 'edit') {
+      pendingSelectRef.current = view.newTab.requestId
+      const requestId = view.newTab.requestId
+      const selectWhenApplied = () => {
+        if (pendingSelectRef.current !== requestId) {
+          return
+        }
+        const input = inputRef.current
+        if (!input) {
+          return
+        }
+        if (input.value !== nextValue) {
+          requestAnimationFrame(selectWhenApplied)
+          return
+        }
+        input.focus()
+        input.select()
+      }
+      requestAnimationFrame(selectWhenApplied)
+      return
+    }
+    focusInput(true)
+  }, [view.newTab.open, view.newTab.mode, view.newTab.url, view.newTab.requestId, defaultProfileId, activeRecord])
+
+  const suggestionProfileId = editing && activeRecord ? activeRecord.profileId : profileId
+  const suggestionsAllowed = view.settings.suggestionsEnabled !== false
+  const suggestionsEnabled =
+    view.newTab.open && !menuOpen && dirty && value.trim().length > 0 && suggestionsAllowed
+  const items = useSuggestions({
+    enabled: suggestionsEnabled,
+    text: value,
+    profileId: suggestionProfileId
+  })
+  const { selectedIndex, setSelectedIndex } = useSuggestionSelection(items)
+  const showSuggestions = suggestionsEnabled && items.length > 0
+  const openTabs = openTabSuggestions({
+    spaces: view.spaces,
+    tabs: view.tabs,
+    placements: view.placements,
+    activeSpaceId: view.activeSpaceId,
+    activeTabId: view.activeTabId,
+    suggestionsEnabled: suggestionsAllowed
+  })
+  const showOpenTabs =
+    view.newTab.open &&
+    !editing &&
+    !menuOpen &&
+    suggestionsAllowed &&
+    value.trim().length === 0 &&
+    openTabs.length > 0
+  const [openTabIndex, setOpenTabIndex] = useState(-1)
+
+  useEffect(() => {
+    setOpenTabIndex(-1)
+  }, [showOpenTabs, view.newTab.requestId])
+
+  useEffect(() => {
+    const node = panelRef.current
+    if (!view.newTab.open || !node) {
+      return
+    }
+    let lastSent = NEW_TAB_PANEL_HEIGHT
+    const report = () => {
+      const height = Math.min(
+        MAX_NEW_TAB_PANEL_HEIGHT,
+        Math.max(NEW_TAB_PANEL_HEIGHT, Math.ceil(node.getBoundingClientRect().height))
+      )
+      if (height === lastSent) {
+        return
+      }
+      lastSent = height
+      void invoke('navigation.setNewTabHeight', { height })
+    }
+    const observer = new ResizeObserver(report)
+    observer.observe(node)
+    report()
+    return () => {
+      observer.disconnect()
+    }
+  }, [view.newTab.open])
+
+  const profile = useMemo(() => {
+    return view.profiles.find((item) => item.id === profileId) ?? null
+  }, [profileId, view.profiles])
+  let emoji = '🏠'
+  let name = 'Profile'
+  if (profile) {
+    emoji = profile.emoji
+    name = profile.name
+  }
+
+  const openProfileMenu = () => {
+    setMenuOpen(true)
+    void invoke('navigation.profileMenu', {
+      mode: 'new',
+      profileId,
+      tabId: null
+    })
+  }
+
+  const close = () => {
+    void invoke('navigation.closeNewTab', {})
+  }
+
+  const go = async (url: string, rawInput: string, inputKind: 'url' | 'search') => {
+    if (editing) {
+      await invoke('navigation.navigate', { url, rawInput, inputKind })
+      return
+    }
+    await invoke('navigation.openInSpace', { url, profileId, background: false, rawInput, inputKind })
+  }
+
+  const submit = async () => {
+    const text = value.trim()
+    if (!text) {
+      return
+    }
+    const url = resolveInput(text, view.settings.searchEngine, view.settings.customSearchUrl)
+    if (!url) {
+      return
+    }
+    await go(url, text, kindOfInput(text))
+  }
+
+  const choose = (item: SuggestionItem) => {
+    if (item.kind === 'tab') {
+      if (item.tabId === view.activeTabId) {
+        close()
+        return
+      }
+      void invoke('tabs.activate', { tabId: item.tabId })
+      return
+    }
+    if (item.kind === 'query') {
+      const url = toSearchUrl(item.query, view.settings.searchEngine, view.settings.customSearchUrl)
+      void go(url, item.query, 'search')
+      return
+    }
+    void go(item.url, item.url, 'url')
+  }
+
+  const listVisible = showOpenTabs || showSuggestions
+  let activeItems = items
+  let activeListId = 'new-tab-suggestions'
+  let activeSelectedIndex = selectedIndex
+  if (showOpenTabs) {
+    activeItems = openTabs
+    activeListId = 'new-tab-open-tabs'
+    if (openTabIndex < 0) {
+      activeSelectedIndex = -1
+    } else if (openTabIndex >= openTabs.length) {
+      activeSelectedIndex = openTabs.length - 1
+    } else {
+      activeSelectedIndex = openTabIndex
+    }
+  }
+  const setActiveSelection = (index: number) => {
+    if (showOpenTabs) {
+      setOpenTabIndex(index)
+    } else {
+      setSelectedIndex(index)
+    }
+  }
+  let controlsId: string | undefined
+  let activeDescendant: string | undefined
+  if (listVisible) {
+    controlsId = activeListId
+    if (activeSelectedIndex >= 0) {
+      activeDescendant = `${activeListId}-option-${activeSelectedIndex}`
+    }
+  }
+
+  let panelClass = 'new-tab-panel'
+  if (view.newTab.open) {
+    panelClass += ' is-open'
+  }
+  let openHintClass = 'new-tab-hint'
+  if (value.trim().length > 0) {
+    openHintClass += ' ready'
+  }
+  let hintLabel = 'Open'
+  if (editing) {
+    hintLabel = 'Go'
+  }
+  let selectedItem: SuggestionItem | undefined
+  if (listVisible && activeSelectedIndex >= 0) {
+    selectedItem = activeItems[activeSelectedIndex]
+  }
+  if (selectedItem && selectedItem.kind === 'tab') {
+    hintLabel = 'Switch'
+  }
+  let panelLabel = 'New tab'
+  let inputLabel = 'New tab address'
+  if (editing) {
+    panelLabel = 'Edit address'
+    inputLabel = 'Edit address'
+  }
+  let footerClass = 'new-tab-footer'
+  if (editing) {
+    footerClass += ' is-edit'
+  }
+
+  return (
+    <div
+      className="new-tab-overlay"
+      style={OVERLAY_STYLE}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) {
+          close()
+        }
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          close()
+        }
+      }}
+    >
+      <div
+        ref={panelRef}
+        className={panelClass}
+        style={PANEL_STYLE}
+        data-part="newtab-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label={panelLabel}
+      >
+        <div className="new-tab-input-row">
+          <span className="new-tab-leading-icon">
+            <Icon name="search" size={16} />
+          </span>
+          <input
+            ref={inputRef}
+            className="new-tab-input"
+            aria-label={inputLabel}
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={listVisible}
+            aria-controls={controlsId}
+            aria-activedescendant={activeDescendant}
+            spellCheck={false}
+            placeholder="Search or enter address"
+            value={value}
+            onChange={(event) => {
+              setDirty(true)
+              setValue(event.target.value)
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'ArrowDown' && listVisible) {
+                event.preventDefault()
+                setActiveSelection(moveSuggestionSelection(activeSelectedIndex, activeItems.length, 1))
+                return
+              }
+              if (event.key === 'ArrowUp' && listVisible) {
+                event.preventDefault()
+                setActiveSelection(moveSuggestionSelection(activeSelectedIndex, activeItems.length, -1))
+                return
+              }
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                if (listVisible && activeSelectedIndex >= 0 && activeItems[activeSelectedIndex]) {
+                  choose(activeItems[activeSelectedIndex])
+                  return
+                }
+                void submit()
+              }
+            }}
+          />
+          {!editing && value.length === 0 ? (
+            <span className="new-tab-badge" aria-hidden="true">
+              <Icon name="plus" size={11} />
+              <span>New tab</span>
+            </span>
+          ) : null}
+        </div>
+        {showOpenTabs ? (
+          <div className="new-tab-open-tabs">
+            <div id="new-tab-open-tabs-label" className="new-tab-open-tabs-label">
+              Open tabs
+            </div>
+            <SuggestionList
+              id="new-tab-open-tabs"
+              labelledBy="new-tab-open-tabs-label"
+              variant="panel"
+              items={openTabs}
+              selectedIndex={activeSelectedIndex}
+              onHover={setOpenTabIndex}
+              onSelect={choose}
+            />
+          </div>
+        ) : null}
+        {showSuggestions ? (
+          <SuggestionList
+            id="new-tab-suggestions"
+            variant="panel"
+            items={items}
+            selectedIndex={activeSelectedIndex}
+            onHover={setSelectedIndex}
+            onSelect={choose}
+          />
+        ) : null}
+        <div className={footerClass}>
+          {editing ? null : (
+            <div className="new-tab-profile-row">
+              <span className="new-tab-profile-label">Open in</span>
+              <button
+                type="button"
+                className="ui-chip new-tab-profile-chip"
+                data-testid="new-tab-profile-chip"
+                aria-label="Profile for new tab"
+                title="Profile for new tab"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={openProfileMenu}
+              >
+                <span className="new-tab-profile-emoji" aria-hidden="true">
+                  {emoji}
+                </span>
+                <span className="new-tab-profile-name">{name}</span>
+                <Icon name="chevronDown" size={11} className="new-tab-profile-chevron" />
+              </button>
+            </div>
+          )}
+          <div className="new-tab-hints" aria-hidden="true">
+            <span className={openHintClass}>
+              <Keycap>↩</Keycap>
+              <span>{hintLabel}</span>
+            </span>
+            <span className="new-tab-hint">
+              <Keycap>esc</Keycap>
+              <span>Close</span>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

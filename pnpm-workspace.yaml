@@ -1,0 +1,6 @@
+minimumReleaseAgeExclude:
+  - lucide-react@1.93.0
+allowBuilds:
+  electron-winstaller: false
+patchedDependencies:
+  electron-chrome-extensions@4.10.0: patches/electron-chrome-extensions@4.10.0.patch

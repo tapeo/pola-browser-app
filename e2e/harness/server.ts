@@ -1,0 +1,243 @@
+import fs from 'node:fs'
+import http from 'node:http'
+import path from 'node:path'
+import type { AddressInfo } from 'node:net'
+
+function buildIco(red: number, green: number, blue: number): Buffer {
+  const size = 16
+  const maskStride = Math.ceil(size / 32) * 4
+  const dib = Buffer.alloc(40 + size * size * 4 + maskStride * size)
+  dib.writeUInt32LE(40, 0)
+  dib.writeInt32LE(size, 4)
+  dib.writeInt32LE(size * 2, 8)
+  dib.writeUInt16LE(1, 12)
+  dib.writeUInt16LE(32, 14)
+  dib.writeUInt32LE(size * size * 4, 20)
+  for (let index = 0; index < size * size; index += 1) {
+    const offset = 40 + index * 4
+    dib[offset] = blue
+    dib[offset + 1] = green
+    dib[offset + 2] = red
+    dib[offset + 3] = 255
+  }
+  const header = Buffer.alloc(22)
+  header.writeUInt16LE(1, 2)
+  header.writeUInt16LE(1, 4)
+  header.writeUInt8(size, 6)
+  header.writeUInt8(size, 7)
+  header.writeUInt16LE(1, 10)
+  header.writeUInt16LE(32, 12)
+  header.writeUInt32LE(dib.length, 14)
+  header.writeUInt32LE(22, 18)
+  return Buffer.concat([header, dib])
+}
+
+const FAVICON_A = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGO4o6FBEmIY1TCqYfhqAAAyBCwQhvh37QAAAABJRU5ErkJggg==', 'base64')
+const FAVICON_B = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGPQCLhDEmIY1TCqYfhqAAANiFQQvOkcpQAAAABJRU5ErkJggg==', 'base64')
+const FAVICON_ICO = buildIco(220, 120, 40)
+
+export interface TestServer {
+  url: string
+  close(): Promise<void>
+  requests: string[]
+}
+
+export async function startServer(): Promise<TestServer> {
+  const requests: string[] = []
+  let serveRootFavicon = true
+  const server = http.createServer((req, res) => {
+    const parsed = new URL(req.url ?? '/', 'http://127.0.0.1')
+    requests.push(parsed.pathname + parsed.search)
+    if (parsed.pathname === '/page1') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(`<!doctype html><html><head><title>Page one</title></head><body>
+        <h1 id="title">Page one</h1>
+        <a id="next" href="/page2">Go to page 2</a>
+        <a id="download" href="/file.bin" download>Download</a>
+        <a id="popup" href="/popup" target="_blank">Open popup</a>
+        <button id="openwindow" onclick="window.open('/page2','','width=400,height=300')">Window</button>
+        <button id="blank" onclick="window.open('/page2')">No size</button>
+        <script>
+          window.cookieValue = document.cookie;
+          if (location.search.includes('setcookie=')) {
+            document.cookie = 'profile=' + new URLSearchParams(location.search).get('setcookie') + '; path=/; max-age=3600';
+            window.cookieValue = document.cookie;
+          }
+          document.getElementById('next').addEventListener('click', function (e) {
+            e.preventDefault();
+            history.pushState({}, '', '/page2');
+            document.getElementById('title').textContent = 'Page two SPA';
+            document.title = 'Page two SPA';
+          });
+        </script>
+      </body></html>`)
+      return
+    }
+    if (parsed.pathname === '/page2') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(`<!doctype html><html><head><title>Page two</title></head><body><h1>Page two</h1><a id="back" href="/page1">Back</a></body></html>`)
+      return
+    }
+    if (parsed.pathname === '/popup') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(`<!doctype html><html><head><title>Popup</title></head><body><h1>Popup</h1><div id="opener">${parsed.searchParams.get('x') ?? ''}</div><script>document.getElementById('opener').textContent = window.opener ? 'has-opener' : 'no-opener';</script></body></html>`)
+      return
+    }
+    if (parsed.pathname === '/file.bin') {
+      const size = 400000
+      res.writeHead(200, {
+        'content-type': 'application/octet-stream',
+        'content-disposition': 'attachment; filename="test-download.bin"',
+        'content-length': String(size)
+      })
+      res.end(Buffer.alloc(size, 7))
+      return
+    }
+    if (parsed.pathname === '/media') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(`<!doctype html><html><head><title>Media Test</title></head><body>
+        <audio id="audio" src="/tone.wav" loop></audio>
+        <video id="video" width="320" height="240" src="/video.webm"></video>
+        <script>
+          window.handlers = {};
+          if (navigator.mediaSession) {
+            navigator.mediaSession.setActionHandler('play', function () { window.handlers.play = true; });
+            navigator.mediaSession.setActionHandler('pause', function () { window.handlers.pause = true; });
+            navigator.mediaSession.setActionHandler('previoustrack', function () { window.handlers.prev = true; });
+            navigator.mediaSession.setActionHandler('nexttrack', function () { window.handlers.next = true; });
+            try {
+              navigator.mediaSession.metadata = new MediaMetadata({ title: 'Test track', artist: 'Test artist', artwork: [] });
+            } catch (e) {}
+          }
+        </script>
+      </body></html>`)
+      return
+    }
+    if (parsed.pathname === '/video.webm') {
+      const file = path.join(__dirname, 'fixtures', 'video.webm')
+      const data = fs.readFileSync(file)
+      res.writeHead(200, { 'content-type': 'video/webm', 'content-length': String(data.length), 'accept-ranges': 'bytes' })
+      res.end(data)
+      return
+    }
+    if (parsed.pathname === '/tone.wav') {
+      const sampleRate = 8000
+      const seconds = 2
+      const samples = sampleRate * seconds
+      const dataSize = samples
+      const buffer = Buffer.alloc(44 + dataSize)
+      buffer.write('RIFF', 0)
+      buffer.writeUInt32LE(36 + dataSize, 4)
+      buffer.write('WAVE', 8)
+      buffer.write('fmt ', 12)
+      buffer.writeUInt32LE(16, 16)
+      buffer.writeUInt16LE(1, 20)
+      buffer.writeUInt16LE(1, 22)
+      buffer.writeUInt32LE(sampleRate, 24)
+      buffer.writeUInt32LE(sampleRate, 28)
+      buffer.writeUInt16LE(1, 32)
+      buffer.writeUInt16LE(8, 34)
+      buffer.write('data', 36)
+      buffer.writeUInt32LE(dataSize, 40)
+      for (let index = 0; index < dataSize; index += 1) {
+        buffer[44 + index] = 128 + Math.round(100 * Math.sin((index / sampleRate) * 2 * Math.PI * 440))
+      }
+      res.writeHead(200, { 'content-type': 'audio/wav', 'content-length': String(buffer.length) })
+      res.end(buffer)
+      return
+    }
+    if (parsed.pathname === '/favicon.ico') {
+      if (!serveRootFavicon) {
+        res.writeHead(404, { 'content-type': 'text/plain' })
+        res.end('not found')
+        return
+      }
+      res.writeHead(200, { 'content-type': 'image/x-icon', 'content-length': String(FAVICON_ICO.length) })
+      res.end(FAVICON_ICO)
+      return
+    }
+    if (parsed.pathname === '/favicon-only.svg') {
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><rect width="16" height="16" fill="red"/></svg>'
+      res.writeHead(200, { 'content-type': 'image/svg+xml', 'content-length': String(svg.length) })
+      res.end(svg)
+      return
+    }
+    if (parsed.pathname === '/favicon-a.png' || parsed.pathname === '/favicon-b.png') {
+      const isA = parsed.pathname === '/favicon-a.png'
+      const icon = isA ? FAVICON_A : FAVICON_B
+      res.writeHead(200, { 'content-type': 'image/png', 'content-length': String(icon.length) })
+      res.end(icon)
+      return
+    }
+    if (parsed.pathname === '/favicon-slow.png') {
+      const icon = FAVICON_A
+      setTimeout(() => {
+        res.writeHead(200, { 'content-type': 'image/png', 'content-length': String(icon.length) })
+        res.end(icon)
+      }, 1500)
+      return
+    }
+    if (parsed.pathname === '/favicon-a') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end('<!doctype html><html><head><title>Favicon A</title><link rel="icon" href="/favicon-a.png"></head><body><h1>Favicon A</h1></body></html>')
+      return
+    }
+    if (parsed.pathname === '/favicon-slow') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end('<!doctype html><html><head><title>Slow favicon</title><link rel="icon" href="/favicon-slow.png"></head><body><h1>Slow favicon</h1></body></html>')
+      return
+    }
+    if (parsed.pathname === '/favicon-b') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end('<!doctype html><html><head><title>Favicon B</title><link rel="icon" href="/favicon-missing.png"><link rel="icon" href="/favicon-b.png"></head><body><h1>Favicon B</h1></body></html>')
+      return
+    }
+    if (parsed.pathname === '/favicon-none') {
+      serveRootFavicon = false
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end('<!doctype html><html><head><title>No favicon</title><link rel="icon" href="/favicon-missing.png"></head><body><h1>No favicon</h1></body></html>')
+      return
+    }
+    if (parsed.pathname === '/slow-page') {
+      setTimeout(() => {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+        res.end('<!doctype html><html><head><title>Slow page</title><link rel="icon" href="/favicon-a.png"></head><body><h1>Slow page</h1></body></html>')
+      }, 800)
+      return
+    }
+    if (parsed.pathname === '/favicon-default') {
+      serveRootFavicon = true
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end('<!doctype html><html><head><title>Favicon default</title></head><body><h1>Favicon default</h1></body></html>')
+      return
+    }
+    if (parsed.pathname === '/favicon-svg-only') {
+      serveRootFavicon = true
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end('<!doctype html><html><head><title>Favicon SVG only</title><link rel="icon" type="image/svg+xml" href="/favicon-only.svg"></head><body><h1>Favicon SVG only</h1></body></html>')
+      return
+    }
+    if (parsed.pathname === '/favicon-dynamic') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(`<!doctype html><html><head><title>Favicon dynamic</title><link id="icon" rel="icon" href="/favicon-a.png"></head><body><h1>Favicon dynamic</h1><script>setTimeout(function () { document.getElementById('icon').href = '/favicon-b.png' }, 1200)</script></body></html>`)
+      return
+    }
+    if (parsed.pathname === '/another') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end('<!doctype html><html><head><title>Another page</title></head><body><h1>Another</h1></body></html>')
+      return
+    }
+    res.writeHead(404, { 'content-type': 'text/plain' })
+    res.end('not found')
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()))
+  const address = server.address() as AddressInfo
+  return {
+    url: `http://127.0.0.1:${address.port}`,
+    requests,
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.close(() => resolve())
+      })
+  }
+}

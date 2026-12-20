@@ -1,0 +1,39 @@
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+
+body {
+  overflow: hidden;
+  cursor: col-resize;
+}
+
+.panel-resizer {
+  position: fixed;
+  inset: 0;
+  cursor: col-resize;
+}
+
+.panel-resizer-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--border-width);
+  background: var(--accent);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.panel-resizer.dragging .panel-resizer-line {
+  opacity: 1;
+}
+
+.panel-resizer:not(.dragging):hover .panel-resizer-line {
+  opacity: 1;
+}

@@ -1,0 +1,802 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { app, shell } from 'electron'
+import type { Settings, SyncStatus, SyncView } from '@/shared/common/types'
+import { showMessage } from '@/shared/main/dialogs'
+import type { FeatureContext } from '@/shared/main/feature'
+import { AUTH_TIMEOUT_MS, resolveClientId, resolveClientSecret } from '../shared/config'
+import { DRIVE_FILE_NAME, DRIVE_FOLDER_NAME, DRIVE_MIME } from '../shared/schema'
+import { isSyncedSlice, repairReferences, sanitizeFiles } from '../shared/scope'
+import { SYNC_TEXTS } from '../shared/texts'
+import type { SyncAccountInfo, SyncEnvelope, SyncFiles } from '../shared/types'
+import { applyPending, stagePending } from './apply'
+import { decideSync, type SyncMode } from './conflict'
+import { DriveClient, DriveError, type DriveFileInfo } from './drive'
+import {
+  buildAuthUrl,
+  createPkce,
+  createState,
+  exchangeCode,
+  fetchUserInfo,
+  isExpiringSoon,
+  OAuthExpiredError,
+  refreshAccessToken,
+  revokeToken,
+  type FetchLike,
+  type TokenSet
+} from './google-auth'
+import { startCallbackServer } from './oauth-server'
+import { buildLocalEnvelope, decodeEnvelope, encodeEnvelope, type DecodeResult } from './payload'
+import { SyncRepo } from './store'
+import { forgetTokens, readTokens, storeTokens } from './tokens'
+
+const AUTO_START_DELAY_MS = 1500
+const DEBOUNCE_MS = 3000
+const QUIT_TIMEOUT_MS = 2000
+
+let ctx: FeatureContext | null = null
+let repo: SyncRepo | null = null
+let dir = ''
+let freshInstall = false
+let status: SyncStatus = 'disabled'
+let errorMessage: string | null = null
+let syncing = false
+let queuedMode: SyncMode | null = null
+let autoPaused = false
+let testFetch: FetchLike | null = null
+let testAuth: { signedIn: boolean; accessToken: string; profile: SyncAccountInfo } | null = null
+let unsubscribeStore: (() => void) | null = null
+let debounceTimer: ReturnType<typeof setTimeout> | null = null
+let startTimer: ReturnType<typeof setTimeout> | null = null
+let signInRunning = false
+
+function notify(): void {
+  ctx?.ui.notify()
+}
+
+function setStatus(next: SyncStatus, nextError?: string | null): void {
+  status = next
+  if (nextError !== undefined) {
+    errorMessage = nextError
+  }
+  notify()
+}
+
+function currentFetch(): FetchLike {
+  return testFetch ?? globalThis.fetch
+}
+
+function parseStoredTokens(): TokenSet | null {
+  if (!repo) {
+    return null
+  }
+  const plain = readTokens(repo.account().tokens)
+  if (!plain) {
+    return null
+  }
+  try {
+    const parsed = JSON.parse(plain) as Partial<TokenSet>
+    if (
+      typeof parsed.accessToken !== 'string' ||
+      typeof parsed.refreshToken !== 'string' ||
+      typeof parsed.expiresAt !== 'number'
+    ) {
+      return null
+    }
+    return { accessToken: parsed.accessToken, refreshToken: parsed.refreshToken, expiresAt: parsed.expiresAt }
+  } catch {
+    return null
+  }
+}
+
+function setTokens(tokens: TokenSet): void {
+  const blob = storeTokens(JSON.stringify(tokens))
+  repo?.updateAccount((draft) => {
+    draft.tokens = blob
+  })
+}
+
+function isSignedIn(): boolean {
+  if (testAuth) {
+    return testAuth.signedIn
+  }
+  return parseStoredTokens() !== null
+}
+
+function accountInfo(): SyncAccountInfo | null {
+  if (testAuth) {
+    return testAuth.signedIn ? testAuth.profile : null
+  }
+  if (!repo || !isSignedIn()) {
+    return null
+  }
+  const account = repo.account()
+  if (!account.name && !account.email) {
+    return { name: 'Google Account', email: '', picture: '' }
+  }
+  return { name: account.name, email: account.email, picture: account.picture }
+}
+
+function expireSession(): void {
+  if (testAuth) {
+    testAuth.signedIn = false
+    return
+  }
+  forgetTokens()
+  repo?.updateAccount((draft) => {
+    draft.tokens = null
+    draft.name = ''
+    draft.email = ''
+    draft.picture = ''
+  })
+  repo?.updateSettings((draft) => {
+    draft.enabled = false
+  })
+}
+
+async function getAccessToken(forceRefresh: boolean): Promise<string | null> {
+  if (testAuth) {
+    return testAuth.signedIn ? testAuth.accessToken : null
+  }
+  const tokens = parseStoredTokens()
+  if (!tokens) {
+    return null
+  }
+  const now = Date.now()
+  if (!forceRefresh && !isExpiringSoon(tokens.expiresAt, now)) {
+    return tokens.accessToken
+  }
+  const clientId = resolveClientId(process.env)
+  if (!clientId) {
+    return forceRefresh ? null : tokens.accessToken
+  }
+  const clientSecret = resolveClientSecret(process.env)
+  try {
+    const refreshed = await refreshAccessToken({
+      clientId,
+      clientSecret,
+      refreshToken: tokens.refreshToken,
+      now,
+      fetchImpl: currentFetch()
+    })
+    setTokens(refreshed)
+    return refreshed.accessToken
+  } catch (error) {
+    if (error instanceof OAuthExpiredError) {
+      expireSession()
+      return null
+    }
+    if (forceRefresh) {
+      throw error
+    }
+    return tokens.accessToken
+  }
+}
+
+function driveClient(): DriveClient {
+  return new DriveClient({ fetchImpl: currentFetch(), getAccessToken })
+}
+
+function makeLocalEnvelope(): SyncEnvelope {
+  if (!ctx || !repo) {
+    throw new Error('Sync is not ready')
+  }
+  ctx.store.flush()
+  const settings = repo.settings()
+  return buildLocalEnvelope({
+    dir,
+    listSlices: () => ctx!.store.listSlices(),
+    readSlice: (name) => ctx!.store.readSlice(name),
+    deviceId: settings.deviceId,
+    deviceName: settings.deviceName,
+    appVersion: ctx!.version,
+    now: Date.now()
+  })
+}
+
+function localCounts(): { spaces: number; tabs: number; profiles: number } {
+  const profilesSlice = ctx?.store.readSlice('profiles')?.data as { profiles?: unknown[] } | undefined
+  const tabsSlice = ctx?.store.readSlice('tabs')?.data as { tabs?: Record<string, unknown> } | undefined
+  const spacesSlice = ctx?.store.readSlice('spaces')?.data as { spaces?: unknown[] } | undefined
+  return {
+    spaces: spacesSlice?.spaces?.length ?? 0,
+    tabs: Object.keys(tabsSlice?.tabs ?? {}).length,
+    profiles: profilesSlice?.profiles?.length ?? 0
+  }
+}
+
+function errorToMessage(error: unknown): string {
+  if (error instanceof OAuthExpiredError) {
+    return SYNC_TEXTS.errors.expired
+  }
+  if (error instanceof DriveError && error.status === 401) {
+    return SYNC_TEXTS.errors.notSignedIn
+  }
+  if (error instanceof Error) {
+    if (error.name === 'TimeoutError' || error instanceof TypeError || error.message.includes('fetch failed')) {
+      return SYNC_TEXTS.errors.network
+    }
+    return error.message
+  }
+  return SYNC_TEXTS.errors.network
+}
+
+function formatDate(timestamp: number): string {
+  return `${new Date(timestamp).toISOString().slice(0, 16).replace('T', ' ')} UTC`
+}
+
+async function confirmDialog(copy: {
+  title: string
+  message: string
+  detail: string
+  cancel: string
+  confirm: string
+}): Promise<boolean> {
+  const result = await showMessage(null, {
+    type: 'question',
+    title: copy.title,
+    message: copy.message,
+    detail: copy.detail,
+    buttons: [copy.cancel, copy.confirm],
+    defaultId: 0,
+    cancelId: 0
+  })
+  return result.response === 1
+}
+
+async function conflictDialog(detail: string): Promise<'local' | 'remote' | 'cancel'> {
+  const result = await showMessage(null, {
+    type: 'question',
+    title: SYNC_TEXTS.conflict.title,
+    message: SYNC_TEXTS.conflict.message,
+    detail,
+    buttons: [SYNC_TEXTS.conflict.cancel, SYNC_TEXTS.conflict.local, SYNC_TEXTS.conflict.remote],
+    defaultId: 0,
+    cancelId: 0
+  })
+  if (result.response === 1) {
+    return 'local'
+  }
+  if (result.response === 2) {
+    return 'remote'
+  }
+  return 'cancel'
+}
+
+async function ensureFolder(drive: DriveClient): Promise<DriveFileInfo> {
+  const existing = await drive.findFolder(DRIVE_FOLDER_NAME)
+  if (existing) {
+    if (repo && repo.settings().driveFolderId !== existing.id) {
+      repo.updateSettings((draft) => {
+        draft.driveFolderId = existing.id
+      })
+    }
+    return existing
+  }
+  const created = await drive.createFolder(DRIVE_FOLDER_NAME)
+  repo?.updateSettings((draft) => {
+    draft.driveFolderId = created.id
+  })
+  return created
+}
+
+function recordUploadSuccess(
+  folderId: string,
+  uploaded: DriveFileInfo,
+  contentHashValue: string
+): void {
+  repo?.updateSettings((draft) => {
+    draft.driveFolderId = folderId
+    draft.driveFileId = uploaded.id
+    draft.lastKnownRemoteModifiedAt = uploaded.modifiedAt
+    draft.lastKnownRemoteHash = contentHashValue
+    draft.lastLocalHash = contentHashValue
+    draft.lastSyncAt = Date.now()
+    draft.lastSyncDeviceName = draft.deviceName
+  })
+  autoPaused = false
+  setStatus('success', null)
+}
+
+function recordNoop(remoteFile: DriveFileInfo, remoteHash: string, localHash: string): void {
+  repo?.updateSettings((draft) => {
+    draft.driveFileId = remoteFile.id
+    draft.lastKnownRemoteModifiedAt = remoteFile.modifiedAt
+    draft.lastKnownRemoteHash = remoteHash
+    if (localHash) {
+      draft.lastLocalHash = localHash
+    }
+    draft.lastSyncAt = Date.now()
+    draft.lastSyncDeviceName = draft.deviceName
+  })
+  autoPaused = false
+  setStatus('success', null)
+}
+
+async function uploadLocal(
+  drive: DriveClient,
+  folderId: string,
+  remoteFile: DriveFileInfo | null,
+  envelope: SyncEnvelope
+): Promise<void> {
+  const bytes = encodeEnvelope(envelope)
+  const uploaded = remoteFile
+    ? await drive.updateFile({ fileId: remoteFile.id, bytes, mimeType: DRIVE_MIME })
+    : await drive.uploadFile({ name: DRIVE_FILE_NAME, folderId, bytes, mimeType: DRIVE_MIME })
+  recordUploadSuccess(folderId, uploaded, envelope.contentHash)
+}
+
+async function downloadLocal(
+  decoded: Extract<DecodeResult, { ok: true }>,
+  remoteFile: DriveFileInfo
+): Promise<void> {
+  if (!ctx || !repo) {
+    return
+  }
+  const localSettings = ctx.store.readSlice('settings')?.data as Settings | undefined
+  const localDownloadDir = localSettings?.downloadDir ?? ''
+  const repair = repairReferences(structuredClone(decoded.data), localDownloadDir)
+  if (!repair.ok) {
+    setStatus('error', repair.error)
+    return
+  }
+  for (const warning of repair.warnings) {
+    ctx.log(`sync: ${warning}`)
+  }
+  const files: SyncFiles = sanitizeFiles(decoded.envelope.files)
+  stagePending(dir, {
+    envelope: decoded.envelope,
+    repaired: repair.data,
+    files,
+    registrations: ctx.store.listSlices(),
+    remoteModifiedAt: remoteFile.modifiedAt,
+    remoteHash: decoded.envelope.contentHash
+  })
+  repo.updateSettings((draft) => {
+    draft.pendingApply = true
+    draft.pendingRemoteModifiedAt = remoteFile.modifiedAt
+    draft.pendingRemoteHash = decoded.envelope.contentHash
+    draft.driveFileId = remoteFile.id
+    draft.lastSyncAt = Date.now()
+    draft.lastSyncDeviceName = draft.deviceName
+  })
+  repo.flush()
+  ctx.store.flush()
+  setStatus('success', null)
+  app.relaunch()
+  app.exit(0)
+}
+
+async function handleConflict(
+  decoded: Extract<DecodeResult, { ok: true }>,
+  remoteFile: DriveFileInfo,
+  localEnvelope: SyncEnvelope,
+  noDialogs: boolean
+): Promise<void> {
+  autoPaused = true
+  setStatus('conflict', null)
+  if (noDialogs) {
+    return
+  }
+  const local = localCounts()
+  const remote = decoded.counts
+  const device = decoded.envelope.deviceName || 'another Mac'
+  const detail =
+    `Remote copy from ${formatDate(remoteFile.modifiedAt)} (${device}).\n` +
+    `Remote: ${remote.spaces} spaces, ${remote.tabs} tabs, ${remote.profiles} profiles\n` +
+    `This Mac: ${local.spaces} spaces, ${local.tabs} tabs, ${local.profiles} profiles`
+  const choice = await conflictDialog(detail)
+  if (choice === 'local') {
+    const drive = driveClient()
+    const folder = await ensureFolder(drive)
+    await uploadLocal(drive, folder.id, remoteFile, localEnvelope)
+    return
+  }
+  if (choice === 'remote') {
+    await downloadLocal(decoded, remoteFile)
+    return
+  }
+  setStatus('idle', null)
+}
+
+async function performSync(mode: SyncMode, noDialogs: boolean): Promise<void> {
+  if (!ctx || !repo) {
+    return
+  }
+  const settings = repo.settings()
+  const drive = driveClient()
+  const folder = await ensureFolder(drive)
+  const remoteFile = await drive.findFile(DRIVE_FILE_NAME, folder.id)
+  let decoded: Extract<DecodeResult, { ok: true }> | null = null
+  if (remoteFile) {
+    const bytes = await drive.downloadFile(remoteFile.id)
+    const result = decodeEnvelope(bytes, ctx.store.listSlices())
+    if (!result.ok) {
+      setStatus('error', result.code === 'newer' ? SYNC_TEXTS.errors.newerVersion : SYNC_TEXTS.errors.unreadable)
+      return
+    }
+    decoded = result
+  }
+  const localEnvelope = mode === 'download' ? null : makeLocalEnvelope()
+  const action = decideSync({
+    mode,
+    remote:
+      remoteFile && decoded
+        ? { modifiedAt: remoteFile.modifiedAt, contentHash: decoded.envelope.contentHash }
+        : null,
+    lastKnownRemoteModifiedAt: settings.lastKnownRemoteModifiedAt,
+    lastLocalHash: settings.lastLocalHash,
+    localHash: localEnvelope?.contentHash ?? '',
+    freshInstall
+  })
+  if (action === 'noop') {
+    recordNoop(remoteFile!, decoded!.envelope.contentHash, localEnvelope?.contentHash ?? '')
+    return
+  }
+  if (action === 'upload') {
+    await uploadLocal(drive, folder.id, remoteFile, localEnvelope!)
+    return
+  }
+  if (action === 'download') {
+    await downloadLocal(decoded!, remoteFile!)
+    return
+  }
+  if (action === 'conflict') {
+    await handleConflict(decoded!, remoteFile!, localEnvelope!, noDialogs)
+    return
+  }
+  if (action === 'forceUpload') {
+    if (!(await confirmDialog(SYNC_TEXTS.uploadConfirm))) {
+      setStatus('idle', null)
+      return
+    }
+    await uploadLocal(drive, folder.id, remoteFile, localEnvelope!)
+    return
+  }
+  if (action === 'forceDownload') {
+    if (!remoteFile || !decoded) {
+      setStatus('error', SYNC_TEXTS.errors.noRemote)
+      return
+    }
+    if (!(await confirmDialog(SYNC_TEXTS.downloadConfirm))) {
+      setStatus('idle', null)
+      return
+    }
+    await downloadLocal(decoded, remoteFile)
+  }
+}
+
+export async function runSync(mode: SyncMode, options?: { noDialogs?: boolean }): Promise<void> {
+  if (!ctx || !repo) {
+    return
+  }
+  if (syncing) {
+    queuedMode = mode
+    return
+  }
+  if (mode === 'auto') {
+    const settings = repo.settings()
+    if (!settings.enabled || settings.pendingApply || autoPaused) {
+      return
+    }
+  }
+  if (!isSignedIn()) {
+    if (mode === 'auto') {
+      return
+    }
+    setStatus('error', SYNC_TEXTS.errors.notSignedIn)
+    return
+  }
+  syncing = true
+  setStatus('syncing', null)
+  try {
+    await performSync(mode, options?.noDialogs === true)
+  } catch (error) {
+    if (error instanceof OAuthExpiredError || (error instanceof DriveError && error.status === 401)) {
+      const signedInAfter = isSignedIn()
+      if (!signedInAfter) {
+        setStatus('error', SYNC_TEXTS.errors.expired)
+      } else {
+        setStatus('error', errorToMessage(error))
+      }
+    } else {
+      setStatus('error', errorToMessage(error))
+    }
+  } finally {
+    syncing = false
+    repo.flush()
+    const next = queuedMode
+    queuedMode = null
+    if (next) {
+      void runSync(next)
+    }
+  }
+}
+
+export function setEnabled(enabled: boolean): boolean {
+  if (!ctx || !repo) {
+    return false
+  }
+  if (enabled && !isSignedIn()) {
+    setStatus('error', SYNC_TEXTS.errors.notSignedIn)
+    return false
+  }
+  repo.updateSettings((draft) => {
+    draft.enabled = enabled
+  })
+  autoPaused = false
+  errorMessage = null
+  if (!enabled) {
+    setStatus('disabled', null)
+  } else {
+    setStatus('idle', null)
+    void runSync('auto')
+  }
+  return true
+}
+
+export async function signIn(): Promise<boolean> {
+  if (!ctx || !repo || signInRunning) {
+    return false
+  }
+  if (testAuth) {
+    return true
+  }
+  const clientId = resolveClientId(process.env)
+  if (!clientId) {
+    setStatus('error', SYNC_TEXTS.notConfigured)
+    return false
+  }
+  const clientSecret = resolveClientSecret(process.env)
+  signInRunning = true
+  let server: Awaited<ReturnType<typeof startCallbackServer>> | null = null
+  try {
+    const pkce = createPkce()
+    const state = createState()
+    server = await startCallbackServer()
+    const authUrl = buildAuthUrl({
+      clientId,
+      redirectUri: server.redirectUri,
+      codeChallenge: pkce.challenge,
+      state
+    })
+    setStatus('syncing', null)
+    void shell.openExternal(authUrl)
+    const callback = await server.waitForCallback(AUTH_TIMEOUT_MS)
+    if (callback.error) {
+      setStatus('error', callback.error === 'timeout' ? 'Google sign-in timed out.' : `Google sign-in failed: ${callback.error}`)
+      return false
+    }
+    if (!callback.state || callback.state !== state) {
+      setStatus('error', 'Google sign-in failed: security validation error')
+      return false
+    }
+    if (!callback.code) {
+      setStatus('error', 'Google sign-in failed: no authorization code received')
+      return false
+    }
+    const tokens = await exchangeCode({
+      clientId,
+      clientSecret,
+      code: callback.code,
+      redirectUri: server.redirectUri,
+      verifier: pkce.verifier,
+      now: Date.now(),
+      fetchImpl: currentFetch()
+    })
+    const profile = await fetchUserInfo(tokens.accessToken, currentFetch())
+    setTokens(tokens)
+    repo.updateAccount((draft) => {
+      draft.name = profile.name
+      draft.email = profile.email
+      draft.picture = profile.picture
+    })
+    autoPaused = false
+    setStatus(repo.settings().enabled ? 'idle' : 'disabled', null)
+    repo.flush()
+    return true
+  } catch (error) {
+    setStatus('error', errorToMessage(error))
+    return false
+  } finally {
+    signInRunning = false
+    server?.close()
+  }
+}
+
+export async function signOut(): Promise<boolean> {
+  if (!ctx || !repo) {
+    return false
+  }
+  if (!(await confirmDialog(SYNC_TEXTS.signOutConfirm))) {
+    return false
+  }
+  const tokens = parseStoredTokens()
+  if (tokens?.refreshToken) {
+    await revokeToken(tokens.refreshToken, currentFetch())
+  }
+  forgetTokens()
+  if (testAuth) {
+    testAuth = null
+  }
+  repo.clearAccount()
+  repo.updateSettings((draft) => {
+    draft.enabled = false
+  })
+  autoPaused = false
+  status = 'disabled'
+  errorMessage = null
+  notify()
+  repo.flush()
+  return true
+}
+
+function scheduleDebounced(): void {
+  if (debounceTimer) {
+    clearTimeout(debounceTimer)
+  }
+  debounceTimer = setTimeout(() => {
+    debounceTimer = null
+    void runSync('auto')
+  }, DEBOUNCE_MS)
+}
+
+export function buildSyncView(): SyncView {
+  const settings = repo?.settings()
+  const configured = Boolean(resolveClientId(process.env) || testAuth)
+  return {
+    configured,
+    signedIn: isSignedIn(),
+    account: accountInfo(),
+    enabled: settings?.enabled ?? false,
+    status,
+    errorMessage,
+    lastSyncAt: settings?.lastSyncAt ?? null,
+    lastSyncDeviceName: settings?.lastSyncDeviceName ?? null,
+    pendingRestart: settings?.pendingApply ?? false
+  }
+}
+
+export function setupEngine(featureCtx: FeatureContext): void {
+  ctx = featureCtx
+  dir = app.getPath('userData')
+  repo = new SyncRepo(dir)
+  repo.load()
+  freshInstall = !fs.existsSync(path.join(dir, 'state.json'))
+  const pending = applyPending(dir, featureCtx.store.listSlices())
+  if (pending.status === 'applied') {
+    repo.updateSettings((draft) => {
+      draft.pendingApply = false
+      draft.pendingRemoteModifiedAt = null
+      draft.pendingRemoteHash = null
+      if (pending.remoteModifiedAt !== null) {
+        draft.lastKnownRemoteModifiedAt = pending.remoteModifiedAt
+      }
+      if (pending.remoteHash !== null) {
+        draft.lastKnownRemoteHash = pending.remoteHash
+        draft.lastLocalHash = pending.remoteHash
+      }
+      draft.lastSyncAt = Date.now()
+    })
+    repo.flush()
+    featureCtx.log('sync: applied the staged Drive copy')
+  } else if (pending.status === 'error') {
+    repo.updateSettings((draft) => {
+      draft.pendingApply = false
+      draft.pendingRemoteModifiedAt = null
+      draft.pendingRemoteHash = null
+    })
+    repo.flush()
+    errorMessage = pending.message
+    status = 'error'
+  } else {
+    const settings = repo.settings()
+    if (settings.pendingApply) {
+      repo.updateSettings((draft) => {
+        draft.pendingApply = false
+        draft.pendingRemoteModifiedAt = null
+        draft.pendingRemoteHash = null
+      })
+      repo.flush()
+    }
+    status = settings.enabled ? 'disabled' : 'disabled'
+    if (settings.enabled && isSignedIn()) {
+      status = 'idle'
+    }
+  }
+}
+
+export function startEngine(featureCtx: FeatureContext): void {
+  ctx = featureCtx
+  if (!repo) {
+    return
+  }
+  unsubscribeStore = featureCtx.store.onChange((name) => {
+    if (!isSyncedSlice(name)) {
+      return
+    }
+    if (!repo || !repo.settings().enabled || repo.settings().pendingApply) {
+      return
+    }
+    scheduleDebounced()
+  })
+  const settings = repo.settings()
+  if (settings.enabled && isSignedIn() && !settings.pendingApply) {
+    startTimer = setTimeout(() => {
+      startTimer = null
+      void runSync('auto')
+    }, AUTO_START_DELAY_MS)
+  }
+  setStatus(status, errorMessage)
+}
+
+export function stopEngine(): void {
+  if (debounceTimer) {
+    clearTimeout(debounceTimer)
+    debounceTimer = null
+  }
+  if (startTimer) {
+    clearTimeout(startTimer)
+    startTimer = null
+  }
+  unsubscribeStore?.()
+  unsubscribeStore = null
+  repo?.flush()
+}
+
+export async function flushBeforeQuit(): Promise<void> {
+  if (debounceTimer) {
+    clearTimeout(debounceTimer)
+    debounceTimer = null
+  }
+  if (!ctx || !repo) {
+    return
+  }
+  const settings = repo.settings()
+  if (settings.enabled && !settings.pendingApply && !autoPaused && isSignedIn()) {
+    await Promise.race([
+      runSync('auto', { noDialogs: true }).catch(() => undefined),
+      new Promise<void>((resolve) => setTimeout(resolve, QUIT_TIMEOUT_MS))
+    ])
+  }
+  repo.flush()
+}
+
+export function setSyncTransport(fetchImpl: FetchLike | null): void {
+  testFetch = fetchImpl
+}
+
+export function setSyncAuthState(
+  state: { signedIn: boolean; accessToken?: string; profile?: Partial<SyncAccountInfo> } | null
+): void {
+  if (!state || !state.signedIn) {
+    testAuth = null
+    notify()
+    return
+  }
+  testAuth = {
+    signedIn: true,
+    accessToken: state.accessToken ?? 'test-token',
+    profile: {
+      name: state.profile?.name ?? 'Test User',
+      email: state.profile?.email ?? 'test@example.com',
+      picture: state.profile?.picture ?? ''
+    }
+  }
+  errorMessage = null
+  if (status === 'disabled' && repo?.settings().enabled) {
+    status = 'idle'
+  }
+  notify()
+}
+
+export function clearSyncTestState(): void {
+  testFetch = null
+  testAuth = null
+  autoPaused = false
+  queuedMode = null
+  syncing = false
+  errorMessage = null
+  status = repo?.settings().enabled ? 'idle' : 'disabled'
+  notify()
+}

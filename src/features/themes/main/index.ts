@@ -1,0 +1,499 @@
+import path from 'node:path'
+
+import { app, clipboard, nativeTheme } from 'electron'
+import { z } from 'zod'
+
+import { createDefaultThemeLayoutValues } from '@/shared/common/themeLayout'
+import type {
+  ThemeCssRecipe,
+  ThemeImportConflictMode,
+  ThemeImportResult,
+  ThemeLayoutView,
+  ThemeMode,
+  ThemeSlot,
+  ThemeSlotStatus,
+  ThemeSummary,
+  ThemesViewState
+} from '@/shared/common/types'
+import type { FeatureContext } from '@/shared/main/feature'
+import type { SliceHandle } from '@/shared/main/store'
+
+import { createThemeFile, duplicateThemeFile, openCreatedFile, openUserThemeFile, openThemesFolder } from './actions'
+import { SYSTEM_THEME, getBuiltinThemes } from './builtins'
+import { registerThemeCommands } from './commands'
+import { prepareThemeImport, writeImportedTheme } from './import'
+import { splitCssLines } from './css'
+import { GUIDE_FILE_NAME, SCHEMA_FILE_NAME, ensureThemesDir, scanThemes, uniqueUserThemeId, watchThemesDir, writeFileIfChanged } from './files'
+import { buildThemeGuide, extractCssRecipes } from './guide'
+import type { CssRecipe } from './guide'
+import { createErrorTheme, parseThemeFile } from './parse'
+import type { ParsedTheme } from './parse'
+import type { ThemesSlice } from './slots'
+import { resolveTheme } from './resolve'
+import { buildThemeJsonSchema } from './schema'
+import { DEFAULT_THEME_ID, DEFAULT_THEMES_SLICE, currentThemeId, legacySelection, migrateThemesSlice, pickSlotTheme } from './slots'
+import { buildSummaries } from './summaries'
+import { RETIRED_THEME_IDS, SYSTEM_THEME_ID } from './tokens'
+
+const themesSchema = z.object({
+  mode: z.enum(['system', 'light', 'dark']),
+  lightId: z.string(),
+  darkId: z.string(),
+  legacyId: z.string().optional(),
+  customCss: z.boolean().optional()
+})
+
+let ctxRef: FeatureContext | null = null
+let sliceHandle: SliceHandle<ThemesSlice> | null = null
+let themesDir = ''
+let mode: ThemeMode = 'system'
+let customCssEnabled = true
+let cachedRecipes: CssRecipe[] | null = null
+let lightId = DEFAULT_THEME_ID
+let darkId = DEFAULT_THEME_ID
+let lightStatus: ThemeSlotStatus = 'ok'
+let darkStatus: ThemeSlotStatus = 'ok'
+let slot: ThemeSlot = 'light'
+let resolvedId = DEFAULT_THEME_ID
+let builtinThemes: ParsedTheme[] = []
+let userThemes: ParsedTheme[] = []
+let allThemes: ParsedTheme[] = []
+let summaries: ThemeSummary[] = []
+let userFileNames = new Map<string, string>()
+let validCache = new Map<string, ParsedTheme>()
+let currentVars: Record<string, string> = {}
+let currentIcons: Record<string, string> = {}
+let currentLayout: ThemeLayoutView = { ...createDefaultThemeLayoutValues(), sidebarPosition: 'left', density: 'comfortable' }
+let currentCss = ''
+let stateKey = ''
+let stopWatch: (() => void) | null = null
+let docsTimer: ReturnType<typeof setTimeout> | null = null
+let recomputing = false
+let pendingRecompute = false
+
+function errorThemeForEntry(fileName: string, message: string): ParsedTheme {
+  let id = fileName
+  if (fileName.endsWith('.json')) {
+    id = fileName.slice(0, -5)
+  }
+  return createErrorTheme(id, id, message)
+}
+
+function findTheme(id: string): ParsedTheme | null {
+  for (const theme of allThemes) {
+    if (theme.id === id) {
+      return theme
+    }
+  }
+  return null
+}
+
+function findSummary(id: string): ThemeSummary | null {
+  for (const summary of summaries) {
+    if (summary.id === id) {
+      return summary
+    }
+  }
+  return null
+}
+
+function persistSelection(): void {
+  if (!sliceHandle) {
+    return
+  }
+  sliceHandle.update((draft) => {
+    draft.mode = mode
+    draft.lightId = lightId
+    draft.darkId = darkId
+    if (draft.legacyId !== undefined) {
+      delete draft.legacyId
+    }
+  })
+}
+
+function recompute(): void {
+  if (recomputing) {
+    pendingRecompute = true
+    return
+  }
+  recomputing = true
+  if (nativeTheme.themeSource !== mode) {
+    nativeTheme.themeSource = mode
+  }
+  const dark = nativeTheme.shouldUseDarkColors
+  let nextSlot: ThemeSlot = 'light'
+  if (dark) {
+    nextSlot = 'dark'
+  }
+  const lightPick = pickSlotTheme(lightId, 'light', findTheme, validCache)
+  const darkPick = pickSlotTheme(darkId, 'dark', findTheme, validCache)
+  let effectivePick = lightPick
+  if (nextSlot === 'dark') {
+    effectivePick = darkPick
+  }
+  const resolved = resolveTheme(effectivePick.theme, dark, { customCss: customCssEnabled })
+  const builtinIds = new Set<string>()
+  for (const theme of builtinThemes) {
+    builtinIds.add(theme.id)
+  }
+  const nextSummaries = buildSummaries(allThemes, builtinIds, userFileNames)
+  const nextKey = JSON.stringify({
+    mode,
+    customCss: customCssEnabled,
+    lightId,
+    darkId,
+    lightStatus: lightPick.status,
+    darkStatus: darkPick.status,
+    slot: nextSlot,
+    resolvedId: effectivePick.theme.id,
+    vars: resolved.vars,
+    icons: resolved.icons,
+    layout: resolved.layout,
+    material: resolved.material,
+    css: resolved.css,
+    summaries: nextSummaries
+  })
+  if (nextKey !== stateKey) {
+    stateKey = nextKey
+    slot = nextSlot
+    lightStatus = lightPick.status
+    darkStatus = darkPick.status
+    resolvedId = effectivePick.theme.id
+    summaries = nextSummaries
+    currentVars = resolved.vars
+    currentIcons = resolved.icons
+    currentLayout = resolved.layout
+    currentCss = resolved.css
+    ctxRef?.layout.setSidebarPosition(resolved.layout.sidebarPosition)
+    ctxRef?.ui.notify()
+  }
+  recomputing = false
+  if (pendingRecompute) {
+    pendingRecompute = false
+    recompute()
+  }
+}
+
+function reservedThemeIds(): Set<string> {
+  const reservedIds = new Set<string>([SYSTEM_THEME_ID])
+  for (const theme of builtinThemes) {
+    reservedIds.add(theme.id)
+  }
+  for (const id of Object.keys(RETIRED_THEME_IDS)) {
+    reservedIds.add(id)
+  }
+  return reservedIds
+}
+
+function rescan(): void {
+  const reservedIds = reservedThemeIds()
+  const scan = scanThemes(themesDir)
+  const parsed: ParsedTheme[] = []
+  const currentFileNames = new Map<string, string>()
+  const seen = new Set<string>()
+  for (const entry of scan.files) {
+    let theme: ParsedTheme
+    if (entry.error !== null) {
+      theme = errorThemeForEntry(entry.fileName, entry.error)
+    } else {
+      let text = ''
+      if (entry.text !== null) {
+        text = entry.text
+      }
+      theme = parseThemeFile(entry.fileName, text)
+    }
+    const uniqueId = uniqueUserThemeId(theme.id, entry.fileName, reservedIds)
+    if (uniqueId !== theme.id) {
+      theme = { ...theme, id: uniqueId }
+    }
+    seen.add(theme.id)
+    currentFileNames.set(theme.id, entry.fileName)
+    if (theme.status !== 'error') {
+      validCache.set(theme.id, theme)
+    }
+    parsed.push(theme)
+  }
+  for (const id of [...validCache.keys()]) {
+    if (!seen.has(id)) {
+      validCache.delete(id)
+    }
+  }
+  userFileNames = currentFileNames
+  userThemes = parsed
+  allThemes = [SYSTEM_THEME, ...builtinThemes, ...userThemes]
+  recompute()
+}
+
+function buildView(): ThemesViewState {
+  const cloned: ThemeSummary[] = []
+  for (const summary of summaries) {
+    const copy: ThemeSummary = {
+      ...summary,
+      supports: [...summary.supports],
+      issues: [...summary.issues],
+      swatches: { light: [...summary.swatches.light], dark: [...summary.swatches.dark] }
+    }
+    cloned.push(copy)
+  }
+  return {
+    mode,
+    slot,
+    lightId,
+    darkId,
+    lightStatus,
+    darkStatus,
+    resolvedId,
+    dir: themesDir,
+    customCss: customCssEnabled,
+    themes: cloned,
+    vars: { ...currentVars },
+    icons: { ...currentIcons },
+    layout: { ...currentLayout, sidebarOrder: [...currentLayout.sidebarOrder], hiddenParts: [...currentLayout.hiddenParts] },
+    css: currentCss
+  }
+}
+
+function selectTheme(id: string, targetSlot?: ThemeSlot): string {
+  const summary = findSummary(id)
+  if (!summary) {
+    throw new Error(`Unknown theme: ${id}`)
+  }
+  if (summary.status === 'error') {
+    throw new Error(`Theme ${id} has errors`)
+  }
+  if (targetSlot) {
+    if (!summary.supports.includes(targetSlot)) {
+      throw new Error(`Theme ${id} does not support ${targetSlot} mode`)
+    }
+    if (targetSlot === 'light') {
+      lightId = id
+    } else {
+      darkId = id
+    }
+  } else {
+    if (summary.supports.includes('light')) {
+      lightId = id
+    }
+    if (summary.supports.includes('dark')) {
+      darkId = id
+    }
+  }
+  persistSelection()
+  recompute()
+  return id
+}
+
+function setThemeMode(next: ThemeMode): ThemeMode {
+  mode = next
+  persistSelection()
+  recompute()
+  return next
+}
+
+function setCustomCss(enabled: boolean): boolean {
+  customCssEnabled = enabled
+  if (sliceHandle) {
+    sliceHandle.update((draft) => {
+      draft.customCss = enabled
+    })
+  }
+  recompute()
+  return enabled
+}
+
+function toggleCustomCss(): boolean {
+  return setCustomCss(!customCssEnabled)
+}
+
+function createTheme(): string {
+  const created = createThemeFile(themesDir)
+  rescan()
+  selectTheme(created.id)
+  openCreatedFile(created.filePath)
+  return created.filePath
+}
+
+function duplicateTheme(sourceId: string): string {
+  const source = findTheme(sourceId)
+  if (!source) {
+    throw new Error(`Unknown theme: ${sourceId}`)
+  }
+  if (source.id === SYSTEM_THEME_ID) {
+    throw new Error('System theme cannot be duplicated')
+  }
+  if (source.status === 'error') {
+    throw new Error('Error themes cannot be duplicated')
+  }
+  const occupiesLight = lightId === sourceId
+  const occupiesDark = darkId === sourceId
+  const created = duplicateThemeFile(themesDir, source)
+  rescan()
+  if (occupiesLight || occupiesDark) {
+    if (occupiesLight) {
+      lightId = created.id
+    }
+    if (occupiesDark) {
+      darkId = created.id
+    }
+    persistSelection()
+    recompute()
+  } else {
+    selectTheme(created.id)
+  }
+  openCreatedFile(created.filePath)
+  return created.filePath
+}
+
+function openThemeFileCommand(id: string): boolean {
+  const summary = findSummary(id)
+  if (!summary) {
+    throw new Error(`Unknown theme: ${id}`)
+  }
+  openUserThemeFile(themesDir, summary)
+  return true
+}
+
+function openThemesFolderCommand(): boolean {
+  openThemesFolder(themesDir)
+  return true
+}
+
+function themeGuide(): string {
+  return buildThemeGuide()
+}
+
+function copyThemeGuide(): boolean {
+  clipboard.writeText(buildThemeGuide())
+  return true
+}
+
+function themeRecipes(): ThemeCssRecipe[] {
+  if (cachedRecipes === null) {
+    cachedRecipes = extractCssRecipes(buildThemeGuide())
+  }
+  return cachedRecipes.map((recipe) => ({ ...recipe }))
+}
+
+function copyThemeRecipe(index: number, format: 'css' | 'json'): boolean {
+  const recipes = themeRecipes()
+  const recipe = recipes[index]
+  if (!recipe) {
+    throw new Error(`Unknown recipe: ${index}`)
+  }
+  if (format === 'json') {
+    clipboard.writeText(JSON.stringify(splitCssLines(recipe.css), null, 2))
+    return true
+  }
+  clipboard.writeText(recipe.css)
+  return true
+}
+
+function importTheme(text: string, onConflict: ThemeImportConflictMode): ThemeImportResult {
+  const prepared = prepareThemeImport(text)
+  if (!prepared.ok) {
+    return { status: 'invalid', issues: prepared.issues }
+  }
+  const result = writeImportedTheme(themesDir, prepared, onConflict, reservedThemeIds())
+  if (result.status !== 'added') {
+    return result
+  }
+  rescan()
+  if (!result.replaced || (lightId !== result.id && darkId !== result.id)) {
+    selectTheme(result.id)
+  }
+  return result
+}
+
+export function registerThemes(ctx: FeatureContext): void {
+  ctxRef = ctx
+  sliceHandle = ctx.store.register<ThemesSlice>('themes', {
+    version: 2,
+    schema: themesSchema,
+    createDefault: () => ({ ...DEFAULT_THEMES_SLICE }),
+    migrate: migrateThemesSlice
+  })
+  ctx.view.register(() => ({ themes: buildView() }))
+  registerThemeCommands(ctx, {
+    selectTheme,
+    setThemeMode,
+    createTheme,
+    duplicateTheme,
+    openThemeFile: openThemeFileCommand,
+    openThemesFolder: openThemesFolderCommand,
+    themeGuide,
+    copyThemeGuide,
+    themeRecipes,
+    copyThemeRecipe,
+    setCustomCss,
+    toggleCustomCss,
+    importTheme
+  })
+}
+
+function onNativeThemeUpdated(): void {
+  recompute()
+}
+
+export function startThemes(): void {
+  themesDir = path.join(app.getPath('userData'), 'themes')
+  ensureThemesDir(themesDir)
+  if (docsTimer) {
+    clearTimeout(docsTimer)
+  }
+  docsTimer = setTimeout(() => {
+    docsTimer = null
+    try {
+      writeFileIfChanged(themesDir, SCHEMA_FILE_NAME, `${JSON.stringify(buildThemeJsonSchema(), null, 2)}\n`)
+      writeFileIfChanged(themesDir, GUIDE_FILE_NAME, buildThemeGuide())
+    } catch (error) {
+      console.error('[pola] could not write the theme guide', error)
+    }
+  }, 1000)
+  builtinThemes = getBuiltinThemes()
+  let legacyId: string | null = null
+  let renamed = false
+  if (sliceHandle) {
+    const stored = sliceHandle.get()
+    mode = stored.mode
+    customCssEnabled = stored.customCss !== false
+    lightId = currentThemeId(stored.lightId)
+    darkId = currentThemeId(stored.darkId)
+    if (lightId !== stored.lightId || darkId !== stored.darkId) {
+      renamed = true
+    }
+    if (stored.legacyId !== undefined) {
+      legacyId = currentThemeId(stored.legacyId)
+      if (legacyId !== stored.legacyId) {
+        renamed = true
+      }
+    }
+  }
+  rescan()
+  if (legacyId !== null) {
+    const theme = findTheme(legacyId)
+    const selection = legacySelection(legacyId, theme)
+    mode = selection.mode
+    lightId = selection.lightId
+    darkId = selection.darkId
+    persistSelection()
+    recompute()
+  } else if (renamed) {
+    persistSelection()
+  }
+  stopWatch = watchThemesDir(themesDir, () => {
+    rescan()
+  })
+  nativeTheme.on('updated', onNativeThemeUpdated)
+}
+
+export function stopThemes(): void {
+  if (docsTimer) {
+    clearTimeout(docsTimer)
+    docsTimer = null
+  }
+  if (stopWatch) {
+    stopWatch()
+    stopWatch = null
+  }
+  nativeTheme.off('updated', onNativeThemeUpdated)
+}

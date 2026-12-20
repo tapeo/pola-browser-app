@@ -1,0 +1,64 @@
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+
+body {
+  overflow: hidden;
+}
+
+.tab-drop-root {
+  position: fixed;
+  inset: 0;
+}
+
+.tab-drop-zone {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.tab-drop-frame {
+  position: absolute;
+  inset: 0;
+  border-radius: 0;
+  background: transparent;
+  pointer-events: none;
+  transition:
+    background-color var(--duration-fast) var(--ease-swift),
+    border-color var(--duration-fast) var(--ease-swift);
+}
+
+.tab-drop-panel.hint .tab-drop-frame {
+  background: var(--fill-4);
+  border-left: var(--border-width) dashed var(--separator);
+}
+
+.tab-drop-zone.hovered .tab-drop-frame {
+  inset: var(--space-4);
+  border-radius: var(--radius-lg);
+  border: var(--selection-ring-width) solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.tab-drop-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-hairline) solid var(--separator);
+  border-radius: var(--radius-capsule);
+  background: var(--panel-bg);
+  color: var(--label);
+  box-shadow: var(--panel-shadow);
+  backdrop-filter: blur(var(--panel-blur));
+  pointer-events: none;
+}
