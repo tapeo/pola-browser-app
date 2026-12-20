@@ -5,6 +5,7 @@ import {
   buildLicenseView,
   clearLicenseTestState,
   deactivate,
+  debugSetTrialDaysAgo,
   openPurchase,
   setLicenseTransport,
   setupEngine,
@@ -49,6 +50,22 @@ export function registerLicense(ctx: FeatureContext): void {
     scope: 'any',
     schema: z.undefined(),
     run: () => openPurchase()
+  })
+  ctx.commands.register({
+    id: 'license.debug.setTrialDaysAgo',
+    title: 'Debug: set trial start days ago',
+    category: 'Debug',
+    scope: 'any',
+    schema: z.object({ daysAgo: z.number().min(0).max(3650) }),
+    run: (args) => debugSetTrialDaysAgo(args.daysAgo)
+  })
+  ctx.commands.register({
+    id: 'license.debug.resetTrial',
+    title: 'Debug: reset trial',
+    category: 'Debug',
+    scope: 'any',
+    schema: z.undefined(),
+    run: () => debugSetTrialDaysAgo(0)
   })
 }
 

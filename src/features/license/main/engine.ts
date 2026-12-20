@@ -285,6 +285,23 @@ export function stopEngine(): void {
   repo?.flush()
 }
 
+export function debugSetTrialDaysAgo(daysAgo: number): LicenseView {
+  if (!repo) {
+    return buildLicenseView()
+  }
+  const now = Date.now()
+  clearRecord(false)
+  revoked = false
+  status = 'not_activated'
+  repo.update((draft) => {
+    draft.trialStartedAt = now - Math.max(0, daysAgo) * 24 * 60 * 60 * 1000
+    draft.revoked = false
+  })
+  repo.flush()
+  notify()
+  return buildLicenseView()
+}
+
 export function setLicenseTransport(fetchImpl: FetchLike | null): void {
   testFetch = fetchImpl
 }

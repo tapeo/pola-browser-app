@@ -7,6 +7,7 @@ import { useThemeStyles } from '@/shared/renderer/useThemeStyles'
 import { DefaultBrowserRow } from '@/features/default-browser/renderer'
 import { CloudSyncSection } from '@/features/sync/renderer'
 import { LicenseSection } from '@/features/license/renderer'
+import { DebugSection } from './DebugSection'
 import { WelcomeTourRow } from '@/features/onboarding/renderer'
 import { ExtensionsSection } from './ExtensionsSection'
 import { ImportSection } from './ImportSection'
@@ -35,7 +36,7 @@ import {
   TextField
 } from '@/shared/renderer/ui/components'
 
-type Section = 'general' | 'profiles' | 'appearance' | 'panel' | 'keybindings' | 'extensions' | 'downloads' | 'search' | 'history' | 'sync' | 'statistics' | 'memory' | 'import' | 'license' | 'about'
+type Section = 'general' | 'profiles' | 'appearance' | 'panel' | 'keybindings' | 'extensions' | 'downloads' | 'search' | 'history' | 'sync' | 'statistics' | 'memory' | 'import' | 'license' | 'about' | 'debug'
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'general', label: 'General' },
@@ -355,8 +356,25 @@ export function Settings() {
   const view = usePolaView()
   useThemeStyles(view)
   const [section, setSection] = useState<Section>('general')
+  const [debugUnlocked, setDebugUnlocked] = useState(false)
   const requestedSection = view?.settingsSection
   const requestedRequest = view?.settingsSectionRequest
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey && event.altKey && event.code === 'KeyD') {
+        event.preventDefault()
+        setDebugUnlocked((unlocked) => {
+          const next = !unlocked
+          if (!next) {
+            setSection((current) => (current === 'debug' ? 'general' : current))
+          }
+          return next
+        })
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
   useEffect(() => {
     if (!requestedSection) {
       return
@@ -373,7 +391,7 @@ export function Settings() {
     <div className="settings-root">
       <nav className="settings-nav" data-region="settings-nav">
         <div className="settings-drag" />
-        {SECTIONS.map((item) => (
+        {(debugUnlocked ? [...SECTIONS, { id: 'debug' as const, label: 'Debug' }] : SECTIONS).map((item) => (
           <button
             key={item.id}
             type="button"
@@ -410,6 +428,7 @@ export function Settings() {
         {section === 'memory' ? <MemorySection view={view} /> : null}
         {section === 'import' ? <ImportSection /> : null}
         {section === 'license' ? <LicenseSection /> : null}
+        {section === 'debug' && debugUnlocked ? <DebugSection license={view.license} /> : null}
         {section === 'about' ? (
           <div className="settings-section">
             <h2>About</h2>

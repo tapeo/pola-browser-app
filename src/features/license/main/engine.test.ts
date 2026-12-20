@@ -197,6 +197,25 @@ describe('license feature', () => {
     expect(view.keyTail).toBeNull()
   })
 
+  it('debug actions preview trial states and clear the active license', async () => {
+    setLicenseTransport(makeTransport(() => json({ id: 'lki_new' }, 201)).fetchImpl)
+    await ctx.commands.execute('license.activate', { key: 'KEY-1234' }, { source: 'ui' })
+    const expired = await ctx.commands.execute('license.debug.setTrialDaysAgo', { daysAgo: 8 }, { source: 'ui' })
+    expect(expired.ok).toBe(true)
+    const expiredView = buildLicenseView()
+    expect(expiredView.status).toBe('trial_expired')
+    expect(expiredView.keyTail).toBeNull()
+    expect(expiredView.trialDaysLeft).toBe(0)
+
+    await ctx.commands.execute('license.debug.setTrialDaysAgo', { daysAgo: 4 }, { source: 'ui' })
+    const ending = buildLicenseView()
+    expect(ending.status).toBe('trial')
+    expect(ending.trialDaysLeft).toBe(3)
+
+    await ctx.commands.execute('license.debug.resetTrial', undefined, { source: 'ui' })
+    expect(buildLicenseView().trialDaysLeft).toBe(7)
+  })
+
   it('opens the purchase page', async () => {
     const result = await ctx.commands.execute('license.openPurchase', undefined, { source: 'ui' })
     expect(result.ok).toBe(true)
