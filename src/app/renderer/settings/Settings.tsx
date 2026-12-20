@@ -446,7 +446,10 @@ export function Settings() {
                   {view.version}
                 </span>
               </FormRow>
-              <FormRow label="License" sub="PolyForm Shield 1.0.0 (source-available)" />
+              <FormRow
+                label="License"
+                sub="Official builds are licensed under the Pola EULA. Source code is available under PolyForm Shield 1.0.0."
+              />
               <FormRow label="Source code" sub="Read, build and modify for permitted purposes. Official signed builds are available at polabrowser.com." />
             </FormGroup>
             <SectionHeader>Pola</SectionHeader>

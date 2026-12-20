@@ -1,12 +1,14 @@
 # Pola Browser End User License Agreement
 
-This End User License Agreement ("Agreement") governs the official binary distribution of Pola Browser ("Pola", the "Software") made available for purchase at [polabrowser.com](https://polabrowser.com). By downloading, installing or using the Software, you agree to this Agreement. If you do not agree, do not install or use the Software.
+This End User License Agreement ("Agreement") is between you and Matteo Ricupero ("Licensor") and governs the official binary distribution of Pola Browser ("Pola", the "Software") made available at [polabrowser.com](https://polabrowser.com). Purchases and billing are processed by our payment partner acting as Merchant of Record (Dodo Payments), while Matteo Ricupero remains the licensor of the Software. By downloading, installing or using the Software, you agree to this Agreement. If you do not agree, do not install or use the Software.
 
 This Agreement does not apply to the source code, which is licensed separately under the PolyForm Shield 1.0.0 license in `LICENSE`. Nothing in this Agreement limits your rights under that license.
 
 ## 1. License grant
 
-Upon payment of the applicable price, the seller grants you a personal, worldwide, non-exclusive, non-transferable, non-sublicensable license to install and use the Software on Mac computers that you own or control, for your personal use or for the internal business purposes of the company you work for.
+Before purchasing a license, Licensor grants you a limited, personal, non-exclusive, non-transferable, non-sublicensable license to install and evaluate the Software during the 7-day free trial on a Mac computer that you own or control.
+
+Upon payment of the applicable price, Licensor grants you a personal, worldwide, non-exclusive, non-transferable, non-sublicensable license to install and use the Software on Mac computers that you own or control, up to the number of device activations stated at purchase, for your personal use or for the internal business purposes of the company you work for.
 
 ## 2. Restrictions
 
@@ -20,11 +22,11 @@ You may not:
 
 ## 3. Updates and support
 
-The Software may include updates made available by the seller through the customer portal or an update feed. The scope and duration of updates and support are those stated at the time of purchase. The seller may stop providing updates for older versions.
+The Software may include updates made available by Licensor through the customer portal or an update feed. The scope and duration of updates and support are those stated at the time of purchase. Licensor may stop providing updates for older versions.
 
 ## 4. Third-party components
 
-The Software includes third-party libraries listed in `THIRD_PARTY_NOTICES.md`, each governed by its own license. The Chromium runtime and its dependencies remain subject to their own terms.
+The Software includes third-party libraries listed in `THIRD_PARTY_NOTICES.md` in the project repository, each governed by its own license. The Chromium runtime and its dependencies remain subject to their own terms.
 
 ## 5. Trademarks
 
@@ -40,7 +42,7 @@ To the maximum extent permitted by law, the Software is provided "as is" and "as
 
 ## 8. Limitation of liability
 
-To the maximum extent permitted by law, the seller will not be liable for any indirect, incidental, special, consequential or punitive damages, or for loss of data, profits or business, arising out of or in connection with the Software. The seller's total liability under this Agreement will not exceed the amount you paid for the Software in the twelve months before the event giving rise to the claim.
+To the maximum extent permitted by law, Licensor will not be liable for any indirect, incidental, special, consequential or punitive damages, or for loss of data, profits or business, arising out of or in connection with the Software. Licensor's total liability under this Agreement will not exceed the amount you paid for the Software in the twelve months before the event giving rise to the claim.
 
 ## 9. Governing law
 

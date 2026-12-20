@@ -7,7 +7,7 @@
   "private": true,
   "packageManager": "pnpm@12.11.2",
   "main": "./out/main/index.js",
-  "author": "ricu.it",
+  "author": "Matteo Ricupero",
   "scripts": {
     "dev": "node scripts/build-webauthn-native.mjs --if-missing && node scripts/patch-dev-app.mjs && electron-vite dev",
     "build": "node scripts/build-webauthn-native.mjs && electron-vite build",
