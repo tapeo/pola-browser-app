@@ -144,6 +144,26 @@ function commandSign(options) {
   if (typeof options.url === 'string' && payload.artifact) {
     payload.artifact.url = options.url
   }
+  if (typeof options.dmg === 'string') {
+    const dmgPath = path.resolve(options.dmg)
+    if (!fs.existsSync(dmgPath)) {
+      fail(`dmg not found: ${dmgPath}`)
+    }
+    const { sha256, size } = sha256File(dmgPath)
+    payload.dmg = {
+      ...(payload.dmg && typeof payload.dmg === 'object' ? payload.dmg : {}),
+      sha256,
+      size
+    }
+    if (typeof options['dmg-url'] === 'string') {
+      payload.dmg.url = options['dmg-url']
+    }
+  } else if (typeof options['dmg-url'] === 'string' && payload.dmg) {
+    payload.dmg.url = options['dmg-url']
+  }
+  if (payload.dmg && (!payload.dmg.url || !payload.dmg.sha256 || !payload.dmg.size)) {
+    fail('payload.dmg needs url, sha256 and size (pass --dmg and --dmg-url or fill the input file)')
+  }
   if (!payload.artifact || !payload.artifact.url || !payload.artifact.sha256 || !payload.artifact.size) {
     fail('payload.artifact needs url, sha256 and size (pass --zip and --url or fill the input file)')
   }
@@ -205,7 +225,7 @@ if (command === 'keygen') {
 } else {
   console.log(`Usage:
   node scripts/update-manifest.mjs keygen [--out <dir>]
-  node scripts/update-manifest.mjs sign --input <payload.json> [--zip <zip>] [--url <artifactUrl>] [--key <private.pem|base64>] [--out <latest.json>]
+  node scripts/update-manifest.mjs sign --input <payload.json> [--zip <zip>] [--url <artifactUrl>] [--dmg <dmg>] [--dmg-url <dmgUrl>] [--key <private.pem|base64>] [--out <latest.json>]
   node scripts/update-manifest.mjs verify --input <latest.json> [--public-key <public.key|base64>]`)
   if (command && command !== '--help' && command !== 'help') {
     process.exit(1)

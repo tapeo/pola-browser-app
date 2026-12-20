@@ -14,6 +14,15 @@ export const manifestArtifactSchema = z.object({
   size: z.number().int().positive()
 })
 
+export const manifestDiskImageSchema = z.object({
+  url: httpsUrl,
+  sha256: z
+    .string()
+    .regex(/^[0-9a-fA-F]{64}$/, 'sha256 must be 64 hex characters')
+    .transform((value) => value.toLowerCase()),
+  size: z.number().int().positive()
+})
+
 export const manifestSchema = z.object({
   schemaVersion: z.literal(1),
   channel: z.literal(ACTIVE_CHANNEL),
@@ -27,7 +36,8 @@ export const manifestSchema = z.object({
   notes: z.array(z.string()).max(100).optional().default([]),
   notesUrl: httpsUrl.optional(),
   downloadPageUrl: httpsUrl.optional(),
-  artifact: manifestArtifactSchema
+  artifact: manifestArtifactSchema,
+  dmg: manifestDiskImageSchema.optional()
 })
 
 export type UpdateManifest = z.infer<typeof manifestSchema>
