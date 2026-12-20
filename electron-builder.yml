@@ -1,6 +1,6 @@
 appId: com.polabrowser.pola
 productName: Pola
-buildVersion: "1009"
+buildVersion: "1010"
 copyright: Copyright © 2025-2026 ricu.it
 directories:
   output: release
