@@ -1,3 +1,4 @@
+import { isPrivateProfileId } from '@/shared/common/profiles'
 import { displayUrl } from '@/shared/common/url'
 import { MAX_SUGGESTIONS, type TabSuggestion } from '@/features/suggestions/shared/types'
 import type { Placement, Space, TabView } from '@/shared/common/types'
@@ -30,6 +31,9 @@ export function openTabSuggestions(view: OpenTabsView): TabSuggestion[] {
       continue
     }
     const record = tab.record
+    if (isPrivateProfileId(record.profileId)) {
+      continue
+    }
     let essential = false
     if (placement.kind === 'essential') {
       essential = true

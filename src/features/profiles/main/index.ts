@@ -6,7 +6,7 @@ import type { Session } from 'electron'
 import { z } from 'zod'
 import { PROFILE_COLORS } from '@/shared/common/constants'
 import { isProfileEmoji } from '@/shared/common/emoji'
-import { migrateProfilesSlice, nextEmoji } from '@/shared/common/profiles'
+import { isPrivateProfileId, migrateProfilesSlice, nextEmoji, PRIVATE_PROFILE_ID, privateProfile } from '@/shared/common/profiles'
 import { newId } from '@/shared/common/ids'
 import type { Profile } from '@/shared/common/types'
 import type { FeatureContext } from '@/shared/main/feature'
@@ -60,6 +60,9 @@ export function getProfiles(): Profile[] {
 }
 
 export function getProfile(profileId: string): Profile | undefined {
+  if (isPrivateProfileId(profileId)) {
+    return privateProfile()
+  }
   return getProfiles().find((profile) => profile.id === profileId)
 }
 
@@ -89,8 +92,25 @@ export function profileColor(profileId: string): string {
   return profile.color
 }
 
+let privatePartition: string | null = null
+let privateSessionEnd: Promise<void> | null = null
+
+function privatePartitionFor(): string {
+  if (!privatePartition) {
+    privatePartition = `private:${newId('prv')}`
+  }
+  return privatePartition
+}
+
 export function partitionFor(profileId: string): string {
+  if (isPrivateProfileId(profileId)) {
+    return privatePartitionFor()
+  }
   return `persist:profile-${profileId}`
+}
+
+export function getPrivatePartition(): string | null {
+  return privatePartition
 }
 
 function systemVersion(): string {
@@ -211,6 +231,37 @@ export function getSession(profileId: string): Session {
   ctxRef?.events.emit('profile.session-created', { profileId, session: profileSession })
   startIdentityExtension(profileId, profileSession)
   return profileSession
+}
+
+export function endPrivateSession(): Promise<void> {
+  const profileSession = sessions.get(PRIVATE_PROFILE_ID)
+  if (!profileSession) {
+    return privateSessionEnd ?? Promise.resolve()
+  }
+  ctxRef?.events.emit('profile.session-ended', { profileId: PRIVATE_PROFILE_ID })
+  sessions.delete(PRIVATE_PROFILE_ID)
+  identityReady.delete(PRIVATE_PROFILE_ID)
+  identityDone.delete(PRIVATE_PROFILE_ID)
+  identityHeadersNative.delete(PRIVATE_PROFILE_ID)
+  privatePartition = null
+  const cleanup = (async () => {
+    try {
+      await profileSession.closeAllConnections()
+      await profileSession.clearStorageData()
+      await profileSession.clearCache()
+      await profileSession.clearAuthCache()
+      await profileSession.clearHostResolverCache()
+    } catch (error) {
+      console.warn('[pola] private session cleanup failed', error)
+    }
+  })()
+  privateSessionEnd = cleanup
+  void cleanup.finally(() => {
+    if (privateSessionEnd === cleanup) {
+      privateSessionEnd = null
+    }
+  })
+  return cleanup
 }
 
 function removePartitionFolder(profileId: string): void {

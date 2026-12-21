@@ -223,3 +223,21 @@ body {
     max-width: var(--newtab-name-width-sm);
   }
 }
+
+.new-tab-panel.private-panel {
+  border-color: var(--profile-purple);
+}
+
+.new-tab-badge.private {
+  color: var(--profile-purple);
+}
+
+.new-tab-profile-chip.private {
+  background: var(--fill-3);
+}
+
+.new-tab-profile-chip.private .new-tab-profile-emoji {
+  display: inline-flex;
+  align-items: center;
+  color: var(--profile-purple);
+}

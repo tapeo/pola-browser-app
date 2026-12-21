@@ -1,8 +1,11 @@
+import type { ReactNode } from 'react'
+import { isPrivateProfileId } from '@/shared/common/profiles'
 import { displayUrl } from '@/shared/common/url'
 import type { ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
 import { shortcutForCommand } from '@/shared/renderer/platform'
 import { IconButton } from '@/shared/renderer/ui/components'
+import { Icon } from '@/shared/renderer/ui/Icon'
 
 interface Props {
   view: ViewState
@@ -12,6 +15,7 @@ export function UrlBar({ view }: Props) {
   const activeTab = view.activeTabId ? view.tabs[view.activeTabId] : null
   const activeRecord = activeTab ? activeTab.record : null
   const chipProfileId = activeRecord ? activeRecord.profileId : ''
+  const privateTab = isPrivateProfileId(chipProfileId)
   const currentProfile = view.profiles.find((profile) => profile.id === chipProfileId) ?? null
   let chipEmoji = '🏠'
   let chipName = 'Profile'
@@ -19,9 +23,12 @@ export function UrlBar({ view }: Props) {
     chipEmoji = currentProfile.emoji
     chipName = currentProfile.name
   }
+  if (privateTab) {
+    chipName = 'Private'
+  }
 
   const openProfileMenu = () => {
-    if (!activeRecord) {
+    if (!activeRecord || privateTab) {
       return
     }
     void invoke('navigation.profileMenu', {
@@ -41,6 +48,19 @@ export function UrlBar({ view }: Props) {
   if (activeRecord) {
     inputValue = displayUrl(activeRecord.url)
     placeholder = 'Search or enter address'
+  }
+
+  let profileChipClass = 'profile-chip ui-chip'
+  if (privateTab) {
+    profileChipClass += ' private'
+  }
+  let profileChipLabel = 'Reopen this tab in another profile'
+  let profileChipTitle = 'Reopen this tab in another profile'
+  let profileEmojiNode: ReactNode = chipEmoji
+  if (privateTab) {
+    profileChipLabel = 'Private browsing tab'
+    profileChipTitle = 'Private browsing'
+    profileEmojiNode = <Icon name="private" size={14} />
   }
 
   return (
@@ -64,15 +84,15 @@ export function UrlBar({ view }: Props) {
       {activeRecord ? (
         <button
           type="button"
-          className="profile-chip ui-chip"
+          className={profileChipClass}
           data-testid="profile-chip"
-          aria-label="Reopen this tab in another profile"
-          title="Reopen this tab in another profile"
+          aria-label={profileChipLabel}
+          title={profileChipTitle}
           onMouseDown={(event) => event.preventDefault()}
           onClick={openProfileMenu}
         >
           <span className="profile-emoji" aria-hidden="true">
-            {chipEmoji}
+            {profileEmojiNode}
           </span>
           <span className="profile-chip-name">{chipName}</span>
         </button>

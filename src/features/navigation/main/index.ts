@@ -1,10 +1,11 @@
 import { app, BrowserWindow, Menu, WebContentsView, ipcMain, webContents } from 'electron'
 import { z } from 'zod'
 import { MAX_NEW_TAB_PANEL_HEIGHT, NEW_TAB_PANEL_HEIGHT } from '@/shared/common/constants'
-import { profileLabel } from '@/shared/common/profiles'
+import { isPrivateProfileId, PRIVATE_PROFILE_ID, profileLabel } from '@/shared/common/profiles'
 import type { FeatureContext } from '@/shared/main/feature'
 import { getTabManager } from '@/features/tabs/main'
 import { getProfile, getProfiles } from '@/features/profiles/main'
+import { activatePrivateSpace, isActiveSpacePrivate } from '@/features/spaces/main'
 import {
   focusMainContent,
   getMainWindow,
@@ -240,6 +241,35 @@ export function registerNavigation(ctx: FeatureContext): void {
     }
   })
   ctx.commands.register({
+    id: 'private.newTab',
+    title: 'New private tab',
+    category: 'Private',
+    defaultKeys: 'Shift+Cmd+N',
+    scope: 'browser',
+    schema: z.undefined(),
+    run: () => {
+      activatePrivateSpace()
+      openNewTabPanel('new')
+      return true
+    }
+  })
+  ctx.commands.register({
+    id: 'private.openUrl',
+    title: 'Open URL in a private tab',
+    category: 'Private',
+    scope: 'any',
+    schema: z.object({ url: z.string() }),
+    run: async (args) => {
+      activatePrivateSpace()
+      const result = await ctx.commands.execute(
+        'tabs.create',
+        { url: args.url, profileId: PRIVATE_PROFILE_ID, background: false },
+        { source: 'ui' }
+      )
+      return result.ok ? result.result : null
+    }
+  })
+  ctx.commands.register({
     id: 'navigation.focusUrl',
     title: 'Edit address',
     category: 'Navigation',
@@ -303,7 +333,8 @@ export function registerNavigation(ctx: FeatureContext): void {
           tabId: activeTabId,
           url: args.url,
           rawInput: args.rawInput,
-          inputKind: args.inputKind ?? 'url'
+          inputKind: args.inputKind ?? 'url',
+          isPrivate: isPrivateProfileId(profileId)
         })
       }
       closeNewTabPanel()
@@ -388,6 +419,9 @@ export function registerNavigation(ctx: FeatureContext): void {
       if (profileId && !getProfile(profileId)) {
         profileId = null
       }
+      if (isPrivateProfileId(profileId) || isActiveSpacePrivate()) {
+        profileId = PRIVATE_PROFILE_ID
+      }
       const result = await ctx.commands.execute(
         'tabs.create',
         { url: args.url, profileId, background: args.background ?? false },
@@ -400,7 +434,8 @@ export function registerNavigation(ctx: FeatureContext): void {
           tabId,
           url: args.url,
           rawInput: args.rawInput,
-          inputKind: args.inputKind ?? 'url'
+          inputKind: args.inputKind ?? 'url',
+          isPrivate: isPrivateProfileId(profileId)
         })
       }
       return result.ok ? result.result : null

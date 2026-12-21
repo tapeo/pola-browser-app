@@ -1,6 +1,6 @@
 import { app, BrowserWindow, powerMonitor } from 'electron'
 import { z } from 'zod'
-import { profileLabel } from '@/shared/common/profiles'
+import { isPrivateProfileId, profileLabel } from '@/shared/common/profiles'
 import type { FeatureContext } from '@/shared/main/feature'
 import { showMessage } from '@/shared/main/dialogs'
 import { getSettings, getMainWindow, isMainWindowClosing } from '@/features/shell/main'
@@ -44,7 +44,7 @@ function currentSnapshot() {
     return null
   }
   const record = getTabsSlice().tabs[tabId]
-  if (!record) {
+  if (!record || isPrivateProfileId(record.profileId)) {
     return null
   }
   const runtime = manager.getRuntime(tabId)
@@ -66,6 +66,9 @@ function collectFavicons(): Record<string, Record<string, string>> {
   const result: Record<string, Record<string, string>> = {}
   const tabs = getTabsSlice().tabs
   for (const record of Object.values(tabs)) {
+    if (isPrivateProfileId(record.profileId)) {
+      continue
+    }
     const host = hostKey(record.url)
     const favicon = record.favicon
     if (!host || !favicon || favicon.length > MAX_FAVICON_LENGTH || !favicon.startsWith('data:image/')) {
@@ -294,6 +297,7 @@ export function startStatistics(ctx: FeatureContext): void {
         isRestore?: boolean
         isReload?: boolean
         isBackForward?: boolean
+        isPrivate?: boolean
       }
       if (data.tabId && getTabManager().getActiveTabId() === data.tabId) {
         settleNow()
@@ -302,6 +306,9 @@ export function startStatistics(ctx: FeatureContext): void {
         return
       }
       if (!data.profileId || !data.url) {
+        return
+      }
+      if (data.isPrivate || isPrivateProfileId(data.profileId)) {
         return
       }
       if (data.isInPage || data.isRestore || data.isReload || data.isBackForward) {

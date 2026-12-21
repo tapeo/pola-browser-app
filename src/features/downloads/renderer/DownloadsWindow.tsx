@@ -1,5 +1,6 @@
+import type { ReactNode } from 'react'
 import { tildifyPath } from '@/shared/common/format'
-import { profileLabel } from '@/shared/common/profiles'
+import { isPrivateProfileId, profileLabel } from '@/shared/common/profiles'
 import type { DownloadItemView, ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
 import { currentPlatformCopy } from '@/shared/renderer/platform'
@@ -28,12 +29,32 @@ function DownloadRow({ item, view, bucket, now }: RowProps) {
   const active = isActive(item)
   const completed = item.state === 'completed'
   const profile = view.profiles.find((profileItem) => profileItem.id === item.profileId)
-  const showProfile = view.profiles.length > 1 && Boolean(profile)
+  const isPrivate = isPrivateProfileId(item.profileId)
+  const showProfile = (view.profiles.length > 1 && Boolean(profile)) || isPrivate
   const parts = downloadMetaParts(item, view.settings.downloadDir, bucket, now)
 
   let rowAction: (() => void) | undefined = undefined
   if (completed) {
     rowAction = () => void invoke('downloads.open', { id: item.id })
+  }
+  let profileBadge: ReactNode = null
+  if (isPrivate) {
+    profileBadge = (
+      <span className="profile-badge private-badge" role="img" aria-label="Private browsing" title="Private browsing">
+        <Icon name="private" size={12} />
+      </span>
+    )
+  } else if (showProfile && profile) {
+    profileBadge = (
+      <span
+        className="profile-badge"
+        role="img"
+        aria-label={`${profile.name} profile`}
+        title={profileLabel(profile)}
+      >
+        {profile.emoji}
+      </span>
+    )
   }
 
   return (
@@ -73,16 +94,7 @@ function DownloadRow({ item, view, bucket, now }: RowProps) {
           </div>
         )}
         <div className="download-state">
-          {showProfile && profile ? (
-            <span
-              className="profile-badge"
-              role="img"
-              aria-label={`${profile.name} profile`}
-              title={profileLabel(profile)}
-            >
-              {profile.emoji}
-            </span>
-          ) : null}
+          {profileBadge}
           <span className="download-meta">
             {parts.map((part, index) => (
               <span key={`${part.text}-${index}`}>

@@ -1,5 +1,6 @@
 import { app } from 'electron'
 import { z } from 'zod'
+import { isPrivateProfileId } from '@/shared/common/profiles'
 import type { FeatureContext } from '@/shared/main/feature'
 import { getSettings } from '@/features/shell/main'
 import { getProfile } from '@/features/profiles/main'
@@ -27,7 +28,7 @@ export function setTabCandidatesProvider(provider: (profileId: string) => TabCan
 }
 
 export function faviconForUrl(profileId: string, rawUrl: string): string {
-  if (!repo) {
+  if (!repo || isPrivateProfileId(profileId)) {
     return ''
   }
   const origin = originOf(rawUrl)
@@ -108,7 +109,7 @@ export function registerSuggestions(ctx: FeatureContext): void {
       limit: z.number().int().min(1).max(20).optional()
     }),
     run: (args) => {
-      if (!repo || !enabled()) {
+      if (!repo || !enabled() || isPrivateProfileId(args.profileId)) {
         return []
       }
       if (!getProfile(args.profileId)) {
@@ -156,6 +157,10 @@ export function startSuggestions(ctx: FeatureContext): void {
       url?: string
       rawInput?: string
       inputKind?: string
+      isPrivate?: boolean
+    }
+    if (data.isPrivate || isPrivateProfileId(data.profileId)) {
+      return
     }
     const raw = data.rawInput?.trim()
     if (!raw) {
@@ -189,8 +194,12 @@ export function startSuggestions(ctx: FeatureContext): void {
       isRestore?: boolean
       isReload?: boolean
       isBackForward?: boolean
+      isPrivate?: boolean
     }
     if (!data.profileId || !data.url) {
+      return
+    }
+    if (data.isPrivate || isPrivateProfileId(data.profileId)) {
       return
     }
     if (data.isRestore || data.isReload || data.isBackForward) {
@@ -224,8 +233,12 @@ export function startSuggestions(ctx: FeatureContext): void {
       url: string
       title?: string
       favicon?: string
+      isPrivate?: boolean
     }
     if (!data.profileId || !data.url) {
+      return
+    }
+    if (data.isPrivate || isPrivateProfileId(data.profileId)) {
       return
     }
     repo?.updateMetadata(data.profileId, data.url, { title: data.title, favicon: data.favicon })

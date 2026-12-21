@@ -5,6 +5,7 @@ import type { DownloadItem, Session, WebContents } from 'electron'
 import { z } from 'zod'
 import { MAX_DOWNLOADS } from '@/shared/common/constants'
 import { newId } from '@/shared/common/ids'
+import { isPrivateProfileId } from '@/shared/common/profiles'
 import { platformCopy } from '@/shared/common/platform'
 import type { DownloadItemView, DownloadState } from '@/shared/common/types'
 import type { FeatureContext } from '@/shared/main/feature'
@@ -14,6 +15,7 @@ import { reservedPathKey, resolveUniqueDownloadPath } from './paths'
 import { chooseDownloadPath } from './prompt'
 import { toggleDownloadsWindow } from './window'
 import { downloadsDriver } from './platform'
+import { projectDownloadsForPersistence } from './projection'
 
 const downloadsSchema = z.object({
   items: z.array(
@@ -39,7 +41,7 @@ interface DownloadsSlice {
 
 let ctxRef: FeatureContext | null = null
 let handle: { get(): DownloadsSlice; update(mutate: (draft: DownloadsSlice) => void): void } | null = null
-const activeDownloads = new Map<string, DownloadItem>()
+const activeDownloads = new Map<string, { item: DownloadItem; profileId: string }>()
 const reservedPaths = new Set<string>()
 
 function getItems(): DownloadItemView[] {
@@ -137,7 +139,7 @@ function attachToSession(profileId: string, profileSession: Session): void {
     reservedPaths.add(reservedPathKey(savePath, downloadsDriver.platform))
     item.setSavePath(savePath)
     const id = newId('dl')
-    activeDownloads.set(id, item)
+    activeDownloads.set(id, { item, profileId })
     addItem({
       id,
       profileId,
@@ -254,7 +256,8 @@ export function registerDownloads(ctx: FeatureContext): void {
   const sliceHandle = ctx.store.register<DownloadsSlice>('downloads', {
     version: 1,
     schema: downloadsSchema,
-    createDefault: () => ({ items: [] })
+    createDefault: () => ({ items: [] }),
+    project: (slice) => ({ items: projectDownloadsForPersistence(slice.items) })
   })
   handle = sliceHandle
 
@@ -263,6 +266,25 @@ export function registerDownloads(ctx: FeatureContext): void {
   ctx.events.on('profile.session-created', (payload) => {
     const data = payload as { profileId: string; session: Session }
     attachToSession(data.profileId, data.session)
+  })
+  ctx.events.on('profile.session-ended', (payload) => {
+    const data = payload as { profileId?: string }
+    if (!isPrivateProfileId(data.profileId)) {
+      return
+    }
+    for (const entry of activeDownloads.values()) {
+      if (!isPrivateProfileId(entry.profileId)) {
+        continue
+      }
+      try {
+        entry.item.cancel()
+      } catch {}
+    }
+    handle?.update((draft) => {
+      draft.items = draft.items.filter((item) => !isPrivateProfileId(item.profileId))
+    })
+    updateDockProgress()
+    ctxRef?.ui.notify()
   })
 
   ctx.commands.register({
@@ -295,11 +317,11 @@ export function registerDownloads(ctx: FeatureContext): void {
     scope: 'any',
     schema: z.object({ id: z.string() }),
     run: (args) => {
-      const item = activeDownloads.get(args.id)
-      if (!item || item.isPaused()) {
+      const entry = activeDownloads.get(args.id)
+      if (!entry || entry.item.isPaused()) {
         return false
       }
-      item.pause()
+      entry.item.pause()
       updateItem(args.id, (entry) => {
         entry.state = 'paused'
       })
@@ -314,11 +336,11 @@ export function registerDownloads(ctx: FeatureContext): void {
     scope: 'any',
     schema: z.object({ id: z.string() }),
     run: (args) => {
-      const item = activeDownloads.get(args.id)
-      if (!item) {
+      const entry = activeDownloads.get(args.id)
+      if (!entry) {
         return false
       }
-      item.resume()
+      entry.item.resume()
       updateItem(args.id, (entry) => {
         entry.state = 'progressing'
       })
@@ -333,11 +355,11 @@ export function registerDownloads(ctx: FeatureContext): void {
     scope: 'any',
     schema: z.object({ id: z.string() }),
     run: (args) => {
-      const item = activeDownloads.get(args.id)
-      if (!item) {
+      const entry = activeDownloads.get(args.id)
+      if (!entry) {
         return false
       }
-      item.cancel()
+      entry.item.cancel()
       return true
     }
   })

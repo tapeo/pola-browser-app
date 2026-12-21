@@ -1,6 +1,6 @@
 import { BrowserWindow, app } from 'electron'
 import { z } from 'zod'
-import { profileLabel } from '@/shared/common/profiles'
+import { isPrivateProfileId, profileLabel } from '@/shared/common/profiles'
 import type { FeatureContext } from '@/shared/main/feature'
 import { showMessage } from '@/shared/main/dialogs'
 import { getProfile } from '@/features/profiles/main'
@@ -184,8 +184,12 @@ export function startHistory(ctx: FeatureContext): void {
         isRestore?: boolean
         isReload?: boolean
         isBackForward?: boolean
+        isPrivate?: boolean
       }
       if (!data.tabId || !data.profileId || !data.url) {
+        return
+      }
+      if (data.isPrivate || isPrivateProfileId(data.profileId)) {
         return
       }
       if (data.isRestore || data.isReload || data.isBackForward) {
@@ -210,8 +214,12 @@ export function startHistory(ctx: FeatureContext): void {
         url?: string
         title?: string
         favicon?: string
+        isPrivate?: boolean
       }
       if (!data.tabId || !data.url) {
+        return
+      }
+      if (data.isPrivate || isPrivateProfileId(data.profileId)) {
         return
       }
       const tracked = tabEntries.get(data.tabId)

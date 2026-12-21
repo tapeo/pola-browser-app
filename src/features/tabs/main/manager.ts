@@ -2,6 +2,7 @@ import { Menu, clipboard, nativeImage, type ContextMenuParams, type MenuItem } f
 import { WebContentsView } from 'electron'
 import type { WebContents } from 'electron'
 import { MAX_HISTORY_ENTRIES } from '@/shared/common/constants'
+import { isPrivateProfileId } from '@/shared/common/profiles'
 import type { TabRuntime, TabView } from '@/shared/common/types'
 import { hasAllowedScheme, sameOrigin } from '@/shared/common/url'
 import { backgroundWindowOptions, isBackgroundWindows, presentWindow } from '@/shared/main/background-windows'
@@ -795,7 +796,11 @@ export class TabManager {
       return null
     }
     const profileSession = getSession(record.profileId)
-    const spare = this.takeSpareView(record.profileId, profileSession)
+    const privateTab = isPrivateProfileId(record.profileId)
+    let spare: WebContentsView | null = null
+    if (!privateTab) {
+      spare = this.takeSpareView(record.profileId, profileSession)
+    }
     const view =
       spare ??
       new WebContentsView({
@@ -826,7 +831,7 @@ export class TabManager {
       }
       this.loadInitial(tabId, view.webContents, record.history, record.url, restoring)
     }
-    if (!spare && Object.keys(this.tabsHandle.get().tabs).length >= 2) {
+    if (!spare && !privateTab && Object.keys(this.tabsHandle.get().tabs).length >= 2) {
       this.scheduleSpareView(record.profileId, profileSession)
     }
     begin()
@@ -903,7 +908,8 @@ export class TabManager {
           tabId,
           profileId: record.profileId,
           url: record.url,
-          title
+          title,
+          isPrivate: isPrivateProfileId(record.profileId)
         })
       }
       this.ctx.ui.notify()
@@ -983,7 +989,8 @@ export class TabManager {
             tabId,
             profileId: record.profileId,
             url: record.url,
-            title: liveTitle
+            title: liveTitle,
+            isPrivate: isPrivateProfileId(record.profileId)
           })
         }
       }
@@ -1147,7 +1154,8 @@ export class TabManager {
         isRestore,
         isReload,
         isBackForward,
-        isDocked: this.dockedTabId === tabId
+        isDocked: this.dockedTabId === tabId,
+        isPrivate: isPrivateProfileId(profileId)
       })
     }
     this.ctx.ui.notify()
@@ -1251,7 +1259,10 @@ export class TabManager {
 
   private async resolveIcon(profileId: string, sourceUrl: string, stale?: () => boolean): Promise<string | null> {
     let favicon: string | null = null
-    const cached = this.faviconCacheProvider?.(profileId, sourceUrl) ?? ''
+    let cached = ''
+    if (!isPrivateProfileId(profileId)) {
+      cached = this.faviconCacheProvider?.(profileId, sourceUrl) ?? ''
+    }
     if (cached.startsWith('data:image/')) {
       favicon = cached
     }
@@ -1395,7 +1406,8 @@ export class TabManager {
         tabId,
         profileId: updated.profileId,
         url: updated.url,
-        favicon
+        favicon,
+        isPrivate: isPrivateProfileId(updated.profileId)
       })
     }
     this.ctx.ui.notify()
@@ -1785,6 +1797,12 @@ export class TabManager {
         }
       })
       template.push({
+        label: 'Open link in new private tab',
+        click: () => {
+          void this.ctx.commands.execute('private.openUrl', { url: params.linkURL }, { source: 'menu' })
+        }
+      })
+      template.push({
         label: 'Copy link address',
         click: () => {
           clipboard.writeText(params.linkURL)
@@ -1882,6 +1900,13 @@ export class TabManager {
       },
       { type: 'separator' },
       {
+        label: 'New private tab',
+        click: () => {
+          void this.ctx.commands.execute('private.newTab', undefined, { source: 'menu' })
+        }
+      },
+      { type: 'separator' },
+      {
         label: 'Inspect element',
         click: () => {
           ensureDevToolsDocked(webContents)
@@ -1896,6 +1921,9 @@ export class TabManager {
   getProfileOfTab(tabId: string): string | null {
     const record = this.getRecord(tabId)
     if (!record) {
+      return null
+    }
+    if (isPrivateProfileId(record.profileId)) {
       return null
     }
     if (getProfile(record.profileId)) {

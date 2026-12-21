@@ -95,6 +95,14 @@ describe('openTabSuggestions', () => {
     expect(openTabSuggestions(makeView(tabs, placements, 'active', false))).toEqual([])
   })
 
+  it('skips private tabs in normal suggestions', () => {
+    const tabs = { normal: makeTab('normal', { lastActiveAt: 20 }), secret: makeTab('secret', { lastActiveAt: 30 }) }
+    tabs.secret.record.profileId = 'private'
+    const placements = { normal: regular('s1', 0), secret: regular('s2', 1) }
+    const items = openTabSuggestions(makeView(tabs, placements, null))
+    expect(items.map((item) => item.tabId)).toEqual(['normal'])
+  })
+
   it('skips tabs without a placement', () => {
     const tabs = { orphan: makeTab('orphan', { lastActiveAt: 10 }), placed: makeTab('placed', { lastActiveAt: 5 }) }
     const items = openTabSuggestions(makeView(tabs, { placed: regular('s1', 0) }, null))

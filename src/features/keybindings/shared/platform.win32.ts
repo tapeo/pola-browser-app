@@ -35,7 +35,8 @@ export const win32KeybindingsProfile: KeybindingsProfile = {
     'find.prev': ['Ctrl+Shift+G', 'Shift+F3'],
     'shell.toggleSidebar': 'Ctrl+Shift+S',
     'downloads.togglePanel': 'Ctrl+J',
-    'media.pip': 'Alt+Shift+P'
+    'media.pip': 'Alt+Shift+P',
+    'private.newTab': 'Ctrl+Shift+N'
   },
   remapCmdToCtrl: true
 }

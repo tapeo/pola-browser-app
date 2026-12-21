@@ -43,6 +43,7 @@ The full, current list is the one shown in Settings › Shortcuts (only commands
 | Command | Id | Key |
 |---|---|---|
 | New tab | `tabs.new` | ⌘T |
+| New private tab | `private.newTab` | ⇧⌘N (Ctrl+Shift+N on Windows) |
 | Edit address | `navigation.focusUrl` | ⌘L |
 | Close or unload tab | `tabs.closeOrUnload` | ⌘W |
 | Reopen closed tab | `tabs.reopenClosed` | ⇧⌘T |
@@ -74,7 +75,7 @@ New tab (⌘T) opens the New tab panel over the page and closes it when pressed 
 
 Switch to last tab (⌃⇥) goes back and forth between the current tab and the last tab you viewed. Its history is shared by all spaces, is not kept after a restart, and skips the docked side-panel tab. Closing or unloading a tab removes it from the history.
 
-Other assignable commands with no default key: `tabs.unload`, `tabs.close`, `tabs.makeEssential`, `spaces.create`, `spaces.cleanRegular`, `spaces.unload`, `sidePanel.open`, `sidePanel.home`, `sidePanel.back`, `sidePanel.reload`, `sidePanel.close`, `media.playPause`, `media.next`, `media.prev`, `media.muteToggle`, `find.close`, `shell.chooseDownloadDir`, `downloads.openFolder`, `extensions.openStore`, `extensions.refresh`.
+Other assignable commands with no default key: `private.closeSession`, `tabs.unload`, `tabs.close`, `tabs.makeEssential`, `spaces.create`, `spaces.cleanRegular`, `spaces.unload`, `sidePanel.open`, `sidePanel.home`, `sidePanel.back`, `sidePanel.reload`, `sidePanel.close`, `media.playPause`, `media.next`, `media.prev`, `media.muteToggle`, `find.close`, `shell.chooseDownloadDir`, `downloads.openFolder`, `extensions.openStore`, `extensions.refresh`.
 
 ## Interface
 

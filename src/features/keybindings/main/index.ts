@@ -298,6 +298,7 @@ function rebuildMenu(): void {
         label: 'File',
         submenu: [
           makeItem('tabs.new'),
+          makeItem('private.newTab'),
           makeItem('tabs.closeOrUnload'),
           makeItem('tabs.reopenClosed'),
           { type: 'separator' },

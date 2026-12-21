@@ -9,7 +9,7 @@ import { registerWebAuthn } from '@/features/webauthn/main'
 import { registerDownloads, startDownloads } from '@/features/downloads/main'
 import { registerExtensions, startExtensions } from '@/features/extensions/main'
 import { registerTabs, startTabs } from '@/features/tabs/main'
-import { registerSpacesFeature, startSpacesFeature } from '@/features/spaces/main'
+import { registerSpacesFeature, startSpacesFeature, stopSpacesFeature } from '@/features/spaces/main'
 import { registerNavigation, startNavigation } from '@/features/navigation/main'
 import { registerFind } from '@/features/find/main'
 import { registerMedia, startMedia } from '@/features/media/main'
@@ -172,7 +172,12 @@ export function buildFeatures(): Feature[] {
     { name: 'downloads', setup: (ctx: FeatureContext) => registerDownloads(ctx), start: () => startDownloads() },
     { name: 'extensions', setup: (ctx: FeatureContext) => registerExtensions(ctx), start: () => startExtensions() },
     { name: 'tabs', setup: (ctx: FeatureContext) => registerTabs(ctx), start: () => startTabs() },
-    { name: 'spaces', setup: (ctx: FeatureContext) => registerSpacesFeature(ctx), start: () => startSpacesFeature() },
+    {
+      name: 'spaces',
+      setup: (ctx: FeatureContext) => registerSpacesFeature(ctx),
+      start: () => startSpacesFeature(),
+      stop: () => stopSpacesFeature()
+    },
     { name: 'zen-import', setup: (ctx: FeatureContext) => registerLazyZenImport(ctx) },
     { name: 'arc-import', setup: (ctx: FeatureContext) => registerLazyArcImport(ctx) },
     { name: 'chrome-import', setup: (ctx: FeatureContext) => registerLazyChromeImport(ctx) },

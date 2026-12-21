@@ -13,6 +13,7 @@ export interface TabMenuSpace {
 export interface TabMenuInput {
   tabId: string
   kind: TabPlacementKind
+  privateTab?: boolean
   muted: boolean
   hasAudio: boolean
   canPictureInPicture: boolean
@@ -72,7 +73,7 @@ function muteLabel(muted: boolean): string {
 }
 
 function pinnedUrlGroup(input: TabMenuInput): TabMenuItem[] {
-  if (input.kind === 'regular') {
+  if (input.privateTab || input.kind === 'regular') {
     return []
   }
   return [
@@ -124,7 +125,9 @@ function tabGroup(input: TabMenuInput): TabMenuItem[] {
       args: { tabId: input.tabId }
     })
   }
-  items.push(profileSubmenu(input))
+  if (!input.privateTab) {
+    items.push(profileSubmenu(input))
+  }
   items.push({
     type: 'command',
     label: 'Reload icon',
@@ -147,6 +150,9 @@ function moveToSpaceSubmenu(input: TabMenuInput): TabMenuSubmenu {
 }
 
 function placementGroup(input: TabMenuInput): TabMenuItem[] {
+  if (input.privateTab) {
+    return []
+  }
   if (input.kind === 'essential') {
     return [
       {
@@ -191,7 +197,7 @@ function placementGroup(input: TabMenuInput): TabMenuItem[] {
 
 function endGroup(input: TabMenuInput): TabMenuItem[] {
   const items: TabMenuItem[] = []
-  if (input.kind !== 'regular') {
+  if (!input.privateTab && input.kind !== 'regular') {
     items.push({
       type: 'command',
       label: 'Unload',
