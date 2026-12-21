@@ -64,7 +64,9 @@ function SafariImportRow(): ReactNode {
 
 export function ImportStep(): ReactNode {
   const zenImport = useZenImport()
-  const showSafari = currentPlatformCapabilities().supportsSafariImport
+  const caps = currentPlatformCapabilities()
+  const showArc = caps.supportsArcImport
+  const showSafari = caps.supportsSafariImport
 
   let zenSubtitle = t('Looking for Zen Browser data...')
   if (zenImport.ok) {
@@ -135,7 +137,7 @@ export function ImportStep(): ReactNode {
           </FormRow>
         </FormGroup>
       </div>
-      <ArcImportRow />
+      {showArc ? <ArcImportRow /> : null}
       <ChromeImportRow />
       {showSafari ? <SafariImportRow /> : null}
       <div className="welcome-license-link">

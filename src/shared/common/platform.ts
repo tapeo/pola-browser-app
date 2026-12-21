@@ -7,6 +7,7 @@ export interface PlatformCapabilities {
   hasTopTitleBar: boolean
   hasGlobalMenuBar: boolean
   supportsSafariImport: boolean
+  supportsArcImport: boolean
   primaryModifier: 'Cmd' | 'Ctrl'
 }
 
@@ -24,6 +25,7 @@ const CAPABILITIES: Record<PolaPlatform, PlatformCapabilities> = {
     hasTopTitleBar: false,
     hasGlobalMenuBar: true,
     supportsSafariImport: true,
+    supportsArcImport: true,
     primaryModifier: 'Cmd'
   },
   win32: {
@@ -31,13 +33,15 @@ const CAPABILITIES: Record<PolaPlatform, PlatformCapabilities> = {
     hasTopTitleBar: true,
     hasGlobalMenuBar: false,
     supportsSafariImport: false,
+    supportsArcImport: true,
     primaryModifier: 'Ctrl'
   },
   linux: {
     windowControlsSide: 'right',
-    hasTopTitleBar: false,
+    hasTopTitleBar: true,
     hasGlobalMenuBar: false,
     supportsSafariImport: false,
+    supportsArcImport: false,
     primaryModifier: 'Ctrl'
   }
 }

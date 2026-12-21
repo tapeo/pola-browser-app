@@ -340,6 +340,11 @@ export function CloudSyncSection() {
     <div className="settings-section">
       <h2>{texts.title}</h2>
       <p className="settings-hint">{texts.hint}</p>
+      {!sync.secureStorage ? (
+        <div className="settings-warning" data-testid="sync-insecure-storage">
+          {texts.insecureStorageHint}
+        </div>
+      ) : null}
       {!sync.configured && !sync.signedIn ? (
         <div className="settings-hint" data-testid="sync-not-configured">
           {texts.notConfigured}

@@ -1,22 +1,12 @@
 import { resolvePlatform, type PolaPlatform } from '@/shared/common/platform'
 import { darwinDefaultBrowserDriver } from './platform.darwin'
+import { linuxDefaultBrowserDriver } from './platform.linux'
 import { win32DefaultBrowserDriver } from './platform.win32'
-import { app } from 'electron'
 
 export interface DefaultBrowserDriver {
   isInApplicationsFolder(): boolean
+  isDefaultBrowser(): boolean | Promise<boolean>
   setAsDefaultProtocols(): boolean | Promise<boolean>
-}
-
-const linuxDefaultBrowserDriver: DefaultBrowserDriver = {
-  isInApplicationsFolder() {
-    return true
-  },
-  setAsDefaultProtocols() {
-    const httpRegistered = app.setAsDefaultProtocolClient('http')
-    const httpsRegistered = app.setAsDefaultProtocolClient('https')
-    return httpRegistered && httpsRegistered
-  }
 }
 
 const DRIVERS: Record<PolaPlatform, DefaultBrowserDriver> = {

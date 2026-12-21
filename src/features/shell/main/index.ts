@@ -513,7 +513,7 @@ export function startShell(ctx: FeatureContext): void {
       v8CacheOptions: 'bypassHeatCheck'
     }
   }
-  if (savedState.bounds) {
+  if (savedState.bounds && shellWindowDriver.supportsWindowPosition()) {
     options.x = savedState.bounds.x
     options.y = savedState.bounds.y
   }

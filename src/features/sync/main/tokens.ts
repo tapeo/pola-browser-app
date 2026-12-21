@@ -4,9 +4,17 @@ let memoryTokens: string | null = null
 let cachedBlob: string | null = null
 let cachedPlain: string | null = null
 
+function selectedBackendIsBasicText(): boolean {
+  try {
+    return safeStorage.getSelectedStorageBackend() === 'basic_text'
+  } catch {
+    return false
+  }
+}
+
 export function isSecureStorageAvailable(): boolean {
   try {
-    return safeStorage.isEncryptionAvailable()
+    return safeStorage.isEncryptionAvailable() && !selectedBackendIsBasicText()
   } catch {
     return false
   }

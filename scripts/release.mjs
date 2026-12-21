@@ -5,7 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 
-import { artifactNames, buildMac, buildWindows, capture, notaryArgs, run } from './release-build.mjs'
+import { artifactNames, buildLinux, buildMac, buildWindows, capture, notaryArgs, run } from './release-build.mjs'
 import { createGitHubClient } from './release-github.mjs'
 import {
   assertNewerRelease,
@@ -44,9 +44,9 @@ const REQUIRED_VARIABLES = [
 ]
 const USAGE = `Usage: pnpm release [options]
 
-Builds, signs and notarizes Pola for macOS and Windows on this Mac, uploads
-everything to a GitHub draft and publishes it. The version comes from
-package.json, the notes from release-notes/<version>.md.
+Builds Pola for macOS, Windows and Linux on this Mac, signs and notarizes the
+macOS build, uploads everything to a GitHub draft and publishes it. The
+version comes from package.json, the notes from release-notes/<version>.md.
 
   --build-only    build into release/ without touching GitHub
   --draft         upload to GitHub but leave the release as a draft
@@ -209,6 +209,9 @@ async function build(release, source, publicKey) {
   step('building macOS')
   buildMac(options)
 
+  step('building Linux')
+  await buildLinux(options)
+
   const current = readSource()
   if (current.commit !== source.commit || current.isClean !== source.isClean) {
     throw new Error('the source changed during the build: build again')
@@ -228,7 +231,11 @@ async function build(release, source, publicKey) {
 function signManifest(release, notes, artifacts, publicKey) {
   const payload = createManifestPayload({
     ...release,
-    ...artifacts,
+    zip: artifacts.zip,
+    dmg: artifacts.dmg,
+    windows: artifacts.windows,
+    deb: artifacts.deb,
+    rpm: artifacts.rpm,
     notes: notes.items,
     releasedAt: new Date().toISOString(),
     downloadUrl: `${RELEASES_URL}/download/${release.tag}`
@@ -277,6 +284,8 @@ async function uploadRelease({ github, release, notes, commit, artifacts, manife
     artifacts.dmg,
     { ...artifacts.dmg, name: STABLE_DMG_NAME },
     artifacts.windows,
+    artifacts.deb,
+    artifacts.rpm,
     manifest
   ]
   for (const asset of assets) {

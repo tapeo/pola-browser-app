@@ -16,13 +16,14 @@ export const manifestSchema = z
     releasedAt: z.string().min(1),
     minMacOS: dottedVersion.optional(),
     minWindows: dottedVersion.optional(),
+    minLinux: dottedVersion.optional(),
     rolloutPercent: z.number().int().min(0).max(100),
     notes: z.array(z.string()).max(100).optional().default([]),
     notesUrl: httpsUrl.optional(),
     downloadPageUrl: httpsUrl.optional()
   })
-  .refine((value) => Boolean(value.minMacOS || value.minWindows), {
-    message: 'manifest must specify minMacOS or minWindows'
+  .refine((value) => Boolean(value.minMacOS || value.minWindows || value.minLinux), {
+    message: 'manifest must specify minMacOS, minWindows or minLinux'
   })
 
 export type UpdateManifest = z.infer<typeof manifestSchema>
@@ -107,17 +108,20 @@ export function compareDottedVersions(left: string, right: string): -1 | 0 | 1 {
 }
 
 export function requiredMinOs(
-  manifest: Pick<UpdateManifest, 'minMacOS' | 'minWindows'>,
+  manifest: Pick<UpdateManifest, 'minMacOS' | 'minWindows' | 'minLinux'>,
   platform: PolaPlatform
 ): string | null {
   if (platform === 'win32') {
     return manifest.minWindows ?? null
   }
+  if (platform === 'linux') {
+    return manifest.minLinux ?? null
+  }
   return manifest.minMacOS ?? null
 }
 
 export function isMinOsCompatible(
-  manifest: Pick<UpdateManifest, 'minMacOS' | 'minWindows'>,
+  manifest: Pick<UpdateManifest, 'minMacOS' | 'minWindows' | 'minLinux'>,
   systemVersion: string,
   platform: PolaPlatform
 ): boolean {

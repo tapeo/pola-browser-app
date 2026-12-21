@@ -1,7 +1,9 @@
 import { WebContentsView, screen } from 'electron'
 import type { BrowserWindow, WebContents } from 'electron'
 import { z } from 'zod'
+import { SIDEBAR_PEEK_CLOSE_DELAY_MS } from '@/shared/common/constants'
 import type { FeatureContext } from '@/shared/main/feature'
+import { shellWindowDriver } from './platform'
 import { isInPeekZone, shouldEndPeek, sidebarEdgeBounds } from './sidebarPeekBounds'
 
 const PEEK_POLL_MS = 100
@@ -22,7 +24,9 @@ let edgeView: WebContentsView | null = null
 let unregisterEdgeContents: (() => void) | null = null
 let peeking = false
 let pollTimer: ReturnType<typeof setInterval> | null = null
+let closeTimer: ReturnType<typeof setTimeout> | null = null
 let outsideSince: number | null = null
+let pointerInside = false
 
 export function isSidebarPeeking(): boolean {
   return peeking
@@ -157,9 +161,49 @@ function stopPoll(): void {
   }
 }
 
+function clearCloseTimer(): void {
+  if (closeTimer !== null) {
+    clearTimeout(closeTimer)
+    closeTimer = null
+  }
+}
+
+function schedulePeekClose(): void {
+  clearCloseTimer()
+  closeTimer = setTimeout(() => {
+    closeTimer = null
+    const window = depsRef?.getWindow()
+    if (!window || window.isDestroyed()) {
+      endPeek()
+      return
+    }
+    if (window.webContents.isFocused() && !pointerInside) {
+      schedulePeekClose()
+      return
+    }
+    if (!pointerInside) {
+      endPeek()
+    }
+  }, SIDEBAR_PEEK_CLOSE_DELAY_MS)
+}
+
+function setPointerInside(inside: boolean): void {
+  if (!peeking) {
+    return
+  }
+  pointerInside = inside
+  if (inside) {
+    clearCloseTimer()
+    return
+  }
+  schedulePeekClose()
+}
+
 function endPeek(): void {
   stopPoll()
+  clearCloseTimer()
   outsideSince = null
+  pointerInside = false
   if (!peeking) {
     return
   }
@@ -199,10 +243,14 @@ function startPeek(): boolean {
   }
   peeking = true
   outsideSince = null
+  pointerInside = false
   ctxRef.layout.setSidebarHold('peek', true)
   ctxRef.ui.notify()
   stopPoll()
-  pollTimer = setInterval(pollPeek, PEEK_POLL_MS)
+  clearCloseTimer()
+  if (shellWindowDriver.supportsGlobalCursor()) {
+    pollTimer = setInterval(pollPeek, PEEK_POLL_MS)
+  }
   return true
 }
 
@@ -222,6 +270,17 @@ export function setupSidebarPeek(ctx: FeatureContext, deps: SidebarPeekDeps): vo
     category: 'Pola',
     schema: z.object({}),
     run: () => startPeek()
+  })
+  ctx.commands.register({
+    id: 'shell.setSidebarPeekPresence',
+    title: 'Update sidebar peek pointer',
+    category: 'Pola',
+    scope: 'any',
+    schema: z.object({ inside: z.boolean() }),
+    run: (args) => {
+      setPointerInside(args.inside)
+      return true
+    }
   })
   ctx.layout.onChange(() => {
     applyEdgeLayout()

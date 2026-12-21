@@ -32,7 +32,7 @@ import { forgetPassphrase as forgetCachedPassphrase, readPassphrase, storePassph
 import { buildLocalEnvelope, decodeEnvelope, encodeEnvelope, type DecodeResult } from './payload'
 import { syncPlatform } from './platform'
 import { SyncRepo } from './store'
-import { forgetTokens, readTokens, storeTokens } from './tokens'
+import { forgetTokens, isSecureStorageAvailable, readTokens, storeTokens } from './tokens'
 
 const texts = (): ReturnType<typeof syncTextsFor> => syncTextsFor(syncPlatform, mainLocale())
 function localDeviceLabel(): string {
@@ -774,6 +774,7 @@ export function buildSyncView(): SyncView {
     lastSyncDeviceName: settings?.lastSyncDeviceName ?? null,
     pendingRestart: settings?.pendingApply ?? false,
     encryptionReady: currentPassphrase() !== null,
+    secureStorage: isSecureStorageAvailable(),
     legacyRemote
   }
 }

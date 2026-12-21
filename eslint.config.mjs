@@ -190,6 +190,7 @@ configs.push({
     'src/**/platform.ts',
     'src/**/*.darwin.ts',
     'src/**/*.win32.ts',
+    'src/**/*.linux.ts',
     'src/**/*.test.ts',
     'src/app/preload/**',
     ...LEGACY_PLATFORM_FILES
@@ -201,7 +202,7 @@ configs.push({
         object: 'process',
         property: 'platform',
         message:
-          'Usa un driver di piattaforma: process.platform è consentito solo nei file platform.ts, *.darwin.ts e *.win32.ts'
+          'Usa un driver di piattaforma: process.platform è consentito solo nei file platform.ts, *.darwin.ts, *.win32.ts e *.linux.ts'
       }
     ]
   }

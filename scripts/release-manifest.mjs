@@ -4,6 +4,7 @@ import { createHash, createPrivateKey, createPublicKey, verify } from 'node:cryp
 const SITE_URL = 'https://polabrowser.com'
 const MIN_MACOS = '13.0'
 const MIN_WINDOWS = '10.0.19041'
+const MIN_LINUX = '5.15'
 
 export function parseReleaseNotes(text) {
   const items = text
@@ -60,7 +61,7 @@ export function openManifest(text, privateKeyPath) {
   return JSON.parse(payload.toString('utf8'))
 }
 
-export function createManifestPayload({ version, buildVersion, releasedAt, notes, downloadUrl, zip, dmg, windows }) {
+export function createManifestPayload({ version, buildVersion, releasedAt, notes, downloadUrl, zip, dmg, windows, deb, rpm }) {
   const describeAsset = (asset) => ({
     url: `${downloadUrl}/${asset.name}`,
     sha256: asset.sha256,
@@ -74,6 +75,7 @@ export function createManifestPayload({ version, buildVersion, releasedAt, notes
     releasedAt,
     minMacOS: MIN_MACOS,
     minWindows: MIN_WINDOWS,
+    minLinux: MIN_LINUX,
     rolloutPercent: 100,
     downloadMode: 'direct',
     notes,
@@ -81,7 +83,9 @@ export function createManifestPayload({ version, buildVersion, releasedAt, notes
     downloadPageUrl: `${SITE_URL}/download`,
     artifact: describeAsset(zip),
     dmg: describeAsset(dmg),
-    windows: describeAsset(windows)
+    windows: describeAsset(windows),
+    linux: describeAsset(deb),
+    linuxRpm: describeAsset(rpm)
   }
 }
 

@@ -23,7 +23,8 @@
   -webkit-app-region: drag;
 }
 
-:root[data-platform='win32'] .welcome-drag {
+:root[data-platform='win32'] .welcome-drag,
+:root[data-platform='linux'] .welcome-drag {
   height: var(--win-titlebar-height);
 }
 

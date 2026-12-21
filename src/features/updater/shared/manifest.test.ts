@@ -59,7 +59,7 @@ describe('updater manifest', () => {
     expect(isNewerVersion({ version: '1.0.0', buildVersion: 2000 }, '1.0.1', 1010)).toBe(false)
   })
 
-  it('checks macOS and Windows OS compatibility per platform', () => {
+  it('checks macOS, Windows and Linux OS compatibility per platform', () => {
     expect(compareDottedVersions('14.5.0', '13.0')).toBe(1)
 
     const winManifest = manifestSchema.parse({
@@ -73,8 +73,22 @@ describe('updater manifest', () => {
     expect(isMinOsCompatible(winManifest, '10.0.17763', 'win32')).toBe(false)
     // A macOS-only minMacOS field must not block Windows 10/11 builds.
     expect(isMinOsCompatible({ minMacOS: '13.0' }, '10.0.22631', 'win32')).toBe(true)
-    // A manifest without either minMacOS or minWindows is rejected.
-    expect(manifestSchema.safeParse({ ...payload(), minMacOS: undefined, minWindows: undefined }).success).toBe(false)
+
+    const linuxManifest = manifestSchema.parse({
+      schemaVersion: 1,
+      channel: 'stable',
+      version: '1.0.2',
+      buildVersion: 1012,
+      releasedAt: '2026-12-28T10:00:00Z',
+      minLinux: '5.15',
+      rolloutPercent: 100
+    })
+    expect(requiredMinOs(linuxManifest, 'linux')).toBe('5.15')
+    expect(isMinOsCompatible(linuxManifest, '6.8.0-generic', 'linux')).toBe(true)
+    expect(isMinOsCompatible(linuxManifest, '5.15.0', 'linux')).toBe(true)
+    expect(isMinOsCompatible(linuxManifest, '5.4.0', 'linux')).toBe(false)
+    expect(isMinOsCompatible({ minMacOS: '13.0' }, '6.8.0', 'linux')).toBe(true)
+    expect(manifestSchema.safeParse({ ...payload(), minMacOS: undefined, minWindows: undefined, minLinux: undefined }).success).toBe(false)
   })
 
   it('applies staged rollout percentages deterministically', () => {

@@ -1,5 +1,6 @@
 import { resolvePlatform, type PolaPlatform } from '@/shared/common/platform'
 import { darwinChromeImportDriver } from './platform.darwin'
+import { linuxChromeImportDriver } from './platform.linux'
 import { win32ChromeImportDriver } from './platform.win32'
 
 export interface ChromeImportDriver {
@@ -8,22 +9,10 @@ export interface ChromeImportDriver {
   accessSettingsUrl(): string
 }
 
-const unsupportedChromeImportDriver: ChromeImportDriver = {
-  isSupported() {
-    return false
-  },
-  dataDir() {
-    return ''
-  },
-  accessSettingsUrl() {
-    return ''
-  }
-}
-
 const DRIVERS: Record<PolaPlatform, ChromeImportDriver> = {
   darwin: darwinChromeImportDriver,
   win32: win32ChromeImportDriver,
-  linux: unsupportedChromeImportDriver
+  linux: linuxChromeImportDriver
 }
 
 export function chromeImportDriverFor(platform: PolaPlatform): ChromeImportDriver {

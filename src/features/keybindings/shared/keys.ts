@@ -250,7 +250,7 @@ export function isAltGrInput(input: KeyInput, platform: PolaPlatform = 'darwin')
   if (input.altGraph) {
     return true
   }
-  if (platform !== 'win32') {
+  if (platform !== 'win32' && platform !== 'linux') {
     return false
   }
   if (!input.control || !input.alt || input.meta) {

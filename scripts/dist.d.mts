@@ -1,5 +1,5 @@
 export interface DistPlan {
-  target: 'darwin' | 'win32'
+  target: 'darwin' | 'win32' | 'linux'
   arch: string
   args: string[]
   signingMode: 'developer-id' | 'adhoc' | 'azure' | 'pfx' | 'unsigned'

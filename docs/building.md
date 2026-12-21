@@ -4,7 +4,7 @@ Pola is source-available under PolyForm Shield 1.0.0. You can clone the reposito
 
 ## Requirements
 
-- macOS on Apple Silicon, or Windows 10/11 (x64)
+- macOS on Apple Silicon, Windows 10/11 (x64) or Linux x64 (Ubuntu 22.04+, Debian 12+ or current Fedora)
 - Node.js 22.12 or later
 - pnpm
 
@@ -35,6 +35,10 @@ On Windows, run `pnpm build && node scripts/dist.mjs --win` to produce the NSIS 
 
 Without signing credentials, `scripts/dist.mjs` builds an unsigned local NSIS installer.
 
+### Linux packaging
+
+On Linux x64, run `pnpm build && node scripts/dist.mjs --linux` to produce `release/Pola-<version>-x64.deb` and `release/Pola-<version>-x64.rpm`. The packages install under `/opt/Pola`, add the `pola` launcher in `/usr/bin`, a desktop entry named `com.polabrowser.pola.desktop`, icons, `http`/`https` and `text/html` handlers, and on Ubuntu 24+ an AppArmor profile that allows user namespaces so Chromium keeps its sandbox. Building the `.rpm` target needs `rpmbuild` (`rpm` on Debian/Ubuntu, `rpm-build` on Fedora); on the Mac install it with `brew install rpm`. Building from source on the Mac for Linux is done by `pnpm release`, which downloads the Linux Electron build for the selected feed.
+
 ## Cloud Sync (Google Drive)
 
 Builds from source do not include the vendor's Google OAuth client. Create your own Desktop OAuth client in Google Cloud Console and enable the Drive API, then set:
@@ -56,18 +60,18 @@ export POLA_UPDATE_PUBLIC_KEY="<base64 raw Ed25519 public key>"   # output of up
 export POLA_BUILD_VERSION="1010"                                 # must match electron-builder buildVersion
 ```
 
-`electron.vite.config.ts` inlines them into the main bundle. Any packaged build with both values checks the feed, signed or not. Pola only shows a notice that links to the download page. For Windows builds, point `POLA_UPDATE_FEED_URL` at `https://polabrowser.com/updates/v1/win-x64/latest.json`. The manifest needs `minMacOS` for Mac users to see the release and `minWindows` (e.g. `"10.0.19041"`) for Windows users. `pnpm release` sets these variables, signs the manifest and uploads it, see [Publishing a release](#publishing-a-release). In dev and E2E, `POLA_UPDATE_FEED_URL` and `POLA_UPDATE_PUBLIC_KEY` override the baked values at runtime.
+`electron.vite.config.ts` inlines them into the main bundle. Any packaged build with both values checks the feed, signed or not. Pola only shows a notice that links to the download page. For Windows builds, point `POLA_UPDATE_FEED_URL` at `https://polabrowser.com/updates/v1/win-x64/latest.json`; for Linux builds point it at `https://polabrowser.com/updates/v1/linux-x64/latest.json`. The manifest needs `minMacOS` for Mac users to see the release, `minWindows` (e.g. `"10.0.19041"`) for Windows users and `minLinux` (e.g. `"5.15"`) for Linux users. Without `minLinux`, Linux builds treat the release as up to date. `pnpm release` sets these variables, signs the manifest and uploads it, see [Publishing a release](#publishing-a-release). In dev and E2E, `POLA_UPDATE_FEED_URL` and `POLA_UPDATE_PUBLIC_KEY` override the baked values at runtime.
 
 ## Publishing a release
 
-`pnpm release` runs on the vendor's Mac (Apple Silicon) and makes one GitHub Release for macOS and Windows:
+`pnpm release` runs on the vendor's Mac (Apple Silicon) and makes one GitHub Release for macOS, Windows and Linux:
 
 1. Bump `version` in `package.json` and `buildVersion` in `electron-builder.yml`.
 2. Write `release-notes/<version>.md`. The whole file becomes the GitHub release text; its `- ` lines are the notes shown in the app.
 3. Commit and push to `main`. The Mac copy must be clean and on the same commit as `main` on GitHub.
 4. Run `pnpm release` in Terminal, with the login keychain unlocked. It does not work over SSH while the keychain is locked.
 
-The script stops before building if the configuration, the signing identity, the Apple credentials, the version or the commit is wrong. The version is compared with the latest published release in the GitHub releases Atom feed, including pre-releases, using that release's `latest.json`. Then it runs typecheck, lint and unit tests, builds the Windows installer, builds, signs and notarizes the macOS app and DMG, signs `latest.json`, uploads everything to a draft and publishes it. A stable release waits until GitHub and polabrowser.com serve the new manifest; a pre-release waits until its `latest.json` asset is downloadable from its tag. E2E tests are not included: run `pnpm e2e` before a release.
+The script stops before building if the configuration, the signing identity, the Apple credentials, the version or the commit is wrong. The version is compared with the latest published release in the GitHub releases Atom feed, including pre-releases, using that release's `latest.json`. Then it runs typecheck, lint and unit tests, builds the Windows installer, builds, signs and notarizes the macOS app and DMG, builds the Linux `.deb` and `.rpm` from the downloaded Linux Electron build, signs `latest.json`, uploads everything to a draft and publishes it. A stable release waits until GitHub and polabrowser.com serve the new manifest; a pre-release waits until its `latest.json` asset is downloadable from its tag. E2E tests are not included: run `pnpm e2e` before a release.
 
 | Option | Effect |
 | --- | --- |
@@ -85,6 +89,8 @@ An interrupted run leaves a draft at most: the next run empties it and uploads a
 | `Pola-<version>-arm64.dmg` | Download page (`dmg`) |
 | `Pola-arm64.dmg` | Same DMG under a stable name, for `releases/latest/download/Pola-arm64.dmg` |
 | `Pola-<version>-x64-Setup.exe` | Download page (`windows`) |
+| `Pola-<version>-x64.deb` | Download page and `linux` in the manifest |
+| `Pola-<version>-x64.rpm` | Download page and `linuxRpm` in the manifest |
 | `latest.json` | Update feed and download page, uploaded last |
 
 The feeds on polabrowser.com serve the `latest.json` of the newest GitHub release, pre-releases included (`app/updates` in the landing site), so never publish a GitHub Release by hand without `latest.json`.
@@ -97,7 +103,7 @@ Configuration is read from `~/.config/pola/release.env` and `~/.config/pola/goog
 - `POLA_UPDATE_SIGNING_KEY`: path to the private key made by `node scripts/update-manifest.mjs keygen --out <dir>`. It must be the key that signed the published manifest, otherwise installed copies reject the update
 - `POLA_GOOGLE_CLIENT_ID`, `POLA_GOOGLE_CLIENT_SECRET`
 
-The Windows installer is unsigned unless the PFX variables above are set. Azure Trusted Signing needs Windows and does not work from the Mac.
+The Windows installer is unsigned unless the PFX variables above are set. Azure Trusted Signing needs Windows and does not work from the Mac. Linux packages are unsigned; building the `.rpm` needs `rpmbuild` (`brew install rpm` on the Mac).
 
 ## Native passkeys and iCloud Passwords in development
 

@@ -27,6 +27,10 @@ function stripComments(text: string): string {
   return text.replace(/\/\*[\s\S]*?\*\//g, '')
 }
 
+function stripEnvFallbacks(text: string): string {
+  return text.replace(/env\([^()]*(?:\([^()]*\)[^()]*)*\)/g, '')
+}
+
 function declarationLines(css: string): string[] {
   const lines = stripComments(css).split('\n')
   const result: string[] = []
@@ -44,7 +48,7 @@ describe('feature styles', () => {
   it('uses design tokens instead of raw px values', () => {
     const problems: string[] = []
     for (const file of listCssFiles(SRC_DIR)) {
-      const lines = declarationLines(fs.readFileSync(file, 'utf8'))
+      const lines = declarationLines(stripEnvFallbacks(fs.readFileSync(file, 'utf8')))
       for (let index = 0; index < lines.length; index += 1) {
         const match = /(?<![\w-])(\d*\.?\d+)px\b/.exec(lines[index])
         if (match) {

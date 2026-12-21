@@ -60,13 +60,13 @@ describe('afterPack packaging hook', () => {
     }
   })
 
-  it('applies fuses on Windows and ignores other platforms', async () => {
+  it('applies fuses on Windows and Linux', async () => {
     const { context, fuseCalls } = makeContext('win32', '/tmp/pola-out')
     await afterPack(context)
     expect(fuseCalls).toEqual([ELECTRON_FUSES])
 
     const linux = makeContext('linux', '/tmp/pola-out')
     await afterPack(linux.context)
-    expect(linux.fuseCalls).toEqual([])
+    expect(linux.fuseCalls).toEqual([ELECTRON_FUSES])
   })
 })

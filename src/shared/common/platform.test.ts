@@ -27,6 +27,7 @@ describe('platformCapabilities', () => {
       hasTopTitleBar: false,
       hasGlobalMenuBar: true,
       supportsSafariImport: true,
+      supportsArcImport: true,
       primaryModifier: 'Cmd'
     })
     expect(platformCapabilities('win32')).toEqual({
@@ -34,6 +35,15 @@ describe('platformCapabilities', () => {
       hasTopTitleBar: true,
       hasGlobalMenuBar: false,
       supportsSafariImport: false,
+      supportsArcImport: true,
+      primaryModifier: 'Ctrl'
+    })
+    expect(platformCapabilities('linux')).toEqual({
+      windowControlsSide: 'right',
+      hasTopTitleBar: true,
+      hasGlobalMenuBar: false,
+      supportsSafariImport: false,
+      supportsArcImport: false,
       primaryModifier: 'Ctrl'
     })
   })

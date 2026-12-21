@@ -29,12 +29,14 @@
   -webkit-app-region: drag;
 }
 
-:root[data-platform='win32'] .settings-root {
+:root[data-platform='win32'] .settings-root,
+:root[data-platform='linux'] .settings-root {
   position: relative;
   padding-top: var(--win-titlebar-height);
 }
 
-:root[data-platform='win32'] .settings-root::before {
+:root[data-platform='win32'] .settings-root::before,
+:root[data-platform='linux'] .settings-root::before {
   content: '';
   position: absolute;
   top: 0;
@@ -45,7 +47,8 @@
   -webkit-app-region: drag;
 }
 
-:root[data-platform='win32'] .settings-drag {
+:root[data-platform='win32'] .settings-drag,
+:root[data-platform='linux'] .settings-drag {
   height: var(--space-3);
   -webkit-app-region: no-drag;
 }

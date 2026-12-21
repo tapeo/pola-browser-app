@@ -24,8 +24,10 @@
   -webkit-app-region: drag;
 }
 
-:root[data-platform='win32'] .downloads-toolbar {
-  padding: 0 var(--win-overlay-width) 0 var(--space-8);
+:root[data-platform='win32'] .downloads-toolbar,
+:root[data-platform='linux'] .downloads-toolbar {
+  padding-left: max(var(--space-8), calc(var(--titlebar-area-x) + var(--space-8)));
+  padding-right: max(var(--space-8), var(--titlebar-area-right));
 }
 
 .downloads-toolbar .ui-button {

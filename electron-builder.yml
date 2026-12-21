@@ -26,6 +26,7 @@ fileAssociations:
       - htm
     name: HTML document
     role: Viewer
+    mimeType: text/html
 mac:
   category: public.app-category.utilities
   icon: resources/icon.icns
@@ -59,6 +60,55 @@ win:
     signingHashAlgorithms:
       - sha256
     rfc3161TimeStampServer: http://timestamp.digicert.com
+linux:
+  icon: resources/icon.png
+  executableName: pola
+  syncDesktopName: true
+  category: Utility
+  synopsis: Organized browsing for maximum productivity
+  maintainer: Matteo Ricupero
+  target:
+    - target: deb
+      arch:
+        - x64
+    - target: rpm
+      arch:
+        - x64
+deb:
+  artifactName: Pola-${version}-x64.${ext}
+  depends:
+    - libgtk-3-0
+    - libnotify4
+    - libnss3
+    - libxss1
+    - libxtst6
+    - xdg-utils
+    - libatspi2.0-0
+    - libuuid1
+    - libsecret-1-0
+    - libgbm1
+    - libasound2t64 | libasound2
+    - libxcomposite1
+    - libxdamage1
+    - libxfixes3
+    - libxrandr2
+    - libxkbcommon0
+    - libpango-1.0-0
+    - libcairo2
+    - libdrm2
+rpm:
+  artifactName: Pola-${version}-x64.${ext}
+  depends:
+    - gtk3
+    - libnotify
+    - nss
+    - libXScrnSaver
+    - (libXtst or libXtst6)
+    - xdg-utils
+    - at-spi2-core
+    - (libuuid or libuuid1)
+    - libsecret
+    - alsa-lib
 nsis:
   oneClick: false
   perMachine: false

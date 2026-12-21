@@ -91,7 +91,7 @@ export function useDefaultBrowser(): DefaultBrowser {
         setRequesting(false)
         return
       }
-      setAwaitingDialog(true)
+      setAwaitingDialog(currentRendererPlatform() !== 'linux')
       setRequesting(false)
       await refresh()
     } catch {

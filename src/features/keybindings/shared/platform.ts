@@ -1,5 +1,6 @@
 import type { PolaPlatform } from '@/shared/common/platform'
 import { darwinKeybindingsProfile } from './platform.darwin'
+import { linuxKeybindingsProfile } from './platform.linux'
 import { win32KeybindingsProfile } from './platform.win32'
 
 export type DefaultKeySpec = string | string[] | null | undefined
@@ -16,7 +17,7 @@ export interface KeybindingsProfile {
 const PROFILES: Record<PolaPlatform, KeybindingsProfile> = {
   darwin: darwinKeybindingsProfile,
   win32: win32KeybindingsProfile,
-  linux: win32KeybindingsProfile
+  linux: linuxKeybindingsProfile
 }
 
 export function keybindingsProfileFor(platform: PolaPlatform): KeybindingsProfile {

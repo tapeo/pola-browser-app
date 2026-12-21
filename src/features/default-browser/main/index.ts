@@ -9,8 +9,8 @@ import { defaultBrowserDriver } from './platform'
 let ctxRef: FeatureContext | null = null
 const launchQueue = new LaunchUrlQueue()
 
-function isDefaultBrowser(): boolean {
-  return app.isDefaultProtocolClient('http') && app.isDefaultProtocolClient('https')
+async function isDefaultBrowser(): Promise<boolean> {
+  return await defaultBrowserDriver.isDefaultBrowser()
 }
 
 async function currentBrowserName(): Promise<string | null> {
@@ -29,7 +29,7 @@ export async function readDefaultBrowserStatus(): Promise<DefaultBrowserStatus> 
   if (!app.isPackaged) {
     return { state: 'unavailable', currentName: null }
   }
-  if (isDefaultBrowser()) {
+  if (await isDefaultBrowser()) {
     return { state: 'default', currentName: null }
   }
   if (!defaultBrowserDriver.isInApplicationsFolder()) {

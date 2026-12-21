@@ -28,6 +28,7 @@ Pola watches the file (`fs.watchFile`, reload with a 200 ms delay): every valid 
 - The key is read from the physical `code` for letters, digits and function keys (`Alt+Cmd+P` works even though ⌥⌘P types "π"), and from the typed character for punctuation, following the Italian keyboard layout.
 - A key without modifiers is valid only if it is `F1`…`F20`.
 - Keys reserved by macOS that cannot be assigned: `Cmd+Q`, `Cmd+H`, `Alt+Cmd+H`, `Cmd+M`, `Cmd+\``, `Cmd+C`, `Cmd+V`, `Cmd+X`, `Cmd+Z`, `Shift+Cmd+Z`, `Cmd+A`.
+- Windows and Linux use the same text labels and reserved keys (`Ctrl+W` closes the window; `Alt+F4`, `Ctrl+C`, `Ctrl+V`, `Ctrl+X`, `Ctrl+Z`, `Ctrl+Shift+Z`, `Ctrl+Y`, `Ctrl+A` cannot be assigned). On Linux AltGr input is ignored like on Windows so Italian layouts do not trigger shortcuts while typing `@`, `#` or `€`.
 
 ## Conflicts
 
@@ -43,7 +44,7 @@ The full, current list is the one shown in Settings › Shortcuts (only commands
 | Command | Id | Key |
 |---|---|---|
 | New tab | `tabs.new` | ⌘T |
-| New private tab | `private.newTab` | ⇧⌘N (Ctrl+Shift+N on Windows) |
+| New private tab | `private.newTab` | ⇧⌘N (Ctrl+Shift+N on Windows and Linux) |
 | Edit address | `navigation.focusUrl` | ⌘L |
 | Close or unload tab | `tabs.closeOrUnload` | ⌘W |
 | Reopen closed tab | `tabs.reopenClosed` | ⇧⌘T |

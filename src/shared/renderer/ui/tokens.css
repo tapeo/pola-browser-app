@@ -1,5 +1,11 @@
 @import './tokens.generated.css';
 
+:root {
+  --titlebar-area-x: env(titlebar-area-x, 0px);
+  --titlebar-area-width: env(titlebar-area-width, 100%);
+  --titlebar-area-right: calc(100% - var(--titlebar-area-x) - var(--titlebar-area-width));
+}
+
 :root[data-platform='win32'] {
   --font-mono: 'Cascadia Mono', Consolas, ui-monospace, monospace;
 }
@@ -10,7 +16,8 @@
 }
 
 @media (max-resolution: 1.49dppx) {
-  :root[data-platform='win32'] {
+  :root[data-platform='win32'],
+  :root[data-platform='linux'] {
     --border-hairline: var(--border-width);
   }
 }

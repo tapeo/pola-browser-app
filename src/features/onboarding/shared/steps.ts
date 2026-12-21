@@ -7,9 +7,12 @@ export const WELCOME_STEP_COUNT = 4
 export function onboardingStepsFor(platform: PolaPlatform = 'darwin', locale: Locale = 'en'): readonly OnboardingStep[] {
   const copy = platformCopy(platform, locale)
   const caps = platformCapabilities(platform)
-  const importBrowsers = caps.supportsSafariImport
-    ? translate(locale, 'Zen Browser, Arc, Chrome and Safari')
-    : translate(locale, 'Zen Browser, Arc and Chrome')
+  let importBrowsers = translate(locale, 'Zen Browser and Chrome')
+  if (caps.supportsSafariImport) {
+    importBrowsers = translate(locale, 'Zen Browser, Arc, Chrome and Safari')
+  } else if (caps.supportsArcImport) {
+    importBrowsers = translate(locale, 'Zen Browser, Arc and Chrome')
+  }
   const themeAppearance =
     platform === 'darwin'
       ? translate(locale, "your Mac's appearance")

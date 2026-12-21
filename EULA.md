@@ -6,9 +6,9 @@ This Agreement does not apply to the source code, which is licensed separately u
 
 ## 1. License grant
 
-Before purchasing a license, Licensor grants you a limited, personal, non-exclusive, non-transferable, non-sublicensable license to install and evaluate the Software during the 7-day free trial on a Mac computer that you own or control.
+Before purchasing a license, Licensor grants you a limited, personal, non-exclusive, non-transferable, non-sublicensable license to install and evaluate the Software during the 7-day free trial on a computer running macOS, Windows or Linux that you own or control.
 
-Upon payment of the applicable price, Licensor grants you a personal, worldwide, non-exclusive, non-transferable, non-sublicensable license to install and use the Software on Mac computers that you own or control, up to the number of device activations stated at purchase, for your personal use or for the internal business purposes of the company you work for.
+Upon payment of the applicable price, Licensor grants you a personal, worldwide, non-exclusive, non-transferable, non-sublicensable license to install and use the Software on computers running macOS, Windows or Linux that you own or control, up to the number of device activations stated at purchase, for your personal use or for the internal business purposes of the company you work for.
 
 ## 2. Restrictions
 

@@ -9,13 +9,14 @@ vi.mock('electron', () => ({
 
 import { chromeNotFoundMessage } from '../shared/messages'
 import { chromeImportDriverFor } from './platform'
+import { resolveLinuxChromeDataDir } from './platform.linux'
 import { resolveWin32ChromeDataDir } from './platform.win32'
 
 describe('chromeImportDriverFor', () => {
-  it('supports darwin and win32, and marks linux unsupported', () => {
+  it('supports darwin, win32 and linux', () => {
     expect(chromeImportDriverFor('darwin').isSupported()).toBe(true)
     expect(chromeImportDriverFor('win32').isSupported()).toBe(true)
-    expect(chromeImportDriverFor('linux').isSupported()).toBe(false)
+    expect(chromeImportDriverFor('linux').isSupported()).toBe(true)
   })
 
   it('opens Files & Folders settings on macOS only', () => {
@@ -36,6 +37,12 @@ describe('resolveWin32ChromeDataDir', () => {
   it('derives Local from appDataDir when LOCALAPPDATA is missing', () => {
     const dir = resolveWin32ChromeDataDir({}, '/users/me/AppData/Roaming')
     expect(dir).toBe(path.resolve('/users/me/AppData/Roaming', '..', 'Local', 'Google', 'Chrome', 'User Data'))
+  })
+})
+
+describe('resolveLinuxChromeDataDir', () => {
+  it('uses the XDG config directory google-chrome folder', () => {
+    expect(resolveLinuxChromeDataDir('/home/me/.config')).toBe(path.join('/home/me/.config', 'google-chrome'))
   })
 })
 

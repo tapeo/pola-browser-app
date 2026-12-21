@@ -16,6 +16,8 @@ export interface ManifestInput extends ReleaseVersion {
   zip: ReleaseAsset
   dmg: ReleaseAsset
   windows: ReleaseAsset
+  deb: ReleaseAsset
+  rpm: ReleaseAsset
 }
 
 export declare function parseReleaseNotes(text: string): { body: string; items: string[] }

@@ -6,7 +6,7 @@ import { DEFAULT_SIDEBAR_ORDER } from '@/shared/common/themeLayout'
 import type { HideablePartName, SidebarBlockName } from '@/shared/common/themeLayout'
 import { invoke, usePolaView, useUiEvents } from '@/shared/renderer/pola'
 import { t } from '@/shared/renderer/i18n'
-import { shortcutForCommand, withShortcutTitle } from '@/shared/renderer/platform'
+import { currentRendererPlatform, shortcutForCommand, withShortcutTitle } from '@/shared/renderer/platform'
 import { IconButton } from '@/shared/renderer/ui/components'
 import { useThemeStyles } from '@/shared/renderer/useThemeStyles'
 import { NavButtons, UrlBar } from '@/features/navigation/renderer'
@@ -210,6 +210,32 @@ function renderSidebarBlock(
 
 function SidebarContent({ view }: { view: ViewState }) {
   useThemeStyles(view)
+  const linuxPeekPresence = currentRendererPlatform() === 'linux' && view.sidebarPeek
+  useEffect(() => {
+    if (!linuxPeekPresence) {
+      return
+    }
+    let lastInside: boolean | null = null
+    const sendPresence = (inside: boolean): void => {
+      if (lastInside === inside) {
+        return
+      }
+      lastInside = inside
+      void invoke('shell.setSidebarPeekPresence', { inside })
+    }
+    const onPointerInside = (): void => sendPresence(true)
+    const onPointerLeave = (): void => sendPresence(false)
+    const root = document.documentElement
+    root.addEventListener('pointerenter', onPointerInside)
+    root.addEventListener('pointermove', onPointerInside)
+    root.addEventListener('pointerleave', onPointerLeave)
+    sendPresence(true)
+    return () => {
+      root.removeEventListener('pointerenter', onPointerInside)
+      root.removeEventListener('pointermove', onPointerInside)
+      root.removeEventListener('pointerleave', onPointerLeave)
+    }
+  }, [linuxPeekPresence])
   const activeTab = view.activeTabId ? view.tabs[view.activeTabId] : null
   const privateBrowsing = Boolean(activeTab && isPrivateProfileId(activeTab.record.profileId))
   const motion = useLayoutMotion(view)

@@ -38,7 +38,7 @@ describe('release manifest', () => {
     return path.join(out, 'update-private.pem')
   }
 
-  it('signs a manifest for both platforms that the app accepts', () => {
+  it('signs a manifest for all platforms that the app accepts', () => {
     const key = createKey('vendor')
     const payload = createManifestPayload({
       version: '1.2.0',
@@ -48,7 +48,9 @@ describe('release manifest', () => {
       downloadUrl,
       zip: asset('Pola-1.2.0-arm64-mac.zip', 'a'),
       dmg: asset('Pola-1.2.0-arm64.dmg', 'b'),
-      windows: asset('Pola-1.2.0-x64-Setup.exe', 'c')
+      windows: asset('Pola-1.2.0-x64-Setup.exe', 'c'),
+      deb: asset('Pola-1.2.0-x64.deb', 'd'),
+      rpm: asset('Pola-1.2.0-x64.rpm', 'e')
     })
     const input = path.join(dir, 'payload.json')
     const out = path.join(dir, 'latest.json')
@@ -60,12 +62,15 @@ describe('release manifest', () => {
     const manifest = verifyManifestText(text, derivePublicKey(key))
     expect(manifest.minMacOS).toBe('13.0')
     expect(manifest.minWindows).toBe('10.0.19041')
+    expect(manifest.minLinux).toBe('5.15')
     expect(manifest.downloadPageUrl).toBe('https://polabrowser.com/download')
     expect(openManifest(text, key)).toMatchObject({
       version: '1.2.0',
       buildVersion: 1020,
       artifact: { url: `${downloadUrl}/Pola-1.2.0-arm64-mac.zip`, sha256: 'a'.repeat(64), size: 10 },
-      windows: { url: `${downloadUrl}/Pola-1.2.0-x64-Setup.exe`, sha256: 'c'.repeat(64), size: 10 }
+      windows: { url: `${downloadUrl}/Pola-1.2.0-x64-Setup.exe`, sha256: 'c'.repeat(64), size: 10 },
+      linux: { url: `${downloadUrl}/Pola-1.2.0-x64.deb`, sha256: 'd'.repeat(64), size: 10 },
+      linuxRpm: { url: `${downloadUrl}/Pola-1.2.0-x64.rpm`, sha256: 'e'.repeat(64), size: 10 }
     })
     expect(() => openManifest(text, createKey('other'))).toThrow('did not sign the published manifest')
   })

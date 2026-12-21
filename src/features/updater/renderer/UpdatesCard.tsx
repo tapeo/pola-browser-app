@@ -29,8 +29,12 @@ function capabilityMessage(view: UpdaterView): string | null {
 }
 
 function installHint(): string {
-  if (currentRendererPlatform() === 'win32') {
+  const platform = currentRendererPlatform()
+  if (platform === 'win32') {
     return t('Download the installer, quit Pola and run it. Your data stays in place.')
+  }
+  if (platform === 'linux') {
+    return t('Download the .deb or .rpm package, quit Pola and install it. Your data stays in place.')
   }
   return t('Download the DMG, quit Pola and drag the new version to Applications. Your data stays in place.')
 }
@@ -51,11 +55,14 @@ function statusText(view: UpdaterView): { title: string; sub: string | null } {
         sub: t('You have Pola {version}. {hint}', { version: view.currentVersion, hint: installHint() })
       }
     case 'incompatible_os': {
+      const platform = currentRendererPlatform()
       const osName = currentPlatformCopy().osName
-      const requiredVersion =
-        currentRendererPlatform() === 'win32'
-          ? (view.release?.minWindows ?? '')
-          : (view.release?.minMacOS ?? '')
+      let requiredVersion = view.release?.minMacOS ?? ''
+      if (platform === 'win32') {
+        requiredVersion = view.release?.minWindows ?? ''
+      } else if (platform === 'linux') {
+        requiredVersion = view.release?.minLinux ?? ''
+      }
       return {
         title: view.release && requiredVersion
           ? t('Pola {version} needs {os} {required}', { version: view.release.version, os: osName, required: requiredVersion })

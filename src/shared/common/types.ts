@@ -297,6 +297,7 @@ export interface SyncView {
   lastSyncDeviceName: string | null
   pendingRestart: boolean
   encryptionReady: boolean
+  secureStorage: boolean
   legacyRemote: boolean
 }
 
@@ -334,6 +335,7 @@ export interface UpdaterReleaseView {
   releasedAt: string
   minMacOS: string
   minWindows?: string
+  minLinux?: string
   notes: string[]
   notesUrl: string | null
   downloadPageUrl: string | null

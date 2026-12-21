@@ -5,6 +5,7 @@ import { syncsKeybindingsFile } from './scope'
 export interface SyncTexts {
   title: string
   hint: string
+  insecureStorageHint: string
   notConfigured: string
   passphraseTitle: string
   passphraseMissingHint: string
@@ -99,6 +100,7 @@ export function syncTextsFor(platform: PolaPlatform = 'darwin', locale: Locale =
       local: localItems,
       device
     }),
+    insecureStorageHint: tr('No keyring is available on this computer, so Pola will not save your Google sign-in. You will sign in again after each restart.'),
     notConfigured: tr('Google sign-in is not set up in this build.'),
     passphraseTitle: tr('Encryption passphrase'),
     passphraseMissingHint: tr('Set a passphrase to encrypt the Drive copy before turning on cloud sync. Enter the same passphrase on each of your {devices}.', {

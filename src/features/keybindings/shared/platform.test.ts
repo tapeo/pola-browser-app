@@ -27,6 +27,17 @@ describe('keybindings profiles', () => {
     expect(toElectronAccelerator('Cmd+Shift+E', 'win32')).toBe('Control+Shift+E')
   })
 
+  it('uses a Windows-based profile on Linux', () => {
+    const profile = keybindingsProfileFor('linux')
+    expect(profile.closeWindowKey).toBe('Ctrl+W')
+    expect(profile.displayStyle).toBe('text')
+    expect(profile.cmdAccelerator).toBe('Control')
+    expect(isValidKeyString('Ctrl+C', 'linux')).toBe(false)
+    expect(resolveDefaultKeys('private.newTab', 'Shift+Cmd+N', 'linux')).toEqual(['Ctrl+Shift+N'])
+    expect(resolveDefaultKeys('tabs.back', 'Cmd+[', 'linux')).toEqual(['Alt+Left'])
+    expect(resolveDefaultKeys('downloads.togglePanel', 'Alt+Cmd+L', 'linux')).toEqual(['Ctrl+J'])
+  })
+
   it('resolves collision-free idiomatic default shortcuts on Windows', () => {
     const registered: Array<{ id: string; defaultKeys: string | string[] }> = [
       { id: 'tabs.new', defaultKeys: 'Cmd+T' },
@@ -101,5 +112,19 @@ describe('keybindings profiles', () => {
     const deliberate = { key: 's', code: 'KeyS', control: true, alt: true, shift: false, meta: false, altGraph: false }
     expect(isAltGrInput(deliberate, 'win32')).toBe(false)
     expect(normalizeInput(deliberate, 'win32')).toBe('Ctrl+Alt+S')
+  })
+
+  it('ignores AltGr combinations on Linux', () => {
+    const altGrAt = { key: '@', code: 'Semicolon', control: true, alt: true, shift: false, meta: false, altGraph: true }
+    expect(isAltGrInput(altGrAt, 'linux')).toBe(true)
+    expect(normalizeInput(altGrAt, 'linux')).toBeNull()
+
+    const euro = { key: '€', code: 'KeyE', control: true, alt: true, shift: false, meta: false }
+    expect(isAltGrInput(euro, 'linux')).toBe(true)
+    expect(normalizeInput(euro, 'linux')).toBeNull()
+
+    const deliberate = { key: 's', code: 'KeyS', control: true, alt: true, shift: false, meta: false, altGraph: false }
+    expect(isAltGrInput(deliberate, 'linux')).toBe(false)
+    expect(normalizeInput(deliberate, 'linux')).toBe('Ctrl+Alt+S')
   })
 })

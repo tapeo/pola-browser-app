@@ -6,7 +6,9 @@ import { SafariImportGroup } from '@/features/safari-import/renderer'
 import { ZenImportGroup } from '@/features/zen-import/renderer'
 
 export function ImportSection() {
-  const showSafari = currentPlatformCapabilities().supportsSafariImport
+  const caps = currentPlatformCapabilities()
+  const showArc = caps.supportsArcImport
+  const showSafari = caps.supportsSafariImport
   return (
     <div className="settings-section">
       <h2>{t('Import')}</h2>
@@ -14,7 +16,7 @@ export function ImportSection() {
         {t('Bring your tabs and bookmarks from another browser. Nothing in the other browser is changed, and you can keep it open.')}
       </p>
       <ZenImportGroup />
-      <ArcImportGroup />
+      {showArc ? <ArcImportGroup /> : null}
       <ChromeImportGroup />
       {showSafari ? <SafariImportGroup /> : null}
     </div>

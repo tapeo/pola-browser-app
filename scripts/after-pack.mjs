@@ -19,9 +19,6 @@ export async function applyElectronFuses(context) {
 
 export default async function afterPack(context) {
   const { electronPlatformName, appOutDir, packager } = context
-  if (electronPlatformName !== 'darwin' && electronPlatformName !== 'win32') {
-    return
-  }
   if (electronPlatformName === 'darwin') {
     const appName = `${packager.appInfo.productFilename}.app`
     if (!packager.platformSpecificBuildOptions?.provisioningProfile) {

@@ -45,5 +45,11 @@ export const darwinShellWindowDriver: ShellWindowDriver = {
     }
     lastTrafficLightsShown = shown
     window.setWindowButtonVisibility(shown)
+  },
+  supportsWindowPosition() {
+    return true
+  },
+  supportsGlobalCursor() {
+    return true
   }
 }

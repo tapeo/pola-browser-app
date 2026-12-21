@@ -70,7 +70,17 @@ describe('onboarding steps', () => {
   it('adapts onboarding copy for Windows', () => {
     const winSteps = onboardingStepsFor('win32')
     expect(winSteps[0].note).not.toContain('Safari')
+    expect(winSteps[0].note).toContain('Arc')
     expect(winSteps[1].body).toContain('Windows appearance')
     expect(winSteps[3].note).toContain('this PC')
+  })
+
+  it('omits Arc and Safari on Linux', () => {
+    const linuxSteps = onboardingStepsFor('linux')
+    expect(linuxSteps[0].note).toContain('Zen Browser and Chrome')
+    expect(linuxSteps[0].note).not.toContain('Arc')
+    expect(linuxSteps[0].note).not.toContain('Safari')
+    expect(linuxSteps[1].body).toContain('Linux appearance')
+    expect(linuxSteps[3].note).toContain('this computer')
   })
 })

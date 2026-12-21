@@ -1,6 +1,7 @@
 import type { BrowserWindow, BrowserWindowConstructorOptions } from 'electron'
 import { resolvePlatform, type PolaPlatform } from '@/shared/common/platform'
 import { darwinShellWindowDriver } from './platform.darwin'
+import { linuxShellWindowDriver } from './platform.linux'
 import { win32ShellWindowDriver } from './platform.win32'
 
 export interface TrafficLightPosition {
@@ -25,30 +26,8 @@ export interface ShellWindowDriver {
   configureWindow(window: BrowserWindow): void
   applyWindowTheme(window: BrowserWindow, theme: WindowThemeOverlay): void
   applySidebarTrafficLights(window: BrowserWindow, shown: boolean): void
-}
-
-const linuxShellWindowDriver: ShellWindowDriver = {
-  mainWindowChromeOptions() {
-    return {}
-  },
-  auxiliaryWindowChromeOptions() {
-    return {}
-  },
-  topChromeHeight() {
-    return 0
-  },
-  supportsNativeBackdrop() {
-    return false
-  },
-  configureWindow() {
-    return
-  },
-  applyWindowTheme() {
-    return
-  },
-  applySidebarTrafficLights() {
-    return
-  }
+  supportsWindowPosition(): boolean
+  supportsGlobalCursor(): boolean
 }
 
 const DRIVERS: Record<PolaPlatform, ShellWindowDriver> = {

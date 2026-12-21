@@ -21,6 +21,24 @@ describe('dist script argument builder', () => {
     expect(signed.args).toContain('-c.mac.identity=Developer ID Application: Pola (TEAM)')
   })
 
+  it('builds Linux deb and rpm arguments for x64', () => {
+    const host = buildDistArgs({ hostPlatform: 'linux', env: {}, argv: [] })
+    expect(host).toEqual({
+      target: 'linux',
+      arch: 'x64',
+      args: ['exec', 'electron-builder', '--linux', '--x64'],
+      signingMode: 'unsigned'
+    })
+
+    const fromMac = buildDistArgs({ hostPlatform: 'darwin', env: {}, argv: ['--linux'] })
+    expect(fromMac).toEqual({
+      target: 'linux',
+      arch: 'x64',
+      args: ['exec', 'electron-builder', '--linux', '--x64'],
+      signingMode: 'unsigned'
+    })
+  })
+
   it('builds Windows NSIS arguments for unsigned, PFX, and Azure Trusted Signing modes', () => {
     const unsigned = buildDistArgs({ hostPlatform: 'win32', env: {}, argv: [] })
     expect(unsigned).toEqual({

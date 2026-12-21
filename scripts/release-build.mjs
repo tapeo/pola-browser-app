@@ -36,7 +36,9 @@ export function artifactNames(version) {
   return {
     zip: `Pola-${version}-arm64-mac.zip`,
     dmg: `Pola-${version}-arm64.dmg`,
-    windows: `Pola-${version}-x64-Setup.exe`
+    windows: `Pola-${version}-x64-Setup.exe`,
+    deb: `Pola-${version}-x64.deb`,
+    rpm: `Pola-${version}-x64.rpm`
   }
 }
 
@@ -59,14 +61,14 @@ export function assertReleaseBundle(asar, feed, publicKey) {
   }
 }
 
-async function downloadWindowsElectron() {
+async function downloadElectronFor(platform) {
   const electronManifest = createRequire(import.meta.url).resolve('electron/package.json')
   const electronRequire = createRequire(electronManifest)
   const { downloadArtifact } = await import(pathToFileURL(electronRequire.resolve('@electron/get')))
   return downloadArtifact({
     version: electronRequire('./package.json').version,
     artifactName: 'electron',
-    platform: 'win32',
+    platform,
     arch: 'x64',
     mirrorOptions: { mirror: ELECTRON_MIRROR },
     checksums: electronRequire('./checksums.json')
@@ -76,7 +78,7 @@ async function downloadWindowsElectron() {
 export async function buildWindows({ version, buildVersion, publicKey, outputDir }) {
   const installer = path.join(outputDir, artifactNames(version).windows)
   fs.rmSync(installer, { force: true })
-  const electronZip = await downloadWindowsElectron()
+  const electronZip = await downloadElectronFor('win32')
   bundle('win-x64', { buildVersion, publicKey })
   const plan = buildDistArgs({ argv: ['--win'] })
   run('pnpm', [
@@ -90,6 +92,29 @@ export async function buildWindows({ version, buildVersion, publicKey, outputDir
     throw new Error(`electron-builder did not create ${installer}`)
   }
   assertReleaseBundle(path.join(outputDir, 'win-unpacked', 'resources', 'app.asar'), 'win-x64', publicKey)
+  return plan.signingMode
+}
+
+export async function buildLinux({ version, buildVersion, publicKey, outputDir }) {
+  const names = artifactNames(version)
+  const deb = path.join(outputDir, names.deb)
+  const rpm = path.join(outputDir, names.rpm)
+  fs.rmSync(deb, { force: true })
+  fs.rmSync(rpm, { force: true })
+  const electronZip = await downloadElectronFor('linux')
+  bundle('linux-x64', { buildVersion, publicKey })
+  const plan = buildDistArgs({ argv: ['--linux'] })
+  run('pnpm', [
+    ...plan.args,
+    '--publish',
+    'never',
+    `-c.electronDist=${electronZip}`,
+    `-c.directories.output=${outputDir}`
+  ])
+  if (!fs.existsSync(deb) || !fs.existsSync(rpm)) {
+    throw new Error(`electron-builder did not create ${deb} and ${rpm}`)
+  }
+  assertReleaseBundle(path.join(outputDir, 'linux-unpacked', 'resources', 'app.asar'), 'linux-x64', publicKey)
   return plan.signingMode
 }
 

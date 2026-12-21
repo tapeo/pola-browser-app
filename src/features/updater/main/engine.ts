@@ -93,6 +93,7 @@ function toReleaseView(manifest: UpdateManifest): UpdaterReleaseView {
     releasedAt: manifest.releasedAt,
     minMacOS: manifest.minMacOS ?? '',
     ...(manifest.minWindows ? { minWindows: manifest.minWindows } : {}),
+    ...(manifest.minLinux ? { minLinux: manifest.minLinux } : {}),
     notes: [...manifest.notes],
     notesUrl: manifest.notesUrl ?? null,
     downloadPageUrl: manifest.downloadPageUrl ?? null
@@ -290,6 +291,7 @@ function debugRelease(version = '1.0.2'): UpdaterReleaseView {
     version,
     releasedAt: new Date().toISOString(),
     minMacOS: '13.0',
+    minLinux: '5.15',
     notes: [t('Notice when a new version is available'), t('Faster tab restoration on startup')],
     notesUrl: 'https://polabrowser.com/changelog',
     downloadPageUrl: DOWNLOAD_PAGE_URL

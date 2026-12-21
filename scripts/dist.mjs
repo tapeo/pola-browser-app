@@ -25,7 +25,12 @@ function hasMacSigningIdentity(identity) {
 }
 
 function parseDistCli(argv, hostPlatform) {
-  let target = hostPlatform === 'win32' ? 'win32' : 'darwin'
+  let target = 'darwin'
+  if (hostPlatform === 'win32') {
+    target = 'win32'
+  } else if (hostPlatform === 'linux') {
+    target = 'linux'
+  }
   let arch = null
   for (let index = 0; index < argv.length; index += 1) {
     const token = argv[index]
@@ -37,6 +42,10 @@ function parseDistCli(argv, hostPlatform) {
       target = 'darwin'
       continue
     }
+    if (token === '--linux') {
+      target = 'linux'
+      continue
+    }
     if (token.startsWith('--arch=')) {
       arch = token.slice('--arch='.length).trim()
       continue
@@ -46,7 +55,7 @@ function parseDistCli(argv, hostPlatform) {
       index += 1
     }
   }
-  const resolvedArch = arch || (target === 'win32' ? 'x64' : 'arm64')
+  const resolvedArch = arch || (target === 'darwin' ? 'arm64' : 'x64')
   return { target, arch: resolvedArch }
 }
 
@@ -85,6 +94,10 @@ export function buildDistArgs(options = {}) {
     return { target, arch, args, signingMode: 'unsigned' }
   }
 
+  if (target === 'linux') {
+    return { target, arch, args: ['exec', 'electron-builder', '--linux', `--${arch}`], signingMode: 'unsigned' }
+  }
+
   const args = ['exec', 'electron-builder', '--mac', `--${arch}`]
   const identity = (env.POLA_SIGN_IDENTITY ?? '').trim()
   if (identity && hostPlatform === 'darwin' && checkMacIdentity(identity)) {
@@ -102,7 +115,7 @@ export function main() {
     console.log('dist: signing Windows build with Azure Trusted Signing')
   } else if (plan.signingMode === 'pfx') {
     console.log('dist: signing Windows build with SignTool certificate')
-  } else if (plan.signingMode === 'unsigned') {
+  } else if (plan.signingMode === 'unsigned' && plan.target === 'win32') {
     console.warn('dist: no Windows signing credentials configured, building unsigned NSIS installer')
   }
   const pnpmCmd = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'

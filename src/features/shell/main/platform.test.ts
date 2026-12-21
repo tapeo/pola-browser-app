@@ -24,12 +24,22 @@ describe('shell window drivers', () => {
     expect(driver.auxiliaryWindowChromeOptions()).toEqual(driver.mainWindowChromeOptions())
   })
 
-  it('returns neutral options for linux', () => {
+  it('selects the linux driver with an opaque hidden title bar', () => {
     const driver = shellWindowDriverFor('linux')
-    expect(driver.topChromeHeight()).toBe(0)
+    expect(driver.topChromeHeight()).toBe(WINDOWS_TITLEBAR_HEIGHT)
     expect(driver.supportsNativeBackdrop()).toBe(false)
-    expect(driver.mainWindowChromeOptions()).toEqual({})
-    expect(driver.auxiliaryWindowChromeOptions()).toEqual({})
+    expect(driver.mainWindowChromeOptions({ dark: true, backgroundColor: '#181614' })).toEqual({
+      titleBarStyle: 'hidden',
+      titleBarOverlay: { color: '#00000000', height: WINDOWS_TITLEBAR_HEIGHT },
+      autoHideMenuBar: true,
+      backgroundColor: '#181614'
+    })
+    expect(driver.auxiliaryWindowChromeOptions(undefined, { dark: false })).toEqual({
+      titleBarStyle: 'hidden',
+      titleBarOverlay: { color: '#00000000', height: WINDOWS_TITLEBAR_HEIGHT },
+      autoHideMenuBar: true,
+      backgroundColor: '#ececec'
+    })
   })
 
   it('selects the win32 driver for Windows', () => {

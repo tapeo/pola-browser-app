@@ -23,6 +23,9 @@ export function createWin32DefaultBrowserDriver(
     isInApplicationsFolder() {
       return true
     },
+    isDefaultBrowser() {
+      return app.isDefaultProtocolClient('http') && app.isDefaultProtocolClient('https')
+    },
     async setAsDefaultProtocols() {
       try {
         deps.setProtocolClient('http')
