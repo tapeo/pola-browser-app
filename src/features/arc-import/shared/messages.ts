@@ -1,7 +1,12 @@
 import { platformCopy, type PolaPlatform } from '@/shared/common/platform'
+import { translate, type Locale } from '@/shared/common/i18n'
 
-export function arcNotFoundMessage(platform: PolaPlatform = 'darwin'): string {
-  return `Arc data was not found on ${platformCopy(platform).deviceNoun}.`
+export function arcNotFoundMessage(platform: PolaPlatform = 'darwin', locale: Locale = 'en'): string {
+  return translate(locale, 'Arc data was not found on {device}.', { device: platformCopy(platform, locale).deviceNoun })
+}
+
+export function arcUnreadableMessage(locale: Locale = 'en'): string {
+  return translate(locale, 'Arc data could not be read. Quit Arc and check again.')
 }
 
 export const ARC_NOT_FOUND = arcNotFoundMessage('darwin')

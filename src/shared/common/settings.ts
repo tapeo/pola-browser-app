@@ -1,9 +1,12 @@
 import { z } from 'zod'
 import type { DownloadPrompt, Settings } from './types'
+import type { LanguageSetting } from './i18n'
 
 export const downloadPromptSchema = z.enum(['confirm', 'saveAs', 'never'])
+export const languageSettingSchema: z.ZodType<LanguageSetting> = z.enum(['system', 'en', 'it', 'fr', 'de', 'es'])
 
 export const settingsSchema: z.ZodType<Settings> = z.object({
+  language: languageSettingSchema,
   searchEngine: z.string(),
   customSearchUrl: z.string(),
   downloadDir: z.string(),
@@ -51,6 +54,11 @@ export function migrateSettingsSlice(version: number, data: unknown): unknown {
   if (currentVersion < 6 && current && typeof current === 'object') {
     const record = current as Record<string, unknown>
     current = { ...record, sidebarVisible: record.sidebarVisible ?? true }
+    currentVersion = 6
+  }
+  if (currentVersion < 7 && current && typeof current === 'object') {
+    const record = current as Record<string, unknown>
+    current = { ...record, language: record.language ?? 'system' }
   }
   return current
 }

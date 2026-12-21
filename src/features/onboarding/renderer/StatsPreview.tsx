@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { formatDuration, formatVisits } from '@/shared/common/format'
+import { currentLocale, t } from '@/shared/renderer/i18n'
 import { FormGroup } from '@/shared/renderer/ui/components'
 import {
   SAMPLE_SITE_COUNT,
@@ -23,24 +24,24 @@ export function StatsPreview(): ReactNode {
   }
 
   return (
-    <section className="welcome-stats" aria-label="Sample statistics">
+    <section className="welcome-stats" aria-label={t('Sample statistics')}>
       <div className="welcome-stats-header">
-        <span className="welcome-stats-heading">Statistics</span>
-        <span className="welcome-stats-range">Last 7 days</span>
-        <span className="welcome-stats-badge">Sample data</span>
+        <span className="welcome-stats-heading">{t('Statistics')}</span>
+        <span className="welcome-stats-range">{t('Last 7 days')}</span>
+        <span className="welcome-stats-badge">{t('Sample data')}</span>
       </div>
       <div className="welcome-stats-tiles">
         <div className="welcome-stats-tile">
-          <div className="welcome-stats-tile-caption">Time</div>
-          <div className="welcome-stats-tile-value">{formatDuration(SAMPLE_TOTAL_MS)}</div>
-          <div className="welcome-stats-tile-note">About {formatDuration(SAMPLE_TOTAL_MS / 7)} a day</div>
+          <div className="welcome-stats-tile-caption">{t('Time')}</div>
+          <div className="welcome-stats-tile-value">{formatDuration(SAMPLE_TOTAL_MS, currentLocale())}</div>
+          <div className="welcome-stats-tile-note">{t('About {duration} a day', { duration: formatDuration(SAMPLE_TOTAL_MS / 7, currentLocale()) })}</div>
         </div>
         <div className="welcome-stats-tile">
-          <div className="welcome-stats-tile-caption">Sites</div>
+          <div className="welcome-stats-tile-caption">{t('Sites')}</div>
           <div className="welcome-stats-tile-value">{SAMPLE_SITE_COUNT}</div>
         </div>
         <div className="welcome-stats-tile">
-          <div className="welcome-stats-tile-caption">Visits</div>
+          <div className="welcome-stats-tile-caption">{t('Visits')}</div>
           <div className="welcome-stats-tile-value">{SAMPLE_VISIT_COUNT}</div>
         </div>
       </div>
@@ -81,8 +82,8 @@ export function StatsPreview(): ReactNode {
               <span className="welcome-stats-site-track">
                 <span className="welcome-stats-site-fill" style={{ width }} />
               </span>
-              <span className="welcome-stats-site-time">{formatDuration(site.ms)}</span>
-              <span className="welcome-stats-site-visits">{formatVisits(site.visits)}</span>
+              <span className="welcome-stats-site-time">{formatDuration(site.ms, currentLocale())}</span>
+              <span className="welcome-stats-site-visits">{formatVisits(site.visits, currentLocale())}</span>
             </div>
           )
         })}

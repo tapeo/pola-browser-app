@@ -1,3 +1,5 @@
+import { t } from '@/shared/renderer/i18n'
+
 interface Props {
   value: string
   onChange: (value: string) => void
@@ -10,7 +12,7 @@ export function FolderNewInput({ value, onChange, onCancel, onSubmit }: Props) {
     <input
       className="inline-input folder-new-input"
       autoFocus
-      placeholder="Folder name"
+      placeholder={t('Folder name')}
       value={value}
       onChange={(event) => onChange(event.target.value)}
       onBlur={onCancel}

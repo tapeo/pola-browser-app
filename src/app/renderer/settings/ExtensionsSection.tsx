@@ -3,22 +3,22 @@ import type { ReactNode } from 'react'
 import { profileLabel } from '@/shared/common/profiles'
 import type { ExtensionInfo, Profile, ViewState } from '@/shared/common/types'
 import { invokeOrThrow } from '@/shared/renderer/pola'
+import { t } from '@/shared/renderer/i18n'
 import { Button, FormGroup, FormRow, Switch } from '@/shared/renderer/ui/components'
 
 function sectionHint(profileCount: number) {
   if (profileCount > 1) {
     return (
       <>
-        Extensions you add are turned on in every profile, including profiles you create later. Turn one off in a
-        profile to stop using it there: its settings in that profile are kept. Not every Chrome API is supported:
-        extensions that use <code>chrome.identity</code> may not work.
+        {t('Extensions you add are turned on in every profile, including profiles you create later. Turn one off in a profile to stop using it there: its settings in that profile are kept. Not every Chrome API is supported: extensions that use')}{' '}
+        <code>chrome.identity</code> {t('may not work.')}
       </>
     )
   }
   return (
     <>
-      Add extensions from the Chrome Web Store or from a folder on your disk. Not every Chrome API is supported:
-      extensions that use <code>chrome.identity</code> may not work.
+      {t('Add extensions from the Chrome Web Store or from a folder on your disk. Not every Chrome API is supported: extensions that use')}{' '}
+      <code>chrome.identity</code> {t('may not work.')}
     </>
   )
 }
@@ -31,24 +31,24 @@ function scopeLabel(extension: ExtensionInfo, profiles: Profile[]): string {
     }
   }
   if (enabled === 0) {
-    return 'Off in all profiles'
+    return t('Off in all profiles')
   }
   if (enabled === profiles.length) {
-    return 'On in all profiles'
+    return t('On in all profiles')
   }
-  return `On in ${enabled} of ${profiles.length} profiles`
+  return t('On in {enabled} of {total} profiles', { enabled, total: profiles.length })
 }
 
 function extensionSub(extension: ExtensionInfo, profiles: Profile[]): string {
   if (!extension.available) {
     if (extension.source === 'folder') {
-      return `Folder not found: ${extension.path}`
+      return t('Folder not found: {path}', { path: extension.path })
     }
-    return 'Files not found'
+    return t('Files not found')
   }
-  let source = 'Local folder'
+  let source = t('Local folder')
   if (extension.source === 'store') {
-    source = 'Chrome Web Store'
+    source = t('Chrome Web Store')
   }
   const parts = [extension.version, source]
   if (profiles.length > 1) {
@@ -110,7 +110,7 @@ export function ExtensionsSection({ view }: { view: ViewState }) {
           labels.push(profileLabel(profile))
         }
       }
-      setError(`"${name}" was added, but couldn't be turned on in: ${labels.join(', ')}.`)
+      setError(t('"{name}" was added, but couldn\'t be turned on in: {profiles}.', { name, profiles: labels.join(', ') }))
     })
   }
 
@@ -131,7 +131,7 @@ export function ExtensionsSection({ view }: { view: ViewState }) {
         <Switch
           key="use"
           checked={state !== 'off'}
-          label={`Use ${extension.name}`}
+          label={t('Use {name}', { name: extension.name })}
           onChange={(next) => toggle(extension.id, profile.id, next)}
         />
       )
@@ -141,7 +141,7 @@ export function ExtensionsSection({ view }: { view: ViewState }) {
       const optionsDisabled = activeState !== 'on'
       let optionsTitle: string | undefined = undefined
       if (optionsDisabled) {
-        optionsTitle = "Turn it on in this profile to open the extension's settings"
+        optionsTitle = t("Turn it on in this profile to open the extension's settings")
       }
       controls.push(
         <Button
@@ -151,19 +151,19 @@ export function ExtensionsSection({ view }: { view: ViewState }) {
           title={optionsTitle}
           onClick={() => openOptions(extension.id)}
         >
-          Options
+          {t('Options')}
         </Button>
       )
     }
     controls.push(
       <Button key="remove" small onClick={() => remove(extension.id)}>
-        Remove
+        {t('Remove')}
       </Button>
     )
     if (profiles.length > 4) {
-      let expandLabel = 'Choose profiles'
+      let expandLabel = t('Choose profiles')
       if (expanded[extension.id]) {
-        expandLabel = 'Hide profiles'
+        expandLabel = t('Hide profiles')
       }
       controls.push(
         <Button key="profiles" small onClick={() => toggleExpanded(extension.id)}>
@@ -178,13 +178,13 @@ export function ExtensionsSection({ view }: { view: ViewState }) {
         const state = extension.profiles[profile.id]
         let sub: string | undefined = undefined
         if (state === 'error') {
-          sub = "Couldn't load in this profile"
+          sub = t("Couldn't load in this profile")
         }
         profileRows.push(
           <FormRow key={profile.id} label={profileLabel(profile)} sub={sub}>
             <Switch
               checked={state !== 'off'}
-              label={`Use ${extension.name} in ${profile.name}`}
+              label={t('Use {name} in {profile}', { name: extension.name, profile: profile.name })}
               onChange={(next) => toggle(extension.id, profile.id, next)}
             />
           </FormRow>
@@ -209,20 +209,20 @@ export function ExtensionsSection({ view }: { view: ViewState }) {
   if (view.extensions.length === 0) {
     emptyBox = (
       <FormGroup>
-        <FormRow label="No extensions yet" />
+        <FormRow label={t('No extensions yet')} />
       </FormGroup>
     )
   }
 
   return (
     <div className="settings-section">
-      <h2>Extensions</h2>
+      <h2>{t('Extensions')}</h2>
       <p className="settings-hint">{sectionHint(profiles.length)}</p>
       {errorBox}
       <FormGroup>
-        <FormRow label="Add extensions">
-          <Button onClick={openStore}>Open Chrome Web Store</Button>
-          <Button onClick={loadFolder}>Load folder…</Button>
+        <FormRow label={t('Add extensions')}>
+          <Button onClick={openStore}>{t('Open Chrome Web Store')}</Button>
+          <Button onClick={loadFolder}>{t('Load folder…')}</Button>
         </FormRow>
       </FormGroup>
       {emptyBox}

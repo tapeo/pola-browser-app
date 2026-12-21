@@ -1,4 +1,5 @@
 import { platformCopy, type PolaPlatform } from '@/shared/common/platform'
+import { translate, type Locale } from '@/shared/common/i18n'
 import type { PanelState, Settings } from '@/shared/common/types'
 import type { RemoteSliceData, SyncFiles } from './types'
 
@@ -94,11 +95,11 @@ export type RepairResult =
   | { ok: true; data: RemoteSliceData; warnings: string[] }
   | { ok: false; error: string }
 
-export function repairReferences(input: RemoteSliceData, localDownloadDir: string): RepairResult {
+export function repairReferences(input: RemoteSliceData, localDownloadDir: string, locale: Locale = 'en'): RepairResult {
   const warnings: string[] = []
   const profiles = input.profiles.profiles
   if (profiles.length === 0) {
-    return { ok: false, error: 'The Drive copy has no profiles.' }
+    return { ok: false, error: translate(locale, 'The Drive copy has no profiles.') }
   }
   const profileIds = new Set(profiles.map((profile) => profile.id))
   const firstProfileId = profiles[0].id
@@ -106,7 +107,7 @@ export function repairReferences(input: RemoteSliceData, localDownloadDir: strin
     if (profileIds.has(profileId)) {
       return profileId
     }
-    warnings.push(`Unknown profile ${profileId}, using ${firstProfileId}`)
+    warnings.push(translate(locale, 'Unknown profile {id}, using {first}', { id: profileId, first: firstProfileId }))
     return firstProfileId
   }
 
@@ -130,7 +131,7 @@ export function repairReferences(input: RemoteSliceData, localDownloadDir: strin
     if (spaceIds.has(folder.spaceId)) {
       return true
     }
-    warnings.push(`Dropped folder ${folder.id} in unknown space`)
+    warnings.push(translate(locale, 'Dropped folder {id} in unknown space', { id: folder.id }))
     return false
   })
   spaces.folders = keptFolders
@@ -139,7 +140,7 @@ export function repairReferences(input: RemoteSliceData, localDownloadDir: strin
   const placements: RemoteSliceData['spaces']['placements'] = {}
   for (const [tabId, placement] of Object.entries(spaces.placements)) {
     if (!tabIds.has(tabId)) {
-      warnings.push(`Dropped placement for unknown tab ${tabId}`)
+      warnings.push(translate(locale, 'Dropped placement for unknown tab {id}', { id: tabId }))
       continue
     }
     if (placement.kind === 'essential') {
@@ -147,13 +148,13 @@ export function repairReferences(input: RemoteSliceData, localDownloadDir: strin
       continue
     }
     if (!placement.spaceId || !spaceIds.has(placement.spaceId)) {
-      warnings.push(`Dropped placement for tab ${tabId} in unknown space`)
+      warnings.push(translate(locale, 'Dropped placement for tab {id} in unknown space', { id: tabId }))
       continue
     }
     if (placement.folderId !== null) {
       const folder = folderById.get(placement.folderId)
       if (!folder || folder.spaceId !== placement.spaceId) {
-        warnings.push(`Dropped placement for tab ${tabId} in unknown folder`)
+        warnings.push(translate(locale, 'Dropped placement for tab {id} in unknown folder', { id: tabId }))
         continue
       }
     }

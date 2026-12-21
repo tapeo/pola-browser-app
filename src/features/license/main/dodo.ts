@@ -1,3 +1,6 @@
+import { translate, type Locale } from '@/shared/common/i18n'
+import { mainLocale } from '@/shared/main/i18n'
+
 export type LicenseServer = 'live' | 'test'
 export type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>
 
@@ -22,29 +25,29 @@ export class LicenseError extends Error {
   readonly status?: number
 
   constructor(code: LicenseErrorCode, status?: number) {
-    super(messageForError(code, status))
+    super(messageForError(code, status, mainLocale()))
     this.name = 'LicenseError'
     this.code = code
     this.status = status
   }
 }
 
-export function messageForError(code: LicenseErrorCode, status?: number): string {
+export function messageForError(code: LicenseErrorCode, status?: number, locale: Locale = 'en'): string {
   switch (code) {
     case 'empty_key':
-      return 'Paste the license key from your purchase email.'
+      return translate(locale, 'Paste the license key from your purchase email.')
     case 'not_found':
-      return 'This license key does not exist. Check that you copied all of it from the email.'
+      return translate(locale, 'This license key does not exist. Check that you copied all of it from the email.')
     case 'inactive':
-      return 'This license key is not active. It may have been refunded or disabled.'
+      return translate(locale, 'This license key is not active. It may have been refunded or disabled.')
     case 'activation_limit':
-      return 'This key is already active on as many Macs as it allows. Deactivate it on another Mac first.'
+      return translate(locale, 'This key is already active on as many Macs as it allows. Deactivate it on another Mac first.')
     case 'server':
-      return `The license server answered ${status ?? 'an error'}. Try again in a moment.`
+      return translate(locale, 'The license server answered {status}. Try again in a moment.', { status: status ?? translate(locale, 'an error') })
     case 'unreadable':
-      return 'The license server sent an answer Pola could not read.'
+      return translate(locale, 'The license server sent an answer Pola could not read.')
     case 'network':
-      return 'Pola could not reach the license server. Check the connection and try again.'
+      return translate(locale, 'Pola could not reach the license server. Check the connection and try again.')
   }
 }
 

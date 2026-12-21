@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 
 import { invokeOrThrow } from '@/shared/renderer/pola'
+import { currentLocale } from '@/shared/renderer/i18n'
+import { translate, type Locale } from '@/shared/common/i18n'
 
-import { SAFARI_NO_ACCESS, SAFARI_NOT_FOUND } from '../shared/messages'
+import { SAFARI_NO_ACCESS, SAFARI_NOT_FOUND, safariErrorMessage } from '../shared/messages'
 import type { SafariImportCounts, SafariRunResult, SafariScanResult } from '../shared/types'
 
 export type SafariImportStatus = 'checking' | 'missing' | 'denied' | 'failed' | 'ready'
@@ -20,33 +22,33 @@ export interface SafariImport {
   checkAgain: () => void
 }
 
-function countLabel(count: number, singular: string, plural: string): string {
+function countLabel(count: number, singular: string, plural: string, locale: Locale = 'en'): string {
   if (count === 1) {
-    return `${count} ${singular}`
+    return translate(locale, `{count} ${singular}`, { count })
   }
-  return `${count} ${plural}`
+  return translate(locale, `{count} ${plural}`, { count })
 }
 
-export function foundText(counts: SafariImportCounts): string {
-  const bookmarks = countLabel(counts.bookmarks, 'bookmark', 'bookmarks')
-  const folders = countLabel(counts.folders, 'folder', 'folders')
+export function foundText(counts: SafariImportCounts, locale: Locale = 'en'): string {
+  const bookmarks = countLabel(counts.bookmarks, 'bookmark', 'bookmarks', locale)
+  const folders = countLabel(counts.folders, 'folder', 'folders', locale)
   return `${bookmarks}, ${folders}`
 }
 
-export function importedText(counts: SafariImportCounts, skipped: number, truncated: number, spaceName: string): string {
-  const bookmarks = countLabel(counts.bookmarks, 'bookmark', 'bookmarks')
-  let text = `Imported ${bookmarks} into the “${spaceName}” space.`
+export function importedText(counts: SafariImportCounts, skipped: number, truncated: number, spaceName: string, locale: Locale = 'en'): string {
+  const bookmarks = countLabel(counts.bookmarks, 'bookmark', 'bookmarks', locale)
+  let text = translate(locale, 'Imported {bookmarks} into the “{space}” space.', { bookmarks, space: spaceName })
   if (counts.folders > 0) {
-    const folders = countLabel(counts.folders, 'folder', 'folders')
-    text = `Imported ${bookmarks} and ${folders} into the “${spaceName}” space.`
+    const folders = countLabel(counts.folders, 'folder', 'folders', locale)
+    text = translate(locale, 'Imported {bookmarks} and {folders} into the “{space}” space.', { bookmarks, folders, space: spaceName })
   }
   if (skipped === 1) {
-    text += ' Skipped 1 bookmark that was a duplicate or not a web page.'
+    text += ` ${translate(locale, 'Skipped 1 bookmark that was a duplicate or not a web page.')}`
   } else if (skipped > 1) {
-    text += ` Skipped ${skipped} bookmarks that were duplicates or not web pages.`
+    text += ` ${translate(locale, 'Skipped {count} bookmarks that were duplicates or not web pages.', { count: skipped })}`
   }
   if (truncated > 0) {
-    text += ` ${truncated} more were left out because Pola imports up to 2,000 at a time.`
+    text += ` ${translate(locale, '{count} more were left out because Pola imports up to 2,000 at a time.', { count: truncated })}`
   }
   return text
 }
@@ -77,11 +79,11 @@ export function useSafariImport(): SafariImport {
     setStatus(result.status)
     setCounts(null)
     if (result.status === 'missing') {
-      setError(SAFARI_NOT_FOUND)
+      setError(safariErrorMessage(SAFARI_NOT_FOUND, currentLocale()))
       return
     }
     if (result.status === 'denied') {
-      setError(SAFARI_NO_ACCESS)
+      setError(safariErrorMessage(SAFARI_NO_ACCESS, currentLocale()))
       return
     }
     setError(result.error)
@@ -114,7 +116,7 @@ export function useSafariImport(): SafariImport {
     try {
       const result = (await invokeOrThrow('safariImport.run')) as SafariRunResult
       if (result.status === 'imported') {
-        setOk(importedText(result.counts, result.skipped, result.truncated, result.spaceName))
+        setOk(importedText(result.counts, result.skipped, result.truncated, result.spaceName, currentLocale()))
       }
     } catch (caught) {
       setError(toMessage(caught))

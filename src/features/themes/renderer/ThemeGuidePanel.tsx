@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { ThemeCssRecipe } from '@/shared/common/types'
 
 import { invokeOrThrow } from '@/shared/renderer/pola'
+import { t } from '@/shared/renderer/i18n'
 import { Button, PopUpButton, TextArea } from '@/shared/renderer/ui/components'
 
 interface ThemeGuidePanelProps {
@@ -34,7 +35,7 @@ export function ThemeGuidePanel({ onClose }: ThemeGuidePanelProps): ReactNode {
         }
       } catch (caught) {
         if (active) {
-          setError(`Could not load the theme guide: ${errorMessage(caught)}`)
+          setError(t('Could not load the theme guide: {error}', { error: errorMessage(caught) }))
         }
       }
     }
@@ -46,7 +47,7 @@ export function ThemeGuidePanel({ onClose }: ThemeGuidePanelProps): ReactNode {
         }
       } catch (caught) {
         if (active) {
-          setError(`Could not load the CSS recipes: ${errorMessage(caught)}`)
+          setError(t('Could not load the CSS recipes: {error}', { error: errorMessage(caught) }))
         }
       }
     }
@@ -63,9 +64,9 @@ export function ThemeGuidePanel({ onClose }: ThemeGuidePanelProps): ReactNode {
     setNotice('')
     try {
       await invokeOrThrow('themes.copyGuide')
-      setNotice('Copied design.md to the clipboard.')
+      setNotice(t('Copied design.md to the clipboard.'))
     } catch (caught) {
-      setError(`Could not copy the theme guide: ${errorMessage(caught)}`)
+      setError(t('Could not copy the theme guide: {error}', { error: errorMessage(caught) }))
     } finally {
       setBusy(false)
     }
@@ -83,12 +84,12 @@ export function ThemeGuidePanel({ onClose }: ThemeGuidePanelProps): ReactNode {
     try {
       await invokeOrThrow('themes.copyRecipe', { index: selectedIndex, format })
       if (format === 'css') {
-        setNotice(`Copied "${selectedRecipe.title}" as CSS.`)
+        setNotice(t('Copied "{title}" as CSS.', { title: selectedRecipe.title }))
       } else {
-        setNotice(`Copied "${selectedRecipe.title}" as a JSON array. Paste it as the value of "css".`)
+        setNotice(t('Copied "{title}" as a JSON array. Paste it as the value of "css".', { title: selectedRecipe.title }))
       }
     } catch (caught) {
-      setError(`Could not copy the recipe: ${errorMessage(caught)}`)
+      setError(t('Could not copy the recipe: {error}', { error: errorMessage(caught) }))
     } finally {
       setBusy(false)
     }
@@ -114,7 +115,7 @@ export function ThemeGuidePanel({ onClose }: ThemeGuidePanelProps): ReactNode {
   }
   let recipePlaceholder: string | undefined = undefined
   if (recipes === null) {
-    recipePlaceholder = 'Loading the recipes…'
+    recipePlaceholder = t('Loading the recipes…')
   }
   let errorRow: ReactNode = null
   if (error) {
@@ -131,9 +132,7 @@ export function ThemeGuidePanel({ onClose }: ThemeGuidePanelProps): ReactNode {
   return (
     <div className="theme-guide">
       <p className="settings-hint">
-        design.md documents every key, token, default and rule of the theme format, with complete examples. Give it to a
-        designer or an AI assistant together with the look you want, then add the result with Paste JSON. Ask for
-        textures, borders or effects and the assistant can add custom CSS that uses the stable hooks in the guide.
+        {t('design.md documents every key, token, default and rule of the theme format, with complete examples. Give it to a designer or an AI assistant together with the look you want, then add the result with Paste JSON. Ask for textures, borders or effects and the assistant can add custom CSS that uses the stable hooks in the guide.')}
       </p>
       <TextArea
         className="theme-guide-text"
@@ -141,19 +140,18 @@ export function ThemeGuidePanel({ onClose }: ThemeGuidePanelProps): ReactNode {
         rows={16}
         spellCheck={false}
         wrap="off"
-        aria-label="Theme guide (design.md)"
-        placeholder="Loading the theme guide…"
+        aria-label={t('Theme guide (design.md)')}
+        placeholder={t('Loading the theme guide…')}
         value={text}
       />
       <div className="theme-recipes">
-        <h3 className="theme-slot-title">CSS recipes</h3>
+        <h3 className="theme-slot-title">{t('CSS recipes')}</h3>
         <p className="settings-hint">
-          Ready-made CSS that uses only stable hooks and token variables. Copy one into the css of a theme, as CSS text
-          or as a JSON array of lines.
+          {t('Ready-made CSS that uses only stable hooks and token variables. Copy one into the css of a theme, as CSS text or as a JSON array of lines.')}
         </p>
         <div className="theme-recipe-row">
           <PopUpButton
-            aria-label="CSS recipe"
+            aria-label={t('CSS recipe')}
             value={String(selectedIndex)}
             disabled={!recipesLoaded || busy}
             onChange={(event) => setSelectedIndex(Number(event.target.value))}
@@ -167,16 +165,16 @@ export function ThemeGuidePanel({ onClose }: ThemeGuidePanelProps): ReactNode {
           rows={8}
           spellCheck={false}
           wrap="off"
-          aria-label="CSS recipe preview"
+          aria-label={t('CSS recipe preview')}
           placeholder={recipePlaceholder}
           value={recipeText}
         />
         <div className="theme-import-actions">
           <Button variant="primary" disabled={!recipesLoaded || busy} onClick={() => void copyRecipe('css')}>
-            Copy CSS
+            {t('Copy CSS')}
           </Button>
           <Button disabled={!recipesLoaded || busy} onClick={() => void copyRecipe('json')}>
-            Copy as JSON array
+            {t('Copy as JSON array')}
           </Button>
         </div>
       </div>
@@ -184,10 +182,10 @@ export function ThemeGuidePanel({ onClose }: ThemeGuidePanelProps): ReactNode {
       {noticeRow}
       <div className="theme-import-actions">
         <Button variant="primary" disabled={!loaded || busy} onClick={() => void copy()}>
-          Copy design.md
+          {t('Copy design.md')}
         </Button>
         <Button disabled={busy} onClick={onClose}>
-          Close
+          {t('Close')}
         </Button>
       </div>
     </div>

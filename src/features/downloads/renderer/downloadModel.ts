@@ -1,4 +1,5 @@
 import { dirPathFromFilePath, folderNameFromPath, formatBytes } from '@/shared/common/format'
+import { translate, type Locale } from '@/shared/common/i18n'
 import type { DownloadItemView } from '@/shared/common/types'
 
 export type DownloadBucket = 'inProgress' | 'today' | 'yesterday' | 'earlier'
@@ -57,7 +58,7 @@ function normalizeDir(path: string): string {
   return trimmed || '/'
 }
 
-export function groupDownloads(items: DownloadItemView[], now: number = Date.now()): DownloadSection[] {
+export function groupDownloads(items: DownloadItemView[], now: number = Date.now(), locale: Locale = 'en'): DownloadSection[] {
   const buckets: Record<DownloadBucket, DownloadItemView[]> = {
     inProgress: [],
     today: [],
@@ -83,22 +84,22 @@ export function groupDownloads(items: DownloadItemView[], now: number = Date.now
   for (const bucket of BUCKET_ORDER) {
     const bucketItems = buckets[bucket]
     if (bucketItems.length > 0) {
-      sections.push({ bucket, title: SECTION_TITLES[bucket], items: bucketItems })
+      sections.push({ bucket, title: translate(locale, SECTION_TITLES[bucket]), items: bucketItems })
     }
   }
   return sections
 }
 
-export function summaryText(items: DownloadItemView[]): string {
+export function summaryText(items: DownloadItemView[], locale: Locale = 'en'): string {
   if (items.length === 0) {
     return ''
   }
   const active = items.filter(isActiveItem)
   if (active.length > 0) {
     if (active.every(isPausedItem)) {
-      return `${active.length} paused`
+      return translate(locale, '{count} paused', { count: active.length })
     }
-    const countText = `${active.length} active`
+    const countText = translate(locale, '{count} active', { count: active.length })
     let allKnown = true
     let received = 0
     let total = 0
@@ -110,17 +111,17 @@ export function summaryText(items: DownloadItemView[]): string {
       total += item.totalBytes
     }
     if (allKnown && total > 0) {
-      return `${countText} · ${formatBytes(received)} of ${formatBytes(total)}`
+      return `${countText} · ${translate(locale, '{received} of {total}', { received: formatBytes(received, locale), total: formatBytes(total, locale) })}`
     }
     if (received > 0) {
-      return `${countText} · ${formatBytes(received)}`
+      return `${countText} · ${formatBytes(received, locale)}`
     }
     return countText
   }
   if (items.length === 1) {
-    return '1 download'
+    return translate(locale, '{count} download', { count: items.length })
   }
-  return `${items.length} downloads`
+  return translate(locale, '{count} downloads', { count: items.length })
 }
 
 export function sourceHost(url: string): string {
@@ -185,6 +186,7 @@ export function downloadMetaParts(
   now: number = Date.now(),
   locale: string = 'en-US'
 ): DownloadMetaPart[] {
+  const tr = (key: string, params?: Record<string, string | number>): string => translate(locale as Locale, key, params)
   const parts: DownloadMetaPart[] = []
   const add = (text: string) => {
     if (text) {
@@ -196,22 +198,22 @@ export function downloadMetaParts(
 
   if (item.state === 'progressing') {
     if (item.totalBytes > 0) {
-      add(`${formatBytes(item.receivedBytes)} of ${formatBytes(item.totalBytes)}`)
+      add(tr('{received} of {total}', { received: formatBytes(item.receivedBytes, locale as Locale), total: formatBytes(item.totalBytes, locale as Locale) }))
       add(`${itemPercent}%`)
     } else {
-      add(formatBytes(item.receivedBytes))
+      add(formatBytes(item.receivedBytes, locale as Locale))
     }
     add(host)
     return parts
   }
 
   if (item.state === 'paused') {
-    add('Paused')
+    add(tr('Paused'))
     if (item.totalBytes > 0) {
-      add(`${formatBytes(item.receivedBytes)} of ${formatBytes(item.totalBytes)}`)
+      add(tr('{received} of {total}', { received: formatBytes(item.receivedBytes, locale as Locale), total: formatBytes(item.totalBytes, locale as Locale) }))
       add(`${itemPercent}%`)
     } else if (item.receivedBytes > 0) {
-      add(formatBytes(item.receivedBytes))
+      add(formatBytes(item.receivedBytes, locale as Locale))
     }
     add(host)
     return parts
@@ -220,7 +222,7 @@ export function downloadMetaParts(
   const time = formatDownloadTime(item.endedAt ?? item.startedAt, bucket, now, locale)
 
   if (item.state === 'completed') {
-    add(formatBytes(item.totalBytes || item.receivedBytes))
+    add(formatBytes(item.totalBytes || item.receivedBytes, locale as Locale))
     add(customFolderLabel(item.path, defaultDownloadDir))
     add(host)
     add(time)
@@ -228,13 +230,13 @@ export function downloadMetaParts(
   }
 
   if (item.state === 'cancelled') {
-    add('Canceled')
+    add(tr('Canceled'))
     add(host)
     add(time)
     return parts
   }
 
-  parts.push({ text: 'Interrupted', tone: 'error', icon: 'warning' })
+  parts.push({ text: tr('Interrupted'), tone: 'error', icon: 'warning' })
   add(host)
   add(time)
   return parts

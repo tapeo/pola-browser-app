@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import type { FeatureContext } from '@/shared/main/feature'
 import { showMessage } from '@/shared/main/dialogs'
+import { mainLocale, t } from '@/shared/main/i18n'
 import { getDefaultProfileId } from '@/features/profiles/main'
 import { getMainWindow } from '@/features/shell/main'
 import { getSpacesImportState, importSpaces, recoverImportedIcons } from '@/features/spaces/main'
@@ -40,14 +41,14 @@ function prepare(profileKey?: string): Prepared {
   }
   const profiles = chromeProfileOptions(scan)
   if (scan.profiles.length === 0) {
-    return { result: { status: 'failed', error: CHROME_PROFILE_GONE }, plan: null, profileDir: null }
+    return { result: { status: 'failed', error: t(CHROME_PROFILE_GONE) }, plan: null, profileDir: null }
   }
   const profile = resolveChromeProfile(scan, profileKey)
   if (!profile) {
     return {
       result: {
         status: 'failed',
-        error: CHROME_PROFILE_GONE,
+        error: t(CHROME_PROFILE_GONE),
         profiles,
         selectedKey: scan.defaultKey ?? ''
       },
@@ -58,7 +59,7 @@ function prepare(profileKey?: string): Prepared {
   const loaded = loadChromeBookmarks(profile.bookmarksFile)
   if (loaded.status !== 'ready') {
     return {
-      result: { status: 'failed', error: CHROME_UNREADABLE, profiles, selectedKey: profile.key },
+      result: { status: 'failed', error: t(CHROME_UNREADABLE), profiles, selectedKey: profile.key },
       plan: null,
       profileDir: null
     }
@@ -73,7 +74,7 @@ function prepare(profileKey?: string): Prepared {
   })
   if (plan.counts.bookmarks === 0) {
     return {
-      result: { status: 'failed', error: CHROME_EMPTY, profiles, selectedKey: profile.key },
+      result: { status: 'failed', error: t(CHROME_EMPTY), profiles, selectedKey: profile.key },
       plan: null,
       profileDir: null
     }
@@ -98,39 +99,32 @@ function scan(profileKey?: string): ChromeScanResult {
 
 function scanError(result: ChromeScanResult): string {
   if (result.status === 'missing') {
-    return chromeNotFoundMessage(chromeImportPlatform)
+    return chromeNotFoundMessage(chromeImportPlatform, mainLocale())
   }
   if (result.status === 'failed') {
     return result.error
   }
-  return CHROME_EMPTY
+  return t(CHROME_EMPTY)
 }
 
-function bookmarkCount(count: number): string {
+function countLabel(count: number, singular: string, plural: string): string {
   if (count === 1) {
-    return 'bookmark'
+    return t(`{count} ${singular}`, { count })
   }
-  return 'bookmarks'
-}
-
-function folderCount(count: number): string {
-  if (count === 1) {
-    return 'folder'
-  }
-  return 'folders'
+  return t(`{count} ${plural}`, { count })
 }
 
 function dialogDetail(plan: ChromeImportPlan): string {
   const counts = plan.counts
-  let detail = `Pola will add them as pinned tabs in a new space named “${plan.spaceName}”`
+  let detail = t('Pola will add them as pinned tabs in a new space named “{space}”', { space: plan.spaceName })
   if (counts.folders > 0) {
-    detail += `, with ${counts.folders} ${folderCount(counts.folders)}`
+    detail += t(', with {folders}', { folders: countLabel(counts.folders, 'folder', 'folders') })
   }
   detail += '.'
   if (plan.truncated > 0) {
-    detail += ` Pola imports up to ${MAX_BOOKMARKS_TEXT} bookmarks, so ${plan.truncated} more will be left out.`
+    detail += ' ' + t('Pola imports up to {limit} bookmarks, so {count} more will be left out.', { limit: MAX_BOOKMARKS_TEXT, count: plan.truncated })
   }
-  detail += ' Your current spaces stay as they are. Tabs load only when you open them. Importing again adds the space again.'
+  detail += t(' Your current spaces stay as they are. Tabs load only when you open them. Importing again adds the space again.')
   return detail
 }
 
@@ -145,9 +139,9 @@ async function run(profileKey?: string): Promise<ChromeRunResult> {
   const window = BrowserWindow.getFocusedWindow() ?? getMainWindow()
   const answer = await showMessage(window, {
     type: 'question',
-    message: `Import ${counts.bookmarks} ${bookmarkCount(counts.bookmarks)} from Chrome?`,
+    message: t('Import {bookmarks} from Chrome?', { bookmarks: countLabel(counts.bookmarks, 'bookmark', 'bookmarks') }),
     detail: dialogDetail(plan),
-    buttons: ['Import', 'Cancel'],
+    buttons: [t('Import'), t('Cancel')],
     defaultId: 0,
     cancelId: 1
   })

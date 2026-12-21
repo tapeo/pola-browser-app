@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import { currentLocale, t } from '@/shared/renderer/i18n'
 import { Button, FormGroup, FormRow, PopUpButton } from '@/shared/renderer/ui/components'
 
 import { foundText, useChromeImport } from './useChromeImport'
@@ -11,9 +12,9 @@ export function ChromeImportGroup() {
   let profileRow: ReactNode = null
   if (profiles.length > 1) {
     profileRow = (
-      <FormRow label="Chrome profile">
+      <FormRow label={t('Chrome profile')}>
         <PopUpButton
-          aria-label="Chrome profile"
+          aria-label={t('Chrome profile')}
           value={selectedKey}
           disabled={busy}
           onChange={(event) => chromeImport.changeProfile(event.target.value)}
@@ -28,11 +29,11 @@ export function ChromeImportGroup() {
     )
   }
 
-  let value = 'Not available'
+  let value = t('Not available')
   if (counts) {
-    value = foundText(counts)
+    value = foundText(counts, currentLocale())
   } else if (busy || status === 'checking') {
-    value = 'Checking...'
+    value = t('Checking...')
   }
 
   let errorBanner: ReactNode = null
@@ -57,10 +58,10 @@ export function ChromeImportGroup() {
       {errorBanner}
       <div className="settings-toolbar">
         <Button variant="primary" disabled={importDisabled} onClick={() => void chromeImport.runImport()}>
-          Import from Chrome
+          {t('Import from Chrome')}
         </Button>
         <Button small disabled={busy} onClick={chromeImport.checkAgain}>
-          Check again
+          {t('Check again')}
         </Button>
       </div>
     </div>

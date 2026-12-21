@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { invoke } from '@/shared/renderer/pola'
+import { t } from '@/shared/renderer/i18n'
 import { Button } from '@/shared/renderer/ui/components'
 import { useUpdater } from './useUpdater'
 
@@ -19,13 +20,13 @@ export function UpdateNotice({ suppressed = false }: { suppressed?: boolean }): 
   if (status === 'ready') {
     return (
       <div className="update-notice" role="status" data-part="update-notice" data-variant="ready" data-testid="update-notice">
-        <div className="update-notice-title">Pola {release.version} is ready</div>
+        <div className="update-notice-title">{t('Pola {version} is ready', { version: release.version })}</div>
         <div className="update-notice-actions">
           <Button variant="primary" small onClick={() => void invoke('updater.installAndRestart')}>
-            Restart to Update
+            {t('Restart to Update')}
           </Button>
           <Button variant="plain" small onClick={() => void invoke('updater.dismiss')}>
-            Later
+            {t('Later')}
           </Button>
         </div>
       </div>
@@ -39,10 +40,10 @@ export function UpdateNotice({ suppressed = false }: { suppressed?: boolean }): 
         data-part="update-notice"
         data-variant="banner"
         data-testid="update-notice"
-        title="Open Updates in Settings"
+        title={t('Open Updates in Settings')}
         onClick={openAbout}
       >
-        Pola {release.version} available
+        {t('Pola {version} available', { version: release.version })}
       </button>
     )
   }

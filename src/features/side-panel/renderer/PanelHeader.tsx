@@ -1,5 +1,6 @@
 import { PANEL_RESIZER_WIDTH } from '@/shared/common/constants'
 import { invoke } from '@/shared/renderer/pola'
+import { t } from '@/shared/renderer/i18n'
 import type { ViewState } from '@/shared/common/types'
 import { IconButton } from '@/shared/renderer/ui/components'
 
@@ -20,11 +21,11 @@ export function PanelHeader({ view, mounted }: Props) {
     <div className="panel-header-slot">
       <div className="panel-header" data-part="panel-header">
         <div className="panel-header-edge" style={{ width: PANEL_RESIZER_WIDTH - 1 }} />
-        <IconButton small icon="home" label="Side panel home" onClick={() => void invoke('sidePanel.home')} />
-        <IconButton small icon="back" label="Go back in side panel" onClick={() => void invoke('sidePanel.back')} />
-        <IconButton small icon="reload" label="Reload side panel" onClick={() => void invoke('sidePanel.reload')} />
+        <IconButton small icon="home" label={t('Side panel home')} onClick={() => void invoke('sidePanel.home')} />
+        <IconButton small icon="back" label={t('Go back in side panel')} onClick={() => void invoke('sidePanel.back')} />
+        <IconButton small icon="reload" label={t('Reload side panel')} onClick={() => void invoke('sidePanel.reload')} />
         <div className="panel-spacer" />
-        <IconButton small icon="close" label="Close side panel" onClick={() => void invoke('sidePanel.close')} />
+        <IconButton small icon="close" label={t('Close side panel')} onClick={() => void invoke('sidePanel.close')} />
       </div>
     </div>
   )

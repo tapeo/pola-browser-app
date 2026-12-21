@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { LicenseView } from '@/shared/common/types'
 import { invokeOrThrow } from '@/shared/renderer/pola'
+import { currentLocale, t } from '@/shared/renderer/i18n'
 import { currentPlatformCopy } from '@/shared/renderer/platform'
 import { Button, FormGroup, FormRow, TextField } from '@/shared/renderer/ui/components'
 import { useLicense } from './useLicense'
@@ -12,18 +13,18 @@ function capitalize(value: string): string {
   return value[0].toUpperCase() + value.slice(1)
 }
 
-function formatTimestamp(timestamp: number | null): string {
+function formatTimestamp(timestamp: number | null, locale = currentLocale()): string {
   if (timestamp === null) {
-    return 'Never'
+    return t('Never')
   }
-  return new Date(timestamp).toLocaleString()
+  return new Date(timestamp).toLocaleString(locale)
 }
 
-function formatDate(timestamp: number | null): string {
+function formatDate(timestamp: number | null, locale = currentLocale()): string {
   if (timestamp === null) {
     return ''
   }
-  return new Date(timestamp).toLocaleDateString()
+  return new Date(timestamp).toLocaleDateString(locale)
 }
 
 function errorMessage(error: unknown): string {
@@ -78,11 +79,11 @@ function KeyForm({
         </div>
       ) : null}
       <FormGroup>
-        <FormRow label="License key" sub="Paste the key from your purchase email">
+        <FormRow label={t('License key')} sub={t('Paste the key from your purchase email')}>
           <TextField
             wide
             placeholder="XXXX-XXXX-XXXX-XXXX"
-            aria-label="License key"
+            aria-label={t('License key')}
             value={key}
             disabled={working}
             onChange={(event) => setKey(event.target.value)}
@@ -93,16 +94,15 @@ function KeyForm({
             }}
           />
           <Button variant="primary" disabled={!key.trim() || working} onClick={() => void activate()}>
-            Activate
+            {t('Activate')}
           </Button>
           <Button disabled={working} onClick={() => void buy()}>
-            Buy a license
+            {t('Buy a license')}
           </Button>
         </FormRow>
       </FormGroup>
       <p className="settings-hint">
-        {capitalize(currentPlatformCopy().deviceNoun)} takes one activation of the key. Pola checks the key at launch
-        and once a day, and keeps working offline for up to {license.offlineDays} days from the last check.
+        {t('{device} takes one activation of the key. Pola checks the key at launch and once a day, and keeps working offline for up to {days} days from the last check.', { device: capitalize(currentPlatformCopy().deviceNoun), days: license.offlineDays })}
       </p>
     </>
   )
@@ -112,14 +112,15 @@ function TrialBanner({ license }: { license: LicenseView }) {
   if (license.status === 'trial') {
     return (
       <div className="settings-ok" data-testid="license-trial">
-        Free trial · {license.trialDaysLeft} {license.trialDaysLeft === 1 ? 'day' : 'days'} left · ends{' '}
-        {formatDate(license.trialEndsAt)}
+        {license.trialDaysLeft === 1
+          ? t('Free trial · {days} day left · ends {date}', { days: license.trialDaysLeft ?? 0, date: formatDate(license.trialEndsAt) })
+          : t('Free trial · {days} days left · ends {date}', { days: license.trialDaysLeft ?? 0, date: formatDate(license.trialEndsAt) })}
       </div>
     )
   }
   return (
     <div className="settings-warning" data-testid="license-trial-expired">
-      Your free trial has ended. Pola keeps working, but please buy a license to support development.
+      {t('Your free trial has ended. Pola keeps working, but please buy a license to support development.')}
     </div>
   )
 }
@@ -132,7 +133,7 @@ export function LicenseSection() {
   if (!license) {
     return (
       <div className="settings-section">
-        <h2>License</h2>
+        <h2>{t('License')}</h2>
       </div>
     )
   }
@@ -164,10 +165,9 @@ export function LicenseSection() {
 
   return (
     <div className="settings-section">
-      <h2>License</h2>
+      <h2>{t('License')}</h2>
       <p className="settings-hint">
-        Pola is paid software sold through Dodo Payments. The license key activates {deviceNoun}; your data stays on{' '}
-        {deviceNoun}.
+        {t('Pola is paid software sold through Dodo Payments. The license key activates {device}; your data stays on {device}.', { device: deviceNoun })}
       </p>
       {trialState ? (
         <>
@@ -193,8 +193,7 @@ export function LicenseSection() {
       {license.status === 'revoked' ? (
         <>
           <div className="settings-error" data-testid="license-revoked">
-            This license is no longer valid. The key may have been refunded or deactivated. Enter a valid key to keep
-            using Pola.
+            {t('This license is no longer valid. The key may have been refunded or deactivated. Enter a valid key to keep using Pola.')}
           </div>
           <KeyForm
             license={license}
@@ -209,8 +208,7 @@ export function LicenseSection() {
         <>
           {license.status === 'needs_connection' ? (
             <div className="settings-error" data-testid="license-needs-connection">
-              Pola has not reached the license server for more than {license.offlineDays} days. Connect to the internet
-              and try again.
+              {t('Pola has not reached the license server for more than {days} days. Connect to the internet and try again.', { days: license.offlineDays })}
             </div>
           ) : null}
           {error ? (
@@ -220,30 +218,29 @@ export function LicenseSection() {
           ) : null}
           <FormGroup>
             <FormRow
-              label={license.status === 'active' ? 'Active' : 'Connection needed'}
-              sub={license.status === 'active' ? 'License verified' : 'Verify the license again'}
+              label={license.status === 'active' ? t('Active') : t('Connection needed')}
+              sub={license.status === 'active' ? t('License verified') : t('Verify the license again')}
             />
-            <FormRow label="Key" sub="Masked for privacy">
+            <FormRow label={t('Key')} sub={t('Masked for privacy')}>
               <span className="settings-row-value">•••• {license.keyTail ?? '????'}</span>
             </FormRow>
-            {license.email ? <FormRow label="Bought by" sub={license.email} /> : null}
+            {license.email ? <FormRow label={t('Bought by')} sub={license.email} /> : null}
             <FormRow label={deviceTitle} sub={license.deviceName} />
-            <FormRow label="Last verified" sub={formatTimestamp(license.verifiedAt)} />
-            <FormRow label="License actions">
+            <FormRow label={t('Last verified')} sub={formatTimestamp(license.verifiedAt)} />
+            <FormRow label={t('License actions')}>
               <Button variant="primary" disabled={working} onClick={() => void run('license.verify')}>
-                {license.status === 'needs_connection' ? 'Try again' : 'Verify now'}
+                {license.status === 'needs_connection' ? t('Try again') : t('Verify now')}
               </Button>
               <Button disabled={working} onClick={() => void run('license.deactivate')}>
-                Deactivate {deviceNoun}
+                {t('Deactivate {device}', { device: deviceNoun })}
               </Button>
               <Button disabled={working} onClick={() => void buy()}>
-                Buy a license
+                {t('Buy a license')}
               </Button>
             </FormRow>
           </FormGroup>
           <p className="settings-hint">
-            Pola checks the key at launch and once a day. Without a connection it keeps working for up to{' '}
-            {license.offlineDays} days from the last check.
+            {t('Pola checks the key at launch and once a day. Without a connection it keeps working for up to {days} days from the last check.', { days: license.offlineDays })}
           </p>
         </>
       ) : null}

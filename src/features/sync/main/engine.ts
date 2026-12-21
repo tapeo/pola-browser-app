@@ -9,6 +9,7 @@ import { AUTH_TIMEOUT_MS, resolveClientId, resolveClientSecret } from '../shared
 import { DRIVE_FILE_NAME, DRIVE_FOLDER_NAME, DRIVE_MIME } from '../shared/schema'
 import { isSyncedSlice, repairReferences, sanitizeFiles } from '../shared/scope'
 import { syncTextsFor } from '../shared/texts'
+import { mainLocale, t } from '@/shared/main/i18n'
 import type { SyncAccountInfo, SyncEnvelope, SyncFiles } from '../shared/types'
 import { applyPending, stagePending } from './apply'
 import { decideSync, type SyncMode } from './conflict'
@@ -32,9 +33,11 @@ import { syncPlatform } from './platform'
 import { SyncRepo } from './store'
 import { forgetTokens, readTokens, storeTokens } from './tokens'
 
-const texts = syncTextsFor(syncPlatform)
-const localDeviceNoun = platformCopy(syncPlatform).deviceNoun
-const localDeviceLabel = localDeviceNoun[0].toUpperCase() + localDeviceNoun.slice(1)
+const texts = (): ReturnType<typeof syncTextsFor> => syncTextsFor(syncPlatform, mainLocale())
+function localDeviceLabel(): string {
+  const noun = platformCopy(syncPlatform, mainLocale()).deviceNoun
+  return noun[0].toUpperCase() + noun.slice(1)
+}
 
 const AUTO_START_DELAY_MS = 1500
 const DEBOUNCE_MS = 3000
@@ -185,7 +188,7 @@ function driveClient(): DriveClient {
 
 function makeLocalEnvelope(): SyncEnvelope {
   if (!ctx || !repo) {
-    throw new Error('Sync is not ready')
+    throw new Error(t('Sync is not ready'))
   }
   ctx.store.flush()
   const settings = repo.settings()
@@ -214,18 +217,18 @@ function localCounts(): { spaces: number; tabs: number; profiles: number } {
 
 function errorToMessage(error: unknown): string {
   if (error instanceof OAuthExpiredError) {
-    return texts.errors.expired
+    return texts().errors.expired
   }
   if (error instanceof DriveError && error.status === 401) {
-    return texts.errors.notSignedIn
+    return texts().errors.notSignedIn
   }
   if (error instanceof Error) {
     if (error.name === 'TimeoutError' || error instanceof TypeError || error.message.includes('fetch failed')) {
-      return texts.errors.network
+      return texts().errors.network
     }
     return error.message
   }
-  return texts.errors.network
+  return texts().errors.network
 }
 
 function formatDate(timestamp: number): string {
@@ -254,10 +257,10 @@ async function confirmDialog(copy: {
 async function conflictDialog(detail: string): Promise<'local' | 'remote' | 'cancel'> {
   const result = await showMessage(null, {
     type: 'question',
-    title: texts.conflict.title,
-    message: texts.conflict.message,
+    title: texts().conflict.title,
+    message: texts().conflict.message,
     detail,
-    buttons: [texts.conflict.cancel, texts.conflict.local, texts.conflict.remote],
+    buttons: [texts().conflict.cancel, texts().conflict.local, texts().conflict.remote],
     defaultId: 0,
     cancelId: 0
   })
@@ -342,7 +345,7 @@ async function downloadLocal(
   }
   const localSettings = ctx.store.readSlice('settings')?.data as Settings | undefined
   const localDownloadDir = localSettings?.downloadDir ?? ''
-  const repair = repairReferences(structuredClone(decoded.data), localDownloadDir)
+  const repair = repairReferences(structuredClone(decoded.data), localDownloadDir, mainLocale())
   if (!repair.ok) {
     setStatus('error', repair.error)
     return
@@ -387,12 +390,12 @@ async function handleConflict(
   }
   const local = localCounts()
   const remote = decoded.counts
-  const fallbackRemoteDevice = syncPlatform === 'darwin' ? 'another Mac' : 'another device'
+  const fallbackRemoteDevice = t('another device')
   const device = decoded.envelope.deviceName || fallbackRemoteDevice
   const detail =
-    `Remote copy from ${formatDate(remoteFile.modifiedAt)} (${device}).\n` +
-    `Remote: ${remote.spaces} spaces, ${remote.tabs} tabs, ${remote.profiles} profiles\n` +
-    `${localDeviceLabel}: ${local.spaces} spaces, ${local.tabs} tabs, ${local.profiles} profiles`
+    `${t('Remote copy from {date} ({device}).', { date: formatDate(remoteFile.modifiedAt), device })}\n` +
+    `${t('Remote: {spaces} spaces, {tabs} tabs, {profiles} profiles', { spaces: remote.spaces, tabs: remote.tabs, profiles: remote.profiles })}\n` +
+    `${localDeviceLabel()}: ${t('{spaces} spaces, {tabs} tabs, {profiles} profiles', { spaces: local.spaces, tabs: local.tabs, profiles: local.profiles })}`
   const choice = await conflictDialog(detail)
   if (choice === 'local') {
     const drive = driveClient()
@@ -420,7 +423,7 @@ async function performSync(mode: SyncMode, noDialogs: boolean): Promise<void> {
     const bytes = await drive.downloadFile(remoteFile.id)
     const result = decodeEnvelope(bytes, ctx.store.listSlices())
     if (!result.ok) {
-      setStatus('error', result.code === 'newer' ? texts.errors.newerVersion : texts.errors.unreadable)
+      setStatus('error', result.code === 'newer' ? texts().errors.newerVersion : texts().errors.unreadable)
       return
     }
     decoded = result
@@ -454,7 +457,7 @@ async function performSync(mode: SyncMode, noDialogs: boolean): Promise<void> {
     return
   }
   if (action === 'forceUpload') {
-    if (!(await confirmDialog(texts.uploadConfirm))) {
+    if (!(await confirmDialog(texts().uploadConfirm))) {
       setStatus('idle', null)
       return
     }
@@ -463,10 +466,10 @@ async function performSync(mode: SyncMode, noDialogs: boolean): Promise<void> {
   }
   if (action === 'forceDownload') {
     if (!remoteFile || !decoded) {
-      setStatus('error', texts.errors.noRemote)
+      setStatus('error', texts().errors.noRemote)
       return
     }
-    if (!(await confirmDialog(texts.downloadConfirm))) {
+    if (!(await confirmDialog(texts().downloadConfirm))) {
       setStatus('idle', null)
       return
     }
@@ -492,7 +495,7 @@ export async function runSync(mode: SyncMode, options?: { noDialogs?: boolean })
     if (mode === 'auto') {
       return
     }
-    setStatus('error', texts.errors.notSignedIn)
+    setStatus('error', texts().errors.notSignedIn)
     return
   }
   syncing = true
@@ -503,7 +506,7 @@ export async function runSync(mode: SyncMode, options?: { noDialogs?: boolean })
     if (error instanceof OAuthExpiredError || (error instanceof DriveError && error.status === 401)) {
       const signedInAfter = isSignedIn()
       if (!signedInAfter) {
-        setStatus('error', texts.errors.expired)
+        setStatus('error', texts().errors.expired)
       } else {
         setStatus('error', errorToMessage(error))
       }
@@ -526,7 +529,7 @@ export function setEnabled(enabled: boolean): boolean {
     return false
   }
   if (enabled && !isSignedIn()) {
-    setStatus('error', texts.errors.notSignedIn)
+    setStatus('error', texts().errors.notSignedIn)
     return false
   }
   repo.updateSettings((draft) => {
@@ -552,7 +555,7 @@ export async function signIn(): Promise<boolean> {
   }
   const clientId = resolveClientId(process.env)
   if (!clientId) {
-    setStatus('error', texts.notConfigured)
+    setStatus('error', texts().notConfigured)
     return false
   }
   const clientSecret = resolveClientSecret(process.env)
@@ -572,15 +575,15 @@ export async function signIn(): Promise<boolean> {
     void shell.openExternal(authUrl)
     const callback = await server.waitForCallback(AUTH_TIMEOUT_MS)
     if (callback.error) {
-      setStatus('error', callback.error === 'timeout' ? 'Google sign-in timed out.' : `Google sign-in failed: ${callback.error}`)
+      setStatus('error', callback.error === 'timeout' ? t('Google sign-in timed out.') : t('Google sign-in failed: {error}', { error: callback.error }))
       return false
     }
     if (!callback.state || callback.state !== state) {
-      setStatus('error', 'Google sign-in failed: security validation error')
+      setStatus('error', t('Google sign-in failed: security validation error'))
       return false
     }
     if (!callback.code) {
-      setStatus('error', 'Google sign-in failed: no authorization code received')
+      setStatus('error', t('Google sign-in failed: no authorization code received'))
       return false
     }
     const tokens = await exchangeCode({
@@ -616,7 +619,7 @@ export async function signOut(): Promise<boolean> {
   if (!ctx || !repo) {
     return false
   }
-  if (!(await confirmDialog(texts.signOutConfirm))) {
+  if (!(await confirmDialog(texts().signOutConfirm))) {
     return false
   }
   const tokens = parseStoredTokens()

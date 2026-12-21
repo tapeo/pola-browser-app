@@ -1,3 +1,4 @@
+import { t } from '@/shared/main/i18n'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -43,13 +44,13 @@ function parsePastedJson(text: string): { ok: true; value: unknown } | { ok: fal
     if (error instanceof Error) {
       message = error.message
     }
-    return { ok: false, issues: [`JSON is not valid: ${message}`] }
+    return { ok: false, issues: [t('JSON is not valid: {message}', { message })] }
   }
 }
 
 export function prepareThemeImport(text: string): ThemeImportPreparation {
   if (!text.trim()) {
-    return { ok: false, issues: ['Paste a theme JSON first'] }
+    return { ok: false, issues: [t('Paste a theme JSON first')] }
   }
   if (Buffer.byteLength(text, 'utf8') > MAX_FILE_BYTES) {
     return { ok: false, issues: ['theme is larger than 256 KiB'] }
@@ -98,7 +99,7 @@ function writeImportedFile(dir: string, fileName: string, prepared: PreparedThem
 }
 
 function tooManyThemes(): ThemeImportResult {
-  return { status: 'invalid', issues: [`The themes folder already has ${MAX_THEME_FILES} themes`] }
+  return { status: 'invalid', issues: [t('The themes folder already has {count} themes', { count: MAX_THEME_FILES })] }
 }
 
 export function writeImportedTheme(

@@ -1,0 +1,21 @@
+import { commonMessages } from './catalog-common'
+import { downloadsMessages } from './catalog-downloads'
+import { settingsMessages } from './catalog-settings'
+import { spacesMessages } from './catalog-spaces'
+import { importsMessages } from './catalog-imports'
+import { onboardingMessages } from './catalog-onboarding'
+import { themesMessages } from './catalog-themes'
+import { servicesMessages } from './catalog-services'
+import { mainMessages } from './catalog-main'
+
+export const MESSAGES = {
+  ...commonMessages,
+  ...downloadsMessages,
+  ...settingsMessages,
+  ...spacesMessages,
+  ...importsMessages,
+  ...onboardingMessages,
+  ...themesMessages,
+  ...servicesMessages,
+  ...mainMessages
+}

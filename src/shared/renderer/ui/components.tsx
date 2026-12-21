@@ -10,6 +10,8 @@ import type {
   TextareaHTMLAttributes
 } from 'react'
 import { toSingleEmoji } from '@/shared/common/emoji'
+import { translate } from '@/shared/common/i18n'
+import { currentLocale, t } from '@/shared/renderer/i18n'
 import { Icon, type IconName } from '@/shared/renderer/ui/Icon'
 import { playClickBounce } from '@/shared/renderer/ui/clickBounce'
 
@@ -462,7 +464,7 @@ export function EmojiPicker({ value, options, onChange, label, allowCustom, onSh
     }
     const emoji = toSingleEmoji(next)
     if (!emoji) {
-      setError('Choose a single emoji.')
+      setError(t('Choose a single emoji.'))
       event.target.select()
       return
     }
@@ -476,7 +478,7 @@ export function EmojiPicker({ value, options, onChange, label, allowCustom, onSh
     event.preventDefault()
     const emoji = toSingleEmoji(customValue)
     if (!emoji) {
-      setError('Choose a single emoji.')
+      setError(t('Choose a single emoji.'))
       return
     }
     select(emoji)
@@ -493,7 +495,7 @@ export function EmojiPicker({ value, options, onChange, label, allowCustom, onSh
     }
     if (!shown) {
       customInputRef.current?.focus()
-      setError('Emoji picker is not available. Type or paste an emoji.')
+      setError(t('Emoji picker is not available. Type or paste an emoji.'))
     }
   }
 
@@ -506,8 +508,8 @@ export function EmojiPicker({ value, options, onChange, label, allowCustom, onSh
             ref={customInputRef}
             type="text"
             className="ui-emoji-input"
-            aria-label="Custom emoji"
-            placeholder="Type an emoji"
+            aria-label={t('Custom emoji')}
+            placeholder={t('Type an emoji')}
             value={customValue}
             onChange={handleCustomChange}
             onKeyDown={handleCustomKeyDown}
@@ -516,10 +518,10 @@ export function EmojiPicker({ value, options, onChange, label, allowCustom, onSh
             ref={showAllButtonRef}
             type="button"
             className="ui-emoji-show-all"
-            title="Open Emoji & Symbols"
+            title={t('Open Emoji & Symbols')}
             onClick={() => void showAll()}
           >
-            Show all emoji
+            {t('Show all emoji')}
           </button>
         </div>
       </div>
@@ -535,7 +537,7 @@ export function EmojiPicker({ value, options, onChange, label, allowCustom, onSh
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={label}
-        title="Choose emoji"
+        title={t('Choose emoji')}
         onClick={toggle}
       >
         <span aria-hidden="true">{value}</span>
@@ -545,11 +547,11 @@ export function EmojiPicker({ value, options, onChange, label, allowCustom, onSh
           className="ui-emoji-popover"
           style={{ top: position.top, left: position.left }}
           role="dialog"
-          aria-label="Choose an emoji"
+          aria-label={t('Choose an emoji')}
           onKeyDown={handleDialogKeyDown}
         >
           <span className="ui-emoji-label" id={suggestedLabelId}>
-            Suggested
+            {t('Suggested')}
           </span>
           <div className="ui-emoji-grid" role="radiogroup" aria-labelledby={suggestedLabelId}>
             {options.map((option, index) => {
@@ -570,7 +572,7 @@ export function EmojiPicker({ value, options, onChange, label, allowCustom, onSh
                   type="button"
                   role="radio"
                   aria-checked={option.emoji === value}
-                  aria-label={option.name}
+                  aria-label={translate(currentLocale(), option.name)}
                   tabIndex={tabIndex}
                   className={className}
                   onClick={() => select(option.emoji)}

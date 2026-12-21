@@ -28,6 +28,7 @@ function sliceData(): Record<string, unknown> {
     themes: { mode: 'system', lightId: 'system', darkId: 'system' },
     panel: { url: '', profileId: 'p1', width: 400, open: false },
     settings: {
+      language: 'system',
       searchEngine: 'google',
       customSearchUrl: '',
       downloadDir: '/Users/me/Downloads',

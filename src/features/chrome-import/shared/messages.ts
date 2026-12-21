@@ -1,7 +1,8 @@
 import { platformCopy, type PolaPlatform } from '@/shared/common/platform'
+import { translate, type Locale } from '@/shared/common/i18n'
 
-export function chromeNotFoundMessage(platform: PolaPlatform = 'darwin'): string {
-  return `Google Chrome bookmarks were not found on ${platformCopy(platform).deviceNoun}.`
+export function chromeNotFoundMessage(platform: PolaPlatform = 'darwin', locale: Locale = 'en'): string {
+  return translate(locale, 'Google Chrome bookmarks were not found on {device}.', { device: platformCopy(platform, locale).deviceNoun })
 }
 
 export const CHROME_NOT_FOUND = chromeNotFoundMessage('darwin')

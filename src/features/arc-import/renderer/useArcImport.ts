@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 
 import { currentRendererPlatform } from '@/shared/renderer/platform'
 import { invokeOrThrow } from '@/shared/renderer/pola'
+import { currentLocale } from '@/shared/renderer/i18n'
+import { translate, type Locale } from '@/shared/common/i18n'
 
 import { arcNotFoundMessage } from '../shared/messages'
 import type {
@@ -27,40 +29,40 @@ export interface ArcImport {
   checkAgain: () => void
 }
 
-function countLabel(count: number, singular: string, plural: string): string {
+function countLabel(count: number, singular: string, plural: string, locale: Locale = 'en'): string {
   if (count === 1) {
-    return `${count} ${singular}`
+    return translate(locale, `{count} ${singular}`, { count })
   }
-  return `${count} ${plural}`
+  return translate(locale, `{count} ${plural}`, { count })
 }
 
-export function foundText(counts: ArcImportCounts): string {
-  const spaces = countLabel(counts.spaces, 'space', 'spaces')
-  const folders = countLabel(counts.folders, 'folder', 'folders')
-  const tabs = countLabel(counts.tabs, 'tab', 'tabs')
+export function foundText(counts: ArcImportCounts, locale: Locale = 'en'): string {
+  const spaces = countLabel(counts.spaces, 'space', 'spaces', locale)
+  const folders = countLabel(counts.folders, 'folder', 'folders', locale)
+  const tabs = countLabel(counts.tabs, 'tab', 'tabs', locale)
   let text = `${spaces}, ${folders}, ${tabs}`
   if (counts.favorites > 0) {
-    text += `, ${countLabel(counts.favorites, 'favorite', 'favorites')}`
+    text += `, ${countLabel(counts.favorites, 'favorite', 'favorites', locale)}`
   }
   return text
 }
 
-export function importedText(counts: ArcImportCounts, skipped: number, truncated: number): string {
-  const spaces = countLabel(counts.spaces, 'space', 'spaces')
-  const folders = countLabel(counts.folders, 'folder', 'folders')
-  const tabs = countLabel(counts.tabs, 'tab', 'tabs')
-  let text = `Imported ${spaces}, ${folders} and ${tabs}.`
+export function importedText(counts: ArcImportCounts, skipped: number, truncated: number, locale: Locale = 'en'): string {
+  const spaces = countLabel(counts.spaces, 'space', 'spaces', locale)
+  const folders = countLabel(counts.folders, 'folder', 'folders', locale)
+  const tabs = countLabel(counts.tabs, 'tab', 'tabs', locale)
+  let text = translate(locale, 'Imported {spaces}, {folders} and {tabs}.', { spaces, folders, tabs })
   if (counts.favorites > 0) {
-    const favorites = countLabel(counts.favorites, 'favorite', 'favorites')
-    text = `Imported ${spaces}, ${folders}, ${tabs} and ${favorites}.`
+    const favorites = countLabel(counts.favorites, 'favorite', 'favorites', locale)
+    text = translate(locale, 'Imported {spaces}, {folders}, {tabs} and {favorites}.', { spaces, folders, tabs, favorites })
   }
   if (skipped === 1) {
-    text += ' Skipped 1 tab that was a duplicate or not a web page.'
+    text += ` ${translate(locale, 'Skipped 1 tab that was a duplicate or not a web page.')}`
   } else if (skipped > 1) {
-    text += ` Skipped ${skipped} tabs that were duplicates or not web pages.`
+    text += ` ${translate(locale, 'Skipped {count} tabs that were duplicates or not web pages.', { count: skipped })}`
   }
   if (truncated > 0) {
-    text += ` ${truncated} more were left out because Pola imports up to 2,000 at a time.`
+    text += ` ${translate(locale, '{count} more were left out because Pola imports up to 2,000 at a time.', { count: truncated })}`
   }
   return text
 }
@@ -95,7 +97,7 @@ export function useArcImport(): ArcImport {
     setCounts(null)
     setStatus(result.status)
     if (result.status === 'missing') {
-      setError(arcNotFoundMessage(currentRendererPlatform()))
+      setError(arcNotFoundMessage(currentRendererPlatform(), currentLocale()))
       return
     }
     setError(result.error)
@@ -138,7 +140,7 @@ export function useArcImport(): ArcImport {
     try {
       const result = (await invokeOrThrow('arcImport.run', args)) as ArcRunResult
       if (result.status === 'imported') {
-        setOk(importedText(result.counts, result.skipped, result.truncated))
+        setOk(importedText(result.counts, result.skipped, result.truncated, currentLocale()))
       }
     } catch (caught) {
       setError(toMessage(caught))

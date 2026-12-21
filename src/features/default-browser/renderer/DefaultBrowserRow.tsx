@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { t } from '@/shared/renderer/i18n'
 import { Button, FormRow } from '@/shared/renderer/ui/components'
 import { subtitleFor, useDefaultBrowser } from './useDefaultBrowser'
 
@@ -9,7 +10,7 @@ export function DefaultBrowserRow(): ReactNode {
   const subtitle = subtitleFor(status, waiting, error)
   let control: ReactNode = (
     <Button small disabled={disabled} onClick={() => void browser.makeDefault()}>
-      Make default
+      {t('Make default')}
     </Button>
   )
   if (status.state === 'checking') {
@@ -18,7 +19,7 @@ export function DefaultBrowserRow(): ReactNode {
     control = <span className="settings-row-value">Pola</span>
   }
   return (
-    <FormRow label="Default browser" sub={subtitle}>
+    <FormRow label={t('Default browser')} sub={subtitle}>
       {control}
     </FormRow>
   )

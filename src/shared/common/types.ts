@@ -1,4 +1,5 @@
 import type { HideablePartName, SidebarBlockName } from './themeLayout'
+import type { LanguageSetting, Locale } from './i18n'
 
 export type TabKind = 'essential' | 'pinned' | 'regular'
 
@@ -133,6 +134,7 @@ export interface DownloadItemView {
 export type DownloadPrompt = 'confirm' | 'saveAs' | 'never'
 
 export interface Settings {
+  language: LanguageSetting
   searchEngine: string
   customSearchUrl: string
   downloadDir: string
@@ -464,6 +466,7 @@ export interface ThemesViewState {
 
 export interface ViewState {
   ready: boolean
+  locale: Locale
   appearance?: AppearanceState
   themes?: ThemesViewState
   profiles: Profile[]

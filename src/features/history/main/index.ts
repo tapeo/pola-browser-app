@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { profileLabel } from '@/shared/common/profiles'
 import type { FeatureContext } from '@/shared/main/feature'
 import { showMessage } from '@/shared/main/dialogs'
+import { t } from '@/shared/main/i18n'
 import { getProfile } from '@/features/profiles/main'
 import { getMainWindow, getSettings } from '@/features/shell/main'
 import { HistoryRepo } from './store'
@@ -28,12 +29,12 @@ function sinceForRange(range: HistoryClearRange, now: number): number | undefine
 
 function detailForRange(range: HistoryClearRange): string {
   if (range === 'hour') {
-    return "Pages visited in the last hour will be removed, along with matching address field suggestions. This can't be undone."
+    return t("Pages visited in the last hour will be removed, along with matching address field suggestions. This can't be undone.")
   }
   if (range === 'today') {
-    return "Pages visited today will be removed, along with matching address field suggestions. This can't be undone."
+    return t("Pages visited today will be removed, along with matching address field suggestions. This can't be undone.")
   }
-  return "All pages visited will be removed, along with matching address field suggestions. This can't be undone."
+  return t("All pages visited will be removed, along with matching address field suggestions. This can't be undone.")
 }
 
 function focusMainWindow(): void {
@@ -118,11 +119,11 @@ export function registerHistory(ctx: FeatureContext): void {
       }
       const parent = BrowserWindow.getFocusedWindow() ?? getMainWindow()
       const message = targetLabel
-        ? `Clear history for "${targetLabel}"?`
-        : 'Clear history for all profiles?'
+        ? t('Clear history for "{profile}"?', { profile: targetLabel })
+        : t('Clear history for all profiles?')
       const answer = await showMessage(parent, {
         type: 'warning',
-        buttons: ['Clear', 'Cancel'],
+        buttons: [t('Clear'), t('Cancel')],
         defaultId: 1,
         cancelId: 1,
         message,

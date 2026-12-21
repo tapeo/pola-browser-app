@@ -1,3 +1,4 @@
+import { t } from '@/shared/main/i18n'
 import fs from 'node:fs'
 import { release } from 'node:os'
 import path from 'node:path'
@@ -14,7 +15,7 @@ import { mainOutPath } from '@/shared/main/app-paths'
 import { buildChromeIdentity, lowEntropyClientHintHeaders, type ChromeIdentity } from './identity'
 import { loadIdentityExtension } from './identity-extension'
 
-const profileEmojiSchema = z.string().min(1).max(32).refine(isProfileEmoji, { message: 'Choose a single emoji.' })
+const profileEmojiSchema = z.string().min(1).max(32).refine(isProfileEmoji, { message: t('Choose a single emoji.') })
 
 const profilesSchema = z.object({
   profiles: z.array(
@@ -66,7 +67,7 @@ export function getProfile(profileId: string): Profile | undefined {
 export function getDefaultProfileId(): string {
   const profiles = getProfiles()
   if (profiles.length === 0) {
-    throw new Error('No profiles available')
+    throw new Error(t('No profiles available'))
   }
   return profiles[0].id
 }
@@ -242,11 +243,11 @@ function nextProfileEmoji(): string {
 
 export function createProfile(name: string, emoji?: string): Profile {
   if (!profilesHandle) {
-    throw new Error('Profiles not ready')
+    throw new Error(t('Profiles not ready'))
   }
   const cleaned = name.trim()
   if (!cleaned) {
-    throw new Error('Profile name is required')
+    throw new Error(t('Profile name is required'))
   }
   const profile: Profile = {
     id: newId('pr'),
@@ -264,7 +265,7 @@ export function createProfile(name: string, emoji?: string): Profile {
 export function renameProfile(profileId: string, name: string): void {
   const cleaned = name.trim()
   if (!cleaned) {
-    throw new Error('Profile name is required')
+    throw new Error(t('Profile name is required'))
   }
   if (!profilesHandle) {
     return
@@ -272,7 +273,7 @@ export function renameProfile(profileId: string, name: string): void {
   profilesHandle.update((draft) => {
     const found = draft.profiles.find((profile) => profile.id === profileId)
     if (!found) {
-      throw new Error('Profile not found')
+      throw new Error(t('Profile not found'))
     }
     found.name = cleaned
   })
@@ -285,7 +286,7 @@ export function setProfileEmoji(profileId: string, emoji: string): void {
   profilesHandle.update((draft) => {
     const found = draft.profiles.find((profile) => profile.id === profileId)
     if (!found) {
-      throw new Error('Profile not found')
+      throw new Error(t('Profile not found'))
     }
     found.emoji = emoji
   })
@@ -296,15 +297,15 @@ export function deleteProfile(profileId: string): void {
     return
   }
   if (getProfiles().length <= 1) {
-    throw new Error('At least one profile must remain')
+    throw new Error(t('At least one profile must remain'))
   }
   if (!getProfile(profileId)) {
-    throw new Error('Profile not found')
+    throw new Error(t('Profile not found'))
   }
   const usage: { profileId: string; uses: string[] } = { profileId, uses: [] }
   ctxRef?.events.emit('profile.usage', usage)
   if (usage.uses.length > 0) {
-    throw new Error(`Profile is in use: ${usage.uses.join(', ')}`)
+    throw new Error(t('Profile is in use: {uses}', { uses: usage.uses.join(', ') }))
   }
   const profileSession = sessions.get(profileId)
   if (profileSession) {
@@ -398,7 +399,7 @@ export async function startProfiles(): Promise<void> {
   if (getProfiles().length === 0) {
     const profile: Profile = {
       id: newId('pr'),
-      name: 'Personal',
+      name: t('Personal'),
       emoji: nextEmoji([]),
       color: 'blue',
       createdAt: Date.now()

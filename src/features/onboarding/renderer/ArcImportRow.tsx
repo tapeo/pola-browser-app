@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import { currentLocale, t } from '@/shared/renderer/i18n'
 import { Button, FormGroup, FormRow, PopUpButton } from '@/shared/renderer/ui/components'
 import { foundText, useArcImport } from '@/features/arc-import/renderer'
 
@@ -7,28 +8,28 @@ export function ArcImportRow() {
   const arcImport = useArcImport()
   const { profiles, selectedKey, counts, busy, error, ok } = arcImport
 
-  let subtitle = 'Looking for Arc data...'
+  let subtitle = t('Looking for Arc data...')
   if (ok) {
     subtitle = ok
   } else if (error) {
     subtitle = error
   } else if (counts) {
-    subtitle = `Found ${foundText(counts)}.`
+    subtitle = t('Found {items}.', { items: foundText(counts, currentLocale()) })
   }
 
   let control: ReactNode = null
   if (ok) {
-    control = <span className="welcome-value">Imported</span>
+    control = <span className="welcome-value">{t('Imported')}</span>
   } else if (error) {
     control = (
       <Button small onClick={arcImport.checkAgain}>
-        Check again
+        {t('Check again')}
       </Button>
     )
   } else if (counts) {
     control = (
       <Button small disabled={busy} onClick={() => void arcImport.runImport()}>
-        Import
+        {t('Import')}
       </Button>
     )
   }
@@ -36,9 +37,9 @@ export function ArcImportRow() {
   let profileRow: ReactNode = null
   if (profiles.length > 1) {
     profileRow = (
-      <FormRow label="Profile">
+      <FormRow label={t('Profile')}>
         <PopUpButton
-          aria-label="Arc profile"
+          aria-label={t('Arc profile')}
           value={selectedKey}
           disabled={busy}
           onChange={(event) => arcImport.changeProfile(event.target.value)}

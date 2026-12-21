@@ -3,6 +3,7 @@ import { MAX_NEW_TAB_PANEL_HEIGHT, NEW_TAB_PANEL_HEIGHT, NEW_TAB_SHADOW_INSET } 
 import { hasAllowedScheme, looksLikeHost, looksLikeLocalhost, resolveInput, toSearchUrl } from '@/shared/common/url'
 import type { UiEvent, ViewState } from '@/shared/common/types'
 import { invoke, useUiEvents } from '@/shared/renderer/pola'
+import { t } from '@/shared/renderer/i18n'
 import { Keycap } from '@/shared/renderer/ui/components'
 import { Icon } from '@/shared/renderer/ui/Icon'
 import {
@@ -145,9 +146,9 @@ export function NewTabPanel({ view }: Props) {
     | { key: string; label?: string; items: SuggestionItem[] }[]
     | undefined
   if (tabItems.length > 0) {
-    suggestionSections = [{ key: 'sidebar', label: 'Sidebar', items: tabItems }]
+    suggestionSections = [{ key: 'sidebar', label: t('Sidebar'), items: tabItems }]
     if (otherItems.length > 0) {
-      suggestionSections.push({ key: 'suggestions', label: 'Suggestions', items: otherItems })
+      suggestionSections.push({ key: 'suggestions', label: t('Suggestions'), items: otherItems })
     }
   }
   const openTabs = openTabSuggestions({
@@ -200,7 +201,7 @@ export function NewTabPanel({ view }: Props) {
     return view.profiles.find((item) => item.id === profileId) ?? null
   }, [profileId, view.profiles])
   let emoji = '🏠'
-  let name = 'Profile'
+  let name = t('Profile')
   if (profile) {
     emoji = profile.emoji
     name = profile.name
@@ -295,22 +296,22 @@ export function NewTabPanel({ view }: Props) {
   if (value.trim().length > 0) {
     openHintClass += ' ready'
   }
-  let hintLabel = 'Open'
+  let hintLabel = t('Open')
   if (editing) {
-    hintLabel = 'Go'
+    hintLabel = t('Go')
   }
   let selectedItem: SuggestionItem | undefined
   if (listVisible && activeSelectedIndex >= 0) {
     selectedItem = activeItems[activeSelectedIndex]
   }
   if (selectedItem && selectedItem.kind === 'tab') {
-    hintLabel = 'Switch'
+    hintLabel = t('Switch')
   }
-  let panelLabel = 'New tab'
-  let inputLabel = 'New tab address'
+  let panelLabel = t('New tab')
+  let inputLabel = t('New tab address')
   if (editing) {
-    panelLabel = 'Edit address'
-    inputLabel = 'Edit address'
+    panelLabel = t('Edit address')
+    inputLabel = t('Edit address')
   }
   let footerClass = 'new-tab-footer'
   if (editing) {
@@ -356,7 +357,7 @@ export function NewTabPanel({ view }: Props) {
             aria-controls={controlsId}
             aria-activedescendant={activeDescendant}
             spellCheck={false}
-            placeholder="Search or enter address"
+            placeholder={t('Search or enter address')}
             value={value}
             onChange={(event) => {
               setDirty(true)
@@ -386,14 +387,14 @@ export function NewTabPanel({ view }: Props) {
           {!editing && value.length === 0 ? (
             <span className="new-tab-badge" aria-hidden="true">
               <Icon name="plus" size={11} />
-              <span>New tab</span>
+              <span>{t('New tab')}</span>
             </span>
           ) : null}
         </div>
         {showOpenTabs ? (
           <div className="new-tab-open-tabs">
             <div id="new-tab-open-tabs-label" className="new-tab-open-tabs-label">
-              Sidebar
+              {t('Sidebar')}
             </div>
             <SuggestionList
               id="new-tab-open-tabs"
@@ -420,13 +421,13 @@ export function NewTabPanel({ view }: Props) {
         <div className={footerClass}>
           {editing ? null : (
             <div className="new-tab-profile-row">
-              <span className="new-tab-profile-label">Open in</span>
+              <span className="new-tab-profile-label">{t('Open in')}</span>
               <button
                 type="button"
                 className="ui-chip new-tab-profile-chip"
                 data-testid="new-tab-profile-chip"
-                aria-label="Profile for new tab"
-                title="Profile for new tab"
+                aria-label={t('Profile for new tab')}
+                title={t('Profile for new tab')}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={openProfileMenu}
               >
@@ -445,7 +446,7 @@ export function NewTabPanel({ view }: Props) {
             </span>
             <span className="new-tab-hint">
               <Keycap>esc</Keycap>
-              <span>Close</span>
+              <span>{t('Close')}</span>
             </span>
           </div>
         </div>

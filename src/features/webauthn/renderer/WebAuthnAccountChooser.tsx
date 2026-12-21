@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
+import { t } from '@/shared/renderer/i18n'
 import { Button } from '@/shared/renderer/ui/components'
 
 interface Props {
@@ -43,7 +44,7 @@ export function WebAuthnAccountChooser({ view }: Props) {
       <div className="webauthn-card" role="dialog" aria-modal="true" aria-labelledby="webauthn-title">
         <div className="webauthn-header">
           <div id="webauthn-title" className="webauthn-title">
-            Choose an account
+            {t('Choose an account')}
           </div>
           <div className="webauthn-subtitle">{prompt.relyingPartyId}</div>
         </div>
@@ -56,14 +57,14 @@ export function WebAuthnAccountChooser({ view }: Props) {
               className="webauthn-account"
               onClick={() => void invoke('webauthn.selectAccount', { promptId: prompt.id, credentialId: account.credentialId })}
             >
-              <span className="webauthn-account-label">{account.displayName || account.name || 'Passkey on this Mac'}</span>
+              <span className="webauthn-account-label">{account.displayName || account.name || t('Passkey on this Mac')}</span>
               {account.displayName && account.name ? <span className="webauthn-account-detail">{account.name}</span> : null}
             </button>
           ))}
         </div>
         <div className="webauthn-actions">
           <Button variant="plain" small onClick={() => void invoke('webauthn.cancelAccount', { promptId: prompt.id })}>
-            Cancel
+            {t('Cancel')}
           </Button>
         </div>
       </div>

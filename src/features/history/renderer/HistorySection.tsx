@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { profileLabel } from '@/shared/common/profiles'
+import type { Locale } from '@/shared/common/i18n'
 import type { ViewState } from '@/shared/common/types'
 import { invokeOrThrow } from '@/shared/renderer/pola'
+import { currentLocale, t } from '@/shared/renderer/i18n'
 import { currentPlatformCopy } from '@/shared/renderer/platform'
 import { Button, FormGroup, FormRow, PopUpButton, SectionHeader, Switch, TextField } from '@/shared/renderer/ui/components'
 import {
@@ -14,9 +16,6 @@ import {
 } from '../shared/types'
 import './history.css'
 
-const TIME_FORMAT = new Intl.DateTimeFormat('en', { hour: '2-digit', minute: '2-digit', hour12: false })
-const DAY_FORMAT = new Intl.DateTimeFormat('en', { weekday: 'long', day: 'numeric', month: 'long' })
-
 function dayKey(timestamp: number): string {
   const date = new Date(timestamp)
   const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -24,17 +23,17 @@ function dayKey(timestamp: number): string {
   return `${date.getFullYear()}-${month}-${day}`
 }
 
-function dayTitle(timestamp: number): string {
+function dayTitle(timestamp: number, locale: Locale = currentLocale()): string {
   const now = new Date()
   const key = dayKey(timestamp)
   if (key === dayKey(now.getTime())) {
-    return 'Today'
+    return t('Today')
   }
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
   if (key === dayKey(yesterday.getTime())) {
-    return 'Yesterday'
+    return t('Yesterday')
   }
-  return DAY_FORMAT.format(new Date(timestamp))
+  return new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(timestamp))
 }
 
 function hostOf(url: string): string {
@@ -51,7 +50,7 @@ interface DayGroup {
   rows: HistoryRow[]
 }
 
-function groupByDay(rows: HistoryRow[]): DayGroup[] {
+function groupByDay(rows: HistoryRow[], locale: Locale = currentLocale()): DayGroup[] {
   const groups: DayGroup[] = []
   for (const row of rows) {
     const key = dayKey(row.visitedAt)
@@ -59,7 +58,7 @@ function groupByDay(rows: HistoryRow[]): DayGroup[] {
     if (last && last.key === key) {
       last.rows.push(row)
     } else {
-      groups.push({ key, title: dayTitle(row.visitedAt), rows: [row] })
+      groups.push({ key, title: dayTitle(row.visitedAt, locale), rows: [row] })
     }
   }
   return groups
@@ -203,7 +202,7 @@ export function HistorySection({ view }: { view: ViewState }) {
     )
   }
 
-  const groups = groupByDay(rows)
+  const groups = groupByDay(rows, currentLocale())
 
   let errorBox: ReactNode = null
   if (error) {
@@ -213,9 +212,9 @@ export function HistorySection({ view }: { view: ViewState }) {
   let content: ReactNode = null
   if (rows.length === 0) {
     if (debouncedSearch) {
-      content = <div className="history-empty">No results for "{debouncedSearch}".</div>
+      content = <div className="history-empty">{t('No results for "{query}".', { query: debouncedSearch })}</div>
     } else if (enabled) {
-      content = <div className="history-empty">No history yet.</div>
+      content = <div className="history-empty">{t('No history yet.')}</div>
     }
   } else {
     content = (
@@ -248,13 +247,13 @@ export function HistorySection({ view }: { view: ViewState }) {
                           {profile.emoji}
                         </span>
                       ) : null}
-                      <span className="history-row-time">{TIME_FORMAT.format(new Date(row.visitedAt))}</span>
+                      <span className="history-row-time">{new Intl.DateTimeFormat(currentLocale(), { hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(row.visitedAt))}</span>
                     </button>
                     <button
                       type="button"
                       className="history-row-remove"
-                      aria-label="Remove from history"
-                      title="Remove from history"
+                      aria-label={t('Remove from history')}
+                      title={t('Remove from history')}
                       onClick={() => removeRow(row.id)}
                     >
                       ×
@@ -268,7 +267,7 @@ export function HistorySection({ view }: { view: ViewState }) {
         {nextBefore !== null ? (
           <div className="history-more">
             <Button small disabled={loadingMore} onClick={() => void loadMore()}>
-              Show more
+              {t('Show more')}
             </Button>
           </div>
         ) : null}
@@ -278,20 +277,20 @@ export function HistorySection({ view }: { view: ViewState }) {
 
   return (
     <div className="settings-section">
-      <h2>History</h2>
-      <p className="settings-hint">Pages you visited, per profile, kept only on {currentPlatformCopy().deviceNoun} for 90 days.</p>
+      <h2>{t('History')}</h2>
+      <p className="settings-hint">{t('Pages you visited, per profile, kept only on {device} for 90 days.', { device: currentPlatformCopy().deviceNoun })}</p>
       {errorBox}
       <FormGroup>
-        <FormRow label="Save history">
-          <Switch label="Save history" checked={enabled} onChange={toggleEnabled} />
+        <FormRow label={t('Save history')}>
+          <Switch label={t('Save history')} checked={enabled} onChange={toggleEnabled} />
         </FormRow>
-        <FormRow label="Profile">
+        <FormRow label={t('Profile')}>
           <PopUpButton
-            aria-label="History profile"
+            aria-label={t('History profile')}
             value={profileFilter}
             onChange={(event) => setProfileFilter(event.target.value)}
           >
-            <option value="all">All profiles</option>
+            <option value="all">{t('All profiles')}</option>
             {view.profiles.map((profile) => (
               <option key={profile.id} value={profile.id}>
                 {profileLabel(profile)}
@@ -299,30 +298,30 @@ export function HistorySection({ view }: { view: ViewState }) {
             ))}
           </PopUpButton>
         </FormRow>
-        <FormRow label="Clear history">
+        <FormRow label={t('Clear history')}>
           <PopUpButton
-            aria-label="Clear history range"
+            aria-label={t('Clear history range')}
             value={clearRange}
             onChange={(event) => setClearRange(event.target.value as HistoryClearRange)}
           >
-            <option value="hour">Last hour</option>
-            <option value="today">Today</option>
-            <option value="all">All time</option>
+            <option value="hour">{t('Last hour')}</option>
+            <option value="today">{t('Today')}</option>
+            <option value="all">{t('All time')}</option>
           </PopUpButton>
           <Button small onClick={clearHistory}>
-            Clear…
+            {t('Clear…')}
           </Button>
         </FormRow>
       </FormGroup>
       <div className="settings-toolbar history-toolbar">
         <TextField
-          aria-label="Search history"
-          placeholder="Search history"
+          aria-label={t('Search history')}
+          placeholder={t('Search history')}
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
       </div>
-      {!enabled ? <div className="history-off">History is off. New pages aren't saved.</div> : null}
+      {!enabled ? <div className="history-off">{t("History is off. New pages aren't saved.")}</div> : null}
       {content}
     </div>
   )

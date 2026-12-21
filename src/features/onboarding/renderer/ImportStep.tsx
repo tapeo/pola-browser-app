@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { invoke } from '@/shared/renderer/pola'
+import { currentLocale, t } from '@/shared/renderer/i18n'
 import { currentPlatformCapabilities } from '@/shared/renderer/platform'
 import { Button, FormGroup, FormRow, PopUpButton } from '@/shared/renderer/ui/components'
 import { foundText, useZenImport } from '@/features/zen-import/renderer'
@@ -11,29 +12,29 @@ import { ChromeImportRow } from './ChromeImportRow'
 function SafariImportRow(): ReactNode {
   const safariImport = useSafariImport()
 
-  let safariSubtitle = 'Looking for Safari bookmarks...'
+  let safariSubtitle = t('Looking for Safari bookmarks...')
   if (safariImport.ok) {
     safariSubtitle = safariImport.ok
   } else if (safariImport.error) {
     safariSubtitle = safariImport.error
   } else if (safariImport.counts) {
-    safariSubtitle = `Found ${safariFoundText(safariImport.counts)}.`
+    safariSubtitle = t('Found {items}.', { items: safariFoundText(safariImport.counts, currentLocale()) })
   }
 
   let safariControl: ReactNode = null
   if (safariImport.ok) {
-    safariControl = <span className="welcome-value">Imported</span>
+    safariControl = <span className="welcome-value">{t('Imported')}</span>
   } else if (safariImport.error) {
     if (safariImport.status === 'denied') {
       safariControl = (
         <Button small disabled={safariImport.busy} onClick={() => void safariImport.openAccess()}>
-          Open System Settings
+          {t('Open System Settings')}
         </Button>
       )
     } else {
       safariControl = (
         <Button small onClick={safariImport.checkAgain}>
-          Check again
+          {t('Check again')}
         </Button>
       )
     }
@@ -65,18 +66,18 @@ export function ImportStep(): ReactNode {
   const zenImport = useZenImport()
   const showSafari = currentPlatformCapabilities().supportsSafariImport
 
-  let zenSubtitle = 'Looking for Zen Browser data...'
+  let zenSubtitle = t('Looking for Zen Browser data...')
   if (zenImport.ok) {
     zenSubtitle = zenImport.ok
   } else if (zenImport.error) {
     zenSubtitle = zenImport.error
   } else if (zenImport.counts) {
-    zenSubtitle = `Found ${foundText(zenImport.counts)}.`
+    zenSubtitle = t('Found {items}.', { items: foundText(zenImport.counts, currentLocale()) })
   }
 
   let zenControl: ReactNode = null
   if (zenImport.ok) {
-    zenControl = <span className="welcome-value">Imported</span>
+    zenControl = <span className="welcome-value">{t('Imported')}</span>
   } else if (zenImport.error) {
     zenControl = (
       <Button small onClick={zenImport.checkAgain}>
@@ -94,9 +95,9 @@ export function ImportStep(): ReactNode {
   let zenProfileRow: ReactNode = null
   if (zenImport.profiles.length > 1) {
     zenProfileRow = (
-      <FormRow label="Profile">
+      <FormRow label={t('Profile')}>
         <PopUpButton
-          aria-label="Zen profile"
+          aria-label={t('Zen profile')}
           value={zenImport.selectedKey}
           disabled={zenImport.busy}
           onChange={(event) => zenImport.changeProfile(event.target.value)}
@@ -131,7 +132,7 @@ export function ImportStep(): ReactNode {
       {showSafari ? <SafariImportRow /> : null}
       <div className="welcome-license-link">
         <Button variant="plain" small onClick={() => void invoke('shell.openSettings', { section: 'license' })}>
-          I already have a license
+          {t('I already have a license')}
         </Button>
       </div>
     </>

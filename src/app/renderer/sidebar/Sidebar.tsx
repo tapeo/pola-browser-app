@@ -4,6 +4,7 @@ import type { ViewState } from '@/shared/common/types'
 import { DEFAULT_SIDEBAR_ORDER } from '@/shared/common/themeLayout'
 import type { HideablePartName, SidebarBlockName } from '@/shared/common/themeLayout'
 import { invoke, usePolaView, useUiEvents } from '@/shared/renderer/pola'
+import { t } from '@/shared/renderer/i18n'
 import { shortcutForCommand, withShortcutTitle } from '@/shared/renderer/platform'
 import { IconButton } from '@/shared/renderer/ui/components'
 import { useThemeStyles } from '@/shared/renderer/useThemeStyles'
@@ -161,8 +162,8 @@ function renderSidebarBlock(
         <ExtensionsMenu view={view} />
         <IconButton
           icon="panelRight"
-          label="Side panel"
-          title={withShortcutTitle('Side panel', shortcutForCommand(view, 'sidePanel.toggle'))}
+          label={t('Side panel')}
+          title={withShortcutTitle(t('Side panel'), shortcutForCommand(view, 'sidePanel.toggle'))}
           active={view.panel.open}
           className="nav-panel-toggle"
           onClick={() => void invoke('sidePanel.toggle')}
@@ -196,8 +197,8 @@ function renderSidebarBlock(
         <SpacesFooter view={view} />
         <IconButton
           icon="settings"
-          label="Settings"
-          title={withShortcutTitle('Settings', shortcutForCommand(view, 'shell.openSettings'))}
+          label={t('Settings')}
+          title={withShortcutTitle(t('Settings'), shortcutForCommand(view, 'shell.openSettings'))}
           onClick={() => void invoke('shell.openSettings')}
         />
       </div>
@@ -222,11 +223,11 @@ function SidebarContent({ view }: { view: ViewState }) {
   }
   const toggleSidebarShortcut = shortcutForCommand(view, 'shell.toggleSidebar')
   let sidebarButtonIcon: 'panelLeftClose' | 'panelRightClose' | 'panelLeftOpen' | 'panelRightOpen' = 'panelLeftClose'
-  let sidebarButtonLabel = 'Hide sidebar'
-  let sidebarButtonTitle = withShortcutTitle('Hide sidebar', toggleSidebarShortcut)
+  let sidebarButtonLabel = t('Hide sidebar')
+  let sidebarButtonTitle = withShortcutTitle(t('Hide sidebar'), toggleSidebarShortcut)
   if (view.sidebarPeek) {
-    sidebarButtonLabel = 'Keep sidebar open'
-    sidebarButtonTitle = withShortcutTitle('Keep sidebar open', toggleSidebarShortcut)
+    sidebarButtonLabel = t('Keep sidebar open')
+    sidebarButtonTitle = withShortcutTitle(t('Keep sidebar open'), toggleSidebarShortcut)
     if (sidebarSide === 'right') {
       sidebarButtonIcon = 'panelRightOpen'
     } else {
@@ -331,8 +332,8 @@ function SidebarContent({ view }: { view: ViewState }) {
           <IconButton
             small
             icon={revealIcon}
-            label="Show sidebar"
-            title="Show sidebar"
+            label={t('Show sidebar')}
+            title={t('Show sidebar')}
             onClick={() => void invoke('shell.toggleSidebar')}
           />
         ) : null}

@@ -1,3 +1,4 @@
+import { t } from '@/shared/main/i18n'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -49,7 +50,7 @@ export function openCreatedFile(filePath: string): void {
 
 export function openUserThemeFile(dir: string, summary: ThemeSummary): void {
   if (summary.source !== 'user' || summary.fileName === undefined) {
-    throw new Error('Only user themes have a file')
+    throw new Error(t('Only user themes have a file'))
   }
   void shell.openPath(path.join(dir, summary.fileName))
 }

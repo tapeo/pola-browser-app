@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { SuggestionItem } from '../shared/types'
+import { t } from '@/shared/renderer/i18n'
 import { Icon } from '@/shared/renderer/ui/Icon'
 import './suggestions.css'
 
@@ -49,12 +50,12 @@ export function SuggestionList({
     }
     let tabLabel: string | undefined
     if (item.kind === 'tab') {
-      tabLabel = `Switch to tab: ${title}`
+      tabLabel = t('Switch to tab: {title}', { title })
       if (!item.inActiveSpace && item.spaceName) {
         tabLabel += `, in ${item.spaceName}`
       }
       if (!item.loaded) {
-        tabLabel += ', unloaded'
+        tabLabel += `, ${t('unloaded')}`
       }
     }
     let tabPart: ReactNode = null
@@ -62,13 +63,13 @@ export function SuggestionList({
       if (variant === 'compact') {
         if (!item.inActiveSpace && item.spaceName) {
           tabPart = (
-            <span className="suggestion-tab-marker" title={`Switch to tab in ${item.spaceName}`}>
+            <span className="suggestion-tab-marker" title={t('Switch to tab in {space}', { space: item.spaceName })}>
               {item.spaceEmoji || item.spaceName}
             </span>
           )
         } else {
           tabPart = (
-            <span className="suggestion-tab-marker" title="Switch to tab" aria-hidden="true">
+            <span className="suggestion-tab-marker" title={t('Switch to tab')} aria-hidden="true">
               <Icon name="swap" size={12} />
             </span>
           )
@@ -146,7 +147,7 @@ export function SuggestionList({
       id={id}
       className={`suggestion-list suggestion-list-${variant}`}
       role="listbox"
-      aria-label={labelledBy ? undefined : 'Suggestions'}
+      aria-label={labelledBy ? undefined : t('Suggestions')}
       aria-labelledby={labelledBy}
     >
       {content}

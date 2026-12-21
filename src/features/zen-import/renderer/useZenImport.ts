@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 
 import { currentPlatformCopy } from '@/shared/renderer/platform'
 import { invokeOrThrow } from '@/shared/renderer/pola'
+import { currentLocale, t } from '@/shared/renderer/i18n'
+import { translate, type Locale } from '@/shared/common/i18n'
 
 import type { ZenImportCounts, ZenProfileOption, ZenRunResult, ZenScanResult } from '../shared/types'
 
@@ -18,29 +20,29 @@ export interface ZenImport {
   checkAgain: () => void
 }
 
-function countLabel(count: number, singular: string, plural: string): string {
+function countLabel(count: number, singular: string, plural: string, locale: Locale = 'en'): string {
   if (count === 1) {
-    return `${count} ${singular}`
+    return translate(locale, `{count} ${singular}`, { count })
   }
-  return `${count} ${plural}`
+  return translate(locale, `{count} ${plural}`, { count })
 }
 
-export function foundText(counts: ZenImportCounts): string {
-  const spaces = countLabel(counts.spaces, 'space', 'spaces')
-  const folders = countLabel(counts.folders, 'folder', 'folders')
-  const tabs = countLabel(counts.tabs, 'tab', 'tabs')
+export function foundText(counts: ZenImportCounts, locale: Locale = 'en'): string {
+  const spaces = countLabel(counts.spaces, 'space', 'spaces', locale)
+  const folders = countLabel(counts.folders, 'folder', 'folders', locale)
+  const tabs = countLabel(counts.tabs, 'tab', 'tabs', locale)
   return `${spaces}, ${folders}, ${tabs}`
 }
 
-export function importedText(counts: ZenImportCounts, skipped: number): string {
-  const spaces = countLabel(counts.spaces, 'space', 'spaces')
-  const folders = countLabel(counts.folders, 'folder', 'folders')
-  const tabs = countLabel(counts.tabs, 'tab', 'tabs')
-  let text = `Imported ${spaces}, ${folders} and ${tabs}.`
+export function importedText(counts: ZenImportCounts, skipped: number, locale: Locale = 'en'): string {
+  const spaces = countLabel(counts.spaces, 'space', 'spaces', locale)
+  const folders = countLabel(counts.folders, 'folder', 'folders', locale)
+  const tabs = countLabel(counts.tabs, 'tab', 'tabs', locale)
+  let text = translate(locale, 'Imported {spaces}, {folders} and {tabs}.', { spaces, folders, tabs })
   if (skipped === 1) {
-    text += ' Skipped 1 tab that was empty or not a web page.'
+    text += ` ${translate(locale, 'Skipped 1 tab that was empty or not a web page.')}`
   } else if (skipped > 1) {
-    text += ` Skipped ${skipped} tabs that were empty or not web pages.`
+    text += ` ${translate(locale, 'Skipped {count} tabs that were empty or not web pages.', { count: skipped })}`
   }
   return text
 }
@@ -65,7 +67,7 @@ export function useZenImport(): ZenImport {
       setProfiles([])
       setSelectedKey('')
       setCounts(null)
-      setError(`Zen Browser data was not found on ${currentPlatformCopy().deviceNoun}.`)
+      setError(t('Zen Browser data was not found on {device}.', { device: currentPlatformCopy().deviceNoun }))
       return
     }
     if ('error' in result) {
@@ -116,7 +118,7 @@ export function useZenImport(): ZenImport {
     try {
       const result = (await invokeOrThrow('zenImport.run', args)) as ZenRunResult
       if (result.status === 'imported') {
-        setOk(importedText(result.counts, result.skipped))
+        setOk(importedText(result.counts, result.skipped, currentLocale()))
       }
     } catch (caught) {
       setError(toMessage(caught))

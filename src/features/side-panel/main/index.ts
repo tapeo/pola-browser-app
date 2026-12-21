@@ -1,3 +1,4 @@
+import { t } from '@/shared/main/i18n'
 import { WebContentsView } from 'electron'
 import { z } from 'zod'
 import { PANEL_MAX_WIDTH, PANEL_MIN_WIDTH } from '@/shared/common/constants'
@@ -375,10 +376,10 @@ export function registerSidePanel(ctx: FeatureContext): void {
       const previousProfile = getPanel().profileId
       const nextUrl = args.url.trim()
       if (args.profileId && !getProfile(args.profileId)) {
-        throw new Error('Profile not found')
+        throw new Error(t('Profile not found'))
       }
       if (nextUrl && !/^https?:\/\//i.test(nextUrl)) {
-        throw new Error('The URL must start with http:// or https://')
+        throw new Error(t('The URL must start with http:// or https://'))
       }
       handle?.update((draft) => {
         draft.url = nextUrl

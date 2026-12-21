@@ -1,5 +1,6 @@
 import path from 'node:path'
 import { app } from 'electron'
+import { mainLocale, t } from '@/shared/main/i18n'
 import type { BrowserWindow, DownloadItem, WebContents } from 'electron'
 import { formatBytes, tildifyPath } from '@/shared/common/format'
 import type { DownloadPrompt } from '@/shared/common/types'
@@ -39,17 +40,17 @@ function promptDetail(
 ): string {
   const lines: string[] = []
   if (sizeBytes > 0 && source) {
-    lines.push(`${formatBytes(sizeBytes)} from ${source}`)
+    lines.push(t('{size} from {source}', { size: formatBytes(sizeBytes, mainLocale()), source }))
   } else if (sizeBytes > 0) {
-    lines.push(formatBytes(sizeBytes))
+    lines.push(formatBytes(sizeBytes, mainLocale()))
   } else if (source) {
-    lines.push(`From ${source}`)
+    lines.push(t('From {source}', { source }))
   }
   const folder = tildifyPath(directory, app.getPath('home'))
   if (uniqueName !== filename) {
-    lines.push(`Saves to ${folder} as “${uniqueName}”`)
+    lines.push(t('Saves to {folder} as “{name}”', { folder, name: uniqueName }))
   } else {
-    lines.push(`Saves to ${folder}`)
+    lines.push(t('Saves to {folder}', { folder }))
   }
   return lines.join('\n')
 }
@@ -68,9 +69,9 @@ function presentMainWindow(): BrowserWindow | null {
 
 function askSavePath(windowRef: BrowserWindow | null, defaultPath: string, filename: string): string | null {
   const chosen = showSave(windowRef, {
-    title: 'Save Download',
-    message: `Choose where to save “${filename}”.`,
-    buttonLabel: 'Save',
+    title: t('Save Download'),
+    message: t('Choose where to save “{filename}”.', { filename }),
+    buttonLabel: t('Save'),
     defaultPath
   })
   if (!chosen) {
@@ -98,10 +99,10 @@ export function chooseDownloadPath(
   const detail = promptDetail(item.getTotalBytes(), downloadSource(item, webContents), directory, uniqueName, filename)
   const choice = showMessageSync(windowRef, {
     type: 'question',
-    title: 'Download',
-    message: `Download “${filename}”?`,
+    title: t('Download'),
+    message: t('Download “{filename}”?', { filename }),
     detail,
-    buttons: ['Download', 'Cancel', 'Save As…'],
+    buttons: [t('Download'), t('Cancel'), t('Save As…')],
     defaultId: 0,
     cancelId: 1
   })

@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import type { FeatureContext } from '@/shared/main/feature'
 import { showMessage } from '@/shared/main/dialogs'
+import { mainLocale, t } from '@/shared/main/i18n'
 import { getDefaultProfileId } from '@/features/profiles/main'
 import { getMainWindow } from '@/features/shell/main'
 import { getSpacesImportState, importSpaces, recoverImportedIcons } from '@/features/spaces/main'
@@ -28,7 +29,7 @@ async function prepare(): Promise<Prepared> {
   const loaded = await loadSafariBookmarks(safariImportDriver.bookmarksPath())
   if (loaded.status !== 'ready') {
     if (loaded.status === 'failed') {
-      return { result: { status: 'failed', error: SAFARI_UNREADABLE }, plan: null }
+      return { result: { status: 'failed', error: t(SAFARI_UNREADABLE) }, plan: null }
     }
     return { result: { status: loaded.status }, plan: null }
   }
@@ -41,7 +42,7 @@ async function prepare(): Promise<Prepared> {
     favicons
   })
   if (plan.counts.bookmarks === 0) {
-    return { result: { status: 'failed', error: SAFARI_EMPTY }, plan: null }
+    return { result: { status: 'failed', error: t(SAFARI_EMPTY) }, plan: null }
   }
   return {
     result: { status: 'ready', counts: plan.counts, spaceName: plan.spaceName, truncated: plan.truncated },
@@ -56,42 +57,35 @@ async function scan(): Promise<SafariScanResult> {
 
 function scanError(result: SafariScanResult): string {
   if (result.status === 'missing') {
-    return SAFARI_NOT_FOUND
+    return t(SAFARI_NOT_FOUND)
   }
   if (result.status === 'denied') {
-    return SAFARI_NO_ACCESS
+    return t(SAFARI_NO_ACCESS)
   }
   if (result.status === 'failed') {
     return result.error
   }
-  return SAFARI_EMPTY
+  return t(SAFARI_EMPTY)
 }
 
-function bookmarkCount(count: number): string {
+function countLabel(count: number, singular: string, plural: string): string {
   if (count === 1) {
-    return 'bookmark'
+    return t(`{count} ${singular}`, { count })
   }
-  return 'bookmarks'
-}
-
-function folderCount(count: number): string {
-  if (count === 1) {
-    return 'folder'
-  }
-  return 'folders'
+  return t(`{count} ${plural}`, { count })
 }
 
 function dialogDetail(plan: SafariImportPlan): string {
   const counts = plan.counts
-  let detail = `Pola will add them as pinned tabs in a new space named “${plan.spaceName}”`
+  let detail = t('Pola will add them as pinned tabs in a new space named “{space}”', { space: plan.spaceName })
   if (counts.folders > 0) {
-    detail += `, with ${counts.folders} ${folderCount(counts.folders)}`
+    detail += t(', with {folders}', { folders: countLabel(counts.folders, 'folder', 'folders') })
   }
   detail += '.'
   if (plan.truncated > 0) {
-    detail += ` Pola imports up to ${MAX_BOOKMARKS.toLocaleString('en-US')} bookmarks, so ${plan.truncated} more will be left out.`
+    detail += ' ' + t('Pola imports up to {limit} bookmarks, so {count} more will be left out.', { limit: new Intl.NumberFormat(mainLocale()).format(MAX_BOOKMARKS), count: plan.truncated })
   }
-  detail += ' Your current spaces stay as they are. Tabs load only when you open them. Importing again adds the space again.'
+  detail += t(' Your current spaces stay as they are. Tabs load only when you open them. Importing again adds the space again.')
   return detail
 }
 
@@ -106,9 +100,9 @@ async function run(): Promise<SafariRunResult> {
   const window = BrowserWindow.getFocusedWindow() ?? getMainWindow()
   const answer = await showMessage(window, {
     type: 'question',
-    message: `Import ${counts.bookmarks} ${bookmarkCount(counts.bookmarks)} from Safari?`,
+    message: t('Import {bookmarks} from Safari?', { bookmarks: countLabel(counts.bookmarks, 'bookmark', 'bookmarks') }),
     detail: dialogDetail(plan),
-    buttons: ['Import', 'Cancel'],
+    buttons: [t('Import'), t('Cancel')],
     defaultId: 0,
     cancelId: 1
   })

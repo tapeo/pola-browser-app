@@ -1,4 +1,5 @@
 import type { KeybindingError } from '@/shared/common/types'
+import { translate, type Locale } from '@/shared/common/i18n'
 import type { PolaPlatform } from '@/shared/common/platform'
 import { isValidKeyString, normalizeKeyString } from '@/features/keybindings/shared/keys'
 
@@ -55,11 +56,11 @@ function normalizeKeyList(value: string | string[], platform: PolaPlatform): str
   return result
 }
 
-export function parseOverridesFile(raw: unknown, platform: PolaPlatform = 'darwin'): ParseOverridesResult {
+export function parseOverridesFile(raw: unknown, platform: PolaPlatform = 'darwin', locale: Locale = 'en'): ParseOverridesResult {
   const errors: KeybindingError[] = []
   const overrides: Overrides = {}
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    errors.push({ commandId: null, key: null, message: 'The file must contain a JSON object' })
+    errors.push({ commandId: null, key: null, message: translate(locale, 'The file must contain a JSON object') })
     return { overrides, errors }
   }
   for (const [commandId, value] of Object.entries(raw as Record<string, unknown>)) {
@@ -68,12 +69,12 @@ export function parseOverridesFile(raw: unknown, platform: PolaPlatform = 'darwi
       continue
     }
     if (typeof value !== 'string' && !Array.isArray(value)) {
-      errors.push({ commandId, key: null, message: 'Invalid value: use a string, an array or null' })
+      errors.push({ commandId, key: null, message: translate(locale, 'Invalid value: use a string, an array or null') })
       continue
     }
     const normalized = normalizeKeyList(value as string | string[], platform)
     if (!normalized) {
-      errors.push({ commandId, key: null, message: 'Invalid key' })
+      errors.push({ commandId, key: null, message: translate(locale, 'Invalid key') })
       continue
     }
     overrides[commandId] = normalized
@@ -81,7 +82,7 @@ export function parseOverridesFile(raw: unknown, platform: PolaPlatform = 'darwi
   return { overrides, errors }
 }
 
-export function computeKeymap(inputs: KeymapCommandInput[], rawOverrides: Overrides, platform: PolaPlatform = 'darwin'): EffectiveKeymap {
+export function computeKeymap(inputs: KeymapCommandInput[], rawOverrides: Overrides, platform: PolaPlatform = 'darwin', locale: Locale = 'en'): EffectiveKeymap {
   const errors: KeybindingError[] = []
   const knownIds = new Set(inputs.map((input) => input.id))
   const commands = new Map<string, EffectiveCommand>()
@@ -110,7 +111,7 @@ export function computeKeymap(inputs: KeymapCommandInput[], rawOverrides: Overri
   const validOverrides: Record<string, string[] | null> = {}
   for (const [commandId, value] of Object.entries(rawOverrides)) {
     if (!knownIds.has(commandId)) {
-      errors.push({ commandId, key: null, message: 'Unknown command' })
+      errors.push({ commandId, key: null, message: translate(locale, 'Unknown command') })
       continue
     }
     if (value === null) {
@@ -119,7 +120,7 @@ export function computeKeymap(inputs: KeymapCommandInput[], rawOverrides: Overri
     }
     const normalized = normalizeKeyList(value, platform)
     if (!normalized) {
-      errors.push({ commandId, key: null, message: 'Invalid key' })
+      errors.push({ commandId, key: null, message: translate(locale, 'Invalid key') })
       continue
     }
     validOverrides[commandId] = normalized
@@ -158,7 +159,7 @@ export function computeKeymap(inputs: KeymapCommandInput[], rawOverrides: Overri
         errors.push({
           commandId,
           key,
-          message: `${key} is already used by "${commands.get(owner)?.title ?? owner}"`
+          message: translate(locale, '{key} is already used by "{name}"', { key, name: commands.get(owner)?.title ?? owner })
         })
         continue
       }

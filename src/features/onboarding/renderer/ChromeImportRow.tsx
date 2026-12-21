@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import { currentLocale, t } from '@/shared/renderer/i18n'
 import { Button, FormGroup, FormRow, PopUpButton } from '@/shared/renderer/ui/components'
 import { foundText, useChromeImport } from '@/features/chrome-import/renderer'
 
@@ -7,28 +8,28 @@ export function ChromeImportRow() {
   const chromeImport = useChromeImport()
   const { profiles, selectedKey, counts, busy, error, ok } = chromeImport
 
-  let subtitle = 'Looking for Chrome bookmarks...'
+  let subtitle = t('Looking for Chrome bookmarks...')
   if (ok) {
     subtitle = ok
   } else if (error) {
     subtitle = error
   } else if (counts) {
-    subtitle = `Found ${foundText(counts)}.`
+    subtitle = t('Found {items}.', { items: foundText(counts, currentLocale()) })
   }
 
   let control: ReactNode = null
   if (ok) {
-    control = <span className="welcome-value">Imported</span>
+    control = <span className="welcome-value">{t('Imported')}</span>
   } else if (error) {
     control = (
       <Button small onClick={chromeImport.checkAgain}>
-        Check again
+        {t('Check again')}
       </Button>
     )
   } else if (counts) {
     control = (
       <Button small disabled={busy} onClick={() => void chromeImport.runImport()}>
-        Import
+        {t('Import')}
       </Button>
     )
   }
@@ -36,9 +37,9 @@ export function ChromeImportRow() {
   let profileRow: ReactNode = null
   if (profiles.length > 1) {
     profileRow = (
-      <FormRow label="Profile">
+      <FormRow label={t('Profile')}>
         <PopUpButton
-          aria-label="Chrome profile"
+          aria-label={t('Chrome profile')}
           value={selectedKey}
           disabled={busy}
           onChange={(event) => chromeImport.changeProfile(event.target.value)}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { DragEvent, KeyboardEvent, ReactNode } from 'react'
 import type { ViewState } from '@/shared/common/types'
 import { invoke, useUiEvents } from '@/shared/renderer/pola'
+import { t } from '@/shared/renderer/i18n'
 import { Icon } from '@/shared/renderer/ui/Icon'
 import { IconButton } from '@/shared/renderer/ui/components'
 import { playClickBounce } from '@/shared/renderer/ui/clickBounce'
@@ -319,7 +320,7 @@ export function SpacesFooter({ view }: Props) {
           onKeyDown={handleChooserKeyDown}
         >
           <div id="space-create-title" className="space-create-title">
-            Create new
+            {t('Create new')}
           </div>
           <button
             ref={spaceOptionRef}
@@ -331,7 +332,7 @@ export function SpacesFooter({ view }: Props) {
             }}
           >
             <Icon name="plus" size={16} />
-            <span>Space</span>
+            <span>{t('Space')}</span>
           </button>
           <button
             ref={folderOptionRef}
@@ -343,7 +344,7 @@ export function SpacesFooter({ view }: Props) {
             }}
           >
             <Icon name="folder" size={16} />
-            <span>Folder</span>
+            <span>{t('Folder')}</span>
           </button>
         </div>
       </div>
@@ -444,7 +445,7 @@ export function SpacesFooter({ view }: Props) {
         <IconButton
           ref={createButtonRef}
           icon="plus"
-          label="New space or folder"
+          label={t('New space or folder')}
           onClick={() => setChooserOpen(true)}
         />
       </div>
@@ -454,8 +455,8 @@ export function SpacesFooter({ view }: Props) {
           <input
             ref={inputRef}
             className="inline-input space-rename-input"
-            aria-label="Rename space"
-            placeholder="Space name"
+            aria-label={t('Rename space')}
+            placeholder={t('Space name')}
             value={renameDraft}
             onChange={(event) => setRenameDraft(event.target.value)}
             onBlur={() => {

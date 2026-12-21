@@ -59,7 +59,8 @@ describe('cross-OS cloud sync', () => {
       themes: { mode: 'system', lightId: 'system', darkId: 'system' },
       panel: { url: '', profileId: null, width: 320, open: false },
       settings: {
-        searchEngine: 'google',
+        language: 'system',
+      searchEngine: 'google',
         customSearchUrl: '',
         downloadDir: '',
         downloadPrompt: 'confirm',

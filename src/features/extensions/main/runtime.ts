@@ -1,3 +1,4 @@
+import { t } from '@/shared/main/i18n'
 import fs from 'node:fs'
 import path from 'node:path'
 import { app, session as electronSession } from 'electron'
@@ -262,7 +263,7 @@ async function createChromeExtensions(profileId: string, profileSession: Session
       createTab: async (details) => {
         const created = await createExtensionTab(details.url, details.active !== false)
         if (!created) {
-          throw new Error("Couldn't create the tab")
+          throw new Error(t("Couldn't create the tab"))
         }
         return created
       },
@@ -300,7 +301,7 @@ async function createChromeExtensions(profileId: string, profileSession: Session
         await createExtensionTab(url, true)
         const window = getMainWindow()
         if (!window) {
-          throw new Error('Window not available')
+          throw new Error(t('Window not available'))
         }
         return window
       },
@@ -320,10 +321,10 @@ async function createChromeExtensions(profileId: string, profileSession: Session
         const window = getMainWindow()
         const answer = await showMessage(window, {
           type: 'question',
-          buttons: ['Allow', 'Block'],
+          buttons: [t('Allow'), t('Block')],
           defaultId: 1,
           cancelId: 1,
-          message: `The "${extension.name}" extension is requesting new permissions`,
+          message: t('The "{name}" extension is requesting new permissions', { name: extension.name }),
           detail: JSON.stringify({ permissions: permissions.permissions ?? [], origins: permissions.origins ?? [] })
         })
         return answer.response === 0

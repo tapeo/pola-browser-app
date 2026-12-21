@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 
 import { platformCopy, type PolaPlatform } from '@/shared/common/platform'
 import { invokeOrThrow } from '@/shared/renderer/pola'
+import { translate, type Locale } from '@/shared/common/i18n'
+import { currentLocale } from '@/shared/renderer/i18n'
 import { currentRendererPlatform } from '@/shared/renderer/platform'
 
 import type { DefaultBrowserStatus } from '../shared/types'
@@ -12,34 +14,35 @@ export function subtitleFor(
   status: DefaultBrowserStatus,
   waiting: boolean,
   error: boolean,
-  platform: PolaPlatform = currentRendererPlatform()
+  platform: PolaPlatform = currentRendererPlatform(),
+  locale: Locale = currentLocale()
 ): string {
-  const copy = platformCopy(platform)
+  const copy = platformCopy(platform, locale)
   if (error) {
-    return `${copy.osName} did not accept the change. Try again.`
+    return translate(locale, '{os} did not accept the change. Try again.', { os: copy.osName })
   }
   if (status.state === 'checking') {
-    return 'Checking...'
+    return translate(locale, 'Checking...')
   }
   if (status.state === 'default') {
-    return 'Pola opens links from other apps.'
+    return translate(locale, 'Pola opens links from other apps.')
   }
   if (status.state === 'outside-applications') {
-    return 'Move Pola to the Applications folder to make it your default browser.'
+    return translate(locale, 'Move Pola to the Applications folder to make it your default browser.')
   }
   if (status.state === 'unavailable') {
-    return 'Available only in the installed app.'
+    return translate(locale, 'Available only in the installed app.')
   }
   if (waiting) {
     if (platform === 'darwin') {
-      return 'Choose Pola in the macOS dialog to finish.'
+      return translate(locale, 'Choose Pola in the macOS dialog to finish.')
     }
-    return `Choose Pola in ${copy.systemSettings} to finish.`
+    return translate(locale, 'Choose Pola in {settings} to finish.', { settings: copy.systemSettings })
   }
   if (status.currentName) {
-    return `Links from other apps open in ${status.currentName}.`
+    return translate(locale, 'Links from other apps open in {name}.', { name: status.currentName })
   }
-  return 'Links from other apps open in another browser.'
+  return translate(locale, 'Links from other apps open in another browser.')
 }
 
 export interface DefaultBrowser {

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import type { ThemeSummary, ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
+import { t } from '@/shared/renderer/i18n'
 import { Button } from '@/shared/renderer/ui/components'
 
 import { ThemeGuidePanel } from './ThemeGuidePanel'
@@ -54,10 +55,9 @@ export function ThemesSection({ view }: { view: ViewState }): ReactNode {
   }
   return (
     <div className="settings-section" onClickCapture={() => setNotice('')}>
-      <h2>Theme</h2>
+      <h2>{t('Theme')}</h2>
       <p className="settings-hint">
-        Themes are JSON files in <code>{themesView.dir}</code>. Paste one here or add it to the folder. Edits apply right
-        away, without a restart. The folder also has <code>design.md</code>, a complete guide to writing themes.
+        {t('Themes are JSON files in {dir}. Paste one here or add it to the folder. Edits apply right away, without a restart. The folder also has design.md, a complete guide to writing themes.', { dir: themesView.dir })}
       </p>
       <div className="settings-toolbar">
         <Button
@@ -66,7 +66,7 @@ export function ThemesSection({ view }: { view: ViewState }): ReactNode {
             void invoke('themes.create')
           }}
         >
-          New theme
+          {t('New theme')}
         </Button>
         <Button
           disabled={importOpen}
@@ -76,7 +76,7 @@ export function ThemesSection({ view }: { view: ViewState }): ReactNode {
             setImportOpen(true)
           }}
         >
-          Paste JSON
+          {t('Paste JSON')}
         </Button>
         <Button
           disabled={guideOpen}
@@ -86,7 +86,7 @@ export function ThemesSection({ view }: { view: ViewState }): ReactNode {
             setGuideOpen(true)
           }}
         >
-          Theme guide
+          {t('Theme guide')}
         </Button>
         <Button
           onClick={() => {
@@ -94,7 +94,7 @@ export function ThemesSection({ view }: { view: ViewState }): ReactNode {
             void invoke('themes.openFolder')
           }}
         >
-          Open themes folder
+          {t('Open themes folder')}
         </Button>
       </div>
       {importPanel}

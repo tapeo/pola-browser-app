@@ -1,3 +1,4 @@
+import { t } from '@/shared/main/i18n'
 import path from 'node:path'
 
 import { app, clipboard, nativeTheme } from 'electron'
@@ -261,14 +262,14 @@ function buildView(): ThemesViewState {
 function selectTheme(id: string, targetSlot?: ThemeSlot): string {
   const summary = findSummary(id)
   if (!summary) {
-    throw new Error(`Unknown theme: ${id}`)
+    throw new Error(t('Unknown theme: {id}', { id }))
   }
   if (summary.status === 'error') {
-    throw new Error(`Theme ${id} has errors`)
+    throw new Error(t('Theme {id} has errors', { id }))
   }
   if (targetSlot) {
     if (!summary.supports.includes(targetSlot)) {
-      throw new Error(`Theme ${id} does not support ${targetSlot} mode`)
+      throw new Error(t('Theme {id} does not support {slot} mode', { id, slot: targetSlot }))
     }
     if (targetSlot === 'light') {
       lightId = id
@@ -321,13 +322,13 @@ function createTheme(): string {
 function duplicateTheme(sourceId: string): string {
   const source = findTheme(sourceId)
   if (!source) {
-    throw new Error(`Unknown theme: ${sourceId}`)
+    throw new Error(t('Unknown theme: {id}', { id: sourceId }))
   }
   if (source.id === SYSTEM_THEME_ID) {
-    throw new Error('System theme cannot be duplicated')
+    throw new Error(t('System theme cannot be duplicated'))
   }
   if (source.status === 'error') {
-    throw new Error('Error themes cannot be duplicated')
+    throw new Error(t('Error themes cannot be duplicated'))
   }
   const occupiesLight = lightId === sourceId
   const occupiesDark = darkId === sourceId
@@ -352,7 +353,7 @@ function duplicateTheme(sourceId: string): string {
 function openThemeFileCommand(id: string): boolean {
   const summary = findSummary(id)
   if (!summary) {
-    throw new Error(`Unknown theme: ${id}`)
+    throw new Error(t('Unknown theme: {id}', { id }))
   }
   openUserThemeFile(themesDir, summary)
   return true
@@ -383,7 +384,7 @@ function copyThemeRecipe(index: number, format: 'css' | 'json'): boolean {
   const recipes = themeRecipes()
   const recipe = recipes[index]
   if (!recipe) {
-    throw new Error(`Unknown recipe: ${index}`)
+    throw new Error(t('Unknown recipe: {index}', { index }))
   }
   if (format === 'json') {
     clipboard.writeText(JSON.stringify(splitCssLines(recipe.css), null, 2))

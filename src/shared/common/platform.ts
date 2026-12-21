@@ -1,3 +1,5 @@
+import { translate, type Locale } from './i18n'
+
 export type PolaPlatform = 'darwin' | 'win32' | 'linux'
 
 export interface PlatformCapabilities {
@@ -78,8 +80,18 @@ export function platformCapabilities(platform: PolaPlatform): PlatformCapabiliti
   return CAPABILITIES[platform]
 }
 
-export function platformCopy(platform: PolaPlatform): PlatformCopy {
-  return COPY[platform]
+export function platformCopy(platform: PolaPlatform, locale: Locale = 'en'): PlatformCopy {
+  if (locale === 'en') {
+    return COPY[platform]
+  }
+  const copy = COPY[platform]
+  return {
+    osName: copy.osName,
+    deviceNoun: translate(locale, copy.deviceNoun),
+    fileManager: translate(locale, copy.fileManager),
+    systemSettings: translate(locale, copy.systemSettings),
+    taskMonitor: translate(locale, copy.taskMonitor)
+  }
 }
 
 export function isWindowsDrivePath(value: string): boolean {

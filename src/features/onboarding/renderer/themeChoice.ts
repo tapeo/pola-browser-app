@@ -1,5 +1,6 @@
 import { platformCopy, type PolaPlatform } from '@/shared/common/platform'
 import { isFeaturedBuiltin } from '@/shared/common/themeCatalog'
+import { translate, type Locale } from '@/shared/common/i18n'
 import type { ThemeMode, ThemeSlot, ThemeSummary } from '@/shared/common/types'
 
 export function isPickable(theme: ThemeSummary): boolean {
@@ -16,19 +17,19 @@ export function isOnboardingChoice(theme: ThemeSummary, resolvedId: string): boo
   return true
 }
 
-export function themeCaption(theme: ThemeSummary, platform: PolaPlatform = 'darwin'): string {
+export function themeCaption(theme: ThemeSummary, platform: PolaPlatform = 'darwin', locale: Locale = 'en'): string {
   if (theme.source === 'system') {
-    return `Matches ${platformCopy(platform).osName}`
+    return translate(locale, 'Matches {os}', { os: platformCopy(platform, locale).osName })
   }
   const light = theme.supports.includes('light')
   const dark = theme.supports.includes('dark')
   if (light && dark) {
-    return 'Light and dark'
+    return translate(locale, 'Light and dark')
   }
   if (light) {
-    return 'Light only'
+    return translate(locale, 'Light only')
   }
-  return 'Dark only'
+  return translate(locale, 'Dark only')
 }
 
 export function modeForTheme(theme: ThemeSummary): ThemeMode {

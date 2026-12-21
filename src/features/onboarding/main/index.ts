@@ -1,3 +1,4 @@
+import { t } from '@/shared/main/i18n'
 import { BrowserWindow, screen } from 'electron'
 import { z } from 'zod'
 import type { FeatureContext } from '@/shared/main/feature'
@@ -80,7 +81,7 @@ function openWelcome(): void {
   }
   const bounds = welcomeBounds(mainBounds, sidebarWidth, workArea, WELCOME_SIZE)
   const created = createAuxiliaryWindow('welcome', {
-    title: 'Welcome to Pola',
+    title: t('Welcome to Pola'),
     width: WELCOME_SIZE.width,
     height: WELCOME_SIZE.height,
     minWidth: WELCOME_SIZE.width,

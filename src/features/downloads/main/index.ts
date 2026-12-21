@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { MAX_DOWNLOADS } from '@/shared/common/constants'
 import { newId } from '@/shared/common/ids'
 import { platformCopy } from '@/shared/common/platform'
+import { mainLocale, t } from '@/shared/main/i18n'
 import type { DownloadItemView, DownloadState } from '@/shared/common/types'
 import type { FeatureContext } from '@/shared/main/feature'
 import { showMessage } from '@/shared/main/dialogs'
@@ -232,15 +233,15 @@ export function registerDownloads(ctx: FeatureContext): void {
     event.preventDefault()
     quitPromptOpen = true
     const count = activeDownloads.size
-    let detail = `${count} downloads will stop and show as interrupted.`
+    let detail = t('{count} downloads will stop and show as interrupted.', { count })
     if (count === 1) {
-      detail = '1 download will stop and show as interrupted.'
+      detail = t('{count} download will stop and show as interrupted.', { count })
     }
     void showMessage(getMainWindow(), {
       type: 'warning',
-      message: 'Quit Pola while downloads are in progress?',
+      message: t('Quit Pola while downloads are in progress?'),
       detail,
-      buttons: ['Quit', 'Cancel'],
+      buttons: [t('Quit'), t('Cancel')],
       defaultId: 1,
       cancelId: 1
     }).then((result) => {
@@ -358,7 +359,7 @@ export function registerDownloads(ctx: FeatureContext): void {
   })
   ctx.commands.register({
     id: 'downloads.reveal',
-    title: `Show in ${platformCopy(downloadsDriver.platform).fileManager}`,
+    title: `Show in ${platformCopy(downloadsDriver.platform, mainLocale()).fileManager}`,
     category: 'Downloads',
     scope: 'any',
     schema: z.object({ id: z.string() }),
