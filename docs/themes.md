@@ -99,6 +99,7 @@ Color tokens:
 | `selection` | Selected row background |
 | `selection-text` | Text on accent and selection |
 | `focus-ring` | Keyboard focus ring |
+| `private` | Private browsing accent |
 | `window-bg` | Content area background |
 | `text-bg` | Raised surfaces and inputs |
 | `chrome-bg` | Window chrome behind sidebar and settings navigation |
@@ -159,6 +160,10 @@ Buttons have their own text and background tokens, so a theme can restyle them w
 - Disabled buttons use `button-disabled-bg` and `button-disabled-text` in every variant; a disabled plain button keeps a transparent background.
 
 When a theme, region or part sets `accent` or `selection-text`, Pola derives the primary button from them and keeps its text at 4.5:1 or more. `button-primary-bg` is the accent, shaded by up to 20% when `selection-text` needs it. If that is not enough, the accent stays as it is and the text becomes white or black, whichever reads better. `button-primary-bg-hover` moves the background 10% further from the text. A button color you set in the theme is used as written.
+
+### Private browsing
+
+`private` is the private browsing accent: it colors the border of the private New tab panel and the eye-off icon on the private tab badge, address chip, private toggle, new tab badge and downloads badge. Its light default is `var(--profile-purple)`; its dark default is `#da8fff`, a lighter purple that stays readable on dark surfaces. Set `private` to change the private browsing color without changing the purple profile color.
 
 ## Metrics
 

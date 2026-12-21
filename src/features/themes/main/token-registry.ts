@@ -12,6 +12,7 @@ export const TOKEN_DEFINITIONS: TokenDefinition[] = [
   { name: 'selection', kind: 'color', group: 'Controls', description: 'Selected row background', default: '#0064e1', darkDefault: '#0058d0' },
   { name: 'selection-text', kind: 'color', group: 'Controls', description: 'Text on accent and selection', default: '#ffffff', darkDefault: '#ffffff' },
   { name: 'focus-ring', kind: 'color', group: 'Controls', description: 'Keyboard focus ring', default: 'rgba(0, 122, 255, 0.5)', darkDefault: 'rgba(10, 132, 255, 0.5)' },
+  { name: 'private', kind: 'color', group: 'Controls', description: 'Private browsing accent', default: 'var(--profile-purple)', darkDefault: '#da8fff' },
   { name: 'window-bg', kind: 'color', group: 'Surfaces', description: 'Content area background', default: '#ececec', darkDefault: '#323232' },
   { name: 'text-bg', kind: 'color', group: 'Surfaces', description: 'Raised surfaces and inputs', default: '#ffffff', darkDefault: '#1e1e1e' },
   { name: 'chrome-bg', kind: 'color', group: 'Surfaces', description: 'Window chrome behind sidebar and settings navigation', default: 'transparent', darkDefault: 'transparent', image: true },

@@ -11,6 +11,7 @@
   --selection: #0064e1;
   --selection-text: #ffffff;
   --focus-ring: rgba(0, 122, 255, 0.5);
+  --private: var(--profile-purple);
   --window-bg: #ececec;
   --text-bg: #ffffff;
   --chrome-bg: transparent;
@@ -209,6 +210,7 @@
     --selection: #0058d0;
     --selection-text: #ffffff;
     --focus-ring: rgba(10, 132, 255, 0.5);
+    --private: #da8fff;
     --window-bg: #323232;
     --text-bg: #1e1e1e;
     --chrome-bg: transparent;
@@ -267,6 +269,7 @@
   --selection: #0058d0;
   --selection-text: #ffffff;
   --focus-ring: rgba(10, 132, 255, 0.5);
+  --private: #da8fff;
   --window-bg: #323232;
   --text-bg: #1e1e1e;
   --chrome-bg: transparent;
@@ -324,6 +327,7 @@
   --selection: #0064e1;
   --selection-text: #ffffff;
   --focus-ring: rgba(0, 122, 255, 0.5);
+  --private: var(--profile-purple);
   --window-bg: #ececec;
   --text-bg: #ffffff;
   --chrome-bg: transparent;

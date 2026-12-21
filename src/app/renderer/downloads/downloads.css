@@ -302,5 +302,5 @@
 .private-badge {
   display: inline-flex;
   align-items: center;
-  color: var(--profile-purple);
+  color: var(--private);
 }

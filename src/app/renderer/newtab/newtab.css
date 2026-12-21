@@ -164,6 +164,34 @@ body {
   background: var(--fill-2);
 }
 
+.new-tab-private-note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--label-2);
+  font-size: var(--text-caption);
+}
+
+.new-tab-private-toggle {
+  flex-shrink: 0;
+  transition: background var(--duration-fast) var(--ease-swift);
+}
+
+.new-tab-private-toggle:active {
+  background: var(--fill-2);
+}
+
+.new-tab-private-toggle.active {
+  background: var(--fill-3);
+}
+
+.new-tab-private-toggle-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--private);
+}
+
 .new-tab-profile-emoji {
   font-size: var(--text-secondary);
   line-height: 1;
@@ -225,19 +253,13 @@ body {
 }
 
 .new-tab-panel.private-panel {
-  border-color: var(--profile-purple);
+  border-color: var(--private);
 }
 
 .new-tab-badge.private {
-  color: var(--profile-purple);
+  color: var(--label-2);
 }
 
-.new-tab-profile-chip.private {
-  background: var(--fill-3);
-}
-
-.new-tab-profile-chip.private .new-tab-profile-emoji {
-  display: inline-flex;
-  align-items: center;
-  color: var(--profile-purple);
+.new-tab-badge.private svg {
+  color: var(--private);
 }
