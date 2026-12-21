@@ -104,5 +104,7 @@ describe('cross-OS cloud sync', () => {
     expect(winTexts.hint).toContain('across your devices')
     expect(winTexts.hint).not.toContain('Mac')
     expect(winTexts.downloadConfirm.title).toContain('this PC')
+    expect(winTexts.hint).toContain('encrypted')
+    expect(winTexts.legacyConfirm.detail).toContain('this PC')
   })
 })

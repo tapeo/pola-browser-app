@@ -44,7 +44,7 @@ export POLA_GOOGLE_CLIENT_ID="your-client-id.apps.googleusercontent.com"
 export POLA_GOOGLE_CLIENT_SECRET="your-client-secret"
 ```
 
-Both values can be set at runtime as overrides or at build time: `electron.vite.config.ts` inlines `POLA_GOOGLE_CLIENT_ID` and `POLA_GOOGLE_CLIENT_SECRET` into the main bundle (`__POLA_GOOGLE_CLIENT_ID__` / `__POLA_GOOGLE_CLIENT_SECRET__`), so a packaged build works without environment variables. With no client id, Settings › Cloud sync disables Sign in. The OAuth redirect uses a local loopback server (`127.0.0.1`) and the `drive.file`, `openid`, `email` and `profile` scopes.
+Both values can be set at runtime as overrides or at build time: `electron.vite.config.ts` inlines `POLA_GOOGLE_CLIENT_ID` and `POLA_GOOGLE_CLIENT_SECRET` into the main bundle (`__POLA_GOOGLE_CLIENT_ID__` / `__POLA_GOOGLE_CLIENT_SECRET__`), so a packaged build works without environment variables. With no client id, Settings › Cloud sync disables Sign in. The OAuth redirect uses a local loopback server (`127.0.0.1`) and the `drive.file`, `openid`, `email` and `profile` scopes. Settings › Cloud sync also asks for an encryption passphrase (AES-256-GCM, scrypt): the same passphrase on each device decrypts the Drive copy, and Pola keeps a copy locally in `safeStorage`.
 
 ## Automatic updates (official builds)
 

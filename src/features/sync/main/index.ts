@@ -2,9 +2,12 @@ import { z } from 'zod'
 import type { FeatureContext } from '@/shared/main/feature'
 import {
   buildSyncView,
+  changePassphrase,
   flushBeforeQuit as flushSyncBeforeQuit,
+  forgetLocalPassphrase,
   runSync,
   setEnabled,
+  setPassphrase,
   setSyncAuthState,
   setSyncTransport,
   clearSyncTestState,
@@ -35,6 +38,30 @@ export function registerSync(ctx: FeatureContext): void {
     scope: 'any',
     schema: z.undefined(),
     run: () => signIn()
+  })
+  ctx.commands.register({
+    id: 'sync.setPassphrase',
+    title: 'Set encryption passphrase',
+    category: 'Sync',
+    scope: 'any',
+    schema: z.object({ passphrase: z.string(), confirmation: z.string() }),
+    run: (args) => setPassphrase(args.passphrase, args.confirmation)
+  })
+  ctx.commands.register({
+    id: 'sync.changePassphrase',
+    title: 'Change encryption passphrase',
+    category: 'Sync',
+    scope: 'any',
+    schema: z.object({ passphrase: z.string(), confirmation: z.string() }),
+    run: (args) => changePassphrase(args.passphrase, args.confirmation)
+  })
+  ctx.commands.register({
+    id: 'sync.forgetPassphrase',
+    title: 'Forget encryption passphrase',
+    category: 'Sync',
+    scope: 'any',
+    schema: z.undefined(),
+    run: () => forgetLocalPassphrase()
   })
   ctx.commands.register({
     id: 'sync.signOut',

@@ -6,10 +6,13 @@ import type { PolaPlatform } from '@/shared/common/platform'
 import type { Settings } from '@/shared/common/types'
 import type { SliceRegistration } from '@/shared/main/store'
 import {
+  ENCRYPTION_VERSION,
   MAX_COMPRESSED_BYTES,
   MAX_UNCOMPRESSED_BYTES,
+  SYNC_CONTAINER_VERSION,
   SYNC_FORMAT,
   SYNC_FORMAT_VERSION,
+  encryptedEnvelopeSchema,
   syncEnvelopeSchema
 } from '../shared/schema'
 import {
@@ -24,6 +27,7 @@ import {
   syncsKeybindingsFile
 } from '../shared/scope'
 import type { RemoteSliceData, SyncConflictCounts, SyncEnvelope, SyncFiles, SyncSliceEntry } from '../shared/types'
+import { decryptPayload, encryptPayload } from './encryption'
 
 export function contentHash(slices: Record<string, SyncSliceEntry>, files: SyncFiles): string {
   return createHash('sha256').update(JSON.stringify({ slices, files })).digest('hex')
@@ -49,9 +53,7 @@ export function readSyncedFiles(dir: string, platform: PolaPlatform = 'darwin'):
         themes[name] = text
       }
     }
-  } catch {
-    // no themes folder yet
-  }
+  } catch {}
   let keybindings: string | null = null
   if (syncsKeybindingsFile(platform)) {
     try {
@@ -101,39 +103,31 @@ export function buildLocalEnvelope(options: {
   }
 }
 
-export function encodeEnvelope(envelope: SyncEnvelope): Buffer {
-  return zlib.gzipSync(Buffer.from(JSON.stringify(envelope), 'utf8'))
+export function encodeEnvelope(envelope: SyncEnvelope, passphrase: string): Buffer {
+  const compressed = zlib.gzipSync(Buffer.from(JSON.stringify(envelope), 'utf8'))
+  const container = encryptPayload(compressed, passphrase)
+  return zlib.gzipSync(Buffer.from(JSON.stringify(container), 'utf8'))
 }
 
-export type DecodeFailureCode = 'unreadable' | 'newer'
+export type DecodeFailureCode = 'unreadable' | 'newer' | 'wrongPassphrase' | 'passphraseRequired'
 
 export type DecodeResult =
-  | { ok: true; envelope: SyncEnvelope; data: RemoteSliceData; counts: SyncConflictCounts }
+  | { ok: true; envelope: SyncEnvelope; data: RemoteSliceData; counts: SyncConflictCounts; legacy: boolean }
   | { ok: false; code: DecodeFailureCode; error: string }
+
+export interface DecodeOptions {
+  passphrase?: string | null
+}
 
 function decodeFailure(code: DecodeFailureCode, error: string): DecodeResult {
   return { ok: false, code, error }
 }
 
-export function decodeEnvelope(bytes: Buffer, registrations: SliceRegistration[]): DecodeResult {
-  if (bytes.length > MAX_COMPRESSED_BYTES) {
-    return decodeFailure('unreadable', 'compressed payload is larger than 5 MB')
-  }
-  if (bytes.length < 2 || bytes[0] !== 0x1f || bytes[1] !== 0x8b) {
-    return decodeFailure('unreadable', 'payload is not gzip')
-  }
-  let raw: Buffer
-  try {
-    raw = zlib.gunzipSync(bytes, { maxOutputLength: MAX_UNCOMPRESSED_BYTES })
-  } catch {
-    return decodeFailure('unreadable', 'gzip decompression failed or exceeded 20 MB')
-  }
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(raw.toString('utf8'))
-  } catch {
-    return decodeFailure('unreadable', 'payload is not valid JSON')
-  }
+function validateEnvelope(
+  parsed: unknown,
+  registrations: SliceRegistration[],
+  legacy: boolean
+): DecodeResult {
   if (!parsed || typeof parsed !== 'object') {
     return decodeFailure('unreadable', 'payload is not an object')
   }
@@ -191,5 +185,84 @@ export function decodeEnvelope(bytes: Buffer, registrations: SliceRegistration[]
     tabs: Object.keys(typed.tabs.tabs).length,
     profiles: typed.profiles.profiles.length
   }
-  return { ok: true, envelope, data: typed, counts }
+  return { ok: true, envelope, data: typed, counts, legacy }
+}
+
+function decodeEncryptedCandidate(
+  candidate: Record<string, unknown>,
+  registrations: SliceRegistration[],
+  passphrase: string | null
+): DecodeResult {
+  const encryption = candidate.encryption as Record<string, unknown> | undefined
+  if (
+    encryption &&
+    typeof encryption.version === 'number' &&
+    encryption.version > ENCRYPTION_VERSION
+  ) {
+    return decodeFailure('newer', `encryption version ${encryption.version} is newer`)
+  }
+  const checked = encryptedEnvelopeSchema.safeParse(candidate)
+  if (!checked.success) {
+    return decodeFailure('unreadable', 'encrypted payload envelope is invalid')
+  }
+  if (!passphrase) {
+    return decodeFailure('passphraseRequired', 'passphrase is required to read this payload')
+  }
+  const decrypted = decryptPayload(checked.data, passphrase)
+  if (!decrypted.ok) {
+    return decodeFailure('wrongPassphrase', 'passphrase does not decrypt the payload')
+  }
+  let compressed: Buffer
+  try {
+    compressed = zlib.gunzipSync(decrypted.plaintext, { maxOutputLength: MAX_UNCOMPRESSED_BYTES })
+  } catch {
+    return decodeFailure('unreadable', 'encrypted payload could not be decompressed')
+  }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(compressed.toString('utf8'))
+  } catch {
+    return decodeFailure('unreadable', 'decrypted payload is not valid JSON')
+  }
+  return validateEnvelope(parsed, registrations, false)
+}
+
+export function decodeEnvelope(
+  bytes: Buffer,
+  registrations: SliceRegistration[],
+  options?: DecodeOptions
+): DecodeResult {
+  if (bytes.length > MAX_COMPRESSED_BYTES) {
+    return decodeFailure('unreadable', 'compressed payload is larger than 5 MB')
+  }
+  if (bytes.length < 2 || bytes[0] !== 0x1f || bytes[1] !== 0x8b) {
+    return decodeFailure('unreadable', 'payload is not gzip')
+  }
+  let raw: Buffer
+  try {
+    raw = zlib.gunzipSync(bytes, { maxOutputLength: MAX_UNCOMPRESSED_BYTES })
+  } catch {
+    return decodeFailure('unreadable', 'gzip decompression failed or exceeded 20 MB')
+  }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw.toString('utf8'))
+  } catch {
+    return decodeFailure('unreadable', 'payload is not valid JSON')
+  }
+  if (!parsed || typeof parsed !== 'object') {
+    return decodeFailure('unreadable', 'payload is not an object')
+  }
+  const candidate = parsed as Record<string, unknown>
+  if (candidate.format !== SYNC_FORMAT) {
+    return decodeFailure('unreadable', 'payload has an unknown format')
+  }
+  if (typeof candidate.formatVersion === 'number' && candidate.formatVersion > SYNC_CONTAINER_VERSION) {
+    return decodeFailure('newer', `format version ${candidate.formatVersion} is newer`)
+  }
+  if (candidate.formatVersion === SYNC_CONTAINER_VERSION) {
+    const passphrase = options?.passphrase ?? null
+    return decodeEncryptedCandidate(candidate, registrations, passphrase)
+  }
+  return validateEnvelope(parsed, registrations, true)
 }

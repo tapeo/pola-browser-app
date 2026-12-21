@@ -117,6 +117,35 @@ test('cloud sync: settings section is shown and signed out by default', async ()
     expect(sync?.signedIn).toBe(false)
     expect(sync?.enabled).toBe(false)
     expect(sync?.status).toBe('disabled')
+    expect(sync?.encryptionReady).toBe(false)
+    expect(sync?.legacyRemote).toBe(false)
+    await expect(settingsPage.getByTestId('sync-passphrase')).toBeVisible()
+  } finally {
+    await launched.app.close()
+    await cleanupUserData(launched.userDataDir)
+  }
+})
+
+test('cloud sync: passphrase setup checks confirmation and can be forgotten', async () => {
+  const launched = await launchApp()
+  try {
+    const { app, page, view } = launched
+    const settingsPage = await openCloudSyncSection(app, page)
+    await settingsPage.getByTestId('sync-passphrase').fill('test passphrase')
+    await settingsPage.getByTestId('sync-passphrase-confirm').fill('different passphrase')
+    await settingsPage.getByRole('button', { name: 'Set passphrase' }).click()
+    await expect(settingsPage.getByText('The two passphrases do not match.')).toBeVisible()
+    expect((await view()).sync?.encryptionReady).toBe(false)
+
+    await settingsPage.getByTestId('sync-passphrase-confirm').fill('test passphrase')
+    await settingsPage.getByRole('button', { name: 'Set passphrase' }).click()
+    await waitFor(async () => (await view()).sync?.encryptionReady === true)
+    await expect(settingsPage.getByRole('button', { name: 'Change passphrase' })).toBeVisible()
+    await expect(settingsPage.getByTestId('sync-passphrase')).toHaveCount(0)
+
+    await settingsPage.getByRole('button', { name: 'Forget passphrase on this device' }).click()
+    await waitFor(async () => (await view()).sync?.encryptionReady === false)
+    await expect(settingsPage.getByTestId('sync-passphrase')).toBeVisible()
   } finally {
     await launched.app.close()
     await cleanupUserData(launched.userDataDir)
@@ -133,6 +162,11 @@ test('cloud sync: stubbed account uploads local data and resolves a conflict', a
     await expect(settingsPage.getByText('Test User')).toBeVisible()
     await expect(settingsPage.getByText('test@example.com')).toBeVisible()
 
+    await invokeFromPage(page, 'sync.setPassphrase', {
+      passphrase: 'test passphrase',
+      confirmation: 'test passphrase'
+    })
+    await waitFor(async () => (await view()).sync?.encryptionReady === true)
     await invokeFromPage(page, 'sync.setEnabled', { enabled: true })
     await waitFor(async () => (await view()).sync?.status === 'success')
     await expect(settingsPage.getByText('Cloud sync is enabled')).toBeVisible()

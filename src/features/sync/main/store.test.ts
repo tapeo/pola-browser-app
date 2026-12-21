@@ -18,10 +18,12 @@ describe('SyncRepo', () => {
     expect(settings.deviceName.length).toBeGreaterThan(0)
     expect(settings.enabled).toBe(false)
     expect(settings.pendingApply).toBe(false)
+    expect(settings.passphrase ?? null).toBeNull()
     repo.updateSettings((draft) => {
       draft.enabled = true
       draft.lastKnownRemoteModifiedAt = 1234
       draft.lastKnownRemoteHash = 'hash'
+      draft.passphrase = 'passphrase-blob'
     })
     repo.updateAccount((draft) => {
       draft.tokens = 'blob'
@@ -34,6 +36,7 @@ describe('SyncRepo', () => {
     reloaded.load()
     expect(reloaded.settings().enabled).toBe(true)
     expect(reloaded.settings().lastKnownRemoteModifiedAt).toBe(1234)
+    expect(reloaded.settings().passphrase).toBe('passphrase-blob')
     expect(reloaded.settings().deviceId).toBe(settings.deviceId)
     expect(reloaded.account().email).toBe('test@example.com')
     expect(reloaded.account().tokens).toBe('blob')

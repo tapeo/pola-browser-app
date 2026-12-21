@@ -27,6 +27,7 @@ import {
   type TokenSet
 } from './google-auth'
 import { startCallbackServer } from './oauth-server'
+import { forgetPassphrase as forgetCachedPassphrase, readPassphrase, storePassphrase } from './passphrase'
 import { buildLocalEnvelope, decodeEnvelope, encodeEnvelope, type DecodeResult } from './payload'
 import { syncPlatform } from './platform'
 import { SyncRepo } from './store'
@@ -39,6 +40,7 @@ const localDeviceLabel = localDeviceNoun[0].toUpperCase() + localDeviceNoun.slic
 const AUTO_START_DELAY_MS = 1500
 const DEBOUNCE_MS = 3000
 const QUIT_TIMEOUT_MS = 2000
+const MIN_PASSPHRASE_LENGTH = 8
 
 let ctx: FeatureContext | null = null
 let repo: SyncRepo | null = null
@@ -55,6 +57,7 @@ let unsubscribeStore: (() => void) | null = null
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
 let startTimer: ReturnType<typeof setTimeout> | null = null
 let signInRunning = false
+let legacyRemote = false
 
 function notify(): void {
   ctx?.ui.notify()
@@ -100,6 +103,47 @@ function setTokens(tokens: TokenSet): void {
   repo?.updateAccount((draft) => {
     draft.tokens = blob
   })
+}
+
+function currentPassphrase(): string | null {
+  if (!repo) {
+    return null
+  }
+  const plain = readPassphrase(repo.settings().passphrase ?? null)
+  if (!plain) {
+    return null
+  }
+  return plain
+}
+
+function savePassphrase(plain: string): void {
+  const blob = storePassphrase(plain)
+  repo?.updateSettings((draft) => {
+    draft.passphrase = blob
+  })
+}
+
+function validateNewPassphrase(passphrase: string, confirmation: string): string {
+  if (passphrase.length < MIN_PASSPHRASE_LENGTH) {
+    throw new Error(texts.errors.passphraseTooShort)
+  }
+  if (passphrase !== confirmation) {
+    throw new Error(texts.errors.passphraseMismatch)
+  }
+  return passphrase
+}
+
+function decodeFailureMessage(code: string): string {
+  if (code === 'newer') {
+    return texts.errors.newerVersion
+  }
+  if (code === 'wrongPassphrase') {
+    return texts.errors.wrongPassphrase
+  }
+  if (code === 'passphraseRequired') {
+    return texts.errors.passphraseRequired
+  }
+  return texts.errors.unreadable
 }
 
 function isSignedIn(): boolean {
@@ -301,6 +345,7 @@ function recordUploadSuccess(
     draft.lastSyncAt = Date.now()
     draft.lastSyncDeviceName = draft.deviceName
   })
+  legacyRemote = false
   autoPaused = false
   setStatus('success', null)
 }
@@ -326,7 +371,11 @@ async function uploadLocal(
   remoteFile: DriveFileInfo | null,
   envelope: SyncEnvelope
 ): Promise<void> {
-  const bytes = encodeEnvelope(envelope)
+  const passphrase = currentPassphrase()
+  if (!passphrase) {
+    throw new Error(texts.errors.passphraseRequired)
+  }
+  const bytes = encodeEnvelope(envelope, passphrase)
   const uploaded = remoteFile
     ? await drive.updateFile({ fileId: remoteFile.id, bytes, mimeType: DRIVE_MIME })
     : await drive.uploadFile({ name: DRIVE_FILE_NAME, folderId, bytes, mimeType: DRIVE_MIME })
@@ -378,7 +427,8 @@ async function handleConflict(
   decoded: Extract<DecodeResult, { ok: true }>,
   remoteFile: DriveFileInfo,
   localEnvelope: SyncEnvelope,
-  noDialogs: boolean
+  noDialogs: boolean,
+  legacy: boolean
 ): Promise<void> {
   autoPaused = true
   setStatus('conflict', null)
@@ -389,12 +439,23 @@ async function handleConflict(
   const remote = decoded.counts
   const fallbackRemoteDevice = syncPlatform === 'darwin' ? 'another Mac' : 'another device'
   const device = decoded.envelope.deviceName || fallbackRemoteDevice
-  const detail =
-    `Remote copy from ${formatDate(remoteFile.modifiedAt)} (${device}).\n` +
-    `Remote: ${remote.spaces} spaces, ${remote.tabs} tabs, ${remote.profiles} profiles\n` +
+  const detailParts = [
+    `Remote copy from ${formatDate(remoteFile.modifiedAt)} (${device}).`,
+    `Remote: ${remote.spaces} spaces, ${remote.tabs} tabs, ${remote.profiles} profiles`,
     `${localDeviceLabel}: ${local.spaces} spaces, ${local.tabs} tabs, ${local.profiles} profiles`
-  const choice = await conflictDialog(detail)
+  ]
+  if (legacy) {
+    detailParts.push(texts.legacyConflictDetail)
+  }
+  const choice = await conflictDialog(detailParts.join('\n'))
   if (choice === 'local') {
+    if (legacy) {
+      const proceed = await confirmDialog(texts.legacyConfirm)
+      if (!proceed) {
+        setStatus('idle', null)
+        return
+      }
+    }
     const drive = driveClient()
     const folder = await ensureFolder(drive)
     await uploadLocal(drive, folder.id, remoteFile, localEnvelope)
@@ -411,6 +472,11 @@ async function performSync(mode: SyncMode, noDialogs: boolean): Promise<void> {
   if (!ctx || !repo) {
     return
   }
+  const passphrase = currentPassphrase()
+  if (!passphrase) {
+    setStatus('error', texts.errors.passphraseRequired)
+    return
+  }
   const settings = repo.settings()
   const drive = driveClient()
   const folder = await ensureFolder(drive)
@@ -418,12 +484,16 @@ async function performSync(mode: SyncMode, noDialogs: boolean): Promise<void> {
   let decoded: Extract<DecodeResult, { ok: true }> | null = null
   if (remoteFile) {
     const bytes = await drive.downloadFile(remoteFile.id)
-    const result = decodeEnvelope(bytes, ctx.store.listSlices())
+    const result = decodeEnvelope(bytes, ctx.store.listSlices(), { passphrase })
     if (!result.ok) {
-      setStatus('error', result.code === 'newer' ? texts.errors.newerVersion : texts.errors.unreadable)
+      legacyRemote = false
+      setStatus('error', decodeFailureMessage(result.code))
       return
     }
     decoded = result
+    legacyRemote = result.legacy
+  } else {
+    legacyRemote = false
   }
   const localEnvelope = mode === 'download' ? null : makeLocalEnvelope()
   const action = decideSync({
@@ -438,10 +508,34 @@ async function performSync(mode: SyncMode, noDialogs: boolean): Promise<void> {
     freshInstall
   })
   if (action === 'noop') {
+    if (legacyRemote) {
+      if (noDialogs) {
+        setStatus('idle', null)
+        return
+      }
+      if (!(await confirmDialog(texts.legacyConfirm))) {
+        autoPaused = true
+        setStatus('idle', null)
+        return
+      }
+      await uploadLocal(drive, folder.id, remoteFile!, localEnvelope!)
+      return
+    }
     recordNoop(remoteFile!, decoded!.envelope.contentHash, localEnvelope?.contentHash ?? '')
     return
   }
   if (action === 'upload') {
+    if (legacyRemote) {
+      if (noDialogs) {
+        setStatus('idle', null)
+        return
+      }
+      if (!(await confirmDialog(texts.legacyConfirm))) {
+        autoPaused = true
+        setStatus('idle', null)
+        return
+      }
+    }
     await uploadLocal(drive, folder.id, remoteFile, localEnvelope!)
     return
   }
@@ -450,13 +544,19 @@ async function performSync(mode: SyncMode, noDialogs: boolean): Promise<void> {
     return
   }
   if (action === 'conflict') {
-    await handleConflict(decoded!, remoteFile!, localEnvelope!, noDialogs)
+    await handleConflict(decoded!, remoteFile!, localEnvelope!, noDialogs, legacyRemote)
     return
   }
   if (action === 'forceUpload') {
     if (!(await confirmDialog(texts.uploadConfirm))) {
       setStatus('idle', null)
       return
+    }
+    if (legacyRemote) {
+      if (!(await confirmDialog(texts.legacyConfirm))) {
+        setStatus('idle', null)
+        return
+      }
     }
     await uploadLocal(drive, folder.id, remoteFile, localEnvelope!)
     return
@@ -495,6 +595,10 @@ export async function runSync(mode: SyncMode, options?: { noDialogs?: boolean })
     setStatus('error', texts.errors.notSignedIn)
     return
   }
+  if (!currentPassphrase()) {
+    setStatus('error', texts.errors.passphraseRequired)
+    return
+  }
   syncing = true
   setStatus('syncing', null)
   try {
@@ -527,6 +631,10 @@ export function setEnabled(enabled: boolean): boolean {
   }
   if (enabled && !isSignedIn()) {
     setStatus('error', texts.errors.notSignedIn)
+    return false
+  }
+  if (enabled && !currentPassphrase()) {
+    setStatus('error', texts.errors.passphraseRequired)
     return false
   }
   repo.updateSettings((draft) => {
@@ -661,7 +769,9 @@ export function buildSyncView(): SyncView {
     errorMessage,
     lastSyncAt: settings?.lastSyncAt ?? null,
     lastSyncDeviceName: settings?.lastSyncDeviceName ?? null,
-    pendingRestart: settings?.pendingApply ?? false
+    pendingRestart: settings?.pendingApply ?? false,
+    encryptionReady: currentPassphrase() !== null,
+    legacyRemote
   }
 }
 
@@ -670,6 +780,7 @@ export function setupEngine(featureCtx: FeatureContext): void {
   dir = app.getPath('userData')
   repo = new SyncRepo(dir)
   repo.load()
+  legacyRemote = false
   freshInstall = !fs.existsSync(path.join(dir, 'state.json'))
   const pending = applyPending(dir, featureCtx.store.listSlices(), syncPlatform)
   if (pending.status === 'applied') {
@@ -707,9 +818,14 @@ export function setupEngine(featureCtx: FeatureContext): void {
       })
       repo.flush()
     }
-    status = settings.enabled ? 'disabled' : 'disabled'
+    status = 'disabled'
     if (settings.enabled && isSignedIn()) {
-      status = 'idle'
+      if (currentPassphrase()) {
+        status = 'idle'
+      } else {
+        status = 'error'
+        errorMessage = texts.errors.passphraseRequired
+      }
     }
   }
 }
@@ -770,6 +886,126 @@ export async function flushBeforeQuit(): Promise<void> {
   repo.flush()
 }
 
+export function setPassphrase(passphrase: string, confirmation: string): boolean {
+  if (!ctx || !repo) {
+    return false
+  }
+  const checked = validateNewPassphrase(passphrase, confirmation)
+  if (currentPassphrase()) {
+    throw new Error(texts.errors.passphraseAlreadySet)
+  }
+  savePassphrase(checked)
+  repo.flush()
+  autoPaused = false
+  errorMessage = null
+  if (repo.settings().enabled) {
+    status = 'idle'
+  } else if (status === 'error') {
+    status = 'disabled'
+  }
+  notify()
+  if (repo.settings().enabled && isSignedIn()) {
+    void runSync('auto')
+  }
+  return true
+}
+
+export function forgetLocalPassphrase(): boolean {
+  if (!ctx || !repo) {
+    return false
+  }
+  forgetCachedPassphrase()
+  repo.updateSettings((draft) => {
+    draft.passphrase = null
+  })
+  repo.flush()
+  if (repo.settings().enabled) {
+    setStatus('error', texts.errors.passphraseRequired)
+  } else {
+    status = 'disabled'
+    errorMessage = null
+    notify()
+  }
+  return true
+}
+
+export async function changePassphrase(passphrase: string, confirmation: string): Promise<boolean> {
+  if (!ctx || !repo) {
+    return false
+  }
+  const nextPassphrase = validateNewPassphrase(passphrase, confirmation)
+  const previousPassphrase = currentPassphrase()
+  if (!previousPassphrase) {
+    throw new Error(texts.errors.passphraseRequired)
+  }
+  if (syncing) {
+    throw new Error(texts.errors.syncBusy)
+  }
+  if (!isSignedIn()) {
+    throw new Error(texts.errors.notSignedIn)
+  }
+  syncing = true
+  setStatus('syncing', null)
+  try {
+    const drive = driveClient()
+    const folder = await ensureFolder(drive)
+    const remoteFile = await drive.findFile(DRIVE_FILE_NAME, folder.id)
+    if (!remoteFile) {
+      savePassphrase(nextPassphrase)
+      if (repo.settings().enabled) {
+        setStatus('idle', null)
+      } else {
+        setStatus('disabled', null)
+      }
+      return true
+    }
+    const bytes = await drive.downloadFile(remoteFile.id)
+    const decoded = decodeEnvelope(bytes, ctx.store.listSlices(), { passphrase: previousPassphrase })
+    if (!decoded.ok) {
+      const message = decodeFailureMessage(decoded.code)
+      setStatus('error', message)
+      throw new Error(message)
+    }
+    if (decoded.legacy) {
+      const proceed = await confirmDialog(texts.legacyConfirm)
+      if (!proceed) {
+        setStatus('idle', null)
+        return false
+      }
+    }
+    const nextBytes = encodeEnvelope(decoded.envelope, nextPassphrase)
+    const uploaded = await drive.updateFile({
+      fileId: remoteFile.id,
+      bytes: nextBytes,
+      mimeType: DRIVE_MIME
+    })
+    savePassphrase(nextPassphrase)
+    repo.updateSettings((draft) => {
+      draft.driveFolderId = folder.id
+      draft.driveFileId = uploaded.id
+      draft.lastKnownRemoteModifiedAt = uploaded.modifiedAt
+      draft.lastKnownRemoteHash = decoded.envelope.contentHash
+      draft.lastSyncAt = Date.now()
+      draft.lastSyncDeviceName = draft.deviceName
+    })
+    legacyRemote = false
+    autoPaused = false
+    setStatus('success', null)
+    return true
+  } catch (error) {
+    setStatus('error', errorToMessage(error))
+    throw error
+  } finally {
+    syncing = false
+    repo.flush()
+    const next = queuedMode
+    queuedMode = null
+    if (next) {
+      void runSync(next)
+    }
+  }
+}
+
 export function setSyncTransport(fetchImpl: FetchLike | null): void {
   testFetch = fetchImpl
 }
@@ -804,7 +1040,9 @@ export function clearSyncTestState(): void {
   autoPaused = false
   queuedMode = null
   syncing = false
+  legacyRemote = false
   errorMessage = null
+  forgetCachedPassphrase()
   status = repo?.settings().enabled ? 'idle' : 'disabled'
   notify()
 }
