@@ -222,7 +222,7 @@ test('private browsing: converting a single tab both ways keeps sessions isolate
     })
     expect(await execInTab(app, normalTabId, 'document.cookie')).toBe('')
 
-    await execInTab(app, normalTabId, "window.open('/page1?popupprivate=1')")
+    await execInTab(app, normalTabId, "(window.open('/page1?popupprivate=1'), 1)")
     await waitFor(async () => {
       const current = await view()
       return Object.values(current.tabs).some(
