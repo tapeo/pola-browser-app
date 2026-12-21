@@ -19,4 +19,5 @@ Integrato nel branch `release/1.0.5` (base `origin/main` `0f10d91`) le cinque fu
 
 ## Verification
 
-- `pnpm typecheck`, `pnpm lint`, `pnpm test` (149 file, 952 test), `pnpm build` passati; suite e2e non eseguita perché il client Mac non era raggiungibile via SSH.
+- Host: `pnpm typecheck`, `pnpm lint`, `pnpm test` (149 file, 952 test), `pnpm build` passati.
+- Mac client (copia temporanea del commit `d00cb1a`, `~/.config/pola/google.env`, `pnpm build`): `pnpm e2e` 76/76 passati; aggiornata l'aspettativa schema settings v7 in `e2e/tests/features.spec.ts`.
