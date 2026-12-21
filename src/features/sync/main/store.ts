@@ -20,7 +20,8 @@ function defaultSettings(): SyncSettings {
     pendingRemoteModifiedAt: null,
     pendingRemoteHash: null,
     lastSyncAt: null,
-    lastSyncDeviceName: null
+    lastSyncDeviceName: null,
+    passphrase: null
   }
 }
 

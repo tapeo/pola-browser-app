@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import zlib from 'node:zlib'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 
@@ -45,7 +46,9 @@ vi.mock('electron', () => ({
 import { CommandRegistry } from '@/shared/main/commands'
 import type { FeatureContext } from '@/shared/main/feature'
 import { Store } from '@/shared/main/store'
+import type { SyncEnvelope } from '../shared/types'
 import { buildSyncView, runSync } from './engine'
+import { contentHash, decodeEnvelope, encodeEnvelope, buildLocalEnvelope } from './payload'
 import {
   clearSyncTestState,
   flushSyncBeforeQuit,
@@ -245,10 +248,54 @@ async function waitFor(check: () => boolean, timeoutMs = 3000): Promise<void> {
   throw new Error(`waitFor: condition not met: ${JSON.stringify(buildSyncView())}`)
 }
 
+const PASSPHRASE = 'test passphrase phrase'
+
+async function setTestPassphrase(passphrase = PASSPHRASE): Promise<void> {
+  const result = await handlesForCommands().ctx.commands.execute(
+    'sync.setPassphrase',
+    { passphrase, confirmation: passphrase },
+    { source: 'ui' }
+  )
+  expect(result.ok).toBe(true)
+}
+
+let currentHandles: Handles | null = null
+
+function handlesForCommands(): Handles {
+  if (!currentHandles) {
+    throw new Error('handles not initialized')
+  }
+  return currentHandles
+}
+
+function localLegacyEnvelope(): SyncEnvelope {
+  const handles = handlesForCommands()
+  const envelope = buildLocalEnvelope({
+    dir: electronState.dir,
+    listSlices: () => handles.ctx.store.listSlices(),
+    readSlice: (name) => handles.ctx.store.readSlice(name),
+    deviceId: 'old-device',
+    deviceName: 'Old Mac',
+    appVersion: '0.1.0',
+    now: 1000
+  })
+  return envelope
+}
+
+function legacyBytes(envelope: SyncEnvelope): Buffer {
+  return zlib.gzipSync(Buffer.from(JSON.stringify(envelope), 'utf8'))
+}
+
+function installLegacyRemote(envelope: SyncEnvelope, modifiedAt = 1000): void {
+  fakeDrive.folderId = 'folder-1'
+  fakeDrive.file = { id: 'file-1', bytes: legacyBytes(envelope), modifiedAt }
+  fakeDrive.nextModified = modifiedAt + 1
+}
+
 describe('sync engine', () => {
   let handles: Handles
 
-  beforeEach(() => {
+  beforeEach(async () => {
     electronState.dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pola-sync-engine-'))
     electronState.dialogResponse = 0
     electronState.dialogCalls.length = 0
@@ -261,13 +308,16 @@ describe('sync engine', () => {
       'utf8'
     )
     handles = makeCtx(electronState.dir)
+    currentHandles = handles
     registerSync(handles.ctx)
     startSync(handles.ctx)
+    await setTestPassphrase()
   })
 
   afterEach(() => {
     clearSyncTestState()
     stopSync()
+    currentHandles = null
   })
 
   it('uploads local data on enable and skips an unchanged sync', async () => {
@@ -344,6 +394,174 @@ describe('sync engine', () => {
     await waitFor(() => buildSyncView().status === 'error')
     expect(buildSyncView().errorMessage).toBe('Could not reach Google Drive. Check your connection and try again.')
     expect(electronState.dialogCalls.length).toBe(0)
+  })
+
+  it('requires the passphrase to enable sync and validates confirmation', async () => {
+    setSyncAuthState({ signedIn: true })
+    const mismatch = await handles.ctx.commands.execute(
+      'sync.changePassphrase',
+      { passphrase: 'another phrase', confirmation: 'different phrase' },
+      { source: 'ui' }
+    )
+    expect(mismatch.ok).toBe(false)
+    await handles.ctx.commands.execute('sync.forgetPassphrase', undefined, { source: 'ui' })
+    expect(buildSyncView().encryptionReady).toBe(false)
+    const enable = await handles.ctx.commands.execute('sync.setEnabled', { enabled: true }, { source: 'ui' })
+    expect(enable.ok).toBe(true)
+    expect(enable.result).toBe(false)
+    expect(buildSyncView().errorMessage).toContain('Set an encryption passphrase')
+    const tooShort = await handles.ctx.commands.execute(
+      'sync.setPassphrase',
+      { passphrase: 'short', confirmation: 'short' },
+      { source: 'ui' }
+    )
+    expect(tooShort.ok).toBe(false)
+    const badConfirm = await handles.ctx.commands.execute(
+      'sync.setPassphrase',
+      { passphrase: 'long enough phrase', confirmation: 'long enough other' },
+      { source: 'ui' }
+    )
+    expect(badConfirm.ok).toBe(false)
+    expect(buildSyncView().encryptionReady).toBe(false)
+  })
+
+  it('reports a wrong passphrase without changing local or remote data', async () => {
+    setSyncAuthState({ signedIn: true })
+    setSyncTransport(fakeFetch())
+    await handles.ctx.commands.execute('sync.setEnabled', { enabled: true }, { source: 'ui' })
+    await waitFor(() => buildSyncView().status === 'success')
+    expect(fakeDrive.uploads.length).toBe(1)
+
+    await handles.ctx.commands.execute('sync.forgetPassphrase', undefined, { source: 'ui' })
+    await handles.ctx.commands.execute('sync.setEnabled', { enabled: false }, { source: 'ui' })
+    await handles.ctx.commands.execute(
+      'sync.setPassphrase',
+      { passphrase: 'wrong passphrase', confirmation: 'wrong passphrase' },
+      { source: 'ui' }
+    )
+    await runSync('now')
+    expect(buildSyncView().status).toBe('error')
+    expect(buildSyncView().errorMessage).toContain('passphrase is not correct')
+    expect(fakeDrive.uploads.length).toBe(1)
+    expect(fs.existsSync(path.join(electronState.dir, 'state.pending-sync.json'))).toBe(false)
+    expect(handles.ctx.store.readSlice('settings')?.data).toMatchObject({ searchEngine: 'google' })
+  })
+
+  it('migrates an unencrypted legacy Drive copy to an encrypted one with confirmation', async () => {
+    setSyncAuthState({ signedIn: true })
+    setSyncTransport(fakeFetch())
+    const legacyEnvelope = localLegacyEnvelope()
+    installLegacyRemote(legacyEnvelope)
+    electronState.dialogResponse = 1
+    await handles.ctx.commands.execute('sync.setEnabled', { enabled: true }, { source: 'ui' })
+    await waitFor(() => buildSyncView().status === 'success')
+    expect(electronState.dialogCalls.some((call) => call.title === 'Encrypt the Drive copy?')).toBe(true)
+    expect(fakeDrive.uploads.length).toBe(1)
+    const decoded = decodeEnvelope(fakeDrive.file!.bytes, handles.ctx.store.listSlices(), {
+      passphrase: PASSPHRASE
+    })
+    expect(decoded.ok).toBe(true)
+    if (decoded.ok) {
+      expect(decoded.legacy).toBe(false)
+      expect(decoded.envelope.contentHash).toBe(legacyEnvelope.contentHash)
+    }
+    expect(buildSyncView().legacyRemote).toBe(false)
+  })
+
+  it('leaves a legacy Drive copy untouched when the migration is canceled', async () => {
+    setSyncAuthState({ signedIn: true })
+    setSyncTransport(fakeFetch())
+    const legacyEnvelope = localLegacyEnvelope()
+    installLegacyRemote(legacyEnvelope)
+    const originalBytes = fakeDrive.file!.bytes
+    electronState.dialogResponse = 0
+    await handles.ctx.commands.execute('sync.setEnabled', { enabled: true }, { source: 'ui' })
+    await waitFor(() => electronState.dialogCalls.length > 0)
+    await waitFor(() => buildSyncView().status === 'idle')
+    expect(fakeDrive.uploads.length).toBe(0)
+    expect(fakeDrive.file!.bytes).toEqual(originalBytes)
+    expect(buildSyncView().legacyRemote).toBe(true)
+  })
+
+  it('warns about an unencrypted copy in the conflict dialog', async () => {
+    setSyncAuthState({ signedIn: true })
+    setSyncTransport(fakeFetch())
+    const legacyEnvelope = localLegacyEnvelope()
+    legacyEnvelope.slices.settings = {
+      v: 1,
+      data: { ...(legacyEnvelope.slices.settings.data as Record<string, unknown>), searchEngine: 'duckduckgo' }
+    }
+    legacyEnvelope.contentHash = contentHash(legacyEnvelope.slices, legacyEnvelope.files)
+    installLegacyRemote(legacyEnvelope, 9000)
+    electronState.dialogResponse = 0
+    await handles.ctx.commands.execute('sync.setEnabled', { enabled: true }, { source: 'ui' })
+    await waitFor(() => electronState.dialogCalls.length > 0)
+    const conflictCall = electronState.dialogCalls.find((call) => call.title === 'Sync conflict')
+    expect(conflictCall?.detail).toContain('not encrypted yet')
+    expect(fakeDrive.uploads.length).toBe(0)
+  })
+
+  it('re-encrypts the Drive copy when the passphrase changes', async () => {
+    setSyncAuthState({ signedIn: true })
+    setSyncTransport(fakeFetch())
+    await handles.ctx.commands.execute('sync.setEnabled', { enabled: true }, { source: 'ui' })
+    await waitFor(() => buildSyncView().status === 'success')
+    expect(fakeDrive.uploads.length).toBe(1)
+
+    const changed = await handles.ctx.commands.execute(
+      'sync.changePassphrase',
+      { passphrase: 'brand new passphrase', confirmation: 'brand new passphrase' },
+      { source: 'ui' }
+    )
+    expect(changed.ok).toBe(true)
+    expect(fakeDrive.uploads.length).toBe(2)
+    const newDecoded = decodeEnvelope(fakeDrive.file!.bytes, handles.ctx.store.listSlices(), {
+      passphrase: 'brand new passphrase'
+    })
+    expect(newDecoded.ok).toBe(true)
+    if (newDecoded.ok) {
+      expect(newDecoded.legacy).toBe(false)
+    }
+    const oldDecoded = decodeEnvelope(fakeDrive.file!.bytes, handles.ctx.store.listSlices(), {
+      passphrase: PASSPHRASE
+    })
+    expect(oldDecoded.ok).toBe(false)
+    if (!oldDecoded.ok) {
+      expect(oldDecoded.code).toBe('wrongPassphrase')
+    }
+    await handles.ctx.commands.execute('sync.now', undefined, { source: 'ui' })
+    await waitFor(() => buildSyncView().status === 'success')
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(fakeDrive.uploads.length).toBe(2)
+  })
+
+  it('keeps the old passphrase and does not overwrite the Drive copy when the change is rejected', async () => {
+    setSyncAuthState({ signedIn: true })
+    setSyncTransport(fakeFetch())
+    await handles.ctx.commands.execute('sync.setEnabled', { enabled: true }, { source: 'ui' })
+    await waitFor(() => buildSyncView().status === 'success')
+    const before = fakeDrive.file!.bytes
+    const rejected = await handles.ctx.commands.execute(
+      'sync.changePassphrase',
+      { passphrase: 'must be long', confirmation: 'must be wrong' },
+      { source: 'ui' }
+    )
+    expect(rejected.ok).toBe(false)
+    expect(fakeDrive.file!.bytes).toEqual(before)
+    const decoded = decodeEnvelope(fakeDrive.file!.bytes, handles.ctx.store.listSlices(), {
+      passphrase: PASSPHRASE
+    })
+    expect(decoded.ok).toBe(true)
+  })
+
+  it('uploads the same encrypted format that another device can read with the same passphrase', async () => {
+    setSyncAuthState({ signedIn: true })
+    setSyncTransport(fakeFetch())
+    await handles.ctx.commands.execute('sync.setEnabled', { enabled: true }, { source: 'ui' })
+    await waitFor(() => buildSyncView().status === 'success')
+    const bytes = encodeEnvelope(localLegacyEnvelope(), PASSPHRASE)
+    const decoded = decodeEnvelope(bytes, handles.ctx.store.listSlices(), { passphrase: PASSPHRASE })
+    expect(decoded.ok).toBe(true)
   })
 
   it('flushes on quit without dialogs and stops at a conflict', async () => {

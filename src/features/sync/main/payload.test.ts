@@ -5,10 +5,12 @@ import zlib from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import type { SliceRegistration } from '@/shared/main/store'
-import { MAX_COMPRESSED_BYTES, SYNC_FORMAT, SYNC_FORMAT_VERSION } from '../shared/schema'
+import { MAX_COMPRESSED_BYTES, SYNC_CONTAINER_VERSION, SYNC_FORMAT, SYNC_FORMAT_VERSION } from '../shared/schema'
 import { SYNCED_SLICES } from '../shared/scope'
 import type { SyncEnvelope } from '../shared/types'
 import { buildLocalEnvelope, contentHash, decodeEnvelope, encodeEnvelope } from './payload'
+
+const PASSPHRASE = 'correct horse battery staple'
 
 function tempDir(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'pola-sync-payload-'))
@@ -64,6 +66,10 @@ function localEnvelope(dir: string): SyncEnvelope {
   })
 }
 
+function legacyBytes(envelope: SyncEnvelope): Buffer {
+  return zlib.gzipSync(Buffer.from(JSON.stringify(envelope), 'utf8'))
+}
+
 describe('sync payload', () => {
   it('builds a snapshot with the allowlist, themes and shortcuts, stripped downloadDir', async () => {
     const dir = tempDir()
@@ -84,27 +90,94 @@ describe('sync payload', () => {
     expect(envelope.contentHash).toBe(contentHash(envelope.slices, envelope.files))
   })
 
-  it('roundtrips through gzip', async () => {
+  it('roundtrips through an authenticated encrypted envelope', async () => {
     const dir = tempDir()
     const envelope = localEnvelope(dir)
-    const decoded = decodeEnvelope(encodeEnvelope(envelope), registrations())
+    const bytes = encodeEnvelope(envelope, PASSPHRASE)
+    const outer = JSON.parse(zlib.gunzipSync(bytes).toString('utf8')) as Record<string, unknown>
+    expect(outer.format).toBe(SYNC_FORMAT)
+    expect(outer.formatVersion).toBe(SYNC_CONTAINER_VERSION)
+    expect(outer.ciphertext).toBeTypeOf('string')
+    expect(JSON.stringify(outer)).not.toContain('Personal')
+    expect(JSON.stringify(outer)).not.toContain('example')
+    const decoded = decodeEnvelope(bytes, registrations(), { passphrase: PASSPHRASE })
     expect(decoded.ok).toBe(true)
     if (!decoded.ok) {
       return
     }
+    expect(decoded.legacy).toBe(false)
     expect(decoded.envelope.contentHash).toBe(envelope.contentHash)
     expect(decoded.counts).toEqual({ spaces: 1, tabs: 0, profiles: 1 })
     expect(decoded.data.profiles.profiles[0].name).toBe('Personal')
   })
 
-  it('rejects a payload whose hash or content is not ours', async () => {
+  it('uses a fresh salt and iv for every upload', async () => {
     const envelope = localEnvelope(tempDir())
-    const badHash = encodeEnvelope({ ...envelope, contentHash: 'deadbeef' })
-    const hashResult = decodeEnvelope(badHash, registrations())
+    const first = JSON.parse(zlib.gunzipSync(encodeEnvelope(envelope, PASSPHRASE)).toString('utf8')) as {
+      encryption: { salt: string; iv: string }
+    }
+    const second = JSON.parse(zlib.gunzipSync(encodeEnvelope(envelope, PASSPHRASE)).toString('utf8')) as {
+      encryption: { salt: string; iv: string }
+    }
+    expect(first.encryption.salt).not.toBe(second.encryption.salt)
+    expect(first.encryption.iv).not.toBe(second.encryption.iv)
+  })
+
+  it('rejects a wrong passphrase and a missing passphrase', async () => {
+    const envelope = localEnvelope(tempDir())
+    const bytes = encodeEnvelope(envelope, PASSPHRASE)
+    const wrong = decodeEnvelope(bytes, registrations(), { passphrase: 'wrong passphrase' })
+    expect(wrong.ok).toBe(false)
+    if (!wrong.ok) {
+      expect(wrong.code).toBe('wrongPassphrase')
+    }
+    const missing = decodeEnvelope(bytes, registrations())
+    expect(missing.ok).toBe(false)
+    if (!missing.ok) {
+      expect(missing.code).toBe('passphraseRequired')
+    }
+  })
+
+  it('reads legacy unencrypted envelopes and reports them as legacy', async () => {
+    const envelope = localEnvelope(tempDir())
+    const legacy = decodeEnvelope(legacyBytes(envelope), registrations(), { passphrase: PASSPHRASE })
+    expect(legacy.ok).toBe(true)
+    if (!legacy.ok) {
+      return
+    }
+    expect(legacy.legacy).toBe(true)
+    expect(legacy.envelope.contentHash).toBe(envelope.contentHash)
+  })
+
+  it('rejects a payload whose hash, ciphertext or content is not ours', async () => {
+    const envelope = localEnvelope(tempDir())
+    const badHash = encodeEnvelope({ ...envelope, contentHash: 'deadbeef' }, PASSPHRASE)
+    const hashResult = decodeEnvelope(badHash, registrations(), { passphrase: PASSPHRASE })
     expect(hashResult.ok).toBe(false)
     if (!hashResult.ok) {
       expect(hashResult.code).toBe('unreadable')
     }
+
+    const bytes = encodeEnvelope(envelope, PASSPHRASE)
+    const outer = JSON.parse(zlib.gunzipSync(bytes).toString('utf8')) as {
+      ciphertext: string
+      encryption: { tag: string }
+    }
+    const ciphertext = Buffer.from(outer.ciphertext, 'base64')
+    ciphertext[0] ^= 1
+    outer.ciphertext = ciphertext.toString('base64')
+    const tampered = zlib.gzipSync(Buffer.from(JSON.stringify(outer)))
+    const tamperedResult = decodeEnvelope(tampered, registrations(), { passphrase: PASSPHRASE })
+    expect(tamperedResult.ok).toBe(false)
+    if (!tamperedResult.ok) {
+      expect(tamperedResult.code).toBe('wrongPassphrase')
+    }
+
+    outer.ciphertext = 'not base64'
+    outer.encryption.tag = 'AA=='
+    const malformed = zlib.gzipSync(Buffer.from(JSON.stringify(outer)))
+    expect(decodeEnvelope(malformed, registrations(), { passphrase: PASSPHRASE }).ok).toBe(false)
+
     const notGzip = decodeEnvelope(Buffer.from('plain json'), registrations())
     expect(notGzip.ok).toBe(false)
     const oversized = decodeEnvelope(Buffer.alloc(MAX_COMPRESSED_BYTES + 10, 0x1f), registrations())
@@ -113,25 +186,38 @@ describe('sync payload', () => {
 
   it('refuses files made by a newer Pola', async () => {
     const envelope = localEnvelope(tempDir())
-    const newerFormat = encodeEnvelope({ ...envelope, formatVersion: 2 as unknown as 1 })
+    const newerFormat = legacyBytes({ ...envelope, formatVersion: 3 as unknown as 1 })
     const formatResult = decodeEnvelope(newerFormat, registrations())
     expect(formatResult.ok).toBe(false)
     if (!formatResult.ok) {
       expect(formatResult.code).toBe('newer')
     }
-    const newerSlice = encodeEnvelope(envelope)
-    const raw = JSON.parse(zlib.gunzipSync(newerSlice).toString('utf8')) as SyncEnvelope
+    const encryptedBytes = encodeEnvelope(envelope, PASSPHRASE)
+    const outer = JSON.parse(zlib.gunzipSync(encryptedBytes).toString('utf8')) as {
+      encryption: { version: number }
+    }
+    outer.encryption.version = 2
+    const newerEncryption = zlib.gzipSync(Buffer.from(JSON.stringify(outer)))
+    const encryptionResult = decodeEnvelope(newerEncryption, registrations(), { passphrase: PASSPHRASE })
+    expect(encryptionResult.ok).toBe(false)
+    if (!encryptionResult.ok) {
+      expect(encryptionResult.code).toBe('newer')
+    }
+
+    const raw = JSON.parse(JSON.stringify(envelope)) as SyncEnvelope
     raw.slices.tabs = { v: 9, data: { tabs: {} } }
     raw.contentHash = contentHash(raw.slices, raw.files)
-    const sliceResult = decodeEnvelope(zlib.gzipSync(Buffer.from(JSON.stringify(raw))), registrations())
+    const sliceResult = decodeEnvelope(encodeEnvelope(raw, PASSPHRASE), registrations(), { passphrase: PASSPHRASE })
     expect(sliceResult.ok).toBe(false)
     if (!sliceResult.ok) {
       expect(sliceResult.code).toBe('newer')
     }
-    const unknownSlice = JSON.parse(zlib.gunzipSync(newerSlice).toString('utf8')) as SyncEnvelope
-    unknownSlice.slices.extra = { v: 1, data: {} }
-    unknownSlice.contentHash = contentHash(unknownSlice.slices, unknownSlice.files)
-    const unknownResult = decodeEnvelope(zlib.gzipSync(Buffer.from(JSON.stringify(unknownSlice))), registrations())
+    const unknown = JSON.parse(JSON.stringify(envelope)) as SyncEnvelope
+    unknown.slices.extra = { v: 1, data: {} }
+    unknown.contentHash = contentHash(unknown.slices, unknown.files)
+    const unknownResult = decodeEnvelope(encodeEnvelope(unknown, PASSPHRASE), registrations(), {
+      passphrase: PASSPHRASE
+    })
     expect(unknownResult.ok).toBe(false)
     if (!unknownResult.ok) {
       expect(unknownResult.code).toBe('newer')
@@ -144,7 +230,7 @@ describe('sync payload', () => {
     const raw = JSON.parse(JSON.stringify(envelope)) as SyncEnvelope
     raw.slices.themes = { v: 1, data: { mode: 'system' } }
     raw.contentHash = contentHash(raw.slices, raw.files)
-    const bytes = zlib.gzipSync(Buffer.from(JSON.stringify(raw)))
+    const bytes = encodeEnvelope(raw, PASSPHRASE)
     const migrated = decodeEnvelope(
       bytes,
       registrations({
@@ -153,14 +239,16 @@ describe('sync payload', () => {
           schema: z.object({ mode: z.string(), lightId: z.string(), darkId: z.string() }),
           migrate: () => ({ mode: 'system', lightId: 'system', darkId: 'system' })
         }
-      })
+      }),
+      { passphrase: PASSPHRASE }
     )
     expect(migrated.ok).toBe(true)
     const rejected = decodeEnvelope(
       bytes,
       registrations({
         themes: { schema: z.object({ mode: z.string(), lightId: z.string(), darkId: z.string() }) }
-      })
+      }),
+      { passphrase: PASSPHRASE }
     )
     expect(rejected.ok).toBe(false)
   })

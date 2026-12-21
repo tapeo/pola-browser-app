@@ -6,6 +6,25 @@ export interface SyncTexts {
   title: string
   hint: string
   notConfigured: string
+  passphraseTitle: string
+  passphraseMissingHint: string
+  passphraseReadyHint: string
+  passphraseLabel: string
+  passphraseConfirmLabel: string
+  passphraseSet: string
+  passphraseChange: string
+  passphraseNewLabel: string
+  passphraseNewConfirmLabel: string
+  passphraseForget: string
+  legacyBanner: string
+  legacyConflictDetail: string
+  legacyConfirm: {
+    title: string
+    message: string
+    detail: string
+    cancel: string
+    confirm: string
+  }
   signIn: string
   signOut: string
   enable: string
@@ -53,6 +72,12 @@ export interface SyncTexts {
     expired: string
     noRemote: string
     network: string
+    passphraseRequired: string
+    wrongPassphrase: string
+    passphraseMismatch: string
+    passphraseTooShort: string
+    passphraseAlreadySet: string
+    syncBusy: string
   }
 }
 
@@ -68,13 +93,34 @@ export function syncTextsFor(platform: PolaPlatform = 'darwin', locale: Locale =
 
   return {
     title: tr('Cloud sync'),
-    hint: tr('Sync your {items} across your {devices} using your own Google Drive. The file is stored unencrypted in your Google Drive account. {local} stay on {device}.', {
+    hint: tr('Sync your {items} across your {devices} using your own Google Drive. The file is encrypted with your passphrase, so Google Drive cannot read it. {local} stay on {device}.', {
       items: syncedItems,
       devices: devicesPlural,
       local: localItems,
       device
     }),
     notConfigured: tr('Google sign-in is not set up in this build.'),
+    passphraseTitle: tr('Encryption passphrase'),
+    passphraseMissingHint: tr('Set a passphrase to encrypt the Drive copy before turning on cloud sync. Enter the same passphrase on each of your {devices}.', {
+      devices: devicesPlural
+    }),
+    passphraseReadyHint: tr('The Drive copy is encrypted with your passphrase. The passphrase is saved on {device}.', { device }),
+    passphraseLabel: tr('Passphrase'),
+    passphraseConfirmLabel: tr('Confirm passphrase'),
+    passphraseSet: tr('Set passphrase'),
+    passphraseChange: tr('Change passphrase'),
+    passphraseNewLabel: tr('New passphrase'),
+    passphraseNewConfirmLabel: tr('Confirm new passphrase'),
+    passphraseForget: tr('Forget passphrase on this device'),
+    legacyBanner: tr('The Drive copy is not encrypted yet. Sync will replace it with an encrypted copy.'),
+    legacyConflictDetail: tr('The Drive copy is not encrypted yet.'),
+    legacyConfirm: {
+      title: tr('Encrypt the Drive copy?'),
+      message: tr('Encrypt the Drive copy?'),
+      detail: tr('The copy in Google Drive comes from an older version of Pola and is not encrypted. Pola will replace it with an encrypted copy. Nothing on {device} is changed.', { device }),
+      cancel: tr('Cancel'),
+      confirm: tr('Continue')
+    },
     signIn: tr('Sign in with Google'),
     signOut: tr('Sign out'),
     enable: tr('Enable cloud sync'),
@@ -128,7 +174,13 @@ export function syncTextsFor(platform: PolaPlatform = 'darwin', locale: Locale =
       noProfiles: tr('The Drive copy has no profiles.'),
       expired: tr('Google sign-in expired. Sign in again.'),
       noRemote: tr('There is no Drive copy yet. Upload {device}’s data first.', { device }),
-      network: tr('Could not reach Google Drive. Check your connection and try again.')
+      network: tr('Could not reach Google Drive. Check your connection and try again.'),
+      passphraseRequired: tr('Set an encryption passphrase to sync with Google Drive.'),
+      wrongPassphrase: tr('The passphrase is not correct for the Drive copy. Nothing on {device} was changed.', { device }),
+      passphraseMismatch: tr('The two passphrases do not match.'),
+      passphraseTooShort: tr('Use at least 8 characters for the passphrase.'),
+      passphraseAlreadySet: tr('A passphrase is already set on this device.'),
+      syncBusy: tr('Wait for the current sync to finish and try again.')
     }
   }
 }

@@ -294,6 +294,8 @@ export interface SyncView {
   lastSyncAt: number | null
   lastSyncDeviceName: string | null
   pendingRestart: boolean
+  encryptionReady: boolean
+  legacyRemote: boolean
 }
 
 export type LicenseStatus = 'not_activated' | 'trial' | 'trial_expired' | 'active' | 'needs_connection' | 'revoked'

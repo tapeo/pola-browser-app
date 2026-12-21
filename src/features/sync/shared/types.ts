@@ -20,6 +20,7 @@ export interface SyncSettings {
   pendingRemoteHash: string | null
   lastSyncAt: number | null
   lastSyncDeviceName: string | null
+  passphrase?: string | null
 }
 
 export interface SyncAccountStored {

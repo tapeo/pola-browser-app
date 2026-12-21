@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { syncAccountSchema, syncEnvelopeSchema, syncSettingsSchema } from './schema'
+import { encryptedEnvelopeSchema, syncAccountSchema, syncEnvelopeSchema, syncSettingsSchema } from './schema'
 
 const settings = {
   enabled: true,
@@ -46,7 +46,41 @@ describe('sync schema', () => {
 
   it('validates sync settings and account slices', () => {
     expect(syncSettingsSchema.safeParse(settings).success).toBe(true)
+    expect(syncSettingsSchema.safeParse({ ...settings, passphrase: 'blob' }).success).toBe(true)
     expect(syncSettingsSchema.safeParse({ ...settings, enabled: 'yes' }).success).toBe(false)
     expect(syncAccountSchema.safeParse({ tokens: null, name: '', email: '', picture: '' }).success).toBe(true)
+  })
+
+  it('validates encrypted envelopes and scrypt bounds', () => {
+    const container = {
+      format: 'pola-sync',
+      formatVersion: 2,
+      encryption: {
+        version: 1,
+        algorithm: 'aes-256-gcm',
+        kdf: 'scrypt',
+        kdfParams: { N: 32768, r: 8, p: 1, keyLength: 32 },
+        salt: 'c2FsdA==',
+        iv: 'aXY=',
+        tag: 'dGFn'
+      },
+      ciphertext: 'ZGF0YQ=='
+    }
+    expect(encryptedEnvelopeSchema.safeParse(container).success).toBe(true)
+    expect(
+      encryptedEnvelopeSchema.safeParse({
+        ...container,
+        encryption: { ...container.encryption, kdfParams: { ...container.encryption.kdfParams, N: 1000 } }
+      }).success
+    ).toBe(false)
+    expect(
+      encryptedEnvelopeSchema.safeParse({
+        ...container,
+        encryption: {
+          ...container.encryption,
+          kdfParams: { ...container.encryption.kdfParams, N: 262144, r: 32 }
+        }
+      }).success
+    ).toBe(false)
   })
 })
