@@ -170,6 +170,13 @@ describe('tab context menu', () => {
     expect(pinned[3]).toEqual(essential[3])
   })
 
+  it('offers only audio, icon reload and close actions for a private tab', () => {
+    const items = buildTabMenuItems(
+      baseInput({ kind: 'regular', privateTab: true, hasAudio: true, canPictureInPicture: true })
+    )
+    expect(labels(items)).toEqual(['Mute tab', 'Picture-in-Picture', 'Reload icon', '|', 'Close'])
+  })
+
   it('never places separators at the edges or back to back', () => {
     const kinds: TabMenuInput['kind'][] = ['regular', 'pinned', 'essential']
     for (const kind of kinds) {

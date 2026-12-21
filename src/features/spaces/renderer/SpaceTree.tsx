@@ -110,7 +110,7 @@ export function SpaceTree({ view }: Props) {
     .filter(([tabId, placement]) => placement.kind !== 'essential' && placement.spaceId === spaceId && Boolean(view.tabs[tabId]))
     .sort((a, b) => a[1].order - b[1].order)
     .map(([tabId]) => tabId)
-  const hasRegularTabs = regular.length > 0
+  const hasRegularTabs = regular.length > 0 && !space.private
 
   const dropAtEnd = (kind: 'pinned' | 'regular', folderId: string | null) => {
     const tabId = getDraggingTab()

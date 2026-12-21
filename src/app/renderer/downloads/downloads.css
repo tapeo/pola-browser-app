@@ -298,3 +298,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.private-badge {
+  display: inline-flex;
+  align-items: center;
+  color: var(--profile-purple);
+}

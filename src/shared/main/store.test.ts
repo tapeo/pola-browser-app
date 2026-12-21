@@ -40,6 +40,46 @@ describe('Store', () => {
     expect(handle.get().value).toBe(3)
   })
 
+
+  it('projects ephemeral data out of persistence, sync reads and change notifications', () => {
+    const dir = tempDir()
+    const store = new Store({ dir, saveDelayMs: 5 })
+    const slice = store.register('mixed', {
+      version: 1,
+      schema: z.object({ items: z.array(z.object({ id: z.string(), ephemeral: z.boolean() })) }),
+      createDefault: () => ({ items: [] }),
+      project: (data) => ({ items: data.items.filter((item) => !item.ephemeral) })
+    })
+    store.load()
+    let changes = 0
+    store.onChange((name) => {
+      if (name === 'mixed') {
+        changes += 1
+      }
+    })
+    slice.update((draft) => {
+      draft.items.push({ id: 'private', ephemeral: true })
+    })
+    expect(changes).toBe(0)
+    expect(store.hasPendingSave()).toBe(false)
+    expect(slice.get().items).toHaveLength(1)
+    expect(store.readSlice('mixed')).toEqual({ version: 1, data: { items: [] } })
+    slice.update((draft) => {
+      draft.items.push({ id: 'normal', ephemeral: false })
+    })
+    expect(changes).toBe(1)
+    expect(store.readSlice('mixed')).toEqual({ version: 1, data: { items: [{ id: 'normal', ephemeral: false }] } })
+    store.flush()
+    const reloaded = new Store({ dir })
+    const handle = reloaded.register('mixed', {
+      version: 1,
+      schema: z.object({ items: z.array(z.object({ id: z.string(), ephemeral: z.boolean() })) }),
+      createDefault: () => ({ items: [] })
+    })
+    reloaded.load()
+    expect(handle.get().items).toEqual([{ id: 'normal', ephemeral: false }])
+  })
+
   it('falls back to backup when state is corrupt', () => {
     const dir = tempDir()
     const store = new Store({ dir, saveDelayMs: 5 })

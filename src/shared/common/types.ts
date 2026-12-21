@@ -23,6 +23,7 @@ export interface Space {
   name: string
   emoji: string
   defaultProfileId: string
+  private?: boolean
 }
 
 export interface Folder {

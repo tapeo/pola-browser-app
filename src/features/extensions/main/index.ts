@@ -2,6 +2,7 @@ import { t } from '@/shared/main/i18n'
 import fs from 'node:fs'
 import type { Session } from 'electron'
 import { z } from 'zod'
+import { isPrivateProfileId } from '@/shared/common/profiles'
 import type { ExtensionInfo, ExtensionProfileState } from '@/shared/common/types'
 import { getProfile, getProfiles } from '@/features/profiles/main'
 import type { FeatureContext } from '@/shared/main/feature'
@@ -122,6 +123,9 @@ export function registerExtensions(ctx: FeatureContext): void {
   ctx.view.register(() => ({ extensions: buildExtensionInfos() }))
   ctx.events.on('profile.session-created', (payload) => {
     const data = payload as { profileId: string; session: Session }
+    if (isPrivateProfileId(data.profileId)) {
+      return
+    }
     setupProfile(data.profileId, data.session)
   })
   ctx.events.on('profile.deleted', (payload) => {

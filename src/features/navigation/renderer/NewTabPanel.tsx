@@ -1,5 +1,6 @@
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { MAX_NEW_TAB_PANEL_HEIGHT, NEW_TAB_PANEL_HEIGHT, NEW_TAB_SHADOW_INSET } from '@/shared/common/constants'
+import { isPrivateProfileId } from '@/shared/common/profiles'
 import { hasAllowedScheme, looksLikeHost, looksLikeLocalhost, resolveInput, toSearchUrl } from '@/shared/common/url'
 import type { UiEvent, ViewState } from '@/shared/common/types'
 import { invoke, useUiEvents } from '@/shared/renderer/pola'
@@ -40,6 +41,8 @@ export function NewTabPanel({ view }: Props) {
   const activeTab = view.activeTabId ? view.tabs[view.activeTabId] : null
   const activeRecord = activeTab ? activeTab.record : null
   const editing = view.newTab.mode === 'edit'
+  const privateMode =
+    Boolean(activeSpace?.private) || Boolean(activeRecord && isPrivateProfileId(activeRecord.profileId))
   const [value, setValue] = useState('')
   const [dirty, setDirty] = useState(false)
   const [profileId, setProfileId] = useState(defaultProfileId)
@@ -89,7 +92,7 @@ export function NewTabPanel({ view }: Props) {
       setDirty(false)
       return
     }
-    const openKey = `${view.newTab.requestId}:${view.newTab.mode}:${view.newTab.url}`
+    const openKey = `${view.newTab.requestId}:${view.newTab.mode}:${view.newTab.url}:${privateMode}`
     if (openKey === lastOpenKeyRef.current) {
       return
     }
@@ -127,12 +130,17 @@ export function NewTabPanel({ view }: Props) {
       return
     }
     focusInput(true)
-  }, [view.newTab.open, view.newTab.mode, view.newTab.url, view.newTab.requestId, defaultProfileId, activeRecord])
+  }, [view.newTab.open, view.newTab.mode, view.newTab.url, view.newTab.requestId, defaultProfileId, activeRecord, privateMode])
 
   const suggestionProfileId = editing && activeRecord ? activeRecord.profileId : profileId
-  const suggestionsAllowed = view.settings.suggestionsEnabled !== false
+  const suggestionsAllowed = view.settings.suggestionsEnabled !== false && !privateMode
   const suggestionsEnabled =
-    view.newTab.open && !menuOpen && dirty && value.trim().length > 0 && suggestionsAllowed
+    view.newTab.open &&
+    !menuOpen &&
+    dirty &&
+    value.trim().length > 0 &&
+    suggestionsAllowed &&
+    !isPrivateProfileId(suggestionProfileId)
   const items = useSuggestions({
     enabled: suggestionsEnabled,
     text: value,
@@ -164,6 +172,7 @@ export function NewTabPanel({ view }: Props) {
     !editing &&
     !menuOpen &&
     suggestionsAllowed &&
+    !privateMode &&
     value.trim().length === 0 &&
     openTabs.length > 0
   const [openTabIndex, setOpenTabIndex] = useState(-1)
@@ -200,14 +209,21 @@ export function NewTabPanel({ view }: Props) {
   const profile = useMemo(() => {
     return view.profiles.find((item) => item.id === profileId) ?? null
   }, [profileId, view.profiles])
+  const privateSelected = privateMode || isPrivateProfileId(profileId)
   let emoji = '🏠'
   let name = t('Profile')
   if (profile) {
     emoji = profile.emoji
     name = profile.name
   }
+  if (privateSelected) {
+    name = t('Private')
+  }
 
   const openProfileMenu = () => {
+    if (privateSelected) {
+      return
+    }
     setMenuOpen(true)
     void invoke('navigation.profileMenu', {
       mode: 'new',
@@ -292,6 +308,35 @@ export function NewTabPanel({ view }: Props) {
   if (view.newTab.open) {
     panelClass += ' is-open'
   }
+  if (privateSelected) {
+    panelClass += ' private-panel'
+  }
+  let badgeClass = 'new-tab-badge'
+  let badgeIcon: 'private' | 'plus' = 'plus'
+  let badgeLabel = t('New tab')
+  if (privateSelected) {
+    badgeClass += ' private'
+    badgeIcon = 'private'
+    badgeLabel = t('Private tab')
+  }
+  let profileRowLabel = t('Open in')
+  if (privateSelected) {
+    profileRowLabel = t('Private browsing')
+  }
+  let profileChipClass = 'ui-chip new-tab-profile-chip'
+  if (privateSelected) {
+    profileChipClass += ' private'
+  }
+  let profileChipLabel = t('Profile for new tab')
+  let profileChipTitle = t('Profile for new tab')
+  let profileEmojiNode: ReactNode = emoji
+  let profileChevron: ReactNode = <Icon name="chevronDown" size={11} className="new-tab-profile-chevron" />
+  if (privateSelected) {
+    profileChipLabel = t('Private browsing')
+    profileChipTitle = t('History, cookies and site data are cleared when you close private browsing')
+    profileEmojiNode = <Icon name="private" size={14} />
+    profileChevron = null
+  }
   let openHintClass = 'new-tab-hint'
   if (value.trim().length > 0) {
     openHintClass += ' ready'
@@ -309,9 +354,15 @@ export function NewTabPanel({ view }: Props) {
   }
   let panelLabel = t('New tab')
   let inputLabel = t('New tab address')
+  let placeholder = t('Search or enter address')
   if (editing) {
     panelLabel = t('Edit address')
     inputLabel = t('Edit address')
+  }
+  if (privateSelected) {
+    panelLabel = t('New private tab')
+    inputLabel = t('Private tab address')
+    placeholder = t('Search in private browsing')
   }
   let footerClass = 'new-tab-footer'
   if (editing) {
@@ -357,7 +408,7 @@ export function NewTabPanel({ view }: Props) {
             aria-controls={controlsId}
             aria-activedescendant={activeDescendant}
             spellCheck={false}
-            placeholder={t('Search or enter address')}
+            placeholder={placeholder}
             value={value}
             onChange={(event) => {
               setDirty(true)
@@ -385,9 +436,9 @@ export function NewTabPanel({ view }: Props) {
             }}
           />
           {!editing && value.length === 0 ? (
-            <span className="new-tab-badge" aria-hidden="true">
-              <Icon name="plus" size={11} />
-              <span>{t('New tab')}</span>
+            <span className={badgeClass} aria-hidden="true">
+              <Icon name={badgeIcon} size={11} />
+              <span>{badgeLabel}</span>
             </span>
           ) : null}
         </div>
@@ -421,21 +472,21 @@ export function NewTabPanel({ view }: Props) {
         <div className={footerClass}>
           {editing ? null : (
             <div className="new-tab-profile-row">
-              <span className="new-tab-profile-label">{t('Open in')}</span>
+              <span className="new-tab-profile-label">{profileRowLabel}</span>
               <button
                 type="button"
-                className="ui-chip new-tab-profile-chip"
+                className={profileChipClass}
                 data-testid="new-tab-profile-chip"
-                aria-label={t('Profile for new tab')}
-                title={t('Profile for new tab')}
+                aria-label={profileChipLabel}
+                title={profileChipTitle}
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={openProfileMenu}
               >
                 <span className="new-tab-profile-emoji" aria-hidden="true">
-                  {emoji}
+                  {profileEmojiNode}
                 </span>
                 <span className="new-tab-profile-name">{name}</span>
-                <Icon name="chevronDown" size={11} className="new-tab-profile-chevron" />
+                {profileChevron}
               </button>
             </div>
           )}

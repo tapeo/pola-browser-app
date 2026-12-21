@@ -1,5 +1,6 @@
 import { memo, useMemo } from 'react'
 import type { DragEvent } from 'react'
+import { isPrivateProfileId } from '@/shared/common/profiles'
 import { siteLabel } from '@/shared/common/url'
 import type { TabView, ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
@@ -45,8 +46,9 @@ function TabRowComponent({ view, tab, defaultProfileId, nextId, dropTarget, setD
   const active = view.activeTabId === tab.record.id
   const inPanel = view.panelTabId === tab.record.id
   const placement = view.placements[tab.record.id]
+  const privateTab = isPrivateProfileId(tab.record.profileId)
   const profile = tabProfile(view, tab)
-  const showProfile = placement?.kind !== 'essential' && tab.record.profileId !== defaultProfileId
+  const showProfile = !privateTab && placement?.kind !== 'essential' && tab.record.profileId !== defaultProfileId
   let lineDepthValue = 0
   if (lineDepth !== undefined) {
     lineDepthValue = lineDepth
@@ -63,6 +65,9 @@ function TabRowComponent({ view, tab, defaultProfileId, nextId, dropTarget, setD
   }
   if (inPanel) {
     className += ' in-panel'
+  }
+  if (privateTab) {
+    className += ' private'
   }
   if (draggingTab === tab.record.id) {
     className += ' dragging'
@@ -173,6 +178,11 @@ function TabRowComponent({ view, tab, defaultProfileId, nextId, dropTarget, setD
       {runtime.crashed ? (
         <span className="tab-crash" title={t('This tab crashed')}>
           <Icon name="warning" size={13} />
+        </span>
+      ) : null}
+      {privateTab ? (
+        <span className="private-tab-badge" role="img" aria-label="Private tab" title="Private tab">
+          <Icon name="private" size={12} />
         </span>
       ) : null}
       <TabProfileEmoji profile={profile} show={showProfile} />

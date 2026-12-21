@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isPrivateProfileId } from '@/shared/common/profiles'
 import type { TabHistory, TabRecord } from '@/shared/common/types'
 
 const historyEntrySchema = z.object({
@@ -44,6 +45,17 @@ export function createTabRecord(id: string, profileId: string, url: string): Tab
     history: null,
     lastActiveAt: Date.now()
   }
+}
+
+export function projectTabsForPersistence(slice: TabsSlice): TabsSlice {
+  const tabs: Record<string, TabRecord> = {}
+  for (const [tabId, record] of Object.entries(slice.tabs)) {
+    if (isPrivateProfileId(record.profileId)) {
+      continue
+    }
+    tabs[tabId] = record
+  }
+  return { tabs }
 }
 
 export function trimHistory(history: TabHistory, maxEntries: number): TabHistory {

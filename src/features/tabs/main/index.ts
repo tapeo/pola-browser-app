@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { FeatureContext } from '@/shared/main/feature'
-import { tabsSchema, type TabsSlice } from './state'
+import { projectTabsForPersistence, tabsSchema, type TabsSlice } from './state'
 import { TabManager, setTabManager, getTabManager, type FaviconCacheProvider } from './manager'
 import { toggleDevTools } from './devtools'
 
@@ -32,7 +32,8 @@ export function registerTabs(ctx: FeatureContext): void {
   const handle = ctx.store.register<TabsSlice>('tabs', {
     version: 1,
     schema: tabsSchema,
-    createDefault: () => ({ tabs: {} })
+    createDefault: () => ({ tabs: {} }),
+    project: projectTabsForPersistence
   })
   tabsHandle = handle
   manager = new TabManager(ctx, handle)

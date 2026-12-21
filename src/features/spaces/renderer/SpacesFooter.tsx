@@ -288,6 +288,8 @@ export function SpacesFooter({ view }: Props) {
     void invoke('spaces.newFolder')
   }
 
+  const activeSpacePrivate = Boolean(view.spaces.find((space) => space.id === view.activeSpaceId)?.private)
+
   const submitRename = () => {
     if (!renameSpaceId) {
       return
@@ -305,6 +307,23 @@ export function SpacesFooter({ view }: Props) {
     ? { left: pos.left, top: pos.top }
     : { left: 0, top: 0, visibility: 'hidden' as const }
 
+  let folderOption: ReactNode = (
+    <button
+      ref={folderOptionRef}
+      type="button"
+      className="space-create-option"
+      onClick={(event) => {
+        playClickBounce(event.currentTarget)
+        createFolderFromChooser()
+      }}
+    >
+      <Icon name="folder" size={16} />
+      <span>{t('Folder')}</span>
+    </button>
+  )
+  if (activeSpacePrivate) {
+    folderOption = null
+  }
   let chooserNode: ReactNode = null
   if (chooserOpen) {
     chooserNode = (
@@ -334,18 +353,7 @@ export function SpacesFooter({ view }: Props) {
             <Icon name="plus" size={16} />
             <span>{t('Space')}</span>
           </button>
-          <button
-            ref={folderOptionRef}
-            type="button"
-            className="space-create-option"
-            onClick={(event) => {
-              playClickBounce(event.currentTarget)
-              createFolderFromChooser()
-            }}
-          >
-            <Icon name="folder" size={16} />
-            <span>{t('Folder')}</span>
-          </button>
+          {folderOption}
         </div>
       </div>
     )
@@ -365,10 +373,19 @@ export function SpacesFooter({ view }: Props) {
           if (active) {
             className += ' active'
           }
+          if (space.private) {
+            className += ' private'
+          }
           if (overSpace === space.id) {
             className += ' drop-over'
           }
           const describedBy = showTipEl && tipSpaceId === space.id ? TOOLTIP_ID : undefined
+          let spaceLabel = space.name
+          let spaceFace: ReactNode = space.emoji
+          if (space.private) {
+            spaceLabel = 'Private browsing'
+            spaceFace = <Icon name="private" size={14} />
+          }
           return (
             <button
               key={space.id}
@@ -380,13 +397,17 @@ export function SpacesFooter({ view }: Props) {
                 }
               }}
               className={className}
-              aria-label={space.name}
+              aria-label={spaceLabel}
               aria-describedby={describedBy}
               onClick={(event) => {
                 playClickBounce(event.currentTarget)
                 void invoke('spaces.activate', { spaceId: space.id })
               }}
-              onDoubleClick={() => startRename(space.id, space.name)}
+              onDoubleClick={() => {
+                if (!space.private) {
+                  startRename(space.id, space.name)
+                }
+              }}
               onMouseEnter={(event) => {
                 if (renameSpaceId) {
                   return
@@ -438,7 +459,7 @@ export function SpacesFooter({ view }: Props) {
                 dropOnSpace(space.id)
               }}
             >
-              {space.emoji}
+              {spaceFace}
             </button>
           )
         })}

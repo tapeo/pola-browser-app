@@ -31,6 +31,7 @@ describe('keybindings profiles', () => {
   it('resolves collision-free idiomatic default shortcuts on Windows', () => {
     const registered: Array<{ id: string; defaultKeys: string | string[] }> = [
       { id: 'tabs.new', defaultKeys: 'Cmd+T' },
+      { id: 'private.newTab', defaultKeys: 'Shift+Cmd+N' },
       { id: 'navigation.focusUrl', defaultKeys: 'Cmd+L' },
       { id: 'tabs.closeOrUnload', defaultKeys: 'Cmd+W' },
       { id: 'tabs.reopenClosed', defaultKeys: 'Shift+Cmd+T' },
@@ -82,6 +83,7 @@ describe('keybindings profiles', () => {
     expect(resolveDefaultKeys('shell.toggleSidebar', 'Ctrl+Cmd+S', 'win32')).toEqual(['Ctrl+Shift+S'])
     expect(resolveDefaultKeys('downloads.togglePanel', 'Alt+Cmd+L', 'win32')).toEqual(['Ctrl+J'])
     expect(resolveDefaultKeys('tabs.devtools', 'Alt+Cmd+I', 'win32')).toEqual(['Ctrl+Shift+I', 'F12'])
+    expect(resolveDefaultKeys('private.newTab', 'Shift+Cmd+N', 'win32')).toEqual(['Ctrl+Shift+N'])
     expect(resolveDefaultKeys('tabs.back', 'Cmd+[', 'win32')).toEqual(['Alt+Left'])
     expect(resolveDefaultKeys('tabs.forward', 'Cmd+]', 'win32')).toEqual(['Alt+Right'])
     expect(resolveDefaultKeys('tabs.next', 'Alt+Cmd+Right', 'win32')).toEqual(['Ctrl+PageDown'])

@@ -9,6 +9,7 @@ export interface SliceDef<T> {
   createDefault: () => T
   migrate?: (version: number, data: unknown) => unknown
   persistent?: boolean
+  project?: (data: T) => T
 }
 
 export interface SliceRegistration {
@@ -115,11 +116,22 @@ export class Store {
     if (!entry) {
       return undefined
     }
-    return { version: entry.def.version, data: structuredClone(entry.data) }
+    let projected: unknown = entry.data
+    if (entry.def.project) {
+      projected = entry.def.project(entry.data)
+    }
+    return { version: entry.def.version, data: structuredClone(projected) }
   }
 
   isRestored(name: string): boolean {
     return this.restored.has(name)
+  }
+
+  private projected(entry: SliceEntry, data: unknown): string | null {
+    if (!entry.def.project) {
+      return null
+    }
+    return JSON.stringify(entry.def.project(data)) ?? ''
   }
 
   private setSlice(name: string, next: unknown): void {
@@ -127,7 +139,12 @@ export class Store {
     if (!entry) {
       throw new Error(`Unknown slice: ${name}`)
     }
+    const before = this.projected(entry, entry.data)
     entry.data = next
+    const after = this.projected(entry, entry.data)
+    if (before !== null && before === after) {
+      return
+    }
     this.markChanged(name)
   }
 
@@ -136,7 +153,12 @@ export class Store {
     if (!entry) {
       throw new Error(`Unknown slice: ${name}`)
     }
+    const before = this.projected(entry, entry.data)
     mutate(entry.data as T)
+    const after = this.projected(entry, entry.data)
+    if (before !== null && before === after) {
+      return
+    }
     this.markChanged(name)
   }
 
@@ -288,7 +310,11 @@ export class Store {
       if (entry.def.persistent === false) {
         continue
       }
-      slices[name] = { v: entry.def.version, data: entry.data }
+      let data: unknown = entry.data
+      if (entry.def.project) {
+        data = entry.def.project(entry.data)
+      }
+      slices[name] = { v: entry.def.version, data }
     }
     const file: StateFile = { version: FILE_VERSION, slices }
     return JSON.stringify(file)

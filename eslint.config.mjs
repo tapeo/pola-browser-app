@@ -41,7 +41,7 @@ const FEATURE_DEPS = {
   downloads: ['profiles', 'shell'],
   tabs: ['shell', 'profiles', 'webauthn'],
   spaces: ['tabs', 'profiles', 'shell'],
-  navigation: ['tabs', 'profiles', 'shell', 'suggestions'],
+  navigation: ['tabs', 'profiles', 'shell', 'suggestions', 'spaces'],
   find: ['tabs', 'shell'],
   media: ['tabs'],
   'side-panel': ['shell', 'profiles'],

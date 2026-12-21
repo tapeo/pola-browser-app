@@ -1,5 +1,6 @@
 import { dialog } from 'electron'
 import { z } from 'zod'
+import { isPrivateProfileId } from '@/shared/common/profiles'
 import { permissionsDriver } from './platform'
 import { t } from '@/shared/main/i18n'
 import type { Session } from 'electron'
@@ -19,6 +20,7 @@ const ASK_PERMISSIONS = ['notifications', 'media', 'geolocation', 'clipboard-rea
 const ALWAYS_ALLOWED = ['fullscreen', 'pointerLock', 'clipboard-sanitized-write']
 
 let permissionsHandle: { get(): PermissionRules; update(fn: (draft: PermissionRules) => void): void } | null = null
+let privateRules: Record<string, Record<string, PermissionDecision>> = {}
 
 const PERMISSION_LABELS: Record<string, string> = {
   notifications: 'notifications',
@@ -36,6 +38,9 @@ function originOf(url: string): string {
 }
 
 function storedDecision(profileId: string, origin: string, permission: string): PermissionDecision | null {
+  if (isPrivateProfileId(profileId)) {
+    return privateRules[origin]?.[permission] ?? null
+  }
   if (!permissionsHandle) {
     return null
   }
@@ -52,6 +57,13 @@ function storedDecision(profileId: string, origin: string, permission: string): 
 }
 
 function storeDecision(profileId: string, origin: string, permission: string, decision: PermissionDecision): void {
+  if (isPrivateProfileId(profileId)) {
+    if (!privateRules[origin]) {
+      privateRules[origin] = {}
+    }
+    privateRules[origin][permission] = decision
+    return
+  }
   if (!permissionsHandle) {
     return
   }
@@ -117,13 +129,17 @@ function attachToSession(profileId: string, profileSession: Session): void {
       }
     }
     void (async () => {
+      let detail = t('Pola will remember this choice for this profile.')
+      if (isPrivateProfileId(profileId)) {
+        detail = t('Pola will remember this choice until you close private browsing.')
+      }
       const result = await dialog.showMessageBox({
         type: 'question',
         buttons: [t('Allow'), t('Block')],
         defaultId: 1,
         cancelId: 1,
         message: t('{origin} wants to use {permission}', { origin, permission: label }),
-        detail: t('Pola will remember this choice for this profile.')
+        detail
       })
       const allowed = result.response === 0
       if (allowed && permission === 'media') {
@@ -155,6 +171,12 @@ export function registerPermissions(ctx: FeatureContext): void {
     permissionsHandle?.update((draft) => {
       delete draft.rules[data.profileId]
     })
+  })
+  ctx.events.on('profile.session-ended', (payload) => {
+    const data = payload as { profileId?: string }
+    if (isPrivateProfileId(data.profileId)) {
+      privateRules = {}
+    }
   })
 }
 
