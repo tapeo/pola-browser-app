@@ -505,8 +505,8 @@ Settings › Appearance has **Custom theme CSS**, on by default. When it is off,
 
 ## Built-in themes and examples
 
-- **System** follows macOS and supports both slots.
-- **Haze** is the default for new installations and supports both slots with soft gray-lavender chrome in light mode and deep ink-violet chrome in dark mode, opaque surfaces, rounded controls and an SF-style system font. Its `css` paints a grainy gradient over the sidebar, settings navigation and downloads toolbar and footer with an inline SVG noise texture (similar to Arc's window themes), gives the active tab and active settings item a translucent pill, softens hover states, and uses `panel-blur` 20 on a translucent `panel-bg` for floating menus. No motion beyond short color transitions, disabled with reduced motion.
+- **System** is the default for new installations, follows macOS and supports both slots.
+- **Haze** supports both slots with soft gray-lavender chrome in light mode and deep ink-violet chrome in dark mode, opaque surfaces, rounded controls and an SF-style system font. Its `css` paints a grainy gradient over the sidebar, settings navigation and downloads toolbar and footer with an inline SVG noise texture (similar to Arc's window themes), gives the active tab and active settings item a translucent pill, softens hover states, and uses `panel-blur` 20 on a translucent `panel-bg` for floating menus. No motion beyond short color transitions, disabled with reduced motion.
 - **Dusk** supports the dark slot only, with a warm accent, keeps the vibrancy with `material: "hud"`, and gives menus and popovers a translucent `panel-bg` with `panel-blur` 24.
 - **Fjord** supports both slots with cool blue-gray surfaces and frost blue accents, opaque in both modes. Its colors are adapted from the Nord palette by Arctic Ice Studio and Sven Greb (MIT license).
 - **Gallery** supports both slots with opaque white or black surfaces, hairline borders, rounded corners, an indigo accent, a thin mint-to-violet gradient line at the top of the sidebar and `icon-stroke-width` 2. Its `css` draws the gradient line with the stable `data-region` hooks.

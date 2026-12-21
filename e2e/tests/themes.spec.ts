@@ -33,7 +33,7 @@ test('themes: json file, light and dark slots, live reload, errors, system reset
   const launched = await launchApp({ userDataDir })
   try {
     const { page, view, app } = launched
-    expect((await view()).themes?.resolvedId).toBe('haze')
+    expect((await view()).themes?.resolvedId).toBe('system')
     const opened = (await invokeFromPage(page, 'tabs.create', { url: 'about:blank' })) as { ok: boolean }
     expect(opened.ok).toBe(true)
     await expect.poll(async () => page.locator("[data-part='tab-row'][data-active='true']").count()).toBeGreaterThan(0)

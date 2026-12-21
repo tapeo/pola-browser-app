@@ -18,7 +18,7 @@ export interface ThemesSlice {
   customCss?: boolean
 }
 
-export const DEFAULT_THEME_ID = 'haze'
+export const DEFAULT_THEME_ID = SYSTEM_THEME_ID
 
 export const DEFAULT_THEMES_SLICE: ThemesSlice = {
   mode: 'system',

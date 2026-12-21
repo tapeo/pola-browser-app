@@ -70,8 +70,8 @@ describe('currentThemeId', () => {
 })
 
 describe('default selection', () => {
-  it('uses haze for both slots on new installations', () => {
-    expect(DEFAULT_THEMES_SLICE).toEqual({ mode: 'system', lightId: 'haze', darkId: 'haze' })
+  it('uses system for both slots on new installations', () => {
+    expect(DEFAULT_THEMES_SLICE).toEqual({ mode: 'system', lightId: 'system', darkId: 'system' })
   })
 })
 
