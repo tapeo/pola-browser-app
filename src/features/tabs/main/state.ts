@@ -11,6 +11,7 @@ const historyEntrySchema = z.object({
 export const tabRecordSchema = z.object({
   id: z.string(),
   profileId: z.string(),
+  returnProfileId: z.string().optional(),
   url: z.string(),
   title: z.string(),
   favicon: z.string(),

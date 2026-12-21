@@ -23,7 +23,6 @@ export interface Space {
   name: string
   emoji: string
   defaultProfileId: string
-  private?: boolean
 }
 
 export interface Folder {
@@ -40,6 +39,7 @@ export interface Placement {
   spaceId: string | null
   folderId: string | null
   order: number
+  private?: boolean
 }
 
 export interface SpacesImportSpace {
@@ -91,6 +91,7 @@ export interface TabHistory {
 export interface TabRecord {
   id: string
   profileId: string
+  returnProfileId?: string
   url: string
   title: string
   favicon: string
@@ -360,6 +361,7 @@ export interface NewTabState {
   mode: 'new' | 'edit'
   url: string
   requestId: number
+  private: boolean
 }
 
 export interface DrmBrowserOption {

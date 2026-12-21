@@ -288,8 +288,6 @@ export function SpacesFooter({ view }: Props) {
     void invoke('spaces.newFolder')
   }
 
-  const activeSpacePrivate = Boolean(view.spaces.find((space) => space.id === view.activeSpaceId)?.private)
-
   const submitRename = () => {
     if (!renameSpaceId) {
       return
@@ -307,7 +305,7 @@ export function SpacesFooter({ view }: Props) {
     ? { left: pos.left, top: pos.top }
     : { left: 0, top: 0, visibility: 'hidden' as const }
 
-  let folderOption: ReactNode = (
+  const folderOption: ReactNode = (
     <button
       ref={folderOptionRef}
       type="button"
@@ -321,9 +319,6 @@ export function SpacesFooter({ view }: Props) {
       <span>{t('Folder')}</span>
     </button>
   )
-  if (activeSpacePrivate) {
-    folderOption = null
-  }
   let chooserNode: ReactNode = null
   if (chooserOpen) {
     chooserNode = (
@@ -373,19 +368,12 @@ export function SpacesFooter({ view }: Props) {
           if (active) {
             className += ' active'
           }
-          if (space.private) {
-            className += ' private'
-          }
           if (overSpace === space.id) {
             className += ' drop-over'
           }
           const describedBy = showTipEl && tipSpaceId === space.id ? TOOLTIP_ID : undefined
-          let spaceLabel = space.name
-          let spaceFace: ReactNode = space.emoji
-          if (space.private) {
-            spaceLabel = t('Private browsing')
-            spaceFace = <Icon name="private" size={14} />
-          }
+          const spaceLabel = space.name
+          const spaceFace: ReactNode = space.emoji
           return (
             <button
               key={space.id}
@@ -404,9 +392,7 @@ export function SpacesFooter({ view }: Props) {
                 void invoke('spaces.activate', { spaceId: space.id })
               }}
               onDoubleClick={() => {
-                if (!space.private) {
-                  startRename(space.id, space.name)
-                }
+                startRename(space.id, space.name)
               }}
               onMouseEnter={(event) => {
                 if (renameSpaceId) {

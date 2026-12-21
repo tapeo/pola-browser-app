@@ -8,7 +8,6 @@ import { invoke, usePolaView, useUiEvents } from '@/shared/renderer/pola'
 import { t } from '@/shared/renderer/i18n'
 import { shortcutForCommand, withShortcutTitle } from '@/shared/renderer/platform'
 import { IconButton } from '@/shared/renderer/ui/components'
-import { Icon } from '@/shared/renderer/ui/Icon'
 import { useThemeStyles } from '@/shared/renderer/useThemeStyles'
 import { NavButtons, UrlBar } from '@/features/navigation/renderer'
 import { clearDraggingTabLocal, EssentialsGrid, SpaceTree, SpacesFooter } from '@/features/spaces/renderer'
@@ -211,10 +210,8 @@ function renderSidebarBlock(
 
 function SidebarContent({ view }: { view: ViewState }) {
   useThemeStyles(view)
-  const activeSpace = view.spaces.find((space) => space.id === view.activeSpaceId) ?? null
   const activeTab = view.activeTabId ? view.tabs[view.activeTabId] : null
-  const privateBrowsing =
-    Boolean(activeSpace?.private) || Boolean(activeTab && isPrivateProfileId(activeTab.record.profileId))
+  const privateBrowsing = Boolean(activeTab && isPrivateProfileId(activeTab.record.profileId))
   const motion = useLayoutMotion(view)
   useUiEvents((event) => {
     if (event.type === 'tab-drag' && event.active === false) {
@@ -263,27 +260,6 @@ function SidebarContent({ view }: { view: ViewState }) {
   let privateAttr: string | undefined
   if (privateBrowsing) {
     privateAttr = 'true'
-  }
-  let privateBanner: ReactNode = null
-  if (privateBrowsing) {
-    privateBanner = (
-      <div className="private-banner" data-testid="private-banner" role="status">
-        <span className="private-banner-icon" aria-hidden="true">
-          <Icon name="private" size={14} />
-        </span>
-        <span className="private-banner-text">
-          <span className="private-banner-title">{t('Private browsing')}</span>
-          <span className="private-banner-sub">{t('Data cleared on close')}</span>
-        </span>
-        <IconButton
-          small
-          icon="close"
-          label={t('Close private session')}
-          title={t('Close private session')}
-          onClick={() => void invoke('private.closeSession')}
-        />
-      </div>
-    )
   }
   let placeholderClassName = 'content-placeholder'
   if (motion.panelMounted) {
@@ -338,7 +314,6 @@ function SidebarContent({ view }: { view: ViewState }) {
       <aside className="sidebar" data-region="sidebar">
         <div className="sidebar-inner">
           {!hasTopTitleBar ? <div className="titlebar-drag" /> : null}
-          {privateBanner}
           {blocks}
         </div>
       </aside>

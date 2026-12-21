@@ -64,97 +64,19 @@ const closedStack: ClosedTab[] = []
 const MAX_RECENT_TABS = 50
 let recentTabIds: string[] = []
 
-function hasPlacementsInSpace(slice: SpacesSlice, spaceId: string): boolean {
-  return Object.values(slice.placements).some((placement) => placement.spaceId === spaceId)
-}
-
-function detachPrivateSpace(spaceId: string): void {
-  const slice = getSpacesSlice()
-  const fallback = slice.spaces.find((space) => space.id !== spaceId && !space.private)
-  sliceMutate((draft) => {
-    draft.spaces = draft.spaces.filter((space) => space.id !== spaceId)
-    draft.folders = draft.folders.filter((folder) => folder.spaceId !== spaceId)
-    for (const [tabId, placement] of Object.entries(draft.placements)) {
-      if (placement.spaceId === spaceId) {
-        delete draft.placements[tabId]
-      }
-    }
-    delete draft.activeTabIdBySpace[spaceId]
-    if (draft.activeSpaceId === spaceId) {
-      if (fallback) {
-        draft.activeSpaceId = fallback.id
-      } else {
-        draft.activeSpaceId = draft.spaces[0]?.id ?? ''
-      }
-    }
-  })
-}
-
-export function activatePrivateSpace(): string {
-  if (!ctxRef || !handle) {
-    throw new Error('Spaces not ready')
-  }
-  const slice = getSpacesSlice()
-  const existing = slice.spaces.find((space) => space.private)
-  if (existing) {
-    if (slice.activeSpaceId !== existing.id) {
-      sliceMutate((draft) => {
-        draft.activeSpaceId = existing.id
-      })
-      emitActive()
-      ctxRef.ui.notify()
-    }
-    return existing.id
-  }
-  const spaceId = newId('sp')
-  sliceMutate((draft) => {
-    draft.spaces.push({
-      id: spaceId,
-      name: 'Private',
-      emoji: '🕶️',
-      defaultProfileId: PRIVATE_PROFILE_ID,
-      private: true
-    })
-    draft.activeTabIdBySpace[spaceId] = null
-    draft.activeSpaceId = spaceId
-  })
-  emitActive()
-  ctxRef.ui.notify()
-  return spaceId
-}
-
-export function isActiveSpacePrivate(): boolean {
-  const slice = getSpacesSlice()
-  return Boolean(slice.spaces.find((space) => space.id === slice.activeSpaceId)?.private)
-}
-
 export async function closePrivateSession(): Promise<boolean> {
-  const slice = getSpacesSlice()
-  const privateSpace = slice.spaces.find((space) => space.private)
-  const privateTabIds = new Set<string>()
-  for (const [tabId, record] of Object.entries(getTabsSlice().tabs)) {
-    if (isPrivateProfileId(record.profileId)) {
-      privateTabIds.add(tabId)
-    }
-  }
-  for (const [tabId, placement] of Object.entries(slice.placements)) {
-    if (privateSpace && placement.spaceId === privateSpace.id) {
-      privateTabIds.add(tabId)
-    }
-  }
-  for (const tabId of [...privateTabIds]) {
+  const privateTabIds = Object.entries(getTabsSlice().tabs)
+    .filter(([, record]) => isPrivateProfileId(record.profileId))
+    .map(([tabId]) => tabId)
+  for (const tabId of privateTabIds) {
     closeTabInternal(tabId, false)
   }
-  const remaining = getSpacesSlice()
-  if (privateSpace && remaining.spaces.some((space) => space.id === privateSpace.id)) {
-    detachPrivateSpace(privateSpace.id)
-  }
-  if (privateTabIds.size > 0) {
-    recentTabIds = recentTabIds.filter((id) => !privateTabIds.has(id))
+  if (privateTabIds.length > 0) {
+    recentTabIds = recentTabIds.filter((id) => !privateTabIds.includes(id))
   }
   await endPrivateSession()
   ctxRef?.ui.notify()
-  return Boolean(privateSpace) || privateTabIds.size > 0
+  return privateTabIds.length > 0
 }
 
 export function getSpacesSlice(): SpacesSlice {
@@ -265,22 +187,7 @@ function closeTabInternal(tabId: string, remember: boolean): void {
   }
   const noPrivateTabs = privateTab && Object.values(getTabsSlice().tabs).every((item) => !isPrivateProfileId(item.profileId))
   if (noPrivateTabs) {
-    const current = getSpacesSlice()
-    const leftover = current.spaces.find((space) => space.private)
-    if (leftover) {
-      detachPrivateSpace(leftover.id)
-    }
     void endPrivateSession()
-  } else if (placement) {
-    const current = getSpacesSlice()
-    let space: Space | undefined = undefined
-    if (placement.spaceId) {
-      space = current.spaces.find((item) => item.id === placement.spaceId)
-    }
-    if (space?.private && !hasPlacementsInSpace(current, space.id)) {
-      detachPrivateSpace(space.id)
-      void endPrivateSession()
-    }
   }
   recentTabIds = recentTabIds.filter((id) => id !== tabId)
   lastEmittedActive = undefined
@@ -301,20 +208,11 @@ export function createTab(options: {
   if (!ctxRef || !handle) {
     throw new Error(t('Spaces not ready'))
   }
-  let slice = getSpacesSlice()
-  let spaceIdResolved = options.spaceId ?? slice.activeSpaceId
+  const slice = getSpacesSlice()
+  const spaceIdResolved = options.spaceId ?? slice.activeSpaceId
   let requestedProfileId: string | null = null
   if (options.profileId && getProfile(options.profileId)) {
     requestedProfileId = options.profileId
-  }
-  if (isPrivateProfileId(requestedProfileId)) {
-    const privateSpace = slice.spaces.find((item) => item.private)
-    if (privateSpace) {
-      spaceIdResolved = privateSpace.id
-    } else {
-      spaceIdResolved = activatePrivateSpace()
-      slice = getSpacesSlice()
-    }
   }
   const space = slice.spaces.find((item) => item.id === spaceIdResolved)
   if (!space) {
@@ -322,13 +220,11 @@ export function createTab(options: {
   }
   let kind = options.kind ?? 'regular'
   let profileId = requestedProfileId
-  if (space.private) {
+  if (!profileId || !getProfile(profileId)) {
+    profileId = space.defaultProfileId
+  }
+  if (isPrivateProfileId(profileId)) {
     kind = 'regular'
-    profileId = PRIVATE_PROFILE_ID
-  } else {
-    if (!profileId || !getProfile(profileId)) {
-      profileId = space.defaultProfileId
-    }
   }
   const tabId = newId('tb')
   const manager = getTabManager()
@@ -340,6 +236,9 @@ export function createTab(options: {
       insertPlacement(draft, tabId, 'pinned', spaceIdResolved, options.folderId ?? null, options.beforeId ?? null)
     } else {
       insertPlacement(draft, tabId, 'regular', spaceIdResolved, null, options.beforeId ?? null)
+    }
+    if (isPrivateProfileId(profileId) && draft.placements[tabId]) {
+      draft.placements[tabId].private = true
     }
   })
   if (!options.background) {
@@ -460,9 +359,6 @@ function renameSpace(spaceId: string, name: string, emoji?: string): void {
     if (!space) {
       throw new Error(t('Space not found'))
     }
-    if (space.private) {
-      return
-    }
     space.name = cleaned
     if (emoji) {
       space.emoji = emoji
@@ -478,9 +374,6 @@ async function deleteSpace(spaceId: string): Promise<boolean> {
   const space = slice.spaces.find((item) => item.id === spaceId)
   if (!space) {
     return false
-  }
-  if (space.private) {
-    return closePrivateSession()
   }
   const window = getMainWindow()
   const answer = await showMessage(window, {
@@ -654,16 +547,13 @@ function loadedSpaceTabIds(spaceId: string): string[] {
         placement.kind !== 'essential' &&
         placement.spaceId === spaceId &&
         Boolean(tabs[tabId]) &&
+        !isPrivateProfileId(tabs[tabId].profileId) &&
         manager.getRuntime(tabId).loaded
     )
     .map(([tabId]) => tabId)
 }
 
 function unloadSpace(spaceId: string): boolean {
-  const space = getSpacesSlice().spaces.find((item) => item.id === spaceId)
-  if (space?.private) {
-    return false
-  }
   const tabIds = loadedSpaceTabIds(spaceId)
   for (const tabId of tabIds) {
     unloadTab(tabId)
@@ -686,15 +576,7 @@ function moveTab(
   }
   const record = getTabsSlice().tabs[tabId]
   const tabIsPrivate = Boolean(record && isPrivateProfileId(record.profileId))
-  let targetSpace: Space | undefined = undefined
-  if (spaceId) {
-    targetSpace = slice.spaces.find((item) => item.id === spaceId)
-  }
-  if (tabIsPrivate) {
-    if (kind !== 'regular' || !previous.spaceId || spaceId !== previous.spaceId || !targetSpace?.private) {
-      return
-    }
-  } else if (targetSpace?.private) {
+  if (tabIsPrivate && kind !== 'regular') {
     return
   }
   if (kind === 'essential') {
@@ -726,6 +608,9 @@ function moveTab(
   })
   sliceMutate((draft) => {
     movePlacement(draft, tabId, kind, spaceId, folderId, beforeTabId, beforeFolderId)
+    if (tabIsPrivate && draft.placements[tabId]) {
+      draft.placements[tabId].private = true
+    }
     if (kind !== 'essential' && previousSpace && previousSpace !== spaceId && wasActiveInSpace) {
       draft.activeTabIdBySpace[previousSpace] = electActive(previousSpace, tabId)
     }
@@ -781,29 +666,105 @@ function removeEssential(tabId: string): void {
   moveTab(tabId, 'regular', slice.activeSpaceId, null, null)
 }
 
-function openInProfile(tabId: string, profileId: string): boolean {
-  const record = getTabsSlice().tabs[tabId]
-  if (!record || !getProfile(profileId) || isPrivateProfileId(record.profileId) || isPrivateProfileId(profileId)) {
-    return false
-  }
+function reopenTabWithProfile(
+  tabId: string,
+  profileId: string,
+  mutate?: (draft: TabRecord) => void
+): void {
   const manager = getTabManager()
-  const slice = getSpacesSlice()
-  const placement = slice.placements[tabId]
-  const activeSpace = slice.activeSpaceId
-  const wasActiveHere = slice.activeTabIdBySpace[activeSpace] === tabId
+  const placement = getSpacesSlice().placements[tabId]
+  const wasActive = getActiveTabId() === tabId
   const isLoaded = manager.getRuntime(tabId).loaded
   manager.destroyView(tabId)
   manager.updateRecord(tabId, (draft) => {
     draft.profileId = profileId
     draft.history = null
+    mutate?.(draft)
   })
-  if (wasActiveHere || (placement && placement.kind === 'essential')) {
+  if (wasActive || (placement && placement.kind === 'essential')) {
     lastEmittedActive = undefined
     emitActive()
   } else if (isLoaded) {
     manager.ensureView(tabId)?.view?.setVisible(false)
   }
   ctxRef?.ui.notify()
+}
+
+function openInProfile(tabId: string, profileId: string): boolean {
+  const record = getTabsSlice().tabs[tabId]
+  if (!record || !getProfile(profileId) || isPrivateProfileId(record.profileId) || isPrivateProfileId(profileId)) {
+    return false
+  }
+  reopenTabWithProfile(tabId, profileId)
+  return true
+}
+
+function setTabPrivate(tabId: string, makePrivate: boolean): boolean {
+  const record = getTabsSlice().tabs[tabId]
+  const slice = getSpacesSlice()
+  const placement = slice.placements[tabId]
+  if (!record || !placement || placement.kind !== 'regular') {
+    return false
+  }
+  const alreadyPrivate = isPrivateProfileId(record.profileId)
+  if (alreadyPrivate === makePrivate) {
+    return true
+  }
+  const space = slice.spaces.find((item) => item.id === placement.spaceId)
+  const fallbackProfileId = space?.defaultProfileId ?? getDefaultProfileId()
+  let targetProfileId = fallbackProfileId
+  let returnProfileId: string | undefined = undefined
+  if (makePrivate) {
+    targetProfileId = PRIVATE_PROFILE_ID
+    returnProfileId = record.profileId
+  } else if (
+    record.returnProfileId &&
+    !isPrivateProfileId(record.returnProfileId) &&
+    getProfile(record.returnProfileId)
+  ) {
+    targetProfileId = record.returnProfileId
+  }
+  sliceMutate((draft) => {
+    const current = draft.placements[tabId]
+    if (!current) {
+      return
+    }
+    if (makePrivate) {
+      current.private = true
+    } else {
+      delete current.private
+    }
+  })
+  reopenTabWithProfile(tabId, targetProfileId, (draft) => {
+    if (makePrivate) {
+      draft.returnProfileId = returnProfileId ?? draft.returnProfileId ?? fallbackProfileId
+    } else {
+      delete draft.returnProfileId
+      draft.pinnedUrl = ''
+      draft.pinnedFavicon = ''
+    }
+  })
+  if (!makePrivate) {
+    const remainingPrivate = Object.values(getTabsSlice().tabs).some((item) => isPrivateProfileId(item.profileId))
+    if (!remainingPrivate) {
+      void endPrivateSession()
+    }
+  }
+  return true
+}
+
+function openInPrivateTab(tabId: string): boolean {
+  const record = getTabsSlice().tabs[tabId]
+  const slice = getSpacesSlice()
+  const placement = slice.placements[tabId]
+  if (!record || !placement || isPrivateProfileId(record.profileId)) {
+    return false
+  }
+  const spaceId = placement.kind === 'essential' ? slice.activeSpaceId : placement.spaceId
+  if (!spaceId) {
+    return false
+  }
+  createTab({ url: record.url, profileId: PRIVATE_PROFILE_ID, spaceId, kind: 'regular' })
   return true
 }
 
@@ -1027,6 +988,14 @@ function toMenuItem(tabId: string, item: TabMenuItem): MenuItemConstructorOption
       click: () => runContextCommand(item.commandId, item.args)
     }
   }
+  if (item.type === 'checkbox') {
+    return {
+      label: item.label,
+      type: 'checkbox',
+      checked: item.checked,
+      click: () => runContextCommand(item.commandId, item.args)
+    }
+  }
   return {
     label: item.label,
     enabled: item.enabled,
@@ -1092,8 +1061,9 @@ function showTabContextMenu(tabId: string): void {
     canOpenSiteSettings: Boolean(record && isWebUrl(record.url)),
     profiles: getProfiles().map((profile) => ({ id: profile.id, name: profile.name })),
     currentProfileId: record?.profileId ?? null,
+    privateTabCount: Object.values(getTabsSlice().tabs).filter((item) => isPrivateProfileId(item.profileId)).length,
     otherSpaces: slice.spaces
-      .filter((space) => space.id !== placement.spaceId && !space.private)
+      .filter((space) => space.id !== placement.spaceId)
       .map((space) => ({ id: space.id, label: `${space.emoji} ${space.name}` }))
   })
   const template = items.map((item) => toMenuItem(tabId, item))
@@ -1108,21 +1078,6 @@ function showSpaceContextMenu(spaceId: string): void {
   const slice = getSpacesSlice()
   const space = slice.spaces.find((item) => item.id === spaceId)
   if (!space) {
-    return
-  }
-  if (space.private) {
-    const template: MenuItemConstructorOptions[] = [
-      {
-        label: t('New private tab'),
-        click: () => runContextCommand('private.newTab')
-      },
-      { type: 'separator' },
-      {
-        label: t('Close private session'),
-        click: () => runContextCommand('private.closeSession')
-      }
-    ]
-    Menu.buildFromTemplate(template).popup({ window })
     return
   }
   const hasRegularTabs = Object.entries(slice.placements).some(
@@ -1525,6 +1480,28 @@ function registerSpaces(ctx: FeatureContext): void {
     run: (args: { tabId: string; profileId: string }) => openInProfile(args.tabId, args.profileId)
   })
   registerCommand({
+    id: 'tabs.setPrivate',
+    title: 'Private tab',
+    category: 'Private',
+    scope: 'any',
+    schema: z.object({
+      tabId: z.string(),
+      private: z.preprocess(
+        (value) => (value === 'true' ? true : value === 'false' ? false : value),
+        z.boolean()
+      )
+    }),
+    run: (args: { tabId: string; private: boolean }) => setTabPrivate(args.tabId, args.private)
+  })
+  registerCommand({
+    id: 'tabs.openInPrivateTab',
+    title: 'Open in a private tab',
+    category: 'Private',
+    scope: 'any',
+    schema: z.object({ tabId: z.string() }),
+    run: (args: { tabId: string }) => openInPrivateTab(args.tabId)
+  })
+  registerCommand({
     id: 'tabs.restorePinnedUrl',
     title: 'Reset to pinned URL',
     category: 'Tabs',
@@ -1646,7 +1623,7 @@ function registerSpaces(ctx: FeatureContext): void {
       }
       sliceMutate((draft) => {
         const space = draft.spaces.find((item) => item.id === args.spaceId)
-        if (space && !space.private) {
+        if (space) {
           space.defaultProfileId = args.profileId
         }
       })
@@ -1662,10 +1639,6 @@ function registerSpaces(ctx: FeatureContext): void {
       .optional(),
     run: (args?: { spaceId?: string; parentId?: string | null }) => {
       const targetSpaceId = args?.spaceId ?? currentSpaceId()
-      const targetSpace = getSpacesSlice().spaces.find((item) => item.id === targetSpaceId)
-      if (targetSpace?.private) {
-        return false
-      }
       ctxRef?.ui.push({
         type: 'folder-new',
         tabId: null,
@@ -1760,10 +1733,10 @@ function registerSpaces(ctx: FeatureContext): void {
   })
   registerCommand({
     id: 'private.closeSession',
-    title: 'Close private session',
+    title: 'Close all private tabs',
     category: 'Private',
     scope: 'any',
-    schema: z.undefined(),
+    schema: z.object({}).optional(),
     run: () => closePrivateSession()
   })
   registerCommand({
@@ -1871,8 +1844,8 @@ function startSpaces(): void {
     })
     return { tabId }
   })
-  manager.setOpenUrlHandler((url, background) => {
-    createTab({ url, background })
+  manager.setOpenUrlHandler((url, background, profileId) => {
+    createTab({ url, background, profileId: profileId ?? null })
   })
   ctxRef?.events.on('popup.tab-created', (payload) => {
     const data = payload as { tabId: string; activate: boolean }
@@ -1906,7 +1879,6 @@ export function startSpacesFeature(): void {
 }
 
 export async function stopSpacesFeature(): Promise<void> {
-  const slice = getSpacesSlice()
   const privateTabs = Object.entries(getTabsSlice().tabs)
     .filter(([, record]) => isPrivateProfileId(record.profileId))
     .map(([tabId]) => tabId)
@@ -1915,22 +1887,6 @@ export async function stopSpacesFeature(): Promise<void> {
     try {
       manager.removeRecord(tabId)
     } catch {}
-  }
-  const privateSpace = slice.spaces.find((space) => space.private)
-  if (privateSpace) {
-    sliceMutate((draft) => {
-      for (const tabId of Object.keys(draft.placements)) {
-        if (draft.placements[tabId]?.spaceId === privateSpace.id) {
-          delete draft.placements[tabId]
-        }
-      }
-      draft.folders = draft.folders.filter((folder) => folder.spaceId !== privateSpace.id)
-      draft.spaces = draft.spaces.filter((space) => space.id !== privateSpace.id)
-      delete draft.activeTabIdBySpace[privateSpace.id]
-      if (draft.activeSpaceId === privateSpace.id) {
-        draft.activeSpaceId = draft.spaces[0]?.id ?? ''
-      }
-    })
   }
   await endPrivateSession()
 }

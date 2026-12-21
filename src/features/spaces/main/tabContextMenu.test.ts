@@ -70,7 +70,7 @@ function enabledOf(items: TabMenuItem[], label: string): boolean | undefined {
   if (!item) {
     return undefined
   }
-  if (item.type === 'separator' || item.type === 'newFolder' || item.type === 'radio') {
+  if (item.type === 'separator' || item.type === 'newFolder' || item.type === 'radio' || item.type === 'checkbox') {
     return undefined
   }
   return item.enabled
@@ -81,6 +81,7 @@ describe('tab context menu', () => {
     const items = buildTabMenuItems(baseInput({ kind: 'regular' }))
     expect(labels(items)).toEqual([
       'Change profile',
+      'Private tab',
       'Reload icon',
       '|',
       'Pin to space',
@@ -105,6 +106,7 @@ describe('tab context menu', () => {
       'Mute tab',
       'Picture-in-Picture',
       'Change profile',
+      'Open in a private tab',
       'Reload icon',
       '|',
       'Unpin',
@@ -126,6 +128,7 @@ describe('tab context menu', () => {
       'Use current page as pinned URL',
       '|',
       'Change profile',
+      'Open in a private tab',
       'Reload icon',
       '|',
       'Pin to space',
@@ -181,19 +184,36 @@ describe('tab context menu', () => {
     expect(pinned[4]).toEqual(essential[4])
   })
 
-  it('offers only audio, icon reload and close actions for a private tab', () => {
+  it('offers audio, icon reload, private toggle and close actions for a private tab', () => {
     const items = buildTabMenuItems(
       baseInput({ kind: 'regular', privateTab: true, hasAudio: true, canPictureInPicture: true })
     )
     expect(labels(items)).toEqual([
       'Mute tab',
       'Picture-in-Picture',
+      'Private tab',
       'Reload icon',
       '|',
       'Site settings…',
       '|',
       'Close'
     ])
+    const toggle = findItem(items, 'Private tab')
+    expect(toggle).toMatchObject({ type: 'checkbox', checked: true, commandId: 'tabs.setPrivate' })
+  })
+
+  it('shows Close all private tabs when more than one private tab exists', () => {
+    const items = buildTabMenuItems(baseInput({ kind: 'regular', privateTab: true, privateTabCount: 2 }))
+    expect(findItem(items, 'Close all private tabs')).toMatchObject({ commandId: 'private.closeSession' })
+    const single = buildTabMenuItems(baseInput({ kind: 'regular', privateTab: true, privateTabCount: 1 }))
+    expect(findItem(single, 'Close all private tabs')).toBeUndefined()
+  })
+
+  it('opens a private copy for pinned and essential tabs', () => {
+    const pinned = buildTabMenuItems(baseInput({ kind: 'pinned' }))
+    expect(findItem(pinned, 'Open in a private tab')).toMatchObject({ commandId: 'tabs.openInPrivateTab' })
+    const essential = buildTabMenuItems(baseInput({ kind: 'essential' }))
+    expect(findItem(essential, 'Open in a private tab')).toMatchObject({ commandId: 'tabs.openInPrivateTab' })
   })
 
   it('never places separators at the edges or back to back', () => {

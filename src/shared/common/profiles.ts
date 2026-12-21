@@ -1,5 +1,5 @@
 import { PROFILE_EMOJIS } from './constants'
-import type { Profile, Space } from './types'
+import type { Profile } from './types'
 
 export const PRIVATE_PROFILE_ID = 'private'
 export const PRIVATE_PROFILE_NAME = 'Private'
@@ -7,10 +7,6 @@ export const PRIVATE_PROFILE_EMOJI = '🕶️'
 
 export function isPrivateProfileId(profileId: string | null | undefined): boolean {
   return profileId === PRIVATE_PROFILE_ID
-}
-
-export function isPrivateSpace(space: Pick<Space, 'private'> | null | undefined): boolean {
-  return Boolean(space?.private)
 }
 
 export function privateProfile(): Profile {

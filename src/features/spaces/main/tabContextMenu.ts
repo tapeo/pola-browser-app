@@ -16,6 +16,7 @@ export interface TabMenuInput {
   tabId: string
   kind: TabPlacementKind
   privateTab?: boolean
+  privateTabCount?: number
   muted: boolean
   hasAudio: boolean
   canPictureInPicture: boolean
@@ -49,6 +50,14 @@ export interface TabMenuRadio {
   args: Record<string, string>
 }
 
+export interface TabMenuCheckbox {
+  type: 'checkbox'
+  label: string
+  checked: boolean
+  commandId: string
+  args: Record<string, string>
+}
+
 export interface TabMenuSubmenu {
   type: 'submenu'
   label: string
@@ -65,6 +74,7 @@ export type TabMenuItem =
   | TabMenuSeparator
   | TabMenuCommand
   | TabMenuRadio
+  | TabMenuCheckbox
   | TabMenuSubmenu
   | TabMenuNewFolder
 
@@ -108,6 +118,37 @@ function profileSubmenu(input: TabMenuInput): TabMenuSubmenu {
   return { type: 'submenu', label: t('Change profile'), enabled: true, items }
 }
 
+function privateItem(input: TabMenuInput): TabMenuItem | null {
+  if (input.privateTab) {
+    if (input.kind !== 'regular') {
+      return null
+    }
+    return {
+      type: 'checkbox',
+      label: t('Private tab'),
+      checked: true,
+      commandId: 'tabs.setPrivate',
+      args: { tabId: input.tabId, private: 'false' }
+    }
+  }
+  if (input.kind === 'regular') {
+    return {
+      type: 'checkbox',
+      label: t('Private tab'),
+      checked: false,
+      commandId: 'tabs.setPrivate',
+      args: { tabId: input.tabId, private: 'true' }
+    }
+  }
+  return {
+    type: 'command',
+    label: t('Open in a private tab'),
+    enabled: true,
+    commandId: 'tabs.openInPrivateTab',
+    args: { tabId: input.tabId }
+  }
+}
+
 function tabGroup(input: TabMenuInput): TabMenuItem[] {
   const items: TabMenuItem[] = []
   if (input.hasAudio) {
@@ -130,6 +171,10 @@ function tabGroup(input: TabMenuInput): TabMenuItem[] {
   }
   if (!input.privateTab) {
     items.push(profileSubmenu(input))
+  }
+  const privateEntry = privateItem(input)
+  if (privateEntry) {
+    items.push(privateEntry)
   }
   items.push({
     type: 'command',
@@ -219,6 +264,15 @@ function endGroup(input: TabMenuInput): TabMenuItem[] {
       enabled: input.loaded,
       commandId: 'tabs.unload',
       args: { tabId: input.tabId }
+    })
+  }
+  if ((input.privateTabCount ?? 0) >= 2) {
+    items.push({
+      type: 'command',
+      label: t('Close all private tabs'),
+      enabled: true,
+      commandId: 'private.closeSession',
+      args: {}
     })
   }
   items.push({

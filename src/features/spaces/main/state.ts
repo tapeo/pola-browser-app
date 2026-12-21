@@ -8,8 +8,7 @@ export const spaceSchema = z.object({
   id: z.string(),
   name: z.string(),
   emoji: z.string(),
-  defaultProfileId: z.string(),
-  private: z.boolean().optional()
+  defaultProfileId: z.string()
 })
 
 export const folderSchema = z.object({
@@ -25,7 +24,8 @@ export const placementSchema = z.object({
   kind: z.enum(['essential', 'pinned', 'regular']),
   spaceId: z.string().nullable(),
   folderId: z.string().nullable(),
-  order: z.number()
+  order: z.number(),
+  private: z.boolean().optional()
 })
 
 export const spacesSchema = z.object({
@@ -45,39 +45,22 @@ export interface SpacesSlice {
 }
 
 export function projectSpacesForPersistence(slice: SpacesSlice): SpacesSlice {
-  const privateSpaces = new Set<string>()
-  const spaces: Space[] = []
-  for (const space of slice.spaces) {
-    if (space.private) {
-      privateSpaces.add(space.id)
-      continue
-    }
-    spaces.push(space)
-  }
-  const folders = slice.folders.filter((folder) => !privateSpaces.has(folder.spaceId))
   const placements: Record<string, Placement> = {}
   for (const [tabId, placement] of Object.entries(slice.placements)) {
-    if (placement.kind !== 'essential' && placement.spaceId !== null && privateSpaces.has(placement.spaceId)) {
+    if (placement.private) {
       continue
     }
     placements[tabId] = placement
   }
   const activeTabIdBySpace: Record<string, string | null> = {}
   for (const [spaceId, tabId] of Object.entries(slice.activeTabIdBySpace)) {
-    if (privateSpaces.has(spaceId)) {
-      continue
-    }
-    activeTabIdBySpace[spaceId] = tabId
-  }
-  let activeSpaceId = slice.activeSpaceId
-  if (privateSpaces.has(activeSpaceId)) {
-    activeSpaceId = spaces[0]?.id ?? ''
+    activeTabIdBySpace[spaceId] = tabId && placements[tabId] ? tabId : null
   }
   return {
-    spaces,
-    folders,
+    spaces: slice.spaces,
+    folders: slice.folders,
     placements,
-    activeSpaceId,
+    activeSpaceId: slice.activeSpaceId,
     activeTabIdBySpace
   }
 }
@@ -254,11 +237,15 @@ export function movePlacement(
   beforeFolderId: string | null = null
 ): void {
   const previous = slice.placements[tabId]
+  const wasPrivate = Boolean(previous?.private)
   if (previous) {
     delete slice.placements[tabId]
     normalizeOrders(slice, previous.kind, previous.spaceId, previous.folderId)
   }
   insertPlacement(slice, tabId, kind, spaceId, folderId, beforeTabId, beforeFolderId)
+  if (wasPrivate && slice.placements[tabId]) {
+    slice.placements[tabId].private = true
+  }
 }
 
 export function pushRecentTab(list: string[], tabId: string, cap: number): string[] {

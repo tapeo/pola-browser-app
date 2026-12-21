@@ -108,7 +108,7 @@ export interface PopupTabResult {
 }
 
 export type PopupTabHandler = (request: PopupTabRequest) => PopupTabResult | null
-export type OpenUrlHandler = (url: string, background: boolean) => void
+export type OpenUrlHandler = (url: string, background: boolean, profileId?: string | null) => void
 export type FaviconCacheProvider = (profileId: string, url: string) => string
 
 interface RuntimeEntry {
@@ -1964,12 +1964,13 @@ export class TabManager {
     if (!window || window.isDestroyed()) {
       return
     }
+    const sourceProfileId = this.getRecord(tabId)?.profileId ?? null
     const template: Electron.MenuItemConstructorOptions[] = []
     if (params.linkURL) {
       template.push({
         label: t('Open link in new tab'),
         click: () => {
-          this.openUrlHandler?.(params.linkURL, false)
+          this.openUrlHandler?.(params.linkURL, false, sourceProfileId)
         }
       })
       template.push({
@@ -1990,7 +1991,7 @@ export class TabManager {
       template.push({
         label: t('Open image in new tab'),
         click: () => {
-          this.openUrlHandler?.(params.srcURL, false)
+          this.openUrlHandler?.(params.srcURL, false, sourceProfileId)
         }
       })
       template.push({
@@ -2027,7 +2028,7 @@ export class TabManager {
       template.push({
         label: t('Open frame in new tab'),
         click: () => {
-          this.openUrlHandler?.(frameUrl, false)
+          this.openUrlHandler?.(frameUrl, false, sourceProfileId)
         }
       })
       template.push({
@@ -2040,7 +2041,7 @@ export class TabManager {
         template.push({
           label: t('View frame source'),
           click: () => {
-            this.openUrlHandler?.(`view-source:${frameUrl}`, false)
+            this.openUrlHandler?.(`view-source:${frameUrl}`, false, sourceProfileId)
           }
         })
       }

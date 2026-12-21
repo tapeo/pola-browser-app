@@ -38,23 +38,32 @@ describe('spaces state', () => {
   })
 })
 
-describe('private space projection', () => {
-  it('drops the private space, its placements and active tab ids', () => {
+describe('private placement projection', () => {
+  it('drops private placements and nulls the active tabs that point to them', () => {
     const slice = createDefaultSpaces()
     slice.spaces.push({ id: 's1', name: 'Home', emoji: '🏠', defaultProfileId: 'p1' })
-    slice.spaces.push({ id: 's2', name: 'Private', emoji: '🕶️', defaultProfileId: 'private', private: true })
     slice.folders.push({ id: 'f1', spaceId: 's1', name: 'Keep', collapsed: false, order: 0, parentId: null })
     insertPlacement(slice, 't1', 'regular', 's1', null, null)
-    insertPlacement(slice, 't2', 'regular', 's2', null, null)
-    slice.activeSpaceId = 's2'
-    slice.activeTabIdBySpace = { s1: 't1', s2: 't2' }
+    insertPlacement(slice, 't2', 'regular', 's1', null, null)
+    slice.placements.t2.private = true
+    slice.activeSpaceId = 's1'
+    slice.activeTabIdBySpace = { s1: 't2' }
     const projected = projectSpacesForPersistence(slice)
     expect(projected.spaces.map((space) => space.id)).toEqual(['s1'])
     expect(projected.folders.map((folder) => folder.id)).toEqual(['f1'])
     expect(Object.keys(projected.placements)).toEqual(['t1'])
     expect(projected.activeSpaceId).toBe('s1')
-    expect(projected.activeTabIdBySpace).toEqual({ s1: 't1' })
-    expect(slice.spaces).toHaveLength(2)
+    expect(projected.activeTabIdBySpace).toEqual({ s1: null })
+    expect(Object.keys(slice.placements)).toEqual(['t1', 't2'])
+  })
+
+  it('keeps the private flag when moving a placement', () => {
+    const slice = createDefaultSpaces()
+    slice.spaces.push({ id: 's1', name: 'Home', emoji: '🏠', defaultProfileId: 'p1' })
+    insertPlacement(slice, 't1', 'regular', 's1', null, null)
+    slice.placements.t1.private = true
+    movePlacement(slice, 't1', 'regular', 's1', null, null)
+    expect(slice.placements.t1.private).toBe(true)
   })
 })
 

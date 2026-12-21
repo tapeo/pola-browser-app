@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isPrivateProfileId, isPrivateSpace, nextEmoji, PRIVATE_PROFILE_ID, privateProfile, migrateProfilesSlice, profileLabel } from './profiles'
+import { isPrivateProfileId, nextEmoji, PRIVATE_PROFILE_ID, privateProfile, migrateProfilesSlice, profileLabel } from './profiles'
 
 describe('profile helpers', () => {
   it('suggests the first unused emoji and falls back when all are used', () => {
@@ -28,14 +28,11 @@ describe('profile helpers', () => {
     expect(nextEmoji(['🏠', '🦊'])).toBe('💼')
   })
 
-  it('identifies the private profile and private spaces', () => {
+  it('identifies the private profile', () => {
     expect(isPrivateProfileId(PRIVATE_PROFILE_ID)).toBe(true)
     expect(isPrivateProfileId('pr_1')).toBe(false)
     expect(privateProfile().name).toBe('Private')
     expect(privateProfile().id).toBe(PRIVATE_PROFILE_ID)
-    expect(isPrivateSpace({ private: true })).toBe(true)
-    expect(isPrivateSpace({})).toBe(false)
-    expect(isPrivateSpace(null)).toBe(false)
   })
 
   it('builds the profile label with the emoji', () => {

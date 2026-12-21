@@ -6,7 +6,6 @@ import { isPrivateProfileId, PRIVATE_PROFILE_ID, profileLabel } from '@/shared/c
 import type { FeatureContext } from '@/shared/main/feature'
 import { getTabManager } from '@/features/tabs/main'
 import { getProfile, getProfiles } from '@/features/profiles/main'
-import { activatePrivateSpace, isActiveSpacePrivate } from '@/features/spaces/main'
 import {
   focusMainContent,
   getMainWindow,
@@ -26,6 +25,7 @@ let ctxRef: FeatureContext | null = null
 let newTabOpen = false
 let newTabMode: 'new' | 'edit' = 'new'
 let newTabUrl = ''
+let newTabPrivate = false
 let newTabRequestId = 0
 let newTabCardHeight = NEW_TAB_PANEL_HEIGHT
 let newTabView: WebContentsView | null = null
@@ -119,7 +119,7 @@ function focusActiveContent(): void {
   focusMainContent()
 }
 
-function openNewTabPanel(mode: 'new' | 'edit' = 'new'): void {
+function openNewTabPanel(mode: 'new' | 'edit' = 'new', privateMode = false): void {
   const view = ensureNewTabView()
   if (!view) {
     return
@@ -128,17 +128,22 @@ function openNewTabPanel(mode: 'new' | 'edit' = 'new'): void {
   const activeTabId = manager.getActiveTabId()
   let nextMode: 'new' | 'edit' = 'new'
   let nextUrl = ''
+  let nextPrivate = false
   if (mode === 'edit' && activeTabId) {
     nextMode = 'edit'
     nextUrl = manager.getRecord(activeTabId)?.url ?? ''
+  } else if (mode === 'new') {
+    nextPrivate = privateMode
   }
-  const changed = !newTabOpen || newTabMode !== nextMode || newTabUrl !== nextUrl || mode === 'edit'
+  const changed =
+    !newTabOpen || newTabMode !== nextMode || newTabUrl !== nextUrl || newTabPrivate !== nextPrivate || mode === 'edit'
   if (changed) {
     if (!newTabOpen) {
       newTabCardHeight = NEW_TAB_PANEL_HEIGHT
     }
     newTabMode = nextMode
     newTabUrl = nextUrl
+    newTabPrivate = nextPrivate
     newTabRequestId += 1
     newTabOpen = true
     applyNewTabLayout()
@@ -185,6 +190,7 @@ function closeNewTabPanel(returnFocus = true): void {
   newTabOpen = false
   newTabMode = 'new'
   newTabUrl = ''
+  newTabPrivate = false
   newTabCardHeight = NEW_TAB_PANEL_HEIGHT
   applyNewTabLayout()
   ctxRef?.ui.notify()
@@ -196,7 +202,7 @@ function closeNewTabPanel(returnFocus = true): void {
 export function registerNavigation(ctx: FeatureContext): void {
   ctxRef = ctx
   ctx.view.register(() => ({
-    newTab: { open: newTabOpen, mode: newTabMode, url: newTabUrl, requestId: newTabRequestId }
+    newTab: { open: newTabOpen, mode: newTabMode, url: newTabUrl, requestId: newTabRequestId, private: newTabPrivate }
   }))
 
   ipcMain.on(SWIPE_CHANNEL, (event, rawDirection: unknown) => {
@@ -249,8 +255,15 @@ export function registerNavigation(ctx: FeatureContext): void {
     scope: 'browser',
     schema: z.undefined(),
     run: () => {
-      activatePrivateSpace()
-      openNewTabPanel('new')
+      if (newTabOpen && newTabMode === 'new') {
+        newTabPrivate = !newTabPrivate
+        ctxRef?.ui.notify()
+        if (newTabView) {
+          focusNewTabInput(newTabView)
+        }
+        return true
+      }
+      openNewTabPanel('new', true)
       return true
     }
   })
@@ -261,13 +274,33 @@ export function registerNavigation(ctx: FeatureContext): void {
     scope: 'any',
     schema: z.object({ url: z.string() }),
     run: async (args) => {
-      activatePrivateSpace()
       const result = await ctx.commands.execute(
         'tabs.create',
         { url: args.url, profileId: PRIVATE_PROFILE_ID, background: false },
         { source: 'ui' }
       )
       return result.ok ? result.result : null
+    }
+  })
+  ctx.commands.register({
+    id: 'navigation.setNewTabPrivate',
+    title: 'Open new tab in private mode',
+    category: 'Navigation',
+    scope: 'any',
+    schema: z.object({ private: z.boolean() }),
+    run: (args) => {
+      if (!newTabOpen || newTabMode !== 'new') {
+        return false
+      }
+      if (newTabPrivate === args.private) {
+        return true
+      }
+      newTabPrivate = args.private
+      ctxRef?.ui.notify()
+      if (newTabView) {
+        focusNewTabInput(newTabView)
+      }
+      return true
     }
   })
   ctx.commands.register({
@@ -420,7 +453,7 @@ export function registerNavigation(ctx: FeatureContext): void {
       if (profileId && !getProfile(profileId)) {
         profileId = null
       }
-      if (isPrivateProfileId(profileId) || isActiveSpacePrivate()) {
+      if (isPrivateProfileId(profileId)) {
         profileId = PRIVATE_PROFILE_ID
       }
       const result = await ctx.commands.execute(
