@@ -158,7 +158,6 @@ export const MEDIA_SHIM = `(function () {
       intervalStarted = true;
       setInterval(function () {
         if (!hadMedia) { return; }
-        lastReport = '';
         report();
       }, 2000);
     }

@@ -36,6 +36,14 @@ test('media: bar when the playing tab is not visible, play/pause, mute', async (
     expect(bar?.canNext).toBe(true)
     expect(bar?.playing).toBe(true)
 
+    const tabCount = Object.keys((await view()).tabs).length
+    await invokeFromPage(page, 'media.dismiss', { tabId: mediaTab })
+    await waitFor(async () => (await view()).mediaBar === null)
+    expect(await execInTab(app, mediaTab, "document.getElementById('audio').paused")).toBe(false)
+    const afterDismiss = await view()
+    expect(Object.keys(afterDismiss.tabs).length).toBe(tabCount)
+    expect(Boolean(afterDismiss.tabs[mediaTab])).toBe(true)
+
     await invokeFromPage(page, 'media.playPause', { tabId: mediaTab })
     await waitFor(async () => (await execInTab(app, mediaTab, "document.getElementById('audio').paused")) === true)
     await waitFor(async () => (await view()).mediaBar === null, 8000)

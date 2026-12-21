@@ -5,6 +5,14 @@ import type { MediaBarView, MediaInfo } from '@/shared/common/types'
 import type { FeatureContext } from '@/shared/main/feature'
 import { getTabManager } from '@/features/tabs/main'
 import { getTabsSlice } from '@/features/tabs/main'
+import {
+  pickFrameState,
+  playbackStartedAt,
+  sameMediaInfo,
+  selectMediaBarTab,
+  type MediaFrameSnapshot,
+  type MediaTabSnapshot
+} from './selection'
 
 const mediaSchema = z.object({
   muted: z.record(z.string(), z.boolean())
@@ -14,10 +22,8 @@ interface MediaSlice {
   muted: Record<string, boolean>
 }
 
-interface TabMediaState {
-  info: MediaInfo
+interface TabMediaState extends MediaFrameSnapshot {
   frame: WebFrameMain | null
-  updatedAt: number
 }
 
 const PIP_SCRIPT = `(function () {
@@ -45,68 +51,60 @@ let ctxRef: FeatureContext | null = null
 let handle: { get(): MediaSlice; update(mutate: (draft: MediaSlice) => void): void } | null = null
 const mediaByTab = new Map<string, Map<string, TabMediaState>>()
 const audibleByTab = new Map<string, boolean>()
-const dismissedTabs = new Set<string>()
+const audibleSinceByTab = new Map<string, number>()
+const dismissedPlaybacks = new Map<string, number>()
 const tabByWebContentsId = new Map<number, string>()
-
-function defaultInfo(): MediaInfo {
-  return {
-    title: '',
-    artist: '',
-    artwork: '',
-    playing: false,
-    hasVideo: false,
-    canPrev: false,
-    canNext: false
-  }
-}
-
-function sameMediaInfo(left: MediaInfo, right: MediaInfo): boolean {
-  return (
-    left.title === right.title &&
-    left.artist === right.artist &&
-    left.artwork === right.artwork &&
-    left.playing === right.playing &&
-    left.hasVideo === right.hasVideo &&
-    left.canPrev === right.canPrev &&
-    left.canNext === right.canNext
-  )
-}
-
-function isFresh(state: TabMediaState | null | undefined): boolean {
-  if (!state) {
-    return false
-  }
-  return Date.now() - state.updatedAt < 15000
-}
 
 function frameKey(frame: WebFrameMain): string {
   return `${frame.processId}:${frame.routingId}`
 }
 
-function bestFrameState(tabId: string): TabMediaState | null {
+function aliveFrameStates(tabId: string): TabMediaState[] {
   const frames = mediaByTab.get(tabId)
   if (!frames) {
-    return null
+    return []
   }
-  let best: TabMediaState | null = null
-  let bestScore = -1
+  const alive: TabMediaState[] = []
   for (const state of frames.values()) {
     if (state.frame && state.frame.isDestroyed()) {
       continue
     }
-    const media = state.info.hasVideo || state.info.playing ? 2000000 : 0
-    const score = media + (isFresh(state) ? 1000000 : 0) + state.updatedAt
-    if (score > bestScore) {
-      bestScore = score
-      best = state
-    }
+    alive.push(state)
   }
-  return best
+  return alive
+}
+
+function bestFrameState(tabId: string): TabMediaState | null {
+  return pickFrameState(aliveFrameStates(tabId))
+}
+
+function makeTabSnapshot(tabId: string, activeTabId: string | null): MediaTabSnapshot | null {
+  const manager = getTabManager()
+  const tabs = getTabsSlice().tabs
+  const record = tabs[tabId]
+  if (!record) {
+    return null
+  }
+  const runtime = manager.getRuntime(tabId)
+  let audible = audibleByTab.get(tabId)
+  if (audible === undefined) {
+    audible = runtime.audible
+  }
+  return {
+    tabId,
+    loaded: runtime.loaded,
+    active: tabId === activeTabId,
+    dismissedPlaybackAt: dismissedPlaybacks.get(tabId) ?? null,
+    audible,
+    audibleSince: audibleSinceByTab.get(tabId) ?? null,
+    lastActiveAt: record.lastActiveAt,
+    frames: aliveFrameStates(tabId)
+  }
 }
 
 export function hasPictureInPicture(tabId: string): boolean {
   const state = bestFrameState(tabId)
-  return Boolean(state && isFresh(state) && state.info.hasVideo)
+  return Boolean(state && state.info.hasVideo)
 }
 
 function getMediaBarView(): MediaBarView | null {
@@ -114,54 +112,40 @@ function getMediaBarView(): MediaBarView | null {
   const tabs = getTabsSlice().tabs
   const activeTabId = manager.getActiveTabId()
   const muted = handle ? handle.get().muted : {}
-  let bestId: string | null = null
-  let bestScore = -1
+  const snapshots: MediaTabSnapshot[] = []
   for (const tabId of Object.keys(tabs)) {
     if (tabId === activeTabId) {
       continue
     }
-    if (dismissedTabs.has(tabId)) {
-      continue
-    }
-    const runtime = manager.getRuntime(tabId)
-    if (!runtime.loaded) {
-      continue
-    }
-    const state = bestFrameState(tabId)
-    const fresh = isFresh(state)
-    const audible = audibleByTab.get(tabId) ?? runtime.audible
-    const playing = fresh ? state?.info.playing || false : audible
-    if (!audible && !playing) {
-      continue
-    }
-    const record = tabs[tabId]
-    const time = state ? state.updatedAt : record.lastActiveAt
-    const score = time
-    if (score > bestScore) {
-      bestScore = score
-      bestId = tabId
+    const snapshot = makeTabSnapshot(tabId, activeTabId)
+    if (snapshot) {
+      snapshots.push(snapshot)
     }
   }
-  if (!bestId) {
+  const selected = selectMediaBarTab(snapshots)
+  if (!selected) {
     return null
   }
-  const record = tabs[bestId]
+  const record = tabs[selected.tabId]
   if (!record) {
     return null
   }
-  const state = bestFrameState(bestId)
-  const fresh = isFresh(state)
-  const info = fresh && state ? state.info : defaultInfo()
-  const audible = audibleByTab.get(bestId) ?? manager.getRuntime(bestId).audible
-  const title = info.title || record.title || record.url
+  const info = selected.info
+  let title = info.title
+  if (!title) {
+    title = record.title
+  }
+  if (!title) {
+    title = record.url
+  }
   return {
-    tabId: bestId,
+    tabId: selected.tabId,
     favicon: record.favicon,
-    muted: Boolean(muted[bestId]),
+    muted: Boolean(muted[selected.tabId]),
     title,
     artist: info.artist,
     artwork: info.artwork,
-    playing: audible || info.playing,
+    playing: selected.playing,
     hasVideo: info.hasVideo,
     canPrev: info.canPrev,
     canNext: info.canNext
@@ -209,9 +193,6 @@ function toggleMute(tabId: string): boolean {
   if (webContents && !webContents.isDestroyed()) {
     webContents.setAudioMuted(next)
   }
-  if (!next) {
-    dismissedTabs.delete(tabId)
-  }
   ctxRef?.ui.notify()
   return true
 }
@@ -239,6 +220,16 @@ function runPip(tabId: string): boolean {
   }
 }
 
+function clearTabMedia(tabId: string, webContentsId: number | null): void {
+  if (webContentsId !== null) {
+    tabByWebContentsId.delete(webContentsId)
+  }
+  mediaByTab.delete(tabId)
+  audibleByTab.delete(tabId)
+  audibleSinceByTab.delete(tabId)
+  dismissedPlaybacks.delete(tabId)
+}
+
 export function registerMedia(ctx: FeatureContext): void {
   ctxRef = ctx
   const sliceHandle = ctx.store.register<MediaSlice>('media', {
@@ -258,18 +249,18 @@ export function registerMedia(ctx: FeatureContext): void {
     if (!tabId) {
       return
     }
-    let payload = rawPayload as Record<string, unknown>
-    if (!payload || typeof payload !== 'object') {
+    const raw = rawPayload as Record<string, unknown>
+    if (!raw || typeof raw !== 'object') {
       return
     }
     const info: MediaInfo = {
-      title: typeof payload.title === 'string' ? payload.title : '',
-      artist: typeof payload.artist === 'string' ? payload.artist : '',
-      artwork: typeof payload.artwork === 'string' ? payload.artwork : '',
-      playing: Boolean(payload.playing),
-      hasVideo: Boolean(payload.hasVideo),
-      canPrev: Boolean(payload.canPrev),
-      canNext: Boolean(payload.canNext)
+      title: typeof raw.title === 'string' ? raw.title : '',
+      artist: typeof raw.artist === 'string' ? raw.artist : '',
+      artwork: typeof raw.artwork === 'string' ? raw.artwork : '',
+      playing: Boolean(raw.playing),
+      hasVideo: Boolean(raw.hasVideo),
+      canPrev: Boolean(raw.canPrev),
+      canNext: Boolean(raw.canNext)
     }
     const frame = event.senderFrame ?? null
     if (!frame) {
@@ -282,10 +273,20 @@ export function registerMedia(ctx: FeatureContext): void {
     }
     const key = frameKey(frame)
     const previous = frames.get(key)
+    const now = Date.now()
+    let playingSince: number | null = null
+    if (info.playing) {
+      if (previous && previous.info.playing && previous.playingSince !== null) {
+        playingSince = previous.playingSince
+      } else {
+        playingSince = now
+      }
+    }
     frames.set(key, {
       info,
       frame,
-      updatedAt: Date.now()
+      updatedAt: now,
+      playingSince
     })
     if (!previous || previous.frame !== frame || !sameMediaInfo(previous.info, info)) {
       ctx.ui.notify()
@@ -296,26 +297,38 @@ export function registerMedia(ctx: FeatureContext): void {
     const data = payload as { tabId: string; webContentsId: number }
     tabByWebContentsId.set(data.webContentsId, data.tabId)
     audibleByTab.set(data.tabId, false)
+    audibleSinceByTab.delete(data.tabId)
     applyMuted(data.tabId)
   })
   ctx.events.on('tab.view-destroyed', (payload) => {
     const data = payload as { tabId: string; webContentsId: number }
-    tabByWebContentsId.delete(data.webContentsId)
-    mediaByTab.delete(data.tabId)
-    audibleByTab.delete(data.tabId)
-    dismissedTabs.delete(data.tabId)
+    clearTabMedia(data.tabId, data.webContentsId)
   })
   ctx.events.on('tab.closed', (payload) => {
     const data = payload as { tabId: string }
+    clearTabMedia(data.tabId, null)
+  })
+  ctx.events.on('tab.navigated', (payload) => {
+    const data = payload as { tabId: string; isInPage?: boolean }
+    if (data.isInPage) {
+      return
+    }
     mediaByTab.delete(data.tabId)
-    audibleByTab.delete(data.tabId)
-    dismissedTabs.delete(data.tabId)
+    audibleByTab.set(data.tabId, false)
+    audibleSinceByTab.delete(data.tabId)
+    dismissedPlaybacks.delete(data.tabId)
+    ctx.ui.notify()
   })
   ctx.events.on('tab.audible-changed', (payload) => {
     const data = payload as { tabId: string; audible: boolean }
+    const previous = audibleByTab.get(data.tabId) ?? false
     audibleByTab.set(data.tabId, data.audible)
     if (data.audible) {
-      dismissedTabs.delete(data.tabId)
+      if (!previous) {
+        audibleSinceByTab.set(data.tabId, Date.now())
+      }
+    } else {
+      audibleSinceByTab.delete(data.tabId)
     }
     ctx.ui.notify()
   })
@@ -390,7 +403,7 @@ export function registerMedia(ctx: FeatureContext): void {
       const activeTabId = manager.getActiveTabId()
       if (activeTabId) {
         const activeState = bestFrameState(activeTabId)
-        if (activeState && activeState.info.hasVideo && isFresh(activeState)) {
+        if (activeState && activeState.info.hasVideo) {
           return runPip(activeTabId)
         }
       }
@@ -411,8 +424,13 @@ export function registerMedia(ctx: FeatureContext): void {
     scope: 'any',
     schema: z.object({ tabId: z.string() }),
     run: (args) => {
-      sendToFrame(args.tabId, 'pause')
-      dismissedTabs.add(args.tabId)
+      const snapshot = makeTabSnapshot(args.tabId, getTabManager().getActiveTabId())
+      if (snapshot) {
+        const startedAt = playbackStartedAt(snapshot)
+        if (startedAt !== null) {
+          dismissedPlaybacks.set(args.tabId, startedAt)
+        }
+      }
       ctx.ui.notify()
       return true
     }
