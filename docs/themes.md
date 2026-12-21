@@ -163,7 +163,7 @@ When a theme, region or part sets `accent` or `selection-text`, Pola derives the
 
 ### Private browsing
 
-`private` is the private browsing accent: it colors the border of the private New tab panel and the eye-off icon on the private tab badge, address chip, private toggle, new tab badge and downloads badge. Its light default is `var(--profile-purple)`; its dark default is `#da8fff`, a lighter purple that stays readable on dark surfaces. Set `private` to change the private browsing color without changing the purple profile color.
+`private` is the private browsing accent: it colors the border of the private New tab panel and the eye-off icon on the private tab badge, address chip, private toggle, new tab badge and downloads badge. Every built-in theme declares its own `private` in each mode it supports, chosen together with the rest of the palette; default is `#af52de` in light mode and `#da8fff` in dark mode, which a user theme inherits when it omits the token.
 
 ## Metrics
 

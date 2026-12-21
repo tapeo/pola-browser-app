@@ -33,6 +33,7 @@ export const FJORD_RAW: Record<string, unknown> = {
         'profile-teal': '#3f7877',
         'profile-blue': '#4c6a92',
         'profile-purple': '#7f5b7d',
+        'private': '#7f5b7d',
         'profile-pink': '#9e4f73'
       }
     },
@@ -65,6 +66,7 @@ export const FJORD_RAW: Record<string, unknown> = {
         'profile-teal': '#8fbcbb',
         'profile-blue': '#81a1c1',
         'profile-purple': '#b48ead',
+        'private': '#b48ead',
         'profile-pink': '#d9a0be'
       }
     }

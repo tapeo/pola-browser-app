@@ -114,7 +114,7 @@ When a theme, region or part sets `accent` or `selection-text`, Pola derives the
 
 ### Private browsing
 
-`private` is the private browsing accent: it colors the border of the private New tab panel and the eye-off icon on the private tab badge, address chip, private toggle, new tab badge and downloads badge. In light mode it defaults to `var(--profile-purple)`; in dark mode it defaults to `#da8fff`, a lighter purple that stays readable on dark surfaces. Set `private` to change the private browsing color without changing the purple profile color.
+`private` is the private browsing accent: it colors the border of the private New tab panel and the eye-off icon on the private tab badge, address chip, private toggle, new tab badge and downloads badge. Every built-in theme declares its own `private` in each mode it supports, chosen together with the rest of the palette; default is `#af52de` in light mode and `#da8fff` in dark mode, which a user theme inherits when it omits the token.
 
 ### Color tokens
 
@@ -131,7 +131,7 @@ When a theme, region or part sets `accent` or `selection-text`, Pola derives the
 | `selection` | Controls | color | `#0064e1` | `#0058d0` | Selected row background |
 | `selection-text` | Controls | color | `#ffffff` | `#ffffff` | Text on accent and selection |
 | `focus-ring` | Controls | color | `rgba(0, 122, 255, 0.5)` | `rgba(10, 132, 255, 0.5)` | Keyboard focus ring |
-| `private` | Controls | color | `var(--profile-purple)` | `#da8fff` | Private browsing accent |
+| `private` | Controls | color | `#af52de` | `#da8fff` | Private browsing accent |
 | `window-bg` | Surfaces | color | `#ececec` | `#323232` | Content area background |
 | `text-bg` | Surfaces | color | `#ffffff` | `#1e1e1e` | Raised surfaces and inputs |
 | `chrome-bg` | Surfaces | color, gradient or data:image | `transparent` | `transparent` | Window chrome behind sidebar and settings navigation |
@@ -994,6 +994,7 @@ Graphite, copied with **Duplicate** from the built-in theme:
         "profile-teal": "#3a7680",
         "profile-blue": "#3f6aa8",
         "profile-purple": "#7a5a9e",
+        "private": "#7a5a9e",
         "profile-pink": "#a84a6c"
       }
     },
@@ -1014,6 +1015,7 @@ Graphite, copied with **Duplicate** from the built-in theme:
         "profile-teal": "#70d7ff",
         "profile-blue": "#409cff",
         "profile-purple": "#da8fff",
+        "private": "#da8fff",
         "profile-pink": "#ff6482"
       }
     }

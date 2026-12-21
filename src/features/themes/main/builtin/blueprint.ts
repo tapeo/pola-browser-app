@@ -82,6 +82,7 @@ export const BLUEPRINT_RAW: Record<string, unknown> = {
         'profile-teal': '#1f7372',
         'profile-blue': '#1d5cab',
         'profile-purple': '#6a4bb0',
+        'private': '#6a4bb0',
         'profile-pink': '#a83f78'
       }
     },
@@ -114,6 +115,7 @@ export const BLUEPRINT_RAW: Record<string, unknown> = {
         'profile-teal': '#7fe0d8',
         'profile-blue': '#a9c8ff',
         'profile-purple': '#cdb2ff',
+        'private': '#cdb2ff',
         'profile-pink': '#ffa8d4'
       }
     }

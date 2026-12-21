@@ -31,6 +31,7 @@ export const PAPER_RAW: Record<string, unknown> = {
     'profile-teal': '#2e6e6a',
     'profile-blue': '#33548a',
     'profile-purple': '#6e4787',
+    'private': '#6e4787',
     'profile-pink': '#a8406a'
   },
   metrics: {

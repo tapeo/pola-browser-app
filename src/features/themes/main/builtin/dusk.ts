@@ -9,7 +9,8 @@ export const DUSK_RAW: Record<string, unknown> = {
     'label-3': '#f4e9df66',
     placeholder: '#f4e9df66',
     'focus-ring': '#ff7a33b3',
-    'panel-bg': '#1f1814c7'
+    'panel-bg': '#1f1814c7',
+    private: '#cf9bd0'
   },
   metrics: {
     'panel-blur': 24

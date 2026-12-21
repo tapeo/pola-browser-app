@@ -56,6 +56,7 @@ export const RISOGRAPH_RAW: Record<string, unknown> = {
     'profile-teal': '#007a78',
     'profile-blue': '#0060a0',
     'profile-purple': '#6b4aa6',
+    'private': '#6b4aa6',
     'profile-pink': '#c71f74'
   },
   metrics: {

@@ -11,7 +11,7 @@
   --selection: #0064e1;
   --selection-text: #ffffff;
   --focus-ring: rgba(0, 122, 255, 0.5);
-  --private: var(--profile-purple);
+  --private: #af52de;
   --window-bg: #ececec;
   --text-bg: #ffffff;
   --chrome-bg: transparent;
@@ -327,7 +327,7 @@
   --selection: #0064e1;
   --selection-text: #ffffff;
   --focus-ring: rgba(0, 122, 255, 0.5);
-  --private: var(--profile-purple);
+  --private: #af52de;
   --window-bg: #ececec;
   --text-bg: #ffffff;
   --chrome-bg: transparent;

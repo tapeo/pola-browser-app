@@ -4,7 +4,7 @@ import { getBuiltinThemes } from './builtins'
 import { composite, contrastRatio as colorContrast, formatColor, parseColor } from './color'
 import type { ParsedTheme } from './parse'
 import { regionVarsForTheme, resolveTheme, supportsSlot } from './resolve'
-import { COLOR_TOKENS, findColorToken, findMetricToken, tokenDefault } from './tokens'
+import { findMetricToken } from './tokens'
 
 type ContrastTier = 'standard' | 'full' | 'strict'
 type RuleBackground = 'surfaces' | 'content' | 'selection' | 'accent'
@@ -84,28 +84,6 @@ const TIER_RULES: Record<ContrastTier, ContrastRule[]> = {
   ]
 }
 
-
-function defaultColorVars(dark: boolean): Record<string, string> {
-  const vars: Record<string, string> = {}
-  for (const token of COLOR_TOKENS) {
-    vars[token.name] = String(tokenDefault(token, dark))
-  }
-  return vars
-}
-
-function resolvedTokenValue(vars: Record<string, string>, token: string, dark: boolean): string | undefined {
-  let raw = vars[token]
-  if (raw === undefined && token === 'private') {
-    const definition = findColorToken(token)
-    if (definition) {
-      raw = String(tokenDefault(definition, dark))
-    }
-  }
-  if (raw === undefined) {
-    return undefined
-  }
-  return resolveVar({ ...defaultColorVars(dark), ...vars }, raw)
-}
 
 function toOpaque(value: string, base: string): string {
   const foreground = parseColor(value)
@@ -223,7 +201,7 @@ function evaluateRules(theme: ParsedTheme, tier: ContrastTier, dark: boolean): s
       backgrounds = [[rule.on, background]]
     }
     for (const token of tokens) {
-      const value = resolvedTokenValue(resolved, token, dark)
+      const value = resolved[token]
       if (value === undefined) {
         if (tier !== 'standard') {
           failures.push(`${theme.id} ${mode} missing ${token}`)
@@ -300,7 +278,7 @@ function evaluateRegionContrast(theme: ParsedTheme, tier: ContrastTier, dark: bo
       backgrounds = [[rule.on, opaque]]
     }
     for (const token of ruleTokens(rule)) {
-      const value = resolvedTokenValue(vars, token, dark)
+      const value = vars[token]
       if (value === undefined) {
         if (tier !== 'standard') {
           failures.push(`${theme.id} ${mode} sidebar missing ${token}`)
@@ -308,7 +286,7 @@ function evaluateRegionContrast(theme: ParsedTheme, tier: ContrastTier, dark: bo
         continue
       }
       for (const background of backgrounds) {
-        const ratio = contrastRatio(value, background[1])
+        const ratio = contrastRatio(resolveVar(vars, value), background[1])
         if (ratio < rule.min) {
           failures.push(`${theme.id} ${mode} ${token} in sidebar on ${background[0]}: ${ratio.toFixed(2)} < ${rule.min}`)
         }
@@ -386,6 +364,20 @@ describe('built-in contrasting tiers', () => {
         expect(surfaces['text-bg']).toBeDefined()
       }
     }
+  })
+
+  it('declares private in every mode a built-in theme supports', () => {
+    const failures: string[] = []
+    for (const theme of getBuiltinThemes()) {
+      for (const dark of modesFor(theme)) {
+        const vars = resolveTheme(theme, dark).vars
+        if (vars.private === undefined) {
+          const mode = dark ? 'dark' : 'light'
+          failures.push(`${theme.id} ${mode} missing private`)
+        }
+      }
+    }
+    expect(failures).toEqual([])
   })
 
   it('meets the contrast thresholds of every tier', () => {

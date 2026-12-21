@@ -17,7 +17,8 @@ export const GALLERY_RAW: Record<string, unknown> = {
     'profile-red': '#e03131',
     'profile-orange': '#e8590c',
     'profile-pink': '#d6336c',
-    'profile-purple': '#7048e8'
+    'profile-purple': '#7048e8',
+    'private': '#7048e8'
   },
   variants: {
     light: {
@@ -74,7 +75,8 @@ export const GALLERY_RAW: Record<string, unknown> = {
         'profile-blue': '#91a7ff',
         'profile-red': '#ff6b6b',
         'profile-pink': '#f06595',
-        'profile-purple': '#9775fa'
+        'profile-purple': '#9775fa',
+        'private': '#9775fa'
       }
     }
   },

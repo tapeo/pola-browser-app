@@ -18,6 +18,7 @@ export const GRAPHITE_RAW: Record<string, unknown> = {
         'profile-teal': '#3a7680',
         'profile-blue': '#3f6aa8',
         'profile-purple': '#7a5a9e',
+        'private': '#7a5a9e',
         'profile-pink': '#a84a6c'
       }
     },
@@ -34,6 +35,7 @@ export const GRAPHITE_RAW: Record<string, unknown> = {
         'profile-teal': '#70d7ff',
         'profile-blue': '#409cff',
         'profile-purple': '#da8fff',
+        'private': '#da8fff',
         'profile-pink': '#ff6482'
       }
     }

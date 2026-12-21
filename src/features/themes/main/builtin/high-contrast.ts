@@ -34,6 +34,7 @@ export const HIGH_CONTRAST_RAW: Record<string, unknown> = {
         'profile-teal': '#006b73',
         'profile-blue': '#0040b0',
         'profile-purple': '#6e2db0',
+        'private': '#6e2db0',
         'profile-pink': '#a8164f'
       }
     },
@@ -67,6 +68,7 @@ export const HIGH_CONTRAST_RAW: Record<string, unknown> = {
         'profile-teal': '#56d4dd',
         'profile-blue': '#6cb6ff',
         'profile-purple': '#d2a8ff',
+        'private': '#d2a8ff',
         'profile-pink': '#ff9bce'
       }
     }
