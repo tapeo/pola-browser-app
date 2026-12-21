@@ -24,7 +24,7 @@ export function UpdateNotice({ suppressed = false }: { suppressed?: boolean }): 
           <Button variant="primary" small onClick={() => void invoke('updater.installAndRestart')}>
             Restart to Update
           </Button>
-          <Button small onClick={() => void invoke('updater.dismiss')}>
+          <Button variant="plain" small onClick={() => void invoke('updater.dismiss')}>
             Later
           </Button>
         </div>
