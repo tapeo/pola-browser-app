@@ -1,0 +1,193 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { createRequire } from 'node:module'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+
+import { buildDistArgs } from './dist.mjs'
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const FEED_URL = 'https://polabrowser.com/updates/v1'
+const ELECTRON_MIRROR = 'https://github.com/castlabs/electron-releases/releases/download/'
+
+export function run(command, args, options = {}) {
+  const result = spawnSync(command, args, { cwd: ROOT, stdio: 'inherit', ...options })
+  if (result.error) {
+    throw new Error(`could not run ${command}: ${result.error.message}`)
+  }
+  if (result.status !== 0) {
+    throw new Error(`${command} ${args[0]} exited with ${result.status}`)
+  }
+}
+
+export function capture(command, args) {
+  const result = spawnSync(command, args, { cwd: ROOT, encoding: 'utf8' })
+  if (result.error) {
+    throw new Error(`could not run ${command}: ${result.error.message}`)
+  }
+  if (result.status !== 0) {
+    throw new Error(`${command} ${args[0]} failed: ${result.stderr || result.stdout}`)
+  }
+  return result.stdout.trim()
+}
+
+export function artifactNames(version) {
+  return {
+    zip: `Pola-${version}-arm64-mac.zip`,
+    dmg: `Pola-${version}-arm64.dmg`,
+    windows: `Pola-${version}-x64-Setup.exe`
+  }
+}
+
+function bundle(feed, { buildVersion, publicKey }) {
+  run('pnpm', ['build'], {
+    env: {
+      ...process.env,
+      POLA_UPDATE_FEED_URL: `${FEED_URL}/${feed}/latest.json`,
+      POLA_UPDATE_PUBLIC_KEY: publicKey,
+      POLA_BUILD_VERSION: String(buildVersion)
+    }
+  })
+}
+
+export function assertReleaseBundle(asar, feed, publicKey) {
+  const contents = fs.readFileSync(asar)
+  const expected = [`${FEED_URL}/${feed}/latest.json`, publicKey, process.env.POLA_GOOGLE_CLIENT_ID]
+  if (!expected.every((value) => contents.includes(value))) {
+    throw new Error('the packaged app lacks the update or Google settings: another build replaced out/, run the release again')
+  }
+}
+
+async function downloadWindowsElectron() {
+  const electronManifest = createRequire(import.meta.url).resolve('electron/package.json')
+  const electronRequire = createRequire(electronManifest)
+  const { downloadArtifact } = await import(pathToFileURL(electronRequire.resolve('@electron/get')))
+  return downloadArtifact({
+    version: electronRequire('./package.json').version,
+    artifactName: 'electron',
+    platform: 'win32',
+    arch: 'x64',
+    mirrorOptions: { mirror: ELECTRON_MIRROR },
+    checksums: electronRequire('./checksums.json')
+  })
+}
+
+export async function buildWindows({ version, buildVersion, publicKey, outputDir }) {
+  const installer = path.join(outputDir, artifactNames(version).windows)
+  fs.rmSync(installer, { force: true })
+  const electronZip = await downloadWindowsElectron()
+  bundle('win-x64', { buildVersion, publicKey })
+  const plan = buildDistArgs({ argv: ['--win'] })
+  run('pnpm', [
+    ...plan.args,
+    '--publish',
+    'never',
+    `-c.electronDist=${electronZip}`,
+    `-c.directories.output=${outputDir}`
+  ])
+  if (!fs.existsSync(installer)) {
+    throw new Error(`electron-builder did not create ${installer}`)
+  }
+  assertReleaseBundle(path.join(outputDir, 'win-unpacked', 'resources', 'app.asar'), 'win-x64', publicKey)
+  return plan.signingMode
+}
+
+export function notaryArgs() {
+  return [
+    '--key',
+    process.env.APPLE_API_KEY,
+    '--key-id',
+    process.env.APPLE_API_KEY_ID,
+    '--issuer',
+    process.env.APPLE_API_ISSUER,
+    '--output-format',
+    'json'
+  ]
+}
+
+function notarize(filePath) {
+  const result = JSON.parse(capture('xcrun', ['notarytool', 'submit', filePath, '--wait', ...notaryArgs()]))
+  if (result.status !== 'Accepted') {
+    const log = capture('xcrun', ['notarytool', 'log', result.id, ...notaryArgs()])
+    throw new Error(`Apple answered "${result.status}" for ${path.basename(filePath)}: ${log}`)
+  }
+}
+
+export function verifyMacApp(app, { version, buildVersion }) {
+  run('codesign', ['--verify', '--deep', '--strict', app])
+  run('xcrun', ['stapler', 'validate', app])
+  run('spctl', ['--assess', '--type', 'execute', app])
+  const infoPlist = path.join(app, 'Contents', 'Info.plist')
+  const builtVersion = capture('plutil', ['-extract', 'CFBundleShortVersionString', 'raw', infoPlist])
+  const builtNumber = capture('plutil', ['-extract', 'CFBundleVersion', 'raw', infoPlist])
+  if (builtVersion !== version || builtNumber !== String(buildVersion)) {
+    throw new Error(`the app is ${builtVersion} (${builtNumber}), expected ${version} (${buildVersion})`)
+  }
+}
+
+export function verifyMacDiskImage(dmg) {
+  run('xcrun', ['stapler', 'validate', dmg])
+  run('spctl', ['--assess', '--type', 'open', '--context', 'context:primary-signature', dmg])
+}
+
+export function createDiskImage(app, dmg) {
+  const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'pola-dmg-'))
+  try {
+    run('ditto', [app, path.join(stage, 'Pola.app')])
+    fs.symlinkSync('/Applications', path.join(stage, 'Applications'))
+    run('hdiutil', ['create', '-volname', 'Pola', '-srcfolder', stage, '-ov', '-format', 'UDZO', dmg])
+  } finally {
+    fs.rmSync(stage, { recursive: true, force: true })
+  }
+}
+
+export function archiveApp(app, zip) {
+  run('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', app, zip])
+}
+
+function packMacApp(outputDir) {
+  const { POLA_SIGN_IDENTITY, POLA_RELEASE_ENTITLEMENTS, POLA_PROVISIONING_PROFILE } = process.env
+  run('pnpm', [
+    'exec',
+    'electron-builder',
+    '--mac',
+    '--arm64',
+    '--dir',
+    '--publish',
+    'never',
+    `-c.mac.identity=${POLA_SIGN_IDENTITY.replace('Developer ID Application: ', '')}`,
+    '-c.mac.hardenedRuntime=true',
+    `-c.mac.entitlements=${POLA_RELEASE_ENTITLEMENTS}`,
+    `-c.mac.entitlementsInherit=${path.join(ROOT, 'resources', 'entitlements.mac.plist')}`,
+    `-c.mac.provisioningProfile=${POLA_PROVISIONING_PROFILE}`,
+    '-c.mac.notarize=false',
+    `-c.directories.output=${outputDir}`
+  ])
+  return path.join(outputDir, 'mac-arm64', 'Pola.app')
+}
+
+export function buildMac({ version, buildVersion, publicKey, outputDir }) {
+  const names = artifactNames(version)
+  const zip = path.join(outputDir, names.zip)
+  const dmg = path.join(outputDir, names.dmg)
+  fs.rmSync(zip, { force: true })
+  fs.rmSync(dmg, { force: true })
+
+  bundle('mac-arm64', { buildVersion, publicKey })
+  const app = packMacApp(outputDir)
+  assertReleaseBundle(path.join(app, 'Contents', 'Resources', 'app.asar'), 'mac-arm64', publicKey)
+
+  archiveApp(app, zip)
+  notarize(zip)
+  run('xcrun', ['stapler', 'staple', app])
+  verifyMacApp(app, { version, buildVersion })
+  fs.rmSync(zip)
+  archiveApp(app, zip)
+
+  createDiskImage(app, dmg)
+  run('codesign', ['--force', '--timestamp', '--sign', process.env.POLA_SIGN_IDENTITY, dmg])
+  notarize(dmg)
+  run('xcrun', ['stapler', 'staple', dmg])
+  verifyMacDiskImage(dmg)
+}

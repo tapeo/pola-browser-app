@@ -56,17 +56,48 @@ export POLA_UPDATE_PUBLIC_KEY="<base64 raw Ed25519 public key>"   # output of up
 export POLA_BUILD_VERSION="1010"                                 # must match electron-builder buildVersion
 ```
 
-`electron.vite.config.ts` inlines them into the main bundle. On macOS only Developer ID signed bundles in `/Applications` reach `ready`; on Windows only Authenticode-signed builds reach `ready` (the updater verifies the Ed25519 manifest, SHA-256 checksum, and matching Authenticode signer thumbprint before launching the NSIS installer silently with `/S --updated --force-run`). For Windows releases, point `POLA_UPDATE_FEED_URL` at `https://polabrowser.com/updates/v1/win-x64/latest.json`, specify `minWindows` (e.g. `"10.0.19041"`) in the manifest payload, and sign with `--artifact Pola-<version>-x64-Setup.exe`. Release artifacts are uploaded with `scripts/update-manifest.mjs`:
+`electron.vite.config.ts` inlines them into the main bundle. On macOS only Developer ID signed bundles in `/Applications` reach `ready`; on Windows only Authenticode-signed builds reach `ready` (the updater verifies the Ed25519 manifest, SHA-256 checksum, and matching Authenticode signer thumbprint before launching the NSIS installer silently with `/S --updated --force-run`). For Windows releases, point `POLA_UPDATE_FEED_URL` at `https://polabrowser.com/updates/v1/win-x64/latest.json`, specify `minWindows` (e.g. `"10.0.19041"`) in the manifest payload, and sign with `--artifact Pola-<version>-x64-Setup.exe`. `pnpm release` sets these variables, signs the manifest and uploads it, see [Publishing a release](#publishing-a-release). In dev and E2E, `POLA_UPDATE_FEED_URL` and `POLA_UPDATE_PUBLIC_KEY` override the baked values at runtime.
 
-```bash
-node scripts/update-manifest.mjs keygen --out /secure/pola-update-keys
-node scripts/update-manifest.mjs sign --input manifest.json --zip Pola-1.0.2-arm64-mac.zip \
-  --url https://github.com/tapeo/pola-browser-app/releases/download/v1.0.2/Pola-1.0.2-arm64-mac.zip \
-  --key /secure/pola-update-keys/update-private.pem --out latest.json
-node scripts/update-manifest.mjs verify --input latest.json --public-key /secure/pola-update-keys/update-public.key
-```
+## Publishing a release
 
-The payload may also carry an optional `dmg` object (`url`, `sha256`, `size`) filled by `--dmg` / `--dmg-url`, used by the website to show the current version and DMG checksum; the updater ignores it. Each release should also upload the DMG under the stable asset name `Pola-arm64.dmg` (a copy of `Pola-<version>-arm64.dmg`), so the site can link `releases/latest/download/Pola-arm64.dmg` without hardcoding a version. The ZIP must be created after signing, notarizing and stapling the app: `ditto -c -k --sequesterRsrc --keepParent Pola.app Pola-<version>-arm64-mac.zip`. Publish GitHub Release assets in the order draft → ZIP → `latest.json` → publish, and never create a non-prerelease GitHub Release without `latest.json` (the feed redirect `polabrowser.com/updates/v1/mac-arm64/latest.json` → `github.com/tapeo/pola-browser-app/releases/latest/download/latest.json`, in `next.config.ts` of the landing site, points at the latest release). In dev and E2E, `POLA_UPDATE_FEED_URL` and `POLA_UPDATE_PUBLIC_KEY` override the baked values at runtime.
+`pnpm release` runs on the vendor's Mac (Apple Silicon) and makes one GitHub Release for macOS and Windows:
+
+1. Bump `version` in `package.json` and `buildVersion` in `electron-builder.yml`.
+2. Write `release-notes/<version>.md`. The whole file becomes the GitHub release text; its `- ` lines are the notes shown in the app.
+3. Commit and push to `main`. The Mac copy must be clean and on the same commit as `main` on GitHub.
+4. Run `pnpm release` in Terminal, with the login keychain unlocked. It does not work over SSH while the keychain is locked.
+
+The script stops before building if the configuration, the signing identity, the Apple credentials, the version or the commit is wrong. Then it runs typecheck, lint and unit tests, builds the Windows installer, builds, signs and notarizes the macOS app and DMG, signs `latest.json`, uploads everything to a draft, publishes it and waits until GitHub and polabrowser.com serve the new manifest. E2E tests are not included: run `pnpm e2e` before a release.
+
+| Option | Effect |
+| --- | --- |
+| `--build-only` | Build into `release/` without touching GitHub; uncommitted changes are allowed |
+| `--draft` | Upload, but leave the release as a draft |
+| `--reuse-build` | Upload the artifacts already built from the same commit, for example after a failed upload or a draft |
+| `--skip-checks` | Skip typecheck, lint and unit tests |
+
+An interrupted run leaves a draft at most: the next run empties it and uploads again. A published release is never changed.
+
+| Asset | Used by |
+| --- | --- |
+| `Pola-<version>-arm64-mac.zip` | macOS updater (`artifact` in the manifest) |
+| `Pola-<version>-arm64.dmg` | Download page (`dmg`) |
+| `Pola-arm64.dmg` | Same DMG under a stable name, for `releases/latest/download/Pola-arm64.dmg` |
+| `Pola-<version>-x64-Setup.exe` | Download page (`windows`) |
+| `latest.json` | Update feed and download page, uploaded last |
+
+The feeds on polabrowser.com redirect to `releases/latest/download/latest.json` (`next.config.ts` of the landing site), so never publish a non-prerelease GitHub Release by hand without `latest.json`.
+
+Configuration is read from `~/.config/pola/release.env` and `~/.config/pola/google.env`, as plain `NAME=value` lines with absolute paths:
+
+- `GITHUB_TOKEN`: fine-grained token for this repository with Contents read and write
+- `POLA_SIGN_IDENTITY`, `POLA_PROVISIONING_PROFILE`, `POLA_RELEASE_ENTITLEMENTS`
+- `APPLE_API_KEY` (path to the `.p8` file), `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`
+- `POLA_UPDATE_SIGNING_KEY`: path to the private key made by `node scripts/update-manifest.mjs keygen --out <dir>`. It must be the key that signed the published manifest, otherwise installed copies reject the update
+- `EVS_ACCOUNT_NAME`, `EVS_PASSWD`, `EVS_PYTHON`
+- `POLA_GOOGLE_CLIENT_ID`, `POLA_GOOGLE_CLIENT_SECRET`
+
+The Windows installer is unsigned unless the PFX variables above are set. Azure Trusted Signing needs Windows and does not work from the Mac.
 
 ## Native passkeys and iCloud Passwords in development
 
@@ -89,8 +120,10 @@ Widevine content needs castLabs VMP signing at packaging time. Install the EVS c
 - **macOS**: `scripts/vmp-sign.mjs` flips Electron fuses and runs `python -m castlabs_evs.vmp -n sign-pkg <appOutDir>` in `afterPack`, before Apple `codesign`.
 - **Windows**: `scripts/vmp-sign.mjs` flips Electron fuses in `afterPack` (before `resedit` and Authenticode signing), and `scripts/vmp-sign-win.mjs` runs `castlabs_evs.vmp -n sign-pkg <appOutDir>` in `afterSign` so the `.sig` sidecars cover the final, signed PE binaries before NSIS packages them.
 
+EVS only signs the fuse values in `ELECTRON_FUSES`, ASAR integrity included: with any other set it answers `Binary signature denied`.
+
 Without EVS credentials the hook skips VMP signing and DRM sites do not play; the rest of the browser still works.
 
 ## Official build differences
 
-Official builds from [polabrowser.com](https://polabrowser.com) are signed with the vendor's Developer ID and notarized, include native iCloud Passkeys and iCloud Passwords, Widevine VMP signing, the official Google Drive OAuth client and the update channel. They are sold through Dodo Payments: the first launch starts a 7-day free trial, then Settings › License activates the key from the purchase email and shows a notice when the trial ends. The same trial and license check are in every build for transparency; after the trial Pola only shows a notice and does not block browsing. Development builds use the Dodo test server (`POLA_LICENSE_SERVER=live` switches to production). The private release pipeline used to produce them is not part of this repository.
+Official builds from [polabrowser.com](https://polabrowser.com) are signed with the vendor's Developer ID and notarized, include native iCloud Passkeys and iCloud Passwords, Widevine VMP signing, the official Google Drive OAuth client and the update channel. They are sold through Dodo Payments: the first launch starts a 7-day free trial, then Settings › License activates the key from the purchase email and shows a notice when the trial ends. The same trial and license check are in every build for transparency; after the trial Pola only shows a notice and does not block browsing. Development builds use the Dodo test server (`POLA_LICENSE_SERVER=live` switches to production).

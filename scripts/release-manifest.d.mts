@@ -1,0 +1,27 @@
+export interface ReleaseVersion {
+  version: string
+  buildVersion: number
+}
+
+export interface ReleaseAsset {
+  name: string
+  sha256: string
+  size: number
+}
+
+export interface ManifestInput extends ReleaseVersion {
+  releasedAt: string
+  notes: string[]
+  downloadUrl: string
+  zip: ReleaseAsset
+  dmg: ReleaseAsset
+  windows: ReleaseAsset
+}
+
+export declare function parseReleaseNotes(text: string): { body: string; items: string[] }
+export declare function compareVersions(left: string, right: string): number
+export declare function assertNewerRelease(candidate: ReleaseVersion, published: ReleaseVersion): void
+export declare function describeFile(filePath: string): { sha256: string; size: number }
+export declare function derivePublicKey(privateKeyPath: string): string
+export declare function openManifest(text: string, privateKeyPath: string): ReleaseVersion
+export declare function createManifestPayload(input: ManifestInput): Record<string, unknown>

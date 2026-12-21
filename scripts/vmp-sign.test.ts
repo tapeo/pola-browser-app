@@ -21,6 +21,10 @@ function makeContext(electronPlatformName: string): {
 }
 
 describe('VMP and Electron fuses packaging hooks', () => {
+  it('uses the only fuse set that castLabs EVS agrees to sign', () => {
+    expect(ELECTRON_FUSES).toEqual({ version: '1', 0: false, 1: true, 2: false, 3: false, 4: true, 5: true })
+  })
+
   it('applies fuses and runs VMP in afterPack on macOS, and skips afterSign on macOS', async () => {
     const { context, fuseCalls } = makeContext('darwin')
     const execCalls: Array<{ cmd: string; args: string[] }> = []

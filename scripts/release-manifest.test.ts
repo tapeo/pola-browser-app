@@ -1,0 +1,84 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { verifyManifestText } from '@/features/updater/main/feed'
+import {
+  assertNewerRelease,
+  compareVersions,
+  createManifestPayload,
+  derivePublicKey,
+  openManifest,
+  parseReleaseNotes
+} from './release-manifest.mjs'
+
+const script = path.resolve(__dirname, 'update-manifest.mjs')
+const downloadUrl = 'https://github.com/tapeo/pola-browser-app/releases/download/v1.2.0'
+
+function asset(name: string, digit: string): { name: string; sha256: string; size: number } {
+  return { name, sha256: digit.repeat(64), size: 10 }
+}
+
+describe('release manifest', () => {
+  let dir: string
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pola-release-'))
+  })
+
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+
+  function createKey(name: string): string {
+    const out = path.join(dir, name)
+    spawnSync(process.execPath, [script, 'keygen', '--out', out])
+    return path.join(out, 'update-private.pem')
+  }
+
+  it('signs a manifest for both platforms that the app accepts', () => {
+    const key = createKey('vendor')
+    const payload = createManifestPayload({
+      version: '1.2.0',
+      buildVersion: 1020,
+      releasedAt: '2026-12-28T10:00:00.000Z',
+      notes: ['Windows version'],
+      downloadUrl,
+      zip: asset('Pola-1.2.0-arm64-mac.zip', 'a'),
+      dmg: asset('Pola-1.2.0-arm64.dmg', 'b'),
+      windows: asset('Pola-1.2.0-x64-Setup.exe', 'c')
+    })
+    const input = path.join(dir, 'payload.json')
+    const out = path.join(dir, 'latest.json')
+    fs.writeFileSync(input, JSON.stringify(payload))
+    const signed = spawnSync(process.execPath, [script, 'sign', '--input', input, '--key', key, '--out', out])
+    expect(signed.status).toBe(0)
+
+    const text = fs.readFileSync(out, 'utf8')
+    const manifest = verifyManifestText(text, derivePublicKey(key))
+    expect(manifest.minMacOS).toBe('13.0')
+    expect(manifest.minWindows).toBe('10.0.19041')
+    expect(manifest.artifact.url).toBe(`${downloadUrl}/Pola-1.2.0-arm64-mac.zip`)
+    expect(openManifest(text, key)).toMatchObject({
+      version: '1.2.0',
+      buildVersion: 1020,
+      windows: { url: `${downloadUrl}/Pola-1.2.0-x64-Setup.exe`, sha256: 'c'.repeat(64), size: 10 }
+    })
+    expect(() => openManifest(text, createKey('other'))).toThrow('did not sign the published manifest')
+  })
+
+  it('accepts only a newer version with a newer build', () => {
+    const published = { version: '1.9.0', buildVersion: 1019 }
+    expect(compareVersions('1.10.0', '1.9.9')).toBe(1)
+    expect(() => assertNewerRelease({ version: '1.10.0', buildVersion: 1020 }, published)).not.toThrow()
+    expect(() => assertNewerRelease({ version: '1.9.0', buildVersion: 1020 }, published)).toThrow('package.json')
+    expect(() => assertNewerRelease({ version: '1.10.0', buildVersion: 1019 }, published)).toThrow('buildVersion')
+  })
+
+  it('reads the notes shown in the app from the list items', () => {
+    const notes = parseReleaseNotes('Intro\n\n- First\r\n- Second\n')
+    expect(notes).toEqual({ body: 'Intro\n\n- First\r\n- Second', items: ['First', 'Second'] })
+    expect(() => parseReleaseNotes('No list')).toThrow('release notes')
+  })
+})

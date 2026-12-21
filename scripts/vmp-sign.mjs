@@ -8,7 +8,7 @@ export const ELECTRON_FUSES = {
   1: true, // EnableCookieEncryption
   2: false, // EnableNodeOptionsEnvironmentVariable
   3: false, // EnableNodeCliInspectArguments
-  4: false, // EnableEmbeddedAsarIntegrityValidation
+  4: true, // EnableEmbeddedAsarIntegrityValidation
   5: true // OnlyLoadAppFromAsar
 }
 
