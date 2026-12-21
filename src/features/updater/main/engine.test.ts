@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:crypto'
+import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const electronState = vi.hoisted(() => ({
@@ -16,24 +16,16 @@ vi.mock('electron', () => ({
     get isPackaged() {
       return electronState.packaged
     },
-    getVersion: () => '1.0.1',
-    isInApplicationsFolder: () => true
+    getVersion: () => '1.0.1'
   },
   shell: {
     openExternal: async (url: string) => {
       electronState.opened.push(url)
     }
-  },
-  autoUpdater: {
-    on: () => undefined,
-    once: () => undefined,
-    removeListener: () => undefined,
-    setFeedURL: () => undefined,
-    checkForUpdates: () => undefined,
-    quitAndInstall: () => undefined
   }
 }))
 
+import { z } from 'zod'
 import { CommandRegistry } from '@/shared/main/commands'
 import type { FeatureContext } from '@/shared/main/feature'
 import {
@@ -41,11 +33,9 @@ import {
   clearUpdaterTestState,
   registerUpdater,
   setUpdaterCapabilityOverride,
-  setUpdaterInstallerStub,
   setUpdaterTransport
 } from './index'
 import type { FetchLike } from './feed'
-import type { UpdateInstaller } from './squirrel'
 
 const keys = (() => {
   const { publicKey, privateKey } = generateKeyPairSync('ed25519')
@@ -53,10 +43,7 @@ const keys = (() => {
   return { publicKey: der.subarray(-32).toString('base64'), privateKey }
 })()
 
-const zipBytes = Buffer.from('pola-update-zip-bytes-content')
-const zipSha = createHash('sha256').update(zipBytes).digest('hex')
 const feedUrl = 'https://updates.example.test/v1/mac-arm64/latest.json'
-const artifactUrl = 'https://github.com/tapeo/pola-browser-app/releases/download/v1.0.2/Pola-1.0.2-arm64-mac.zip'
 
 interface ManifestOverrides {
   version?: string
@@ -73,12 +60,11 @@ function manifestFor(overrides: ManifestOverrides = {}) {
     buildVersion: overrides.buildVersion ?? 1012,
     releasedAt: '2026-12-28T10:00:00Z',
     minMacOS: overrides.minMacOS ?? '13.0',
+    minWindows: '10.0.19041',
     rolloutPercent: overrides.rolloutPercent ?? 100,
-    downloadMode: 'direct',
-    notes: ['Built-in automatic updates', 'Faster tab restoration on startup'],
+    notes: ['Notice when a new version is available', 'Faster tab restoration on startup'],
     notesUrl: 'https://polabrowser.com/changelog',
-    downloadPageUrl: 'https://polabrowser.com/download',
-    artifact: { url: artifactUrl, sha256: zipSha, size: zipBytes.length }
+    downloadPageUrl: 'https://polabrowser.com/download'
   }
 }
 
@@ -101,21 +87,9 @@ function makeCtx(): FeatureContext {
   } as unknown as FeatureContext
 }
 
-async function waitFor(check: () => boolean, timeoutMs = 3000): Promise<void> {
-  const start = Date.now()
-  while (Date.now() - start < timeoutMs) {
-    if (check()) {
-      return
-    }
-    await new Promise((resolve) => setTimeout(resolve, 10))
-  }
-  throw new Error('waitFor: timeout')
-}
-
 interface TransportOptions {
   manifest?: unknown
   feedStatus?: number
-  artifactDelayMs?: number
   failFeed?: boolean
   rawFeed?: string
 }
@@ -138,29 +112,9 @@ function makeTransport(options: TransportOptions = {}): { fetchImpl: FetchLike; 
       }
       return new Response(envelopeFor(options.manifest ?? manifestFor()), { status: 200 })
     }
-    if (url === artifactUrl) {
-      if (options.artifactDelayMs) {
-        await new Promise((resolve) => setTimeout(resolve, options.artifactDelayMs))
-      }
-      return new Response(new Uint8Array(zipBytes), { status: 200 })
-    }
     return new Response('', { status: 404 })
   }
   return { fetchImpl, calls }
-}
-
-function makeInstaller(): UpdateInstaller & { installs: Array<{ zipPath: string; version: string }>; quitCalls: number } {
-  const stub = {
-    installs: [] as Array<{ zipPath: string; version: string }>,
-    quitCalls: 0,
-    install: async (zipPath: string, release: { version: string }) => {
-      stub.installs.push({ zipPath, version: release.version })
-    },
-    quitAndInstall: () => {
-      stub.quitCalls += 1
-    }
-  }
-  return stub
 }
 
 const savedEnv = {
@@ -221,7 +175,6 @@ describe('updater engine', () => {
     expect(view.capability).toBe('ready')
     expect(view.status).toBe('idle')
     expect(view.autoCheck).toBe(true)
-    expect(view.autoDownload).toBe(true)
     expect(view.currentVersion).toBe('1.0.1')
     const text = fs.readFileSync(path.join(dir, 'updater.json'), 'utf8')
     expect(text).toContain('rolloutBucket')
@@ -239,46 +192,8 @@ describe('updater engine', () => {
     expect(view.release).toBeNull()
   })
 
-  it('downloads automatically by default and prepares the install', async () => {
-    const installer = makeInstaller()
-    setUpdaterInstallerStub(installer)
-    const { fetchImpl, calls } = makeTransport()
-    setUpdaterTransport(fetchImpl)
-    await ctx.commands.execute('updater.check', { interactive: true }, { source: 'ui' })
-    await waitFor(() => buildUpdaterView().status === 'ready')
-    const view = buildUpdaterView()
-    expect(view.release?.version).toBe('1.0.2')
-    expect(view.release?.notes.length).toBe(2)
-    expect(installer.installs).toHaveLength(1)
-    expect(installer.installs[0].version).toBe('1.0.2')
-    expect(fs.existsSync(installer.installs[0].zipPath)).toBe(true)
-    expect(calls).toContain(artifactUrl)
-
-    const restart = await ctx.commands.execute('updater.installAndRestart', undefined, { source: 'ui' })
-    expect(restart.ok).toBe(true)
-    expect(installer.quitCalls).toBe(1)
-  })
-
-  it('stops at available when auto-download is off and downloads on demand', async () => {
-    const installer = makeInstaller()
-    setUpdaterInstallerStub(installer)
-    const { fetchImpl } = makeTransport()
-    setUpdaterTransport(fetchImpl)
-    await ctx.commands.execute('updater.setSettings', { autoDownload: false }, { source: 'ui' })
-    await ctx.commands.execute('updater.check', { interactive: true }, { source: 'ui' })
-    expect(buildUpdaterView().status).toBe('available')
-    expect(installer.installs).toHaveLength(0)
-    const download = await ctx.commands.execute('updater.download', undefined, { source: 'ui' })
-    expect(download.ok).toBe(true)
-    expect(buildUpdaterView().status).toBe('ready')
-    expect(installer.installs).toHaveLength(1)
-  })
-
   it('skips a version in background checks but not in interactive ones', async () => {
-    const installer = makeInstaller()
-    setUpdaterInstallerStub(installer)
     setUpdaterTransport(makeTransport().fetchImpl)
-    await ctx.commands.execute('updater.setSettings', { autoDownload: false }, { source: 'ui' })
     await ctx.commands.execute('updater.skipVersion', { version: '1.0.2' }, { source: 'ui' })
     expect(buildUpdaterView().skippedVersion).toBe('1.0.2')
     await ctx.commands.execute('updater.check', undefined, { source: 'ui' })
@@ -290,7 +205,6 @@ describe('updater engine', () => {
   it('reports incompatible_os when the system is older than minMacOS', async () => {
     setSystemVersion('12.7')
     setUpdaterTransport(makeTransport({ manifest: manifestFor({ minMacOS: '13.0' }) }).fetchImpl)
-    await ctx.commands.execute('updater.setSettings', { autoDownload: false }, { source: 'ui' })
     await ctx.commands.execute('updater.check', { interactive: true }, { source: 'ui' })
     const view = buildUpdaterView()
     expect(view.status).toBe('incompatible_os')
@@ -324,29 +238,12 @@ describe('updater engine', () => {
     expect(view.errorMessage).toContain('signature')
   })
 
-  it('cancels a download and returns to available', async () => {
-    const installer = makeInstaller()
-    setUpdaterInstallerStub(installer)
-    setUpdaterTransport(makeTransport({ artifactDelayMs: 30 }).fetchImpl)
-    await ctx.commands.execute('updater.setSettings', { autoDownload: false }, { source: 'ui' })
-    await ctx.commands.execute('updater.check', { interactive: true }, { source: 'ui' })
-    expect(buildUpdaterView().status).toBe('available')
-    const downloadPromise = ctx.commands.execute('updater.download', undefined, { source: 'ui' })
-    ctx.commands.execute('updater.cancelDownload', undefined, { source: 'ui' })
-    await downloadPromise
-    const view = buildUpdaterView()
-    expect(view.status).toBe('available')
-    expect(view.errorMessage).toBeNull()
-    expect(installer.installs).toHaveLength(0)
-  })
-
   it('persists settings, dismissal and opens the right links', async () => {
     setUpdaterTransport(makeTransport({ manifest: manifestFor({ version: '1.0.1', buildVersion: 1010 }) }).fetchImpl)
-    const settings = await ctx.commands.execute('updater.setSettings', { autoCheck: false, autoDownload: false }, { source: 'ui' })
+    const settings = await ctx.commands.execute('updater.setSettings', { autoCheck: false }, { source: 'ui' })
     expect(settings.ok).toBe(true)
     let view = buildUpdaterView()
     expect(view.autoCheck).toBe(false)
-    expect(view.autoDownload).toBe(false)
     expect(fs.readFileSync(path.join(dir, 'updater.json'), 'utf8')).toContain('"autoCheck":false')
 
     await ctx.commands.execute('updater.dismiss', undefined, { source: 'ui' })
@@ -354,8 +251,62 @@ describe('updater engine', () => {
     expect(view.dismissedVersion).toBeNull()
 
     await ctx.commands.execute('updater.openDownloadPage', undefined, { source: 'ui' })
-    await ctx.commands.execute('updater.openReleaseNotes', undefined, { source: 'ui' })
-    expect(electronState.opened).toContain('https://polabrowser.com/download')
+    expect(electronState.opened).toEqual(['https://polabrowser.com/download'])
+  })
+
+  it('reports an available release without downloading anything', async () => {
+    const { fetchImpl, calls } = makeTransport()
+    setUpdaterTransport(fetchImpl)
+    await ctx.commands.execute('updater.check', undefined, { source: 'ui' })
+    const view = buildUpdaterView()
+    expect(view.status).toBe('available')
+    expect(view.release?.version).toBe('1.0.2')
+    expect(view.release?.notes).toHaveLength(2)
+    expect(calls).toEqual([feedUrl])
+  })
+
+  it('opens the download page in a Pola tab and closes Settings', async () => {
+    const opened: string[] = []
+    let settingsClosed = false
+    ctx.commands.register({
+      id: 'tabs.create',
+      title: 'New tab',
+      category: 'Tabs',
+      schema: z.object({ url: z.string() }),
+      run: ({ url }) => opened.push(url)
+    })
+    ctx.commands.register({
+      id: 'shell.closeSettings',
+      title: 'Close settings',
+      category: 'Pola',
+      schema: z.undefined(),
+      run: () => {
+        settingsClosed = true
+      }
+    })
+    await ctx.commands.execute('updater.openDownloadPage', undefined, { source: 'ui' })
+    expect(opened).toEqual(['https://polabrowser.com/download'])
+    expect(settingsClosed).toBe(true)
+    expect(electronState.opened).toEqual([])
+  })
+
+  it('keeps showing the available release when a background check fails', async () => {
+    setUpdaterTransport(makeTransport().fetchImpl)
+    await ctx.commands.execute('updater.check', undefined, { source: 'ui' })
+    setUpdaterTransport(makeTransport({ failFeed: true }).fetchImpl)
+    const check = ctx.commands.execute('updater.check', undefined, { source: 'ui' })
+    expect(buildUpdaterView().status).toBe('available')
+    await check
+    expect(buildUpdaterView().status).toBe('available')
+  })
+
+  it('reads settings saved by versions with automatic downloads', () => {
+    fs.writeFileSync(
+      path.join(dir, 'updater.json'),
+      fs.readFileSync(path.join(dir, 'updater.json'), 'utf8').replace('"autoCheck":true', '"autoCheck":false,"autoDownload":true')
+    )
+    registerUpdater(makeCtx())
+    expect(buildUpdaterView().autoCheck).toBe(false)
   })
 
   it('supports debug previews and reset', async () => {
@@ -364,21 +315,13 @@ describe('updater engine', () => {
     expect(view.status).toBe('available')
     expect(view.release?.version).toBe('1.0.2')
 
-    await ctx.commands.execute('updater.debug.setState', { state: 'downloading' }, { source: 'ui' })
-    expect(buildUpdaterView().progress).toBe(42)
-
-    await ctx.commands.execute('updater.debug.setState', { state: 'not_in_applications' }, { source: 'ui' })
-    expect(buildUpdaterView().capability).toBe('not_in_applications')
+    await ctx.commands.execute('updater.debug.setState', { state: 'self_built' }, { source: 'ui' })
+    expect(buildUpdaterView().capability).toBe('self_built')
 
     await ctx.commands.execute('updater.debug.setState', { state: 'reset' }, { source: 'ui' })
     view = buildUpdaterView()
     expect(view.status).toBe('idle')
     expect(view.release).toBeNull()
-    expect(view.capability).not.toBe('not_in_applications')
-  })
-
-  it('rejects installAndRestart when no update is ready', async () => {
-    const result = await ctx.commands.execute('updater.installAndRestart', undefined, { source: 'ui' })
-    expect(result.ok).toBe(false)
+    expect(view.capability).not.toBe('self_built')
   })
 })

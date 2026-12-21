@@ -7,24 +7,6 @@ export const ACTIVE_CHANNEL = 'stable'
 const httpsUrl = z.string().url().refine((value) => value.startsWith('https://'), 'must be an HTTPS URL')
 const dottedVersion = z.string().regex(/^\d+(?:\.\d+){0,3}$/, 'invalid OS version')
 
-export const manifestArtifactSchema = z.object({
-  url: httpsUrl,
-  sha256: z
-    .string()
-    .regex(/^[0-9a-fA-F]{64}$/, 'sha256 must be 64 hex characters')
-    .transform((value) => value.toLowerCase()),
-  size: z.number().int().positive()
-})
-
-export const manifestDiskImageSchema = z.object({
-  url: httpsUrl,
-  sha256: z
-    .string()
-    .regex(/^[0-9a-fA-F]{64}$/, 'sha256 must be 64 hex characters')
-    .transform((value) => value.toLowerCase()),
-  size: z.number().int().positive()
-})
-
 export const manifestSchema = z
   .object({
     schemaVersion: z.literal(1),
@@ -35,20 +17,15 @@ export const manifestSchema = z
     minMacOS: dottedVersion.optional(),
     minWindows: dottedVersion.optional(),
     rolloutPercent: z.number().int().min(0).max(100),
-    downloadMode: z.enum(['direct', 'gated']).optional().default('direct'),
-    downloadEndpoint: httpsUrl.optional(),
     notes: z.array(z.string()).max(100).optional().default([]),
     notesUrl: httpsUrl.optional(),
-    downloadPageUrl: httpsUrl.optional(),
-    artifact: manifestArtifactSchema,
-    dmg: manifestDiskImageSchema.optional()
+    downloadPageUrl: httpsUrl.optional()
   })
   .refine((value) => Boolean(value.minMacOS || value.minWindows), {
     message: 'manifest must specify minMacOS or minWindows'
   })
 
 export type UpdateManifest = z.infer<typeof manifestSchema>
-export type UpdateManifestArtifact = z.infer<typeof manifestArtifactSchema>
 
 export const envelopeSchema = z.object({
   format: z.literal(UPDATE_ENVELOPE_FORMAT),

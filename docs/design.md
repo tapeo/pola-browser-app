@@ -659,7 +659,7 @@ Parts (`data-part`):
 | `download-bar` | `sidebar` | Download progress bar |
 | `sidebar-footer` | `sidebar` | Footer of the sidebar with downloads, spaces and settings buttons |
 | `license-notice` | `sidebar` | Trial, license and verification banner or card above the sidebar footer |
-| `update-notice` | `sidebar` | Update available banner and ready-to-restart notice above the sidebar footer |
+| `update-notice` | `sidebar` | Update available notice above the sidebar footer |
 | `find-bar` | `sidebar` | Find in page bar |
 | `settings-nav-item` | `settings` | Navigation item in the Settings sidebar |
 | `download-row` | `downloads` | Row in the Downloads list |

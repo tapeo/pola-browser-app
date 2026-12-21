@@ -20,35 +20,23 @@ function payload(overrides: Record<string, unknown> = {}) {
     releasedAt: '2026-12-28T10:00:00Z',
     minMacOS: '13.0',
     rolloutPercent: 100,
-    downloadMode: 'direct',
-    notes: ['Built-in automatic updates'],
+    notes: ['Notice when a new version is available'],
     notesUrl: 'https://polabrowser.com/changelog',
     downloadPageUrl: 'https://polabrowser.com/download',
-    artifact: {
-      url: 'https://github.com/tapeo/pola-browser-app/releases/download/v1.0.2/Pola-1.0.2-arm64-mac.zip',
-      sha256: 'A'.repeat(64),
-      size: 1000
-    },
     ...overrides
   }
 }
 
 describe('updater manifest', () => {
-  it('parses a valid manifest and normalizes the sha256', () => {
-    const parsed = manifestSchema.parse(payload())
+  it('parses a manifest and ignores the installer metadata', () => {
+    const parsed = manifestSchema.parse(payload({ artifact: { url: 'https://example.com/a.zip' }, downloadMode: 'direct' }))
     expect(parsed.version).toBe('1.0.2')
-    expect(parsed.artifact.sha256).toBe('a'.repeat(64))
-    expect(parsed.channel).toBe('stable')
+    expect(parsed).not.toHaveProperty('artifact')
   })
 
-  it('rejects a non-HTTPS artifact and an unknown channel', () => {
-    expect(manifestSchema.safeParse(payload({ artifact: { url: 'http://example.com/a.zip', sha256: 'a'.repeat(64), size: 1 } })).success).toBe(false)
+  it('rejects an unknown channel and a non-HTTPS download page', () => {
     expect(manifestSchema.safeParse(payload({ channel: 'beta' })).success).toBe(false)
-  })
-
-  it('accepts the gated download mode for the future schema', () => {
-    const parsed = manifestSchema.parse(payload({ downloadMode: 'gated', downloadEndpoint: 'https://updates.polabrowser.com/v1/mac-arm64/download' }))
-    expect(parsed.downloadMode).toBe('gated')
+    expect(manifestSchema.safeParse(payload({ downloadPageUrl: 'http://example.com/download' })).success).toBe(false)
   })
 
   it('validates the envelope shape', () => {

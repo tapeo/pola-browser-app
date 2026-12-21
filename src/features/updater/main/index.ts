@@ -2,23 +2,18 @@ import { z } from 'zod'
 import type { FeatureContext } from '@/shared/main/feature'
 import {
   buildUpdaterView,
-  cancelDownload,
   checkForUpdates,
   clearUpdaterTestState,
   DEBUG_UPDATER_STATES,
   debugSetState,
   dismissNotice,
-  installAndRestart,
   openDownloadPage,
   openReleaseNotes,
   setUpdaterCapabilityOverride,
-  setUpdaterInstallerStub,
-  setUpdaterQuitPreparer,
   setUpdaterSettings,
   setUpdaterTransport,
   setupEngine,
   skipVersion,
-  startDownload,
   startEngine,
   stopEngine
 } from './engine'
@@ -27,8 +22,6 @@ export {
   buildUpdaterView,
   clearUpdaterTestState,
   setUpdaterCapabilityOverride,
-  setUpdaterInstallerStub,
-  setUpdaterQuitPreparer,
   setUpdaterTransport
 }
 
@@ -42,30 +35,6 @@ export function registerUpdater(ctx: FeatureContext): void {
     scope: 'any',
     schema: z.object({ interactive: z.boolean().optional() }).optional(),
     run: (args) => checkForUpdates({ interactive: args?.interactive === true })
-  })
-  ctx.commands.register({
-    id: 'updater.download',
-    title: 'Download update',
-    category: 'Pola',
-    scope: 'any',
-    schema: z.undefined(),
-    run: () => startDownload()
-  })
-  ctx.commands.register({
-    id: 'updater.cancelDownload',
-    title: 'Cancel update download',
-    category: 'Pola',
-    scope: 'any',
-    schema: z.undefined(),
-    run: () => cancelDownload()
-  })
-  ctx.commands.register({
-    id: 'updater.installAndRestart',
-    title: 'Restart to update',
-    category: 'Pola',
-    scope: 'any',
-    schema: z.undefined(),
-    run: () => installAndRestart()
   })
   ctx.commands.register({
     id: 'updater.dismiss',
@@ -88,10 +57,7 @@ export function registerUpdater(ctx: FeatureContext): void {
     title: 'Update settings',
     category: 'Pola',
     scope: 'any',
-    schema: z.object({
-      autoCheck: z.boolean().optional(),
-      autoDownload: z.boolean().optional()
-    }),
+    schema: z.object({ autoCheck: z.boolean().optional() }),
     run: (args) => setUpdaterSettings(args)
   })
   ctx.commands.register({

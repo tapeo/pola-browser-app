@@ -6,7 +6,6 @@ import type { UpdaterStoredState } from '../shared/types'
 const updaterStoredSchema: z.ZodType<UpdaterStoredState> = z.object({
   channel: z.literal('stable'),
   autoCheck: z.boolean(),
-  autoDownload: z.boolean(),
   skippedVersion: z.string().nullable(),
   lastCheckedAt: z.number().nullable(),
   rolloutBucket: z.number().int().min(0).max(99)
@@ -16,7 +15,6 @@ function defaultStored(): UpdaterStoredState {
   return {
     channel: 'stable',
     autoCheck: true,
-    autoDownload: true,
     skippedVersion: null,
     lastCheckedAt: null,
     rolloutBucket: randomInt(0, 100)

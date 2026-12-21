@@ -18,15 +18,9 @@ function payload(overrides: Record<string, unknown> = {}) {
     releasedAt: '2026-12-28T10:00:00Z',
     minMacOS: '13.0',
     rolloutPercent: 100,
-    downloadMode: 'direct',
-    notes: ['Built-in automatic updates'],
+    notes: ['Notice when a new version is available'],
     notesUrl: 'https://polabrowser.com/changelog',
     downloadPageUrl: 'https://polabrowser.com/download',
-    artifact: {
-      url: 'https://github.com/tapeo/pola-browser-app/releases/download/v1.0.2/Pola-1.0.2-arm64-mac.zip',
-      sha256: 'a'.repeat(64),
-      size: 1000
-    },
     ...overrides
   }
 }
@@ -115,6 +109,12 @@ describe('updater feed', () => {
     expect(tooOld.kind).toBe('incompatible_os')
   })
 
+  it('ignores releases without a version for the current platform', async () => {
+    const fetchImpl: FetchLike = async () => response(envelopeFor(payload(), keys.privateKey))
+    const outcome = await checkForUpdate({ ...baseOptions, platform: 'win32', systemVersion: '10.0.22631', fetchImpl })
+    expect(outcome.kind).toBe('up_to_date')
+  })
+
   it('respects staged rollout buckets', async () => {
     const fetchImpl: FetchLike = async () => response(envelopeFor(payload({ rolloutPercent: 10 }), keys.privateKey))
     expect((await checkForUpdate({ ...baseOptions, rolloutBucket: 50, fetchImpl })).kind).toBe('up_to_date')
@@ -153,12 +153,10 @@ describe('updater feed', () => {
     await expect(fetchHttps('https://updates.polabrowser.com/start', loop)).rejects.toMatchObject({ code: 'too_many_redirects' })
   })
 
-  it('reports HTTP errors, missing config and unsupported gated mode', async () => {
+  it('reports HTTP errors and missing config', async () => {
     const failed: FetchLike = async () => response('{}', 503)
     await expect(checkForUpdate({ ...baseOptions, fetchImpl: failed })).rejects.toMatchObject({ code: 'http_status' })
     await expect(checkForUpdate({ ...baseOptions, feedUrl: '', fetchImpl: failed })).rejects.toMatchObject({ code: 'missing_feed_url' })
     await expect(checkForUpdate({ ...baseOptions, publicKey: '', fetchImpl: failed })).rejects.toMatchObject({ code: 'missing_public_key' })
-    const gated: FetchLike = async () => response(envelopeFor(payload({ downloadMode: 'gated' }), keys.privateKey))
-    await expect(checkForUpdate({ ...baseOptions, fetchImpl: gated })).rejects.toMatchObject({ code: 'unsupported_feature' })
   })
 })

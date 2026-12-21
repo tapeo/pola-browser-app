@@ -25,3 +25,4 @@ export declare function describeFile(filePath: string): { sha256: string; size: 
 export declare function derivePublicKey(privateKeyPath: string): string
 export declare function openManifest(text: string, privateKeyPath: string): ReleaseVersion
 export declare function createManifestPayload(input: ManifestInput): Record<string, unknown>
+export declare function parseLatestReleaseTag(feedXml: string): string | null

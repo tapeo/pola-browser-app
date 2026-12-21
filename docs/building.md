@@ -46,7 +46,7 @@ export POLA_GOOGLE_CLIENT_SECRET="your-client-secret"
 
 Both values can be set at runtime as overrides or at build time: `electron.vite.config.ts` inlines `POLA_GOOGLE_CLIENT_ID` and `POLA_GOOGLE_CLIENT_SECRET` into the main bundle (`__POLA_GOOGLE_CLIENT_ID__` / `__POLA_GOOGLE_CLIENT_SECRET__`), so a packaged build works without environment variables. `pnpm dev` loads `~/.config/pola/google.env` automatically when that file exists, while `pnpm build` reads the variables from the shell. With no client id, Settings › Cloud sync disables Sign in. The OAuth redirect uses a local loopback server (`127.0.0.1`) and the `drive.file`, `openid`, `email` and `profile` scopes. Settings › Cloud sync also asks for an encryption passphrase (AES-256-GCM, scrypt): the same passphrase on each device decrypts the Drive copy, and Pola keeps a copy locally in `safeStorage`.
 
-## Automatic updates (official builds)
+## Update notices (official builds)
 
 Builds from source do not include the vendor's update feed or signing key, so `resolveUpdaterCapability()` marks them as `self_built` and the updater makes no network requests. To produce a build with the official update channel, set at build time:
 
@@ -56,7 +56,7 @@ export POLA_UPDATE_PUBLIC_KEY="<base64 raw Ed25519 public key>"   # output of up
 export POLA_BUILD_VERSION="1010"                                 # must match electron-builder buildVersion
 ```
 
-`electron.vite.config.ts` inlines them into the main bundle. On macOS only Developer ID signed bundles in `/Applications` reach `ready`; on Windows only Authenticode-signed builds reach `ready` (the updater verifies the Ed25519 manifest, SHA-256 checksum, and matching Authenticode signer thumbprint before launching the NSIS installer silently with `/S --updated --force-run`). For Windows releases, point `POLA_UPDATE_FEED_URL` at `https://polabrowser.com/updates/v1/win-x64/latest.json`, specify `minWindows` (e.g. `"10.0.19041"`) in the manifest payload, and sign with `--artifact Pola-<version>-x64-Setup.exe`. `pnpm release` sets these variables, signs the manifest and uploads it, see [Publishing a release](#publishing-a-release). In dev and E2E, `POLA_UPDATE_FEED_URL` and `POLA_UPDATE_PUBLIC_KEY` override the baked values at runtime.
+`electron.vite.config.ts` inlines them into the main bundle. Any packaged build with both values checks the feed, signed or not. Pola only shows a notice that links to the download page. For Windows builds, point `POLA_UPDATE_FEED_URL` at `https://polabrowser.com/updates/v1/win-x64/latest.json`. The manifest needs `minMacOS` for Mac users to see the release and `minWindows` (e.g. `"10.0.19041"`) for Windows users. `pnpm release` sets these variables, signs the manifest and uploads it, see [Publishing a release](#publishing-a-release). In dev and E2E, `POLA_UPDATE_FEED_URL` and `POLA_UPDATE_PUBLIC_KEY` override the baked values at runtime.
 
 ## Publishing a release
 
@@ -81,13 +81,13 @@ An interrupted run leaves a draft at most: the next run empties it and uploads a
 
 | Asset | Used by |
 | --- | --- |
-| `Pola-<version>-arm64-mac.zip` | macOS updater (`artifact` in the manifest) |
+| `Pola-<version>-arm64-mac.zip` | Automatic updates of macOS versions up to 1.0.4 (`artifact` in the manifest) |
 | `Pola-<version>-arm64.dmg` | Download page (`dmg`) |
 | `Pola-arm64.dmg` | Same DMG under a stable name, for `releases/latest/download/Pola-arm64.dmg` |
 | `Pola-<version>-x64-Setup.exe` | Download page (`windows`) |
 | `latest.json` | Update feed and download page, uploaded last |
 
-The feeds on polabrowser.com redirect to `releases/latest/download/latest.json` (`next.config.ts` of the landing site), so never publish a non-prerelease GitHub Release by hand without `latest.json`.
+The feeds on polabrowser.com serve the `latest.json` of the newest GitHub release, pre-releases included (`app/updates` in the landing site), so never publish a GitHub Release by hand without `latest.json`.
 
 Configuration is read from `~/.config/pola/release.env` and `~/.config/pola/google.env`, as plain `NAME=value` lines with absolute paths:
 
