@@ -7,16 +7,6 @@ export type UpdaterErrorCode =
   | 'http_status'
   | 'unreadable'
   | 'invalid_signature'
-  | 'unsupported_feature'
-  | 'disk_space'
-  | 'size_mismatch'
-  | 'hash_mismatch'
-  | 'cancelled'
-  | 'no_update'
-  | 'not_ready'
-  | 'install_failed'
-  | 'install_timeout'
-  | 'no_installer'
 
 export class UpdaterError extends Error {
   readonly code: UpdaterErrorCode
@@ -47,30 +37,6 @@ function defaultMessage(code: UpdaterErrorCode, status?: number): string {
     case 'unreadable':
       return 'The update server sent an answer Pola could not read.'
     case 'invalid_signature':
-      return 'The update manifest signature is not valid. The update was not installed.'
-    case 'unsupported_feature':
-      return 'This update requires a newer version of Pola.'
-    case 'disk_space':
-      return 'There is not enough free disk space to download the update.'
-    case 'size_mismatch':
-      return 'The downloaded update size does not match the manifest.'
-    case 'hash_mismatch':
-      return 'The downloaded update checksum does not match the manifest.'
-    case 'cancelled':
-      return 'The update download was cancelled.'
-    case 'no_update':
-      return 'No update is available.'
-    case 'not_ready':
-      return 'Automatic updates are not available in this build.'
-    case 'install_failed':
-      return 'Pola could not prepare the update for installation.'
-    case 'install_timeout':
-      return 'The update took too long to prepare. Try again.'
-    case 'no_installer':
-      return 'No update is ready to install.'
+      return 'The update information has an invalid signature, so Pola ignored it.'
   }
-}
-
-export function isCancelledError(error: unknown): boolean {
-  return error instanceof UpdaterError && error.code === 'cancelled'
 }

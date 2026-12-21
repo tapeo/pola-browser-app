@@ -60,10 +60,11 @@ describe('release manifest', () => {
     const manifest = verifyManifestText(text, derivePublicKey(key))
     expect(manifest.minMacOS).toBe('13.0')
     expect(manifest.minWindows).toBe('10.0.19041')
-    expect(manifest.artifact.url).toBe(`${downloadUrl}/Pola-1.2.0-arm64-mac.zip`)
+    expect(manifest.downloadPageUrl).toBe('https://polabrowser.com/download')
     expect(openManifest(text, key)).toMatchObject({
       version: '1.2.0',
       buildVersion: 1020,
+      artifact: { url: `${downloadUrl}/Pola-1.2.0-arm64-mac.zip`, sha256: 'a'.repeat(64), size: 10 },
       windows: { url: `${downloadUrl}/Pola-1.2.0-x64-Setup.exe`, sha256: 'c'.repeat(64), size: 10 }
     })
     expect(() => openManifest(text, createKey('other'))).toThrow('did not sign the published manifest')

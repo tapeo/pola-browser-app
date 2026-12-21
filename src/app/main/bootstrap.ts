@@ -21,8 +21,6 @@ import { clearLicenseTestState, setLicenseTransport } from '@/features/license/m
 import {
   clearUpdaterTestState,
   setUpdaterCapabilityOverride,
-  setUpdaterInstallerStub,
-  setUpdaterQuitPreparer,
   setUpdaterTransport
 } from '@/features/updater/main'
 import { setBrowserScopeResolver } from '@/features/keybindings/main'
@@ -262,7 +260,6 @@ async function bootstrap(): Promise<void> {
     store.flush()
     await flushSyncBeforeQuit().catch(() => undefined)
   }
-  setUpdaterQuitPreparer(runGracefulShutdown)
   if (process.env.POLA_E2E === '1') {
     ;(globalThis as Record<string, unknown>).__polaE2E = {
       getView: () => view.build(),
@@ -277,7 +274,6 @@ async function bootstrap(): Promise<void> {
       setLicenseTransport,
       clearLicenseTestState,
       setUpdaterTransport,
-      setUpdaterInstallerStub,
       setUpdaterCapabilityOverride,
       clearUpdaterTestState
     }

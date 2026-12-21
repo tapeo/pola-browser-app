@@ -10,9 +10,7 @@ function errorMessage(error: unknown): string {
 const UPDATER_DEBUG_STATES = [
   ['up_to_date', 'Up to date'],
   ['available', 'Available'],
-  ['downloading', 'Downloading'],
-  ['ready', 'Ready'],
-  ['not_in_applications', 'Not in Applications'],
+  ['incompatible_os', 'Needs newer OS'],
   ['self_built', 'Self-built'],
   ['error', 'Error'],
   ['reset', 'Reset']

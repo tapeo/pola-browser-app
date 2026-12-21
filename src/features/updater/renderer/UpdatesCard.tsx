@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { UpdaterView } from '@/shared/common/types'
 import { invokeOrThrow } from '@/shared/renderer/pola'
 import { currentPlatformCopy, currentRendererPlatform } from '@/shared/renderer/platform'
-import { Button, FormGroup, FormRow, ProgressBar, Switch } from '@/shared/renderer/ui/components'
+import { Button, FormGroup, FormRow, Switch } from '@/shared/renderer/ui/components'
 import { useUpdater } from './useUpdater'
 
 function errorMessage(error: unknown): string {
@@ -19,18 +19,19 @@ function formatTimestamp(timestamp: number | null): string {
 
 function capabilityMessage(view: UpdaterView): string | null {
   if (view.capability === 'self_built') {
-    return 'Official updates are available in signed builds from polabrowser.com'
+    return 'This build does not check for updates. Official builds are on polabrowser.com'
   }
   if (view.capability === 'dev_build') {
-    return 'Automatic updates are disabled in development builds'
-  }
-  if (view.capability === 'not_in_applications') {
-    return 'Move Pola to the Applications folder to enable automatic updates'
-  }
-  if (view.capability === 'unsupported') {
-    return 'Automatic updates are not available on this platform'
+    return 'Update checks are off in development builds'
   }
   return null
+}
+
+function installHint(): string {
+  if (currentRendererPlatform() === 'win32') {
+    return 'Download the installer, quit Pola and run it. Your data stays in place.'
+  }
+  return 'Download the DMG, quit Pola and drag the new version to Applications. Your data stays in place.'
 }
 
 function statusText(view: UpdaterView): { title: string; sub: string | null } {
@@ -46,21 +47,7 @@ function statusText(view: UpdaterView): { title: string; sub: string | null } {
     case 'available':
       return {
         title: view.release ? `Pola ${view.release.version} is available` : 'Update available',
-        sub: `You have Pola ${view.currentVersion}`
-      }
-    case 'downloading':
-      return {
-        title: view.release ? `Downloading Pola ${view.release.version}…` : 'Downloading update…',
-        sub: view.progress === null ? null : `${view.progress}%`
-      }
-    case 'verifying':
-      return { title: 'Verifying update…', sub: 'Checking the checksum of the downloaded update' }
-    case 'installing':
-      return { title: 'Preparing update…', sub: `Handing the update to ${currentPlatformCopy().osName}` }
-    case 'ready':
-      return {
-        title: view.release ? `Pola ${view.release.version} is ready` : 'Update ready',
-        sub: 'Restart Pola to finish installing'
+        sub: `You have Pola ${view.currentVersion}. ${installHint()}`
       }
     case 'incompatible_os': {
       const osName = currentPlatformCopy().osName
@@ -72,7 +59,7 @@ function statusText(view: UpdaterView): { title: string; sub: string | null } {
         title: view.release && requiredVersion
           ? `Pola ${view.release.version} needs ${osName} ${requiredVersion}`
           : `Update needs a newer ${osName}`,
-        sub: 'Download the latest installer from polabrowser.com instead'
+        sub: `You have Pola ${view.currentVersion}`
       }
     }
     case 'error':
@@ -108,18 +95,7 @@ export function UpdatesCard(): ReactNode {
   const { title, sub } = statusText(updater)
   const busy = working || updater.status === 'checking'
   const hasRelease = updater.release !== null
-  const showNotes =
-    hasRelease &&
-    (updater.status === 'available' ||
-      updater.status === 'downloading' ||
-      updater.status === 'verifying' ||
-      updater.status === 'installing' ||
-      updater.status === 'ready' ||
-      updater.status === 'incompatible_os')
-  const showProgress =
-    updater.status === 'downloading' || updater.status === 'verifying' || updater.status === 'installing'
-  const progressPercent = updater.progress ?? 0
-  const progressIndeterminate = updater.status !== 'downloading'
+  const showNotes = hasRelease && (updater.status === 'available' || updater.status === 'incompatible_os')
 
   return (
     <>
@@ -133,42 +109,18 @@ export function UpdatesCard(): ReactNode {
           <div className="updates-status-title">{title}</div>
           {sub ? <div className="updates-status-sub">{sub}</div> : null}
         </div>
-        {showProgress ? (
-          <div className="updates-progress">
-            <ProgressBar
-              percent={progressPercent}
-              indeterminate={progressIndeterminate}
-              label="Update progress"
-            />
-          </div>
-        ) : null}
         <FormRow label="Update actions">
-          {updater.status === 'ready' ? (
-            <Button
-              variant="primary"
-              data-testid="updater-install"
-              disabled={working}
-              onClick={() => void run('updater.installAndRestart')}
-            >
-              Restart to Update
-            </Button>
-          ) : null}
-          {updater.status === 'available' ? (
+          {ready && updater.status === 'available' ? (
             <Button
               variant="primary"
               data-testid="updater-download"
-              disabled={!ready || working}
-              onClick={() => void run('updater.download')}
+              disabled={working}
+              onClick={() => void run('updater.openDownloadPage')}
             >
-              Download {updater.release?.version ? `Pola ${updater.release.version}` : ''}
+              Download
             </Button>
           ) : null}
-          {updater.status === 'downloading' ? (
-            <Button data-testid="updater-cancel" disabled={working} onClick={() => void run('updater.cancelDownload')}>
-              Cancel
-            </Button>
-          ) : null}
-          {ready && updater.status !== 'ready' && updater.status !== 'downloading' ? (
+          {ready ? (
             <Button
               variant={updater.status === 'available' ? 'normal' : 'primary'}
               data-testid="updater-check"
@@ -187,7 +139,7 @@ export function UpdatesCard(): ReactNode {
               Skip this version
             </Button>
           ) : null}
-          {updater.status === 'incompatible_os' || !ready || updater.status === 'error' ? (
+          {!ready || updater.status === 'error' ? (
             <Button data-testid="updater-open-download" onClick={() => void run('updater.openDownloadPage')}>
               Download from polabrowser.com
             </Button>
@@ -209,24 +161,14 @@ export function UpdatesCard(): ReactNode {
           </div>
         ) : null}
         {ready ? (
-          <>
-            <FormRow label="Check for updates automatically" sub="Pola checks a few seconds after launch and every 6 hours">
-              <Switch
-                label="Check for updates automatically"
-                checked={updater.autoCheck}
-                disabled={working}
-                onChange={(next) => void run('updater.setSettings', { autoCheck: next })}
-              />
-            </FormRow>
-            <FormRow label="Download updates automatically" sub="Downloads in the background and asks to restart when ready">
-              <Switch
-                label="Download updates automatically"
-                checked={updater.autoDownload}
-                disabled={working}
-                onChange={(next) => void run('updater.setSettings', { autoDownload: next })}
-              />
-            </FormRow>
-          </>
+          <FormRow label="Check for updates automatically" sub="Pola checks a few seconds after launch and every 6 hours">
+            <Switch
+              label="Check for updates automatically"
+              checked={updater.autoCheck}
+              disabled={working}
+              onChange={(next) => void run('updater.setSettings', { autoCheck: next })}
+            />
+          </FormRow>
         ) : null}
       </FormGroup>
     </>

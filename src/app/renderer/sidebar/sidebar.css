@@ -1614,28 +1614,6 @@
   margin-top: var(--space-1);
 }
 
-.update-banner {
-  display: block;
-  width: 100%;
-  margin-top: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--accent);
-  font-family: var(--font-sans);
-  font-size: var(--text-caption);
-  text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  flex-shrink: 0;
-}
-
-.update-banner:hover {
-  background: var(--fill-4);
-}
-
 .update-notice {
   display: flex;
   flex-direction: column;

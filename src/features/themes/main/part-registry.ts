@@ -53,7 +53,7 @@ export const PART_DEFINITIONS: ThemePartDefinition[] = [
   { name: 'download-bar', window: 'sidebar', description: 'Download progress bar' },
   { name: 'sidebar-footer', window: 'sidebar', description: 'Footer of the sidebar with downloads, spaces and settings buttons' },
   { name: 'license-notice', window: 'sidebar', description: 'Trial, license and verification banner or card above the sidebar footer' },
-  { name: 'update-notice', window: 'sidebar', description: 'Update available banner and ready-to-restart notice above the sidebar footer' },
+  { name: 'update-notice', window: 'sidebar', description: 'Update available notice above the sidebar footer' },
   { name: 'find-bar', window: 'sidebar', description: 'Find in page bar' },
   { name: 'settings-nav-item', window: 'settings', description: 'Navigation item in the Settings sidebar' },
   { name: 'download-row', window: 'downloads', description: 'Row in the Downloads list' },

@@ -291,7 +291,7 @@ export interface LicenseView {
   errorMessage: string | null
 }
 
-export type UpdaterCapability = 'ready' | 'dev_build' | 'self_built' | 'not_in_applications' | 'unsupported'
+export type UpdaterCapability = 'ready' | 'dev_build' | 'self_built'
 
 export type UpdaterStatus =
   | 'idle'
@@ -299,10 +299,6 @@ export type UpdaterStatus =
   | 'up_to_date'
   | 'available'
   | 'incompatible_os'
-  | 'downloading'
-  | 'verifying'
-  | 'installing'
-  | 'ready'
   | 'error'
 
 export interface UpdaterReleaseView {
@@ -320,11 +316,7 @@ export interface UpdaterView {
   status: UpdaterStatus
   currentVersion: string
   autoCheck: boolean
-  autoDownload: boolean
   release: UpdaterReleaseView | null
-  progress: number | null
-  bytesDownloaded: number
-  totalBytes: number
   lastCheckedAt: number | null
   skippedVersion: string | null
   dismissedVersion: string | null

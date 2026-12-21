@@ -7,6 +7,7 @@ import {
   isMinOsCompatible,
   isNewerVersion,
   manifestSchema,
+  requiredMinOs,
   type UpdateManifest
 } from '../shared/manifest'
 import { UpdaterError } from './errors'
@@ -18,10 +19,6 @@ const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex')
 
 export function isLoopbackHttp(url: URL): boolean {
   return url.protocol === 'http:' && (url.hostname === '127.0.0.1' || url.hostname === 'localhost')
-}
-
-function isAbortError(error: unknown): boolean {
-  return error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')
 }
 
 export async function fetchHttps(
@@ -43,10 +40,7 @@ export async function fetchHttps(
     let response: Response
     try {
       response = await fetchImpl(current.toString(), { ...init, redirect: 'manual' })
-    } catch (error) {
-      if (isAbortError(error)) {
-        throw new UpdaterError('cancelled')
-      }
+    } catch {
       throw new UpdaterError('network')
     }
     if (REDIRECT_STATUSES.has(response.status)) {
@@ -162,8 +156,9 @@ export async function checkForUpdate(options: CheckForUpdateOptions): Promise<Ch
     throw new UpdaterError('unreadable', 'The update manifest is too large.')
   }
   const manifest = verifyManifestText(text, options.publicKey)
-  if (manifest.downloadMode !== 'direct') {
-    throw new UpdaterError('unsupported_feature', 'This update can only be downloaded from polabrowser.com.')
+  const platform = options.platform ?? 'darwin'
+  if (!requiredMinOs(manifest, platform)) {
+    return { kind: 'up_to_date' }
   }
   if (!isNewerVersion(manifest, options.currentVersion, options.currentBuildVersion)) {
     return { kind: 'up_to_date' }
@@ -171,7 +166,7 @@ export async function checkForUpdate(options: CheckForUpdateOptions): Promise<Ch
   if (!isInRollout(options.rolloutBucket, manifest.rolloutPercent)) {
     return { kind: 'up_to_date' }
   }
-  if (!isMinOsCompatible(manifest, options.systemVersion, options.platform ?? 'darwin')) {
+  if (!isMinOsCompatible(manifest, options.systemVersion, platform)) {
     return { kind: 'incompatible_os', manifest }
   }
   return { kind: 'available', manifest }
