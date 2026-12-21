@@ -225,6 +225,16 @@ export async function execInNewTab(app: ElectronApplication, code: string): Prom
   }, code)
 }
 
+export async function execInTabDrop(app: ElectronApplication, code: string): Promise<unknown> {
+  return app.evaluate(async (electronModule, script: string) => {
+    const found = electronModule.webContents.getAllWebContents().find((contents) => contents.getURL().includes('/tabdrop/index.html'))
+    if (!found) {
+      return null
+    }
+    return found.executeJavaScript(script, true)
+  }, code)
+}
+
 export async function submitNewTabPanel(app: ElectronApplication, url: string): Promise<void> {
   await app.evaluate(
     async (electronModule, target: string) => {

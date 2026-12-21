@@ -14,6 +14,7 @@ import {
   useSuggestions
 } from '@/features/suggestions/renderer'
 import type { SuggestionItem } from '@/features/suggestions/shared/types'
+import { clearDraggingTabLocal, prepareTabDrag, setDraggingTab, useDraggingTab } from '@/features/spaces/renderer'
 import { openTabSuggestions } from './openTabs'
 
 interface Props {
@@ -51,6 +52,9 @@ export function NewTabPanel({ view }: Props) {
   const panelRef = useRef<HTMLDivElement | null>(null)
   const lastOpenKeyRef = useRef('')
   const pendingSelectRef = useRef(0)
+  const newTabOpenRef = useRef(view.newTab.open)
+  const wasTabDraggingRef = useRef(false)
+  const draggingTab = useDraggingTab()
 
   const focusInput = (select = false) => {
     requestAnimationFrame(() => {
@@ -69,6 +73,10 @@ export function NewTabPanel({ view }: Props) {
   }
 
   useUiEvents((event: UiEvent) => {
+    if (event.type === 'tab-drag' && event.active === false) {
+      clearDraggingTabLocal()
+      return
+    }
     if (event.type === 'new-tab-focus') {
       focusInput()
       return
@@ -83,6 +91,29 @@ export function NewTabPanel({ view }: Props) {
       focusInput()
     }
   })
+
+  useEffect(() => {
+    newTabOpenRef.current = view.newTab.open
+  }, [view.newTab.open])
+
+  useEffect(() => {
+    if (draggingTab !== null) {
+      wasTabDraggingRef.current = true
+      return undefined
+    }
+    if (!wasTabDraggingRef.current) {
+      return undefined
+    }
+    wasTabDraggingRef.current = false
+    const timer = window.setTimeout(() => {
+      if (newTabOpenRef.current) {
+        focusInput()
+      }
+    }, 120)
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [draggingTab])
 
   useEffect(() => {
     if (!view.newTab.open) {
@@ -241,6 +272,10 @@ export function NewTabPanel({ view }: Props) {
 
   const close = () => {
     void invoke('navigation.closeNewTab', {})
+  }
+
+  const endTabDrag = () => {
+    setDraggingTab(null)
   }
 
   const go = async (url: string, rawInput: string, inputKind: 'url' | 'search') => {
@@ -456,6 +491,10 @@ export function NewTabPanel({ view }: Props) {
               selectedIndex={activeSelectedIndex}
               onHover={setOpenTabIndex}
               onSelect={choose}
+              draggingTabId={draggingTab}
+              onTabDragPrepare={prepareTabDrag}
+              onTabDragStart={setDraggingTab}
+              onTabDragEnd={endTabDrag}
             />
           </div>
         ) : null}
@@ -468,6 +507,10 @@ export function NewTabPanel({ view }: Props) {
             selectedIndex={activeSelectedIndex}
             onHover={setSelectedIndex}
             onSelect={choose}
+            draggingTabId={draggingTab}
+            onTabDragPrepare={prepareTabDrag}
+            onTabDragStart={setDraggingTab}
+            onTabDragEnd={endTabDrag}
           />
         ) : null}
         <div className={footerClass}>

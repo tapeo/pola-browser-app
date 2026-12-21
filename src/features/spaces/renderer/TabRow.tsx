@@ -10,7 +10,7 @@ import { Icon, type IconName } from '@/shared/renderer/ui/Icon'
 import { playClickBounce } from '@/shared/renderer/ui/clickBounce'
 import { TabAudioBadge, TabProfileEmoji, tabProfile } from './TabBadges'
 import { TabIcon } from './TabIcon'
-import { getDraggingTab, setDraggingTab, useDraggingTab } from './drag'
+import { getDraggingTab, prepareTabDrag, setDraggingTab, useDraggingTab } from './drag'
 import { dropMarkClass, dropMarkStyle } from './dropMark'
 import type { DropMark } from '../shared/sidebarDrop'
 
@@ -117,6 +117,7 @@ function TabRowComponent({ view, tab, defaultProfileId, nextId, dropTarget, setD
       data-unloaded={loadedFlag}
       title={rowTitle}
       draggable
+      onPointerDown={prepareTabDrag}
       onDragStart={(event: DragEvent) => {
         setDraggingTab(tab.record.id)
         event.dataTransfer.effectAllowed = 'move'

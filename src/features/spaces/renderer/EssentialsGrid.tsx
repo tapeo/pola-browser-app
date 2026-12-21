@@ -7,7 +7,7 @@ import { t } from '@/shared/renderer/i18n'
 import { TabIcon } from './TabIcon'
 import { TabAudioBadge, TabProfileEmoji, tabProfile } from './TabBadges'
 import { essentialsOverflow } from './essentialsLayout'
-import { getDraggingTab, setDraggingTab, subscribeDragging, useDraggingTab } from './drag'
+import { getDraggingTab, prepareTabDrag, setDraggingTab, subscribeDragging, useDraggingTab } from './drag'
 
 interface Props {
   view: ViewState
@@ -337,6 +337,7 @@ export function EssentialsGrid({ view }: Props) {
               aria-label={ariaLabel}
               title={tooltip}
               draggable
+              onPointerDown={prepareTabDrag}
               onFocus={() => setFocusId(id)}
               onClick={() => void invoke('tabs.activate', { tabId: id })}
               onAuxClick={(event) => {

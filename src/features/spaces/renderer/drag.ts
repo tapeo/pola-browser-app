@@ -45,6 +45,16 @@ function installGlobalDragListeners(): void {
 
 installGlobalDragListeners()
 
+let tabDragPrepared = false
+
+export function prepareTabDrag(): void {
+  if (tabDragPrepared) {
+    return
+  }
+  tabDragPrepared = true
+  void invoke('spaces.tabDragPrepare', {})
+}
+
 export function setDraggingTab(tabId: string | null): void {
   if (tabId === null) {
     if (dragging && dragging.kind === 'tab') {

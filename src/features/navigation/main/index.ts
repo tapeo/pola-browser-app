@@ -531,6 +531,11 @@ export function startNavigation(ctx: FeatureContext): void {
     applyNewTabLayout()
     queueMicrotask(applyNewTabLayout)
   })
+  ctx.events.on('tab.dropped', () => {
+    if (newTabOpen) {
+      closeNewTabPanel(false)
+    }
+  })
   ctx.events.on('active-tab-changed', (payload) => {
     const data = payload as { tabId: string | null }
     if (data.tabId === null) {

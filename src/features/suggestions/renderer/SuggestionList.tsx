@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { DragEvent, ReactNode } from 'react'
 import type { SuggestionItem } from '../shared/types'
 import { t } from '@/shared/renderer/i18n'
 import { Icon } from '@/shared/renderer/ui/Icon'
@@ -19,6 +19,10 @@ interface Props {
   variant: 'panel' | 'compact'
   onHover: (index: number) => void
   onSelect: (item: SuggestionItem) => void
+  onTabDragPrepare?: () => void
+  onTabDragStart?: (tabId: string) => void
+  onTabDragEnd?: (tabId: string) => void
+  draggingTabId?: string | null
 }
 
 export function SuggestionList({
@@ -29,7 +33,11 @@ export function SuggestionList({
   selectedIndex,
   variant,
   onHover,
-  onSelect
+  onSelect,
+  onTabDragPrepare,
+  onTabDragStart,
+  onTabDragEnd,
+  draggingTabId
 }: Props) {
   const flatItems = sections ? sections.flatMap((section) => section.items) : items ?? []
   if (flatItems.length === 0) {
@@ -87,15 +95,58 @@ export function SuggestionList({
     if (item.kind === 'tab' && variant === 'compact') {
       showSecondary = false
     }
+    let tabId: string | null = null
+    if (item.kind === 'tab') {
+      tabId = item.tabId
+    }
+    let draggable = false
+    let onPointerDown: (() => void) | undefined
+    let onDragStart: ((event: DragEvent<HTMLDivElement>) => void) | undefined
+    let onDragEnd: (() => void) | undefined
+    if (tabId !== null && onTabDragStart !== undefined) {
+      draggable = true
+      const dragTabId = tabId
+      const start = onTabDragStart
+      const end = onTabDragEnd
+      if (onTabDragPrepare) {
+        onPointerDown = onTabDragPrepare
+      }
+      onDragStart = (event) => {
+        event.dataTransfer.effectAllowed = 'move'
+        event.dataTransfer.setData('text/plain', dragTabId)
+        start(dragTabId)
+      }
+      if (end) {
+        onDragEnd = () => {
+          end(dragTabId)
+        }
+      }
+    }
+    let rowClass = 'suggestion-row'
+    if (draggable) {
+      rowClass += ' draggable'
+    }
+    if (tabId !== null && draggingTabId !== null && draggingTabId !== undefined && tabId === draggingTabId) {
+      rowClass += ' dragging'
+    }
     return (
       <div
         key={`${item.id}:${index}`}
         id={`${id}-option-${index}`}
-        className="suggestion-row"
+        className={rowClass}
         role="option"
         aria-selected={selected}
         aria-label={tabLabel}
-        onMouseDown={(event) => event.preventDefault()}
+        data-tab-id={tabId ?? undefined}
+        draggable={draggable}
+        onPointerDown={onPointerDown}
+        onMouseDown={(event) => {
+          if (!draggable) {
+            event.preventDefault()
+          }
+        }}
+        onDragStart={onDragStart}
+        onDragEnd={onDragEnd}
         onMouseEnter={() => onHover(index)}
         onClick={() => onSelect(item)}
       >

@@ -145,7 +145,11 @@ export function applyResizerLayout(): void {
   if (dragging) {
     target = panelResizerShieldBounds(layout)
   }
-  window.contentView.addChildView(view)
+  const children = [...(window.contentView.children as Electron.View[])]
+  const top = children[children.length - 1]
+  if (top !== view) {
+    window.contentView.addChildView(view)
+  }
   view.setBounds(target)
   view.setVisible(true)
 }

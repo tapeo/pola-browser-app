@@ -27,6 +27,7 @@ let lastKey = ''
 let lastFocusedContents: Electron.WebContents | null = null
 let focusTrackingStarted = false
 let windowClosedListener: (() => void) | null = null
+let overlayRaiseScheduled = false
 
 function trackFocus(contents: Electron.WebContents): void {
   contents.on('focus', () => {
@@ -205,6 +206,36 @@ function emitDrag(zones: TabDropZones): void {
   ctxRef.ui.push(event)
 }
 
+function raiseOverlayIfCovered(): void {
+  if (!ctxRef || dragTabId === null || !dropView || !dropViewAttached) {
+    return
+  }
+  if (dropView.webContents.isDestroyed()) {
+    return
+  }
+  const window = getMainWindow()
+  if (!window || window.isDestroyed()) {
+    return
+  }
+  const children = [...(window.contentView.children as Electron.View[])]
+  const top = children[children.length - 1]
+  if (top === dropView) {
+    return
+  }
+  window.contentView.addChildView(dropView)
+}
+
+function scheduleOverlayRaise(): void {
+  if (overlayRaiseScheduled) {
+    return
+  }
+  overlayRaiseScheduled = true
+  setImmediate(() => {
+    overlayRaiseScheduled = false
+    raiseOverlayIfCovered()
+  })
+}
+
 function refreshDrag(raise = false): void {
   if (!ctxRef || dragTabId === null) {
     return
@@ -223,6 +254,8 @@ function refreshDrag(raise = false): void {
   if (raise || !dropViewAttached) {
     window.contentView.addChildView(view)
     dropViewAttached = true
+  } else {
+    scheduleOverlayRaise()
   }
   view.setBounds(zones.overlay)
   view.setVisible(true)
@@ -261,6 +294,59 @@ function focusTab(tabId: string): void {
     return
   }
   focusMainContent()
+}
+
+function focusDockedTabWhenReady(tabId: string): void {
+  let settled = false
+  let unsubscribe: (() => void) | null = null
+  const stop = () => {
+    if (!unsubscribe) {
+      return
+    }
+    unsubscribe()
+    unsubscribe = null
+  }
+  const focusIfReady = (): boolean => {
+    const manager = getTabManager()
+    if (manager.getDockedTabId() !== tabId) {
+      return true
+    }
+    const layout = ctxRef?.layout.compute()
+    if (!layout || !layout.panelView) {
+      if (layout && layout.targetRightWidth <= 0) {
+        return true
+      }
+      return false
+    }
+    setImmediate(() => {
+      const current = getTabManager()
+      if (current.getDockedTabId() !== tabId) {
+        return
+      }
+      const contents = current.getWebContents(tabId)
+      if (contents && !contents.isDestroyed()) {
+        contents.focus()
+        return
+      }
+      focusMainContent()
+    })
+    return true
+  }
+  const onChange = () => {
+    if (settled) {
+      return
+    }
+    if (!focusIfReady()) {
+      return
+    }
+    settled = true
+    stop()
+  }
+  if (focusIfReady()) {
+    settled = true
+    return
+  }
+  unsubscribe = ctxRef?.layout.onChange(onChange) ?? null
 }
 
 export function setupTabDrop(ctx: FeatureContext, host: TabDropHost): void {
@@ -318,6 +404,7 @@ export function setupTabDrop(ctx: FeatureContext, host: TabDropHost): void {
       if (args.target === 'main') {
         hostRef?.activateTab(tabId)
         focusTab(tabId)
+        ctx.events.emit('tab.dropped', { tabId, target: 'main' })
         return true
       }
       const result = await ctx.commands.execute(
@@ -330,16 +417,38 @@ export function setupTabDrop(ctx: FeatureContext, host: TabDropHost): void {
         return false
       }
       if (manager.getDockedTabId() === tabId) {
-        const contents = manager.getWebContents(tabId)
-        const panelReady = ctx.layout.compute().panelView !== null
-        if (panelReady && contents && !contents.isDestroyed()) {
-          contents.focus()
-        } else {
-          focusMainContent()
-        }
+        focusDockedTabWhenReady(tabId)
       } else {
         focusMainContent()
       }
+      ctx.events.emit('tab.dropped', { tabId, target: 'panel' })
+      return true
+    }
+  })
+  ctx.commands.register({
+    id: 'spaces.tabDragPrepare',
+    title: 'Prepare the tab drop overlay',
+    category: 'Spaces',
+    scope: 'any',
+    schema: z.object({}),
+    run: () => {
+      if (dragTabId !== null) {
+        return true
+      }
+      return ensureDropView() !== null
+    }
+  })
+  ctx.commands.register({
+    id: 'spaces.tabDragSync',
+    title: 'Resend the active tab drag state',
+    category: 'Spaces',
+    scope: 'any',
+    schema: z.object({}),
+    run: () => {
+      if (!ctxRef || dragTabId === null || !currentEvent) {
+        return false
+      }
+      ctxRef.ui.push(currentEvent)
       return true
     }
   })

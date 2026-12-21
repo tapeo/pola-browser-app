@@ -32,6 +32,10 @@ function TabDrop({ view }: { view: ViewState }) {
   }, [])
   useUiEvents(onUi)
 
+  useEffect(() => {
+    void invoke('spaces.tabDragSync', {})
+  }, [])
+
   const endDrag = useCallback(() => {
     setDrag(null)
     setHovered(null)
