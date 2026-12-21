@@ -6,6 +6,8 @@ export const UNSUPPORTED_KEY_SYSTEM_PREFIXES = ['com.widevine.', 'com.microsoft.
 export type UnsupportedKeySystemFamily = 'widevine' | 'playready'
 export type DrmWarningReason = 'key-system' | 'domain'
 
+export type DrmBrowserIcons = Record<string, string>
+
 export interface DrmWarningTarget {
   tabId: string
   url: string
@@ -61,10 +63,6 @@ export function warningKeySystemLabel(reason: DrmWarningReason, keySystem: strin
     return null
   }
   return keySystemLabel(keySystem)
-}
-
-export function canContinueFromWarning(reason: DrmWarningReason): boolean {
-  return reason === 'domain'
 }
 
 export function buildDrmWarningUrl(target: DrmWarningTarget): string {

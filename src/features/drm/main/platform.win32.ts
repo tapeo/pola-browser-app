@@ -107,6 +107,9 @@ export function createWin32DrmBrowserDriver(deps: Win32DrmBrowserDeps = defaultD
       }
       return result
     },
+    iconPath(browserId) {
+      return paths().get(browserId) ?? null
+    },
     async openInBrowser(browserId, url) {
       const exePath = paths().get(browserId)
       if (!exePath) {

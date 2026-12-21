@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import type { DrmBrowserOption } from '@/shared/common/types'
 import type { DrmBrowserDriver } from './platform'
 import {
-  canContinueWarning,
   isPolaBrowser,
+  loadBrowserIcons,
   openWarningUrlInOtherBrowser,
   selectableBrowsers
 } from './actions'
@@ -19,6 +19,12 @@ function fakeDriver(
     driver: {
       availableBrowsers() {
         return browsers
+      },
+      iconPath(browserId) {
+        if (browserId === 'chrome') {
+          return null
+        }
+        return `/Applications/${browserId}.app`
       },
       async openInBrowser(browserId, url) {
         if (outcome.throws) {
@@ -89,9 +95,19 @@ describe('openWarningUrlInOtherBrowser', () => {
   })
 })
 
-describe('canContinueWarning', () => {
-  it('only allows continuing past the domain fallback warning', () => {
-    expect(canContinueWarning('domain')).toBe(true)
-    expect(canContinueWarning('key-system')).toBe(false)
+describe('loadBrowserIcons', () => {
+  it('returns icons for browsers with an app path', async () => {
+    const { driver } = fakeDriver(BROWSERS)
+    expect(await loadBrowserIcons(driver, async (appPath) => `icon:${appPath}`)).toEqual({
+      safari: 'icon:/Applications/safari.app'
+    })
+  })
+
+  it('leaves out icons that fail to load', async () => {
+    const { driver } = fakeDriver(BROWSERS)
+    const icons = await loadBrowserIcons(driver, async () => {
+      throw new Error('no icon')
+    })
+    expect(icons).toEqual({})
   })
 })

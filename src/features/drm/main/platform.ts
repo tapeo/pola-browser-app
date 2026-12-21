@@ -9,6 +9,7 @@ import { win32DrmBrowserDriver } from './platform.win32'
 
 export interface DrmBrowserDriver {
   availableBrowsers(): DrmBrowserOption[]
+  iconPath(browserId: string): string | null
   openInBrowser(browserId: string, url: string): Promise<boolean>
 }
 
@@ -91,6 +92,9 @@ export function createLinuxDrmBrowserDriver(deps: LinuxDrmBrowserDeps): DrmBrows
         }
       }
       return result
+    },
+    iconPath() {
+      return null
     },
     async openInBrowser(browserId, url) {
       const executable = paths().get(browserId)

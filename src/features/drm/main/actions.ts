@@ -1,5 +1,5 @@
 import type { DrmBrowserOption } from '@/shared/common/types'
-import { canContinueFromWarning, isWebUrl, type DrmWarningReason } from '../shared/contract'
+import { isWebUrl, type DrmBrowserIcons } from '../shared/contract'
 import type { DrmBrowserDriver } from './platform'
 
 export function isPolaBrowser(browser: DrmBrowserOption): boolean {
@@ -62,6 +62,23 @@ export async function openWarningUrlInOtherBrowser(
   }
 }
 
-export function canContinueWarning(reason: DrmWarningReason): boolean {
-  return canContinueFromWarning(reason)
+export async function loadBrowserIcons(
+  driver: DrmBrowserDriver,
+  loadIcon: (appPath: string) => Promise<string>
+): Promise<DrmBrowserIcons> {
+  const icons: DrmBrowserIcons = {}
+  await Promise.all(
+    selectableBrowsers(driver).map(async (browser) => {
+      const appPath = driver.iconPath(browser.id)
+      if (!appPath) {
+        return
+      }
+      try {
+        icons[browser.id] = await loadIcon(appPath)
+      } catch {
+        return
+      }
+    })
+  )
+  return icons
 }

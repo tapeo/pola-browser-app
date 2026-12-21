@@ -2,29 +2,31 @@ import { useState, type ReactNode } from 'react'
 
 import type { DrmBrowserOption, ViewState } from '@/shared/common/types'
 import { t } from '@/shared/renderer/i18n'
-import { Button } from '@/shared/renderer/ui/components'
+import { Button, FormGroup } from '@/shared/renderer/ui/components'
 import { Icon } from '@/shared/renderer/ui/Icon'
 
 import {
-  canContinueFromWarning,
   parseDrmWarningUrl,
   warningKeySystemLabel,
   type DrmWarningTarget
 } from '../shared/contract'
+import { DrmActionRow } from './DrmActionRow'
+import { useBrowserIcons } from './useBrowserIcons'
 import './drm.css'
 
 function explanationFor(target: DrmWarningTarget): string {
   const keySystem = warningKeySystemLabel(target.reason, target.keySystem)
   if (keySystem) {
-    return t('This page asked for {keySystem}-protected media. This build of Pola does not support DRM playback.', { keySystem })
+    return t('This page asked for {keySystem}-protected audio or video.', { keySystem })
   }
-  return t('This site is a known streaming service that uses DRM-protected media. This build of Pola does not support DRM playback.')
+  return t('This streaming service uses DRM-protected audio and video.')
 }
 
 export function DrmWarningPage({ view }: { view: ViewState }) {
   const target = parseDrmWarningUrl(window.location.href)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const icons = useBrowserIcons()
   if (!target) {
     return null
   }
@@ -37,7 +39,6 @@ export function DrmWarningPage({ view }: { view: ViewState }) {
   if (view.drm) {
     browsers = view.drm.browsers
   }
-  const canContinue = canContinueFromWarning(target.reason)
 
   const openInBrowser = async (browser: DrmBrowserOption): Promise<void> => {
     setBusy(browser.id)
@@ -60,25 +61,31 @@ export function DrmWarningPage({ view }: { view: ViewState }) {
     await window.pola.invoke('drm.continue', { tabId: target.tabId })
   }
 
-  const browserButtons = browsers.map((browser, index) => {
-    let variant: 'normal' | 'primary' = 'normal'
-    if (index === 0) {
-      variant = 'primary'
-    }
-    let label = t('Open in {browser}', { browser: browser.name })
+  const browserRows = browsers.map((browser) => {
+    let status: string | null = null
     if (busy === browser.id) {
-      label = t('Opening…')
+      status = t('Opening…')
+    }
+    let browserIcon: ReactNode = <Icon name="globe" size={20} />
+    if (icons[browser.id]) {
+      browserIcon = <img src={icons[browser.id]} alt="" />
     }
     return (
-      <Button key={browser.id} variant={variant} disabled={busy !== null} onClick={() => void openInBrowser(browser)}>
-        {label}
-      </Button>
+      <DrmActionRow
+        key={browser.id}
+        title={browser.name}
+        accessibleLabel={t('Open in {browser}', { browser: browser.name })}
+        status={status}
+        leading={<span className="drm-row-icon">{browserIcon}</span>}
+        disabled={busy !== null}
+        onSelect={() => void openInBrowser(browser)}
+      />
     )
   })
 
   let browserSection: ReactNode = <p className="drm-note">{t('No other browser was found on this computer.')}</p>
-  if (browserButtons.length > 0) {
-    browserSection = <div className="drm-browsers">{browserButtons}</div>
+  if (browserRows.length > 0) {
+    browserSection = <FormGroup>{browserRows}</FormGroup>
   }
   let errorNode: ReactNode = null
   if (error) {
@@ -91,46 +98,44 @@ export function DrmWarningPage({ view }: { view: ViewState }) {
   let backButton: ReactNode = null
   if (canGoBack) {
     backButton = (
-      <Button variant="normal" onClick={() => void goBack()}>
+      <Button variant="plain" className="drm-back" onClick={() => void goBack()}>
+        <Icon name="back" size={14} />
         {t('Go back')}
       </Button>
     )
   }
-  let continueSection: ReactNode = null
-  if (canContinue) {
-    continueSection = (
-      <div className="drm-continue">
-        <Button variant="plain" onClick={() => void continueAnyway()}>
-          {t('Continue without DRM')}
-        </Button>
-        <p className="drm-note">{t('The page may load, but protected audio and video will not play.')}</p>
-      </div>
-    )
-  }
 
   return (
-    <div className="drm-root" data-region="content">
-      <div className="drm-card">
-        <div className="drm-header">
+    <main className="drm-root" data-region="content">
+      <div className="drm-content">
+        <header className="drm-header">
           <span className="drm-icon" aria-hidden="true">
             <Icon name="warning" size={20} />
           </span>
           <div className="drm-heading">
             <h1 className="drm-title">{t('DRM is not supported in this build of Pola')}</h1>
             <p className="drm-body">{explanationFor(target)}</p>
+            <p className="drm-address" title={target.url}>{target.url}</p>
           </div>
-        </div>
-        <div className="drm-address">{target.url}</div>
+        </header>
         <section className="drm-section">
-          <div className="drm-section-title">{t('Open the same URL in another browser')}</div>
+          <h2 className="drm-section-title">{t('Open the same URL in another browser')}</h2>
           {browserSection}
           {errorNode}
         </section>
-        <div className="drm-actions">
-          {backButton}
-          {continueSection}
-        </div>
+        <section className="drm-section">
+          <h2 className="drm-section-title">{t('Or stay in Pola')}</h2>
+          <FormGroup>
+            <DrmActionRow
+              title={t('Continue without DRM')}
+              note={t('The page may load, but protected audio and video will not play.')}
+              disabled={busy !== null}
+              onSelect={() => void continueAnyway()}
+            />
+          </FormGroup>
+        </section>
+        {backButton}
       </div>
-    </div>
+    </main>
   )
 }

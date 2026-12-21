@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import {
   DRM_SCHEME,
   buildDrmWarningUrl,
-  canContinueFromWarning,
   isDrmWarningUrl,
   isUnsupportedKeySystem,
   isWebUrl,
@@ -88,11 +87,9 @@ describe('DRM warning url', () => {
     ).toBeNull()
   })
 
-  it('labels the requested key system and only allows continue for domain warnings', () => {
+  it('labels the requested key system', () => {
     expect(warningKeySystemLabel('key-system', 'com.widevine.alpha')).toBe('Widevine')
     expect(warningKeySystemLabel('key-system', 'com.microsoft.playready')).toBe('PlayReady')
     expect(warningKeySystemLabel('domain', '')).toBeNull()
-    expect(canContinueFromWarning('domain')).toBe(true)
-    expect(canContinueFromWarning('key-system')).toBe(false)
   })
 })

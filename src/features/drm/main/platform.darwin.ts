@@ -93,6 +93,9 @@ export function createDarwinDrmBrowserDriver(deps: DarwinDrmBrowserDeps = defaul
       }
       return result
     },
+    iconPath(browserId) {
+      return paths().get(browserId) ?? null
+    },
     async openInBrowser(browserId, url) {
       const appPath = paths().get(browserId)
       if (!appPath) {

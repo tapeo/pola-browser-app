@@ -1,4 +1,6 @@
-import { ipcMain, protocol } from 'electron'
+import { realpath } from 'node:fs/promises'
+
+import { app, ipcMain, nativeImage, protocol } from 'electron'
 import type { Session, WebContents } from 'electron'
 import { z } from 'zod'
 
@@ -15,7 +17,7 @@ import {
   type DrmWarningReason,
   type DrmWarningTarget
 } from '../shared/contract'
-import { canContinueWarning, openWarningUrlInOtherBrowser, selectableBrowsers } from './actions'
+import { loadBrowserIcons, openWarningUrlInOtherBrowser, selectableBrowsers } from './actions'
 import { resolveDrmRequest } from './detection'
 import { isKnownStreamingDomain } from './domains'
 import { drmBrowserDriver } from './platform'
@@ -233,6 +235,20 @@ function attachProtocolToSession(ctx: FeatureContext, profileSession: Session): 
   }
 }
 
+const BUNDLE_ICON_SIZE = 64
+
+async function loadAppIcon(appPath: string): Promise<string> {
+  if (appPath.endsWith('.app')) {
+    const bundleIcon = await nativeImage.createThumbnailFromPath(await realpath(appPath), {
+      width: BUNDLE_ICON_SIZE,
+      height: BUNDLE_ICON_SIZE
+    })
+    return bundleIcon.toDataURL()
+  }
+  const icon = await app.getFileIcon(appPath, { size: 'normal' })
+  return icon.toDataURL()
+}
+
 export function registerDrm(ctx: FeatureContext): void {
   registerTabEvents(ctx)
   ctx.events.on('profile.session-created', (payload) => {
@@ -273,6 +289,14 @@ export function registerDrm(ctx: FeatureContext): void {
     }
   })
   ctx.commands.register({
+    id: 'drm.browserIcons',
+    title: 'Load browser icons for DRM warning',
+    category: 'Navigation',
+    scope: 'any',
+    schema: z.undefined(),
+    run: () => loadBrowserIcons(drmBrowserDriver, loadAppIcon)
+  })
+  ctx.commands.register({
     id: 'drm.back',
     title: 'Go back from DRM warning',
     category: 'Navigation',
@@ -300,9 +324,6 @@ export function registerDrm(ctx: FeatureContext): void {
     run: (args) => {
       const target = warningTargetForTab(args.tabId)
       if (!target) {
-        return false
-      }
-      if (!canContinueWarning(target.reason)) {
         return false
       }
       const manager = getTabManager()
