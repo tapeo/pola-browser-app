@@ -6,6 +6,7 @@ export const MEDIA_SHIM = `(function () {
   var metaObj = null;
   var lastReport = '';
   var hadMedia = false;
+  var lastActive = null;
   function post(payload) {
     try {
       var text = 'POLA_MEDIA:' + JSON.stringify(payload);
@@ -76,7 +77,7 @@ export const MEDIA_SHIM = `(function () {
         var rect = el.getBoundingClientRect();
         area = rect.width * rect.height;
       } catch (e) {}
-      var score = (playing ? 1000000000 : 0) + area + (el.currentTime || 0);
+      var score = (playing ? 1e12 : 0) + (el === lastActive ? 1e11 : 0) + area + (el.currentTime || 0);
       if (score > bestScore) {
         bestScore = score;
         best = el;
@@ -89,6 +90,7 @@ export const MEDIA_SHIM = `(function () {
   }
   function report() {
     var el = primary({ videoOnly: false, playingOnly: true });
+    if (el) { lastActive = el; }
     if (!el) { el = primary({ videoOnly: false, playingOnly: false }); }
     var playing = isPlaying(el);
     var hasVideo = false;
@@ -145,6 +147,7 @@ export const MEDIA_SHIM = `(function () {
     if (cmd === 'playpause') {
       var playingEl = primary({ videoOnly: false, playingOnly: true });
       if (playingEl) {
+        lastActive = playingEl;
         pauseAll();
         return;
       }
