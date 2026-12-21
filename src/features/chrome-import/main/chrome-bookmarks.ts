@@ -1,5 +1,7 @@
 import fs from 'node:fs'
 
+import { isDeniedError, isMissingError } from '@/shared/main/fs-errors'
+
 import { CHROME_UNREADABLE } from '../shared/messages'
 
 export type ChromeNode =
@@ -20,6 +22,7 @@ export interface ChromeBookmarks {
 export type ChromeBookmarksLoad =
   | { status: 'ready'; bookmarks: ChromeBookmarks }
   | { status: 'missing' }
+  | { status: 'denied' }
   | { status: 'failed' }
 
 export class ChromeBookmarksError extends Error {
@@ -32,25 +35,12 @@ export class ChromeBookmarksError extends Error {
 const MAX_FILE_SIZE = 32 * 1024 * 1024
 const MAX_DEPTH = 64
 const MAX_TITLE_LENGTH = 300
-const CODE_NOT_FOUND = 'ENOENT'
-const CODE_NOT_DIRECTORY = 'ENOTDIR'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   if (value === null || typeof value !== 'object') {
     return false
   }
   return !Array.isArray(value)
-}
-
-function errorCode(error: unknown): string {
-  if (error === null || typeof error !== 'object') {
-    return ''
-  }
-  const code = (error as { code?: unknown }).code
-  if (typeof code === 'string') {
-    return code
-  }
-  return ''
 }
 
 function titleOf(value: unknown): string {
@@ -154,8 +144,10 @@ export function loadChromeBookmarks(file: string): ChromeBookmarksLoad {
   try {
     stat = fs.statSync(file)
   } catch (error) {
-    const code = errorCode(error)
-    if (code === CODE_NOT_FOUND || code === CODE_NOT_DIRECTORY) {
+    if (isDeniedError(error)) {
+      return { status: 'denied' }
+    }
+    if (isMissingError(error)) {
       return { status: 'missing' }
     }
     return { status: 'failed' }
@@ -169,7 +161,10 @@ export function loadChromeBookmarks(file: string): ChromeBookmarksLoad {
   let text: string
   try {
     text = fs.readFileSync(file, 'utf8')
-  } catch {
+  } catch (error) {
+    if (isDeniedError(error)) {
+      return { status: 'denied' }
+    }
     return { status: 'failed' }
   }
   let raw: unknown

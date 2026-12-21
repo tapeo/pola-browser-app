@@ -5,6 +5,7 @@ import { win32ArcImportDriver } from './platform.win32'
 export interface ArcImportDriver {
   isSupported(): boolean
   dataDir(): string
+  accessSettingsUrl(): string
 }
 
 const unsupportedArcImportDriver: ArcImportDriver = {
@@ -12,6 +13,9 @@ const unsupportedArcImportDriver: ArcImportDriver = {
     return false
   },
   dataDir() {
+    return ''
+  },
+  accessSettingsUrl() {
     return ''
   }
 }

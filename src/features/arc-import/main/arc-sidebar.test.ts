@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { loadArcSidebar, parseArcSidebar, type ArcNode } from './arc-sidebar'
 
@@ -321,6 +321,17 @@ describe('Arc sidebar parser', () => {
     }
     expect(sidebar.spaces[0].title).toBe('Space')
     expect(sidebar.spaces[0].pinned).toEqual([])
+  })
+
+  it('reports denied when the sidebar file cannot be accessed', () => {
+    const spy = vi.spyOn(fs, 'statSync').mockImplementation(() => {
+      throw Object.assign(new Error('denied'), { code: 'EACCES' })
+    })
+    try {
+      expect(loadArcSidebar('/tmp/blocked/StorableSidebar.json')).toEqual({ status: 'denied' })
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   it('reports missing, failed and oversized files', () => {

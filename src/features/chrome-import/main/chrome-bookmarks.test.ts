@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { loadChromeBookmarks, normalizeChromeUrl, parseChromeBookmarks } from './chrome-bookmarks'
 
@@ -101,6 +101,17 @@ describe('Chrome bookmarks', () => {
     const deep = path.join(dir, 'deep')
     fs.writeFileSync(deep, JSON.stringify({ roots: { bookmark_bar: nested } }), 'utf8')
     expect(loadChromeBookmarks(deep)).toEqual({ status: 'failed' })
+  })
+
+  it('reports denied when the Bookmarks file cannot be accessed', () => {
+    const spy = vi.spyOn(fs, 'statSync').mockImplementation(() => {
+      throw Object.assign(new Error('denied'), { code: 'EPERM' })
+    })
+    try {
+      expect(loadChromeBookmarks('/blocked/Bookmarks')).toEqual({ status: 'denied' })
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   it('loads a valid Bookmarks file', () => {

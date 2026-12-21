@@ -5,7 +5,7 @@ import { invokeOrThrow } from '@/shared/renderer/pola'
 import { currentLocale } from '@/shared/renderer/i18n'
 import { translate, type Locale } from '@/shared/common/i18n'
 
-import { chromeNotFoundMessage } from '../shared/messages'
+import { CHROME_NO_ACCESS, chromeNotFoundMessage } from '../shared/messages'
 import type {
   ChromeImportCounts,
   ChromeProfileOption,
@@ -13,7 +13,7 @@ import type {
   ChromeScanResult
 } from '../shared/types'
 
-export type ChromeImportStatus = 'checking' | 'missing' | 'failed' | 'ready'
+export type ChromeImportStatus = 'checking' | 'missing' | 'denied' | 'failed' | 'ready'
 
 export interface ChromeImport {
   status: ChromeImportStatus
@@ -25,6 +25,7 @@ export interface ChromeImport {
   ok: string
   scan: (profileKey?: string) => Promise<void>
   runImport: () => Promise<void>
+  openAccess: () => Promise<void>
   changeProfile: (key: string) => void
   checkAgain: () => void
 }
@@ -99,6 +100,12 @@ export function useChromeImport(): ChromeImport {
       setError(chromeNotFoundMessage(currentRendererPlatform(), currentLocale()))
       return
     }
+    if (result.status === 'denied') {
+      setProfiles([])
+      setSelectedKey('')
+      setError(translate(currentLocale(), CHROME_NO_ACCESS))
+      return
+    }
     if (result.profiles) {
       setProfiles(result.profiles)
       setSelectedKey(result.selectedKey ?? '')
@@ -155,6 +162,14 @@ export function useChromeImport(): ChromeImport {
     }
   }
 
+  const openAccess = async (): Promise<void> => {
+    try {
+      await invokeOrThrow('chromeImport.openAccessSettings')
+    } catch (caught) {
+      setError(toMessage(caught))
+    }
+  }
+
   const changeProfile = (key: string): void => {
     setSelectedKey(key)
     void scan(key)
@@ -168,5 +183,5 @@ export function useChromeImport(): ChromeImport {
     void scan(key)
   }
 
-  return { status, profiles, selectedKey, counts, busy, error, ok, scan, runImport, changeProfile, checkAgain }
+  return { status, profiles, selectedKey, counts, busy, error, ok, scan, runImport, openAccess, changeProfile, checkAgain }
 }

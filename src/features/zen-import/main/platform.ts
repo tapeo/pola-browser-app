@@ -5,6 +5,7 @@ import { win32ZenImportDriver } from './platform.win32'
 export interface ZenImportDriver {
   isSupported(): boolean
   dataDir(): string
+  accessSettingsUrl(): string
 }
 
 const DRIVERS: Record<PolaPlatform, ZenImportDriver> = {

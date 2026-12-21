@@ -40,6 +40,18 @@ function registerLazyZenImport(ctx: FeatureContext): void {
       return mod.runZenImport((args as { profileKey?: string } | undefined)?.profileKey)
     }
   })
+  ctx.commands.register({
+    id: 'zenImport.openAccessSettings',
+    title: 'Open Files & Folders settings',
+    category: 'Import',
+    scope: 'any',
+    schema: z.undefined(),
+    run: async () => {
+      const mod = await import('@/features/zen-import/main')
+      await mod.openZenImportAccessSettings()
+      return true
+    }
+  })
 }
 
 function registerLazyArcImport(ctx: FeatureContext): void {
@@ -65,6 +77,18 @@ function registerLazyArcImport(ctx: FeatureContext): void {
       return mod.runArcImport((args as { profileKey?: string } | undefined)?.profileKey)
     }
   })
+  ctx.commands.register({
+    id: 'arcImport.openAccessSettings',
+    title: 'Open Files & Folders settings',
+    category: 'Import',
+    scope: 'any',
+    schema: z.undefined(),
+    run: async () => {
+      const mod = await import('@/features/arc-import/main')
+      await mod.openArcImportAccessSettings()
+      return true
+    }
+  })
 }
 
 function registerLazyChromeImport(ctx: FeatureContext): void {
@@ -88,6 +112,18 @@ function registerLazyChromeImport(ctx: FeatureContext): void {
     run: async (args) => {
       const mod = await import('@/features/chrome-import/main')
       return mod.runChromeImport((args as { profileKey?: string } | undefined)?.profileKey)
+    }
+  })
+  ctx.commands.register({
+    id: 'chromeImport.openAccessSettings',
+    title: 'Open Files & Folders settings',
+    category: 'Import',
+    scope: 'any',
+    schema: z.undefined(),
+    run: async () => {
+      const mod = await import('@/features/chrome-import/main')
+      await mod.openChromeImportAccessSettings()
+      return true
     }
   })
 }

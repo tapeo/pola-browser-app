@@ -20,5 +20,8 @@ export const win32ChromeImportDriver: ChromeImportDriver = {
   },
   dataDir() {
     return resolveWin32ChromeDataDir()
+  },
+  accessSettingsUrl() {
+    return ''
   }
 }

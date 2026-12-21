@@ -8,5 +8,8 @@ export const darwinChromeImportDriver: ChromeImportDriver = {
   },
   dataDir() {
     return path.join(app.getPath('appData'), 'Google', 'Chrome')
+  },
+  accessSettingsUrl() {
+    return 'x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders'
   }
 }

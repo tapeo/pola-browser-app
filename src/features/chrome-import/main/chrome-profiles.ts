@@ -1,6 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
+import { isDeniedError } from '@/shared/main/fs-errors'
+
 import type { ChromeProfileOption } from '../shared/types'
 
 const MAX_LOCAL_STATE_SIZE = 16 * 1024 * 1024
@@ -8,8 +10,6 @@ const MAX_NAME_LENGTH = 60
 const DEFAULT_PROFILE = 'Default'
 const EXCLUDED_PROFILES = new Set(['System Profile', 'Guest Profile'])
 const PROFILE_FOLDER = /^Profile (\d+)$/
-const CODE_NOT_FOUND = 'ENOENT'
-const CODE_NOT_DIRECTORY = 'ENOTDIR'
 
 export interface ChromeProfile {
   key: string
@@ -19,11 +19,10 @@ export interface ChromeProfile {
   isDefault: boolean
 }
 
-export interface ChromeProfileScan {
-  exists: boolean
-  profiles: ChromeProfile[]
-  defaultKey: string | null
-}
+export type ChromeProfileScan =
+  | { status: 'missing' }
+  | { status: 'denied' }
+  | { status: 'ready'; profiles: ChromeProfile[]; defaultKey: string | null }
 
 export interface ChromeLocalState {
   names: Map<string, string>
@@ -35,17 +34,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
     return false
   }
   return !Array.isArray(value)
-}
-
-function errorCode(error: unknown): string {
-  if (error === null || typeof error !== 'object') {
-    return ''
-  }
-  const code = (error as { code?: unknown }).code
-  if (typeof code === 'string') {
-    return code
-  }
-  return ''
 }
 
 function stringValue(value: unknown): string | null {
@@ -122,26 +110,12 @@ function isSafeProfileKey(key: string): boolean {
   return !EXCLUDED_PROFILES.has(key)
 }
 
-function isRegularFile(file: string): boolean {
-  try {
-    return fs.statSync(file).isFile()
-  } catch {
-    return false
-  }
-}
-
-function profileCandidates(chromeDir: string, known: Iterable<string>): Set<string> {
+function profileCandidates(entries: fs.Dirent[], known: Iterable<string>): Set<string> {
   const candidates = new Set<string>()
   for (const key of known) {
     if (isSafeProfileKey(key)) {
       candidates.add(key)
     }
-  }
-  let entries: fs.Dirent[]
-  try {
-    entries = fs.readdirSync(chromeDir, { withFileTypes: true })
-  } catch {
-    entries = []
   }
   for (const entry of entries) {
     if (!entry.isDirectory()) {
@@ -190,22 +164,39 @@ export function scanChromeProfiles(chromeDir: string): ChromeProfileScan {
   try {
     stat = fs.statSync(chromeDir)
   } catch (error) {
-    const code = errorCode(error)
-    if (code === CODE_NOT_FOUND || code === CODE_NOT_DIRECTORY) {
-      return { exists: false, profiles: [], defaultKey: null }
+    if (isDeniedError(error)) {
+      return { status: 'denied' }
     }
-    return { exists: false, profiles: [], defaultKey: null }
+    return { status: 'missing' }
   }
   if (!stat.isDirectory()) {
-    return { exists: false, profiles: [], defaultKey: null }
+    return { status: 'missing' }
+  }
+  let entries: fs.Dirent[]
+  try {
+    entries = fs.readdirSync(chromeDir, { withFileTypes: true })
+  } catch (error) {
+    if (isDeniedError(error)) {
+      return { status: 'denied' }
+    }
+    entries = []
   }
   const localState = loadChromeLocalState(path.join(chromeDir, 'Local State'))
-  const keys = [...profileCandidates(chromeDir, localState.names.keys())].sort(compareProfiles)
+  const keys = [...profileCandidates(entries, localState.names.keys())].sort(compareProfiles)
   const profiles: ChromeProfile[] = []
   for (const key of keys) {
     const dir = path.join(chromeDir, key)
     const bookmarksFile = path.join(dir, 'Bookmarks')
-    if (!isRegularFile(bookmarksFile)) {
+    let bookmarksStat: fs.Stats
+    try {
+      bookmarksStat = fs.statSync(bookmarksFile)
+    } catch (error) {
+      if (isDeniedError(error)) {
+        return { status: 'denied' }
+      }
+      continue
+    }
+    if (!bookmarksStat.isFile()) {
       continue
     }
     const name = localState.names.get(key) ?? key
@@ -234,14 +225,20 @@ export function scanChromeProfiles(chromeDir: string): ChromeProfileScan {
   for (const profile of profiles) {
     profile.isDefault = profile.key === defaultKey
   }
-  return { exists: true, profiles, defaultKey }
+  return { status: 'ready', profiles, defaultKey }
 }
 
 export function chromeProfileOptions(scan: ChromeProfileScan): ChromeProfileOption[] {
+  if (scan.status !== 'ready') {
+    return []
+  }
   return scan.profiles.map((profile) => ({ key: profile.key, name: profile.name }))
 }
 
 export function resolveChromeProfile(scan: ChromeProfileScan, profileKey?: string): ChromeProfile | null {
+  if (scan.status !== 'ready') {
+    return null
+  }
   if (profileKey) {
     for (const profile of scan.profiles) {
       if (profile.key === profileKey) {

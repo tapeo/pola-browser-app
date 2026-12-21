@@ -6,7 +6,7 @@ import { foundText, useArcImport } from '@/features/arc-import/renderer'
 
 export function ArcImportRow() {
   const arcImport = useArcImport()
-  const { profiles, selectedKey, counts, busy, error, ok } = arcImport
+  const { status, profiles, selectedKey, counts, busy, error, ok } = arcImport
 
   let subtitle = t('Looking for Arc data...')
   if (ok) {
@@ -21,11 +21,19 @@ export function ArcImportRow() {
   if (ok) {
     control = <span className="welcome-value">{t('Imported')}</span>
   } else if (error) {
-    control = (
-      <Button small onClick={arcImport.checkAgain}>
-        {t('Check again')}
-      </Button>
-    )
+    if (status === 'denied') {
+      control = (
+        <Button small disabled={busy} onClick={() => void arcImport.openAccess()}>
+          {t('Open System Settings')}
+        </Button>
+      )
+    } else {
+      control = (
+        <Button small onClick={arcImport.checkAgain}>
+          {t('Check again')}
+        </Button>
+      )
+    }
   } else if (counts) {
     control = (
       <Button small disabled={busy} onClick={() => void arcImport.runImport()}>

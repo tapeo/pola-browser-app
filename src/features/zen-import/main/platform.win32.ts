@@ -8,5 +8,8 @@ export const win32ZenImportDriver: ZenImportDriver = {
   },
   dataDir() {
     return path.join(app.getPath('appData'), 'zen')
+  },
+  accessSettingsUrl() {
+    return ''
   }
 }

@@ -10,9 +10,10 @@ export interface ZenProfileOption {
 }
 
 export type ZenScanResult =
-  | { found: false }
-  | { found: true; error: string }
-  | { found: true; profiles: ZenProfileOption[]; selectedKey: string; counts: ZenImportCounts }
+  | { status: 'missing' }
+  | { status: 'denied' }
+  | { status: 'failed'; error: string }
+  | { status: 'ready'; profiles: ZenProfileOption[]; selectedKey: string; counts: ZenImportCounts }
 
 export type ZenRunResult =
   | { status: 'cancelled' }

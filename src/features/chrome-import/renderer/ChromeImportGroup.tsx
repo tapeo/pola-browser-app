@@ -44,6 +44,14 @@ export function ChromeImportGroup() {
   if (ok) {
     okBanner = <div className="settings-ok">{ok}</div>
   }
+  let accessButton: ReactNode = null
+  if (status === 'denied') {
+    accessButton = (
+      <Button small disabled={busy} onClick={() => void chromeImport.openAccess()}>
+        {t('Open System Settings')}
+      </Button>
+    )
+  }
   const importDisabled = busy || !counts
 
   return (
@@ -63,6 +71,7 @@ export function ChromeImportGroup() {
         <Button small disabled={busy} onClick={chromeImport.checkAgain}>
           {t('Check again')}
         </Button>
+        {accessButton}
       </div>
     </div>
   )

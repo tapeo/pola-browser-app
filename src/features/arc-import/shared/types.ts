@@ -12,6 +12,7 @@ export interface ArcProfileOption {
 
 export type ArcScanResult =
   | { status: 'missing' }
+  | { status: 'denied' }
   | { status: 'failed'; error: string }
   | { status: 'ready'; profiles: ArcProfileOption[]; selectedKey: string; counts: ArcImportCounts; truncated: number }
 

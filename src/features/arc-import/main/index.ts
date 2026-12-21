@@ -1,6 +1,6 @@
 import path from 'node:path'
 
-import { BrowserWindow } from 'electron'
+import { BrowserWindow, shell } from 'electron'
 import { z } from 'zod'
 
 import type { FeatureContext } from '@/shared/main/feature'
@@ -10,7 +10,7 @@ import { getDefaultProfileId } from '@/features/profiles/main'
 import { getMainWindow } from '@/features/shell/main'
 import { getSpacesImportState, importSpaces, recoverImportedIcons } from '@/features/spaces/main'
 
-import { ARC_EMPTY, ARC_PROFILE_GONE, ARC_UNREADABLE, arcNotFoundMessage } from '../shared/messages'
+import { ARC_EMPTY, ARC_NO_ACCESS, ARC_PROFILE_GONE, ARC_UNREADABLE, arcNotFoundMessage } from '../shared/messages'
 import type { ArcRunResult, ArcScanResult } from '../shared/types'
 import { buildArcImportPlan, type ArcImportPlan } from './arc-plan'
 import { listArcProfiles, loadArcProfileNames, resolveArcProfile } from './arc-profiles'
@@ -35,7 +35,10 @@ function prepare(profileKey?: string): Prepared {
   if (loaded.status === 'missing') {
     return { result: { status: 'missing' }, plan: null }
   }
-  if (loaded.status === 'failed') {
+  if (loaded.status === 'denied' && arcImportDriver.accessSettingsUrl() !== '') {
+    return { result: { status: 'denied' }, plan: null }
+  }
+  if (loaded.status !== 'ready') {
     return { result: { status: 'failed', error: t(ARC_UNREADABLE) }, plan: null }
   }
   const names = loadArcProfileNames(path.join(dir, 'User Data', 'Local State'))
@@ -76,6 +79,9 @@ function scan(profileKey?: string): ArcScanResult {
 function scanError(result: ArcScanResult): string {
   if (result.status === 'missing') {
     return arcNotFoundMessage(arcImportPlatform, mainLocale())
+  }
+  if (result.status === 'denied') {
+    return t(ARC_NO_ACCESS)
   }
   if (result.status === 'failed') {
     return result.error
@@ -137,6 +143,10 @@ export async function runArcImport(profileKey?: string): Promise<ArcRunResult> {
   return run(profileKey)
 }
 
+export async function openArcImportAccessSettings(): Promise<void> {
+  await shell.openExternal(arcImportDriver.accessSettingsUrl())
+}
+
 export function registerArcImport(ctx: FeatureContext): void {
   ctx.commands.register({
     id: 'arcImport.scan',
@@ -153,5 +163,16 @@ export function registerArcImport(ctx: FeatureContext): void {
     scope: 'any',
     schema: runSchema,
     run: (args) => run(args?.profileKey)
+  })
+  ctx.commands.register({
+    id: 'arcImport.openAccessSettings',
+    title: 'Open Files & Folders settings',
+    category: 'Import',
+    scope: 'any',
+    schema: z.undefined(),
+    run: async () => {
+      await shell.openExternal(arcImportDriver.accessSettingsUrl())
+      return true
+    }
   })
 }

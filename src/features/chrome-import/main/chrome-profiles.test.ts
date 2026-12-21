@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   loadChromeLocalState,
@@ -16,6 +16,14 @@ function tempDir(prefix: string): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix))
   created.push(dir)
   return dir
+}
+
+function readyScan(dir: string) {
+  const scan = scanChromeProfiles(dir)
+  if (scan.status !== 'ready') {
+    throw new Error('expected a ready scan')
+  }
+  return scan
 }
 
 function addProfile(chromeDir: string, key: string): void {
@@ -73,11 +81,7 @@ describe('Chrome profiles', () => {
 
   it('scans profile folders in deterministic order, falling back without Local State', () => {
     const root = tempDir('chrome-scan-')
-    expect(scanChromeProfiles(path.join(root, 'absent'))).toEqual({
-      exists: false,
-      profiles: [],
-      defaultKey: null
-    })
+    expect(scanChromeProfiles(path.join(root, 'absent'))).toEqual({ status: 'missing' })
     const chromeDir = path.join(root, 'Chrome')
     fs.mkdirSync(chromeDir)
     addProfile(chromeDir, 'Profile 10')
@@ -88,8 +92,8 @@ describe('Chrome profiles', () => {
     addProfile(chromeDir, 'Guest Profile')
     const withoutBookmarks = path.join(chromeDir, 'Profile 3')
     fs.mkdirSync(withoutBookmarks)
-    const scan = scanChromeProfiles(chromeDir)
-    expect(scan.exists).toBe(true)
+    const scan = readyScan(chromeDir)
+    expect(scan.profiles.length).toBeGreaterThan(0)
     expect(scan.profiles.map((profile) => profile.key)).toEqual([
       'Default',
       'Profile 1',
@@ -123,7 +127,7 @@ describe('Chrome profiles', () => {
         }
       }
     })
-    const scan = scanChromeProfiles(chromeDir)
+    const scan = readyScan(chromeDir)
     expect(scan.profiles.map((profile) => profile.name)).toEqual(['Personal', 'Work'])
     expect(scan.defaultKey).toBe('Profile 1')
     expect(scan.profiles.every((profile) => !profile.key.includes('..'))).toBe(true)
@@ -139,10 +143,21 @@ describe('Chrome profiles', () => {
     writeLocalState(chromeDir, {
       profile: { last_used: 'Profile 1', info_cache: { Default: { name: 'A' }, 'Profile 1': { name: 'B' } } }
     })
-    const scan = scanChromeProfiles(chromeDir)
+    const scan = readyScan(chromeDir)
     expect(resolveChromeProfile(scan)?.key).toBe('Profile 1')
     expect(resolveChromeProfile(scan, 'Default')?.key).toBe('Default')
     expect(resolveChromeProfile(scan, 'Missing')).toBeNull()
-    expect(resolveChromeProfile({ exists: false, profiles: [], defaultKey: null })).toBeNull()
+    expect(resolveChromeProfile({ status: 'missing' })).toBeNull()
+  })
+
+  it('reports denied when the Chrome data folder cannot be accessed', () => {
+    const spy = vi.spyOn(fs, 'statSync').mockImplementation(() => {
+      throw Object.assign(new Error('denied'), { code: 'EACCES' })
+    })
+    try {
+      expect(scanChromeProfiles('/blocked')).toEqual({ status: 'denied' })
+    } finally {
+      spy.mockRestore()
+    }
   })
 })

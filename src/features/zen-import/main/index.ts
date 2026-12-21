@@ -1,4 +1,4 @@
-import { BrowserWindow } from 'electron'
+import { BrowserWindow, shell } from 'electron'
 import { z } from 'zod'
 
 import { platformCopy } from '@/shared/common/platform'
@@ -9,10 +9,11 @@ import { getDefaultProfileId } from '@/features/profiles/main'
 import { getMainWindow } from '@/features/shell/main'
 import { getSpacesImportState, importSpaces } from '@/features/spaces/main'
 
+import { ZEN_NO_ACCESS } from '../shared/messages'
 import type { ZenRunResult, ZenScanResult } from '../shared/types'
 import { buildZenImportPlan, type ZenImportPlan } from './zen-plan'
 import { resolveZenProfile, scanZenProfiles, type ZenProfile } from './zen-profiles'
-import { ZenSessionError, loadZenSession } from './zen-session'
+import { READ_ERROR, ZenAccessError, ZenSessionError, loadZenSession } from './zen-session'
 import { zenImportDriver, zenImportPlatform } from './platform'
 
 function zenNotFoundMessage(): string {
@@ -34,35 +35,51 @@ async function planFor(profile: ZenProfile): Promise<ZenImportPlan> {
   })
 }
 
+function accessSettingsAvailable(): boolean {
+  return zenImportDriver.accessSettingsUrl() !== ''
+}
+
 async function scan(profileKey?: string): Promise<ZenScanResult> {
   if (!zenImportDriver.isSupported()) {
-    return { found: false }
+    return { status: 'missing' }
   }
   const found = scanZenProfiles(zenImportDriver.dataDir())
+  if (found.status === 'denied') {
+    if (accessSettingsAvailable()) {
+      return { status: 'denied' }
+    }
+    return { status: 'failed', error: t(READ_ERROR) }
+  }
   if (found.profiles.length === 0) {
     if (profileKey) {
-      return { found: true, error: t(PROFILE_GONE) }
+      return { status: 'failed', error: t(PROFILE_GONE) }
     }
-    return { found: false }
+    return { status: 'missing' }
   }
   const profile = resolveZenProfile(found, profileKey)
   if (!profile) {
-    return { found: true, error: t(PROFILE_GONE) }
+    return { status: 'failed', error: t(PROFILE_GONE) }
   }
   let plan: ZenImportPlan
   try {
     plan = await planFor(profile)
   } catch (error) {
+    if (error instanceof ZenAccessError) {
+      if (accessSettingsAvailable()) {
+        return { status: 'denied' }
+      }
+      return { status: 'failed', error: t(READ_ERROR) }
+    }
     if (error instanceof ZenSessionError) {
-      return { found: true, error: t(error.message as never) }
+      return { status: 'failed', error: t(error.message as never) }
     }
     throw error
   }
   if (plan.counts.spaces === 0 || plan.counts.tabs === 0) {
-    return { found: true, error: t(EMPTY_PROFILE) }
+    return { status: 'failed', error: t(EMPTY_PROFILE) }
   }
   return {
-    found: true,
+    status: 'ready',
     profiles: found.profiles.map((item) => ({ key: item.key, name: item.name })),
     selectedKey: profile.key,
     counts: plan.counts
@@ -78,6 +95,12 @@ function countLabel(count: number, singular: 'space' | 'folder' | 'tab', plural:
 
 async function run(profileKey?: string): Promise<ZenRunResult> {
   const found = scanZenProfiles(zenImportDriver.dataDir())
+  if (found.status === 'denied') {
+    if (accessSettingsAvailable()) {
+      throw new Error(t(ZEN_NO_ACCESS))
+    }
+    throw new Error(t(READ_ERROR))
+  }
   if (found.profiles.length === 0) {
     throw new Error(zenNotFoundMessage())
   }
@@ -89,6 +112,12 @@ async function run(profileKey?: string): Promise<ZenRunResult> {
   try {
     plan = await planFor(profile)
   } catch (error) {
+    if (error instanceof ZenAccessError) {
+      if (accessSettingsAvailable()) {
+        throw new Error(t(ZEN_NO_ACCESS))
+      }
+      throw new Error(t(READ_ERROR))
+    }
     if (error instanceof ZenSessionError) {
       throw new Error(t(error.message as never))
     }
@@ -122,6 +151,10 @@ export async function runZenImport(profileKey?: string): Promise<ZenRunResult> {
   return run(profileKey)
 }
 
+export async function openZenImportAccessSettings(): Promise<void> {
+  await shell.openExternal(zenImportDriver.accessSettingsUrl())
+}
+
 export function registerZenImport(ctx: FeatureContext): void {
   ctx.commands.register({
     id: 'zenImport.scan',
@@ -138,5 +171,16 @@ export function registerZenImport(ctx: FeatureContext): void {
     scope: 'any',
     schema: runSchema,
     run: (args) => run(args?.profileKey)
+  })
+  ctx.commands.register({
+    id: 'zenImport.openAccessSettings',
+    title: 'Open Files & Folders settings',
+    category: 'Import',
+    scope: 'any',
+    schema: z.undefined(),
+    run: async () => {
+      await shell.openExternal(zenImportDriver.accessSettingsUrl())
+      return true
+    }
   })
 }

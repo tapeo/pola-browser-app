@@ -1,5 +1,7 @@
 import fs from 'node:fs'
 
+import { isDeniedError, isMissingError } from '@/shared/main/fs-errors'
+
 export interface ArcTabNode {
   kind: 'tab'
   title: string
@@ -37,6 +39,7 @@ export interface ArcSidebar {
 export type ArcSidebarLoad =
   | { status: 'ready'; sidebar: ArcSidebar }
   | { status: 'missing' }
+  | { status: 'denied' }
   | { status: 'failed' }
 
 const MAX_FILE_SIZE = 32 * 1024 * 1024
@@ -44,8 +47,6 @@ const MAX_DEPTH = 64
 const MAX_TABS = 5000
 const MAX_TITLE_LENGTH = 300
 const FALLBACK_PROFILE = 'Default'
-const CODE_NOT_FOUND = 'ENOENT'
-const CODE_NOT_DIRECTORY = 'ENOTDIR'
 
 interface ParseCounter {
   total: number
@@ -319,11 +320,11 @@ export function parseArcSidebar(raw: unknown): ArcSidebar | null {
 }
 
 function readErrorStatus(error: unknown): ArcSidebarLoad {
-  if (error instanceof Error) {
-    const code = (error as NodeJS.ErrnoException).code
-    if (code === CODE_NOT_FOUND || code === CODE_NOT_DIRECTORY) {
-      return { status: 'missing' }
-    }
+  if (isMissingError(error)) {
+    return { status: 'missing' }
+  }
+  if (isDeniedError(error)) {
+    return { status: 'denied' }
   }
   return { status: 'failed' }
 }

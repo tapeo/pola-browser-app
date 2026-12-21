@@ -6,7 +6,7 @@ import { foundText, useChromeImport } from '@/features/chrome-import/renderer'
 
 export function ChromeImportRow() {
   const chromeImport = useChromeImport()
-  const { profiles, selectedKey, counts, busy, error, ok } = chromeImport
+  const { status, profiles, selectedKey, counts, busy, error, ok } = chromeImport
 
   let subtitle = t('Looking for Chrome bookmarks...')
   if (ok) {
@@ -21,11 +21,19 @@ export function ChromeImportRow() {
   if (ok) {
     control = <span className="welcome-value">{t('Imported')}</span>
   } else if (error) {
-    control = (
-      <Button small onClick={chromeImport.checkAgain}>
-        {t('Check again')}
-      </Button>
-    )
+    if (status === 'denied') {
+      control = (
+        <Button small disabled={busy} onClick={() => void chromeImport.openAccess()}>
+          {t('Open System Settings')}
+        </Button>
+      )
+    } else {
+      control = (
+        <Button small onClick={chromeImport.checkAgain}>
+          {t('Check again')}
+        </Button>
+      )
+    }
   } else if (counts) {
     control = (
       <Button small disabled={busy} onClick={() => void chromeImport.runImport()}>

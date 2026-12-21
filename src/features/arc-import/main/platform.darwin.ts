@@ -8,5 +8,8 @@ export const darwinArcImportDriver: ArcImportDriver = {
   },
   dataDir() {
     return path.join(app.getPath('appData'), 'Arc')
+  },
+  accessSettingsUrl() {
+    return 'x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders'
   }
 }

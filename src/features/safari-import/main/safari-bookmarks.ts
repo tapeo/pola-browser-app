@@ -1,5 +1,7 @@
 import fs from 'node:fs'
 
+import { isDeniedError, isMissingError } from '@/shared/main/fs-errors'
+
 import { SAFARI_UNREADABLE } from '../shared/messages'
 import { parseBinaryPlist, type PlistDict, type PlistValue } from './bplist'
 
@@ -35,11 +37,6 @@ const FAVORITES_TITLE = 'BookmarksBar'
 const MENU_TITLE = 'BookmarksMenu'
 const TYPE_LIST = 'WebBookmarkTypeList'
 const TYPE_LEAF = 'WebBookmarkTypeLeaf'
-const CODE_NOT_FOUND = 'ENOENT'
-const CODE_NOT_DIRECTORY = 'ENOTDIR'
-const CODE_EPERM = 'EPERM'
-const CODE_EACCES = 'EACCES'
-
 function isDict(value: PlistValue | undefined): value is PlistDict {
   if (value === null || typeof value !== 'object') {
     return false
@@ -155,23 +152,11 @@ export function readSafariBookmarks(buffer: Buffer): SafariBookmarks {
   return { favorites, menu, others }
 }
 
-function errorCode(error: unknown): string {
-  if (error === null || typeof error !== 'object') {
-    return ''
-  }
-  const code = (error as { code?: unknown }).code
-  if (typeof code === 'string') {
-    return code
-  }
-  return ''
-}
-
 export function classifyReadError(error: unknown): SafariReadStatus {
-  const code = errorCode(error)
-  if (code === CODE_NOT_FOUND || code === CODE_NOT_DIRECTORY) {
+  if (isMissingError(error)) {
     return 'missing'
   }
-  if (code === CODE_EPERM || code === CODE_EACCES) {
+  if (isDeniedError(error)) {
     return 'denied'
   }
   return 'failed'

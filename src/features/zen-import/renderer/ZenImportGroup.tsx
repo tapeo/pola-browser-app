@@ -7,7 +7,7 @@ import { foundText, useZenImport } from './useZenImport'
 
 export function ZenImportGroup() {
   const zenImport = useZenImport()
-  const { profiles, selectedKey, counts, busy, error, ok } = zenImport
+  const { status, profiles, selectedKey, counts, busy, error, ok } = zenImport
 
   let profileRow: ReactNode = null
   if (profiles.length > 1) {
@@ -44,6 +44,14 @@ export function ZenImportGroup() {
   if (ok) {
     okBanner = <div className="settings-ok">{ok}</div>
   }
+  let accessButton: ReactNode = null
+  if (status === 'denied') {
+    accessButton = (
+      <Button small disabled={busy} onClick={() => void zenImport.openAccess()}>
+        {t('Open System Settings')}
+      </Button>
+    )
+  }
   const importDisabled = busy || !counts
 
   return (
@@ -63,6 +71,7 @@ export function ZenImportGroup() {
         <Button small disabled={busy} onClick={zenImport.checkAgain}>
           {t('Check again')}
         </Button>
+        {accessButton}
       </div>
     </div>
   )

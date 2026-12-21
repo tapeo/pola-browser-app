@@ -33,6 +33,14 @@ describe('arcImportDriverFor', () => {
     expect(arcImportDriverFor('win32').isSupported()).toBe(true)
     expect(arcImportDriverFor('linux').isSupported()).toBe(false)
   })
+
+  it('opens Files & Folders settings on macOS only', () => {
+    expect(arcImportDriverFor('darwin').accessSettingsUrl()).toBe(
+      'x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders'
+    )
+    expect(arcImportDriverFor('win32').accessSettingsUrl()).toBe('')
+    expect(arcImportDriverFor('linux').accessSettingsUrl()).toBe('')
+  })
 })
 
 describe('resolveWin32ArcDataDir', () => {

@@ -5,6 +5,7 @@ import { win32ChromeImportDriver } from './platform.win32'
 export interface ChromeImportDriver {
   isSupported(): boolean
   dataDir(): string
+  accessSettingsUrl(): string
 }
 
 const unsupportedChromeImportDriver: ChromeImportDriver = {
@@ -12,6 +13,9 @@ const unsupportedChromeImportDriver: ChromeImportDriver = {
     return false
   },
   dataDir() {
+    return ''
+  },
+  accessSettingsUrl() {
     return ''
   }
 }

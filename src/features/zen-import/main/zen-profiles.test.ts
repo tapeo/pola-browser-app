@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { parseProfilesIni, resolveZenProfile, scanZenProfiles } from './zen-profiles'
 
@@ -25,6 +25,14 @@ Path=Profiles/release
 StartWithLastProfile=1
 Version=2
 `
+
+function readyScan(dir: string) {
+  const found = scanZenProfiles(dir)
+  if (found.status !== 'ready') {
+    throw new Error('expected a ready scan')
+  }
+  return found
+}
 
 function makeDataDir(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'pola-zen-profiles-'))
@@ -60,7 +68,7 @@ describe('zen profile scan', () => {
       touch(path.join(dir, 'Profiles', 'old', 'zen-sessions.jsonlz4'), 'old')
       touch(path.join(dir, 'Profiles', 'release', 'zen-sessions.jsonlz4'), 'release')
       touch(path.join(dir, 'Profiles', 'empty', 'prefs.js'), '')
-      const found = scanZenProfiles(dir)
+      const found = readyScan(dir)
       expect(found.profiles.map((profile) => profile.key)).toEqual(['Profiles/old', 'Profiles/release'])
       expect(found.defaultKey).toBe('Profiles/release')
       expect(resolveZenProfile(found)?.key).toBe('Profiles/release')
@@ -81,7 +89,7 @@ describe('zen profile scan', () => {
       const first = path.join(dir, 'a', 'sessionstore-backups', 'recovery.jsonlz4')
       const past = new Date(Date.now() - 60000)
       fs.utimesSync(first, past, past)
-      const found = scanZenProfiles(dir)
+      const found = readyScan(dir)
       expect(found.profiles.length).toBe(2)
       expect(found.profiles[0].sessionFile.endsWith('recovery.jsonlz4')).toBe(true)
       expect(found.defaultKey).toBe('b')
@@ -97,8 +105,8 @@ describe('zen profile scan', () => {
       touch(path.join(dir, 'profiles.ini'), ini)
       touch(path.join(dir, 'a', 'zen-sessions.jsonlz4'), 'a')
       touch(path.join(dir, 'b', 'zen-sessions.jsonlz4'), 'b')
-      expect(scanZenProfiles(dir).defaultKey).toBe('a')
-      expect(scanZenProfiles(path.join(dir, 'missing'))).toEqual({ profiles: [], defaultKey: null })
+      expect(readyScan(dir).defaultKey).toBe('a')
+      expect(scanZenProfiles(path.join(dir, 'missing'))).toEqual({ status: 'ready', profiles: [], defaultKey: null })
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })
     }
@@ -122,11 +130,22 @@ describe('zen profile scan', () => {
       touch(path.join(dir, 'profiles.ini'), ini)
       touch(path.join(dir, 'Profiles', 'release', 'zen-sessions.jsonlz4'), 'release')
       touch(path.join(dir, 'Profiles', 'other', 'zen-sessions.jsonlz4'), 'other')
-      const found = scanZenProfiles(dir)
+      const found = readyScan(dir)
       expect(found.profiles.map((profile) => profile.name)).toEqual(['Work', 'Other'])
       expect(found.defaultKey).toBe('Profiles\\release')
     } finally {
       fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('reports denied when profiles.ini cannot be read', () => {
+    const spy = vi.spyOn(fs, 'statSync').mockImplementation(() => {
+      throw Object.assign(new Error('denied'), { code: 'EPERM' })
+    })
+    try {
+      expect(scanZenProfiles('/blocked')).toEqual({ status: 'denied' })
+    } finally {
+      spy.mockRestore()
     }
   })
 })

@@ -1,6 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
+import { isDeniedError } from '@/shared/main/fs-errors'
+
 export interface IniProfile {
   path: string
   name: string
@@ -22,10 +24,9 @@ export interface ZenProfile {
   isDefault: boolean
 }
 
-export interface ZenProfileScan {
-  profiles: ZenProfile[]
-  defaultKey: string | null
-}
+export type ZenProfileScan =
+  | { status: 'denied' }
+  | { status: 'ready'; profiles: ZenProfile[]; defaultKey: string | null }
 
 interface IniSection {
   name: string
@@ -92,24 +93,45 @@ export function parseProfilesIni(text: string): ParsedProfilesIni {
   return { profiles, installDefaultPath }
 }
 
-function isFile(target: string): boolean {
+type FileCheck = 'file' | 'missing' | 'denied'
+
+type SessionFile =
+  | { status: 'ready'; file: string }
+  | { status: 'missing' }
+  | { status: 'denied' }
+
+function checkFile(target: string): FileCheck {
   try {
-    return fs.statSync(target).isFile()
-  } catch {
-    return false
+    if (fs.statSync(target).isFile()) {
+      return 'file'
+    }
+    return 'missing'
+  } catch (error) {
+    if (isDeniedError(error)) {
+      return 'denied'
+    }
+    return 'missing'
   }
 }
 
-function sessionFileFor(dir: string): string | null {
+function sessionFileFor(dir: string): SessionFile {
   const session = path.join(dir, 'zen-sessions.jsonlz4')
-  if (isFile(session)) {
-    return session
+  const sessionCheck = checkFile(session)
+  if (sessionCheck === 'file') {
+    return { status: 'ready', file: session }
+  }
+  if (sessionCheck === 'denied') {
+    return { status: 'denied' }
   }
   const recovery = path.join(dir, 'sessionstore-backups', 'recovery.jsonlz4')
-  if (isFile(recovery)) {
-    return recovery
+  const recoveryCheck = checkFile(recovery)
+  if (recoveryCheck === 'file') {
+    return { status: 'ready', file: recovery }
   }
-  return null
+  if (recoveryCheck === 'denied') {
+    return { status: 'denied' }
+  }
+  return { status: 'missing' }
 }
 
 function modificationTime(file: string): number {
@@ -122,14 +144,21 @@ function modificationTime(file: string): number {
 
 export function scanZenProfiles(dataDir: string): ZenProfileScan {
   const iniPath = path.join(dataDir, 'profiles.ini')
-  if (!isFile(iniPath)) {
-    return { profiles: [], defaultKey: null }
+  const iniCheck = checkFile(iniPath)
+  if (iniCheck === 'denied') {
+    return { status: 'denied' }
+  }
+  if (iniCheck === 'missing') {
+    return { status: 'ready', profiles: [], defaultKey: null }
   }
   let text: string
   try {
     text = fs.readFileSync(iniPath, 'utf8')
-  } catch {
-    return { profiles: [], defaultKey: null }
+  } catch (error) {
+    if (isDeniedError(error)) {
+      return { status: 'denied' }
+    }
+    return { status: 'ready', profiles: [], defaultKey: null }
   }
   const parsed = parseProfilesIni(text)
   const profiles: ZenProfile[] = []
@@ -139,10 +168,14 @@ export function scanZenProfiles(dataDir: string): ZenProfileScan {
     if (!profile.isRelative) {
       dir = path.resolve(normalizedPath)
     }
-    const sessionFile = sessionFileFor(dir)
-    if (!sessionFile) {
+    const session = sessionFileFor(dir)
+    if (session.status === 'denied') {
+      return { status: 'denied' }
+    }
+    if (session.status === 'missing') {
       continue
     }
+    const sessionFile = session.file
     const modifiedMs = modificationTime(sessionFile)
     const displayName = profile.name
     profiles.push({
@@ -193,10 +226,13 @@ export function scanZenProfiles(dataDir: string): ZenProfileScan {
       defaultKey = latest.key
     }
   }
-  return { profiles, defaultKey }
+  return { status: 'ready', profiles, defaultKey }
 }
 
 export function resolveZenProfile(scan: ZenProfileScan, profileKey?: string): ZenProfile | null {
+  if (scan.status !== 'ready') {
+    return null
+  }
   if (profileKey) {
     for (const profile of scan.profiles) {
       if (profile.key === profileKey) {

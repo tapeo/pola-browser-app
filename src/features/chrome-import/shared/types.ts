@@ -10,6 +10,7 @@ export interface ChromeProfileOption {
 
 export type ChromeScanResult =
   | { status: 'missing' }
+  | { status: 'denied' }
   | {
       status: 'failed'
       error: string

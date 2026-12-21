@@ -55,5 +55,8 @@ export const win32ArcImportDriver: ArcImportDriver = {
   },
   dataDir() {
     return resolveWin32ArcDataDir()
+  },
+  accessSettingsUrl() {
+    return ''
   }
 }

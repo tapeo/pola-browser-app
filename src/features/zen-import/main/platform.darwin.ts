@@ -8,5 +8,8 @@ export const darwinZenImportDriver: ZenImportDriver = {
   },
   dataDir() {
     return path.join(app.getPath('appData'), 'zen')
+  },
+  accessSettingsUrl() {
+    return 'x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders'
   }
 }

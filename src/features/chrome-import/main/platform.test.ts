@@ -17,6 +17,14 @@ describe('chromeImportDriverFor', () => {
     expect(chromeImportDriverFor('win32').isSupported()).toBe(true)
     expect(chromeImportDriverFor('linux').isSupported()).toBe(false)
   })
+
+  it('opens Files & Folders settings on macOS only', () => {
+    expect(chromeImportDriverFor('darwin').accessSettingsUrl()).toBe(
+      'x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders'
+    )
+    expect(chromeImportDriverFor('win32').accessSettingsUrl()).toBe('')
+    expect(chromeImportDriverFor('linux').accessSettingsUrl()).toBe('')
+  })
 })
 
 describe('resolveWin32ChromeDataDir', () => {

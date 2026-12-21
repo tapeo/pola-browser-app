@@ -2,9 +2,9 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
-import { FORMAT_ERROR, ZenSessionError, loadZenSession, parseZenSession } from './zen-session'
+import { FORMAT_ERROR, ZenAccessError, ZenSessionError, loadZenSession, parseZenSession } from './zen-session'
 
 function literalBlock(payload: Buffer): Buffer {
   const parts: number[] = []
@@ -91,6 +91,15 @@ describe('zen session parsing', () => {
     expect(() => parseZenSession({ tabs: [] })).toThrow(ZenSessionError)
     expect(() => parseZenSession({ tabs: [] })).toThrow(FORMAT_ERROR)
     expect(() => parseZenSession({ windows: [] })).toThrow(FORMAT_ERROR)
+  })
+
+  it('reports a permission error as a Zen access error', async () => {
+    const spy = vi.spyOn(fs.promises, 'readFile').mockRejectedValue(Object.assign(new Error('denied'), { code: 'EPERM' }))
+    try {
+      await expect(loadZenSession('/blocked/zen-sessions.jsonlz4')).rejects.toBeInstanceOf(ZenAccessError)
+    } finally {
+      spy.mockRestore()
+    }
   })
 
   it('reads a compressed session file and reports broken files', async () => {

@@ -79,11 +79,19 @@ export function ImportStep(): ReactNode {
   if (zenImport.ok) {
     zenControl = <span className="welcome-value">{t('Imported')}</span>
   } else if (zenImport.error) {
-    zenControl = (
-      <Button small onClick={zenImport.checkAgain}>
-        Check again
-      </Button>
-    )
+    if (zenImport.status === 'denied') {
+      zenControl = (
+        <Button small disabled={zenImport.busy} onClick={() => void zenImport.openAccess()}>
+          {t('Open System Settings')}
+        </Button>
+      )
+    } else {
+      zenControl = (
+        <Button small onClick={zenImport.checkAgain}>
+          Check again
+        </Button>
+      )
+    }
   } else if (zenImport.counts) {
     zenControl = (
       <Button small disabled={zenImport.busy} onClick={() => void zenImport.runImport()}>

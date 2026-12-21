@@ -1,6 +1,8 @@
 import fs from 'node:fs'
 import { z } from 'zod'
 
+import { isDeniedError } from '@/shared/main/fs-errors'
+
 import { decodeMozLz4 } from './mozlz4'
 
 export const READ_ERROR = 'Could not read the Zen session file. Try again in a few seconds.'
@@ -10,6 +12,13 @@ export class ZenSessionError extends Error {
   constructor(message: string) {
     super(message)
     this.name = 'ZenSessionError'
+  }
+}
+
+export class ZenAccessError extends Error {
+  constructor() {
+    super(READ_ERROR)
+    this.name = 'ZenAccessError'
   }
 }
 
@@ -188,7 +197,10 @@ export async function loadZenSession(filePath: string): Promise<ZenSession> {
     let buffer: Buffer
     try {
       buffer = await fs.promises.readFile(filePath)
-    } catch {
+    } catch (error) {
+      if (isDeniedError(error)) {
+        throw new ZenAccessError()
+      }
       if (!retried) {
         retried = true
         await delay(300)

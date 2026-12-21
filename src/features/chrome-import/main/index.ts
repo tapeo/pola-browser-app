@@ -1,4 +1,4 @@
-import { BrowserWindow } from 'electron'
+import { BrowserWindow, shell } from 'electron'
 import { z } from 'zod'
 
 import type { FeatureContext } from '@/shared/main/feature'
@@ -10,6 +10,7 @@ import { getSpacesImportState, importSpaces, recoverImportedIcons } from '@/feat
 
 import {
   CHROME_EMPTY,
+  CHROME_NO_ACCESS,
   CHROME_PROFILE_GONE,
   CHROME_UNREADABLE,
   chromeNotFoundMessage
@@ -36,7 +37,13 @@ function prepare(profileKey?: string): Prepared {
     return { result: { status: 'missing' }, plan: null, profileDir: null }
   }
   const scan = scanChromeProfiles(chromeImportDriver.dataDir())
-  if (!scan.exists || (scan.profiles.length === 0 && !profileKey)) {
+  if (scan.status === 'denied') {
+    if (chromeImportDriver.accessSettingsUrl() !== '') {
+      return { result: { status: 'denied' }, plan: null, profileDir: null }
+    }
+    return { result: { status: 'failed', error: t(CHROME_UNREADABLE) }, plan: null, profileDir: null }
+  }
+  if (scan.status === 'missing' || (scan.profiles.length === 0 && !profileKey)) {
     return { result: { status: 'missing' }, plan: null, profileDir: null }
   }
   const profiles = chromeProfileOptions(scan)
@@ -57,6 +64,16 @@ function prepare(profileKey?: string): Prepared {
     }
   }
   const loaded = loadChromeBookmarks(profile.bookmarksFile)
+  if (loaded.status === 'denied') {
+    if (chromeImportDriver.accessSettingsUrl() !== '') {
+      return { result: { status: 'denied' }, plan: null, profileDir: null }
+    }
+    return {
+      result: { status: 'failed', error: t(CHROME_UNREADABLE), profiles, selectedKey: profile.key },
+      plan: null,
+      profileDir: null
+    }
+  }
   if (loaded.status !== 'ready') {
     return {
       result: { status: 'failed', error: t(CHROME_UNREADABLE), profiles, selectedKey: profile.key },
@@ -100,6 +117,9 @@ function scan(profileKey?: string): ChromeScanResult {
 function scanError(result: ChromeScanResult): string {
   if (result.status === 'missing') {
     return chromeNotFoundMessage(chromeImportPlatform, mainLocale())
+  }
+  if (result.status === 'denied') {
+    return t(CHROME_NO_ACCESS)
   }
   if (result.status === 'failed') {
     return result.error
@@ -174,6 +194,10 @@ export async function runChromeImport(profileKey?: string): Promise<ChromeRunRes
   return run(profileKey)
 }
 
+export async function openChromeImportAccessSettings(): Promise<void> {
+  await shell.openExternal(chromeImportDriver.accessSettingsUrl())
+}
+
 export function registerChromeImport(ctx: FeatureContext): void {
   ctx.commands.register({
     id: 'chromeImport.scan',
@@ -190,5 +214,16 @@ export function registerChromeImport(ctx: FeatureContext): void {
     scope: 'any',
     schema: runSchema,
     run: (args) => run(args?.profileKey)
+  })
+  ctx.commands.register({
+    id: 'chromeImport.openAccessSettings',
+    title: 'Open Files & Folders settings',
+    category: 'Import',
+    scope: 'any',
+    schema: z.undefined(),
+    run: async () => {
+      await shell.openExternal(chromeImportDriver.accessSettingsUrl())
+      return true
+    }
   })
 }
