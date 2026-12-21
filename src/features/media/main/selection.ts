@@ -1,27 +1,39 @@
 import type { MediaInfo } from '@/shared/common/types'
 
+const MIN_MEDIA_DURATION_SECONDS = 3
+
 export interface MediaFrameSnapshot {
   info: MediaInfo
   updatedAt: number
-  playingSince: number | null
+  hasElement: boolean
+  hasMedia: boolean
+  sound: boolean
+  duration: number | null
+  pictureInPicture: boolean
+}
+
+export interface MediaSessionSnapshot {
+  dismissed: boolean
+  activityAt: number
+  visibleAfter: number
 }
 
 export interface MediaTabSnapshot {
   tabId: string
   loaded: boolean
   active: boolean
-  dismissedPlaybackAt: number | null
+  pictureInPicture: boolean
   audible: boolean
-  audibleSince: number | null
   lastActiveAt: number
   frames: readonly MediaFrameSnapshot[]
+  session: MediaSessionSnapshot | null
 }
 
 export interface MediaBarCandidate {
   tabId: string
   info: MediaInfo
   playing: boolean
-  startedAt: number
+  activityAt: number
 }
 
 export function emptyMediaInfo(): MediaInfo {
@@ -62,13 +74,6 @@ function metadataScore(info: MediaInfo): number {
   return score
 }
 
-function playingSinceValue(frame: MediaFrameSnapshot): number {
-  if (frame.playingSince !== null) {
-    return frame.playingSince
-  }
-  return 0
-}
-
 function isBetterFrame(candidate: MediaFrameSnapshot, current: MediaFrameSnapshot): boolean {
   if (candidate.info.playing !== current.info.playing) {
     return candidate.info.playing
@@ -80,11 +85,6 @@ function isBetterFrame(candidate: MediaFrameSnapshot, current: MediaFrameSnapsho
   }
   if (candidate.info.hasVideo !== current.info.hasVideo) {
     return candidate.info.hasVideo
-  }
-  const candidateSince = playingSinceValue(candidate)
-  const currentSince = playingSinceValue(current)
-  if (candidateSince !== currentSince) {
-    return candidateSince > currentSince
   }
   return candidate.updatedAt > current.updatedAt
 }
@@ -99,63 +99,81 @@ export function pickFrameState<T extends MediaFrameSnapshot>(frames: readonly T[
   return best
 }
 
-function candidateForTab(tab: MediaTabSnapshot): MediaBarCandidate | null {
+function isShortMedia(duration: number | null): boolean {
+  if (duration === null) {
+    return false
+  }
+  if (duration <= 0) {
+    return false
+  }
+  return duration <= MIN_MEDIA_DURATION_SECONDS
+}
+
+export function tabPlayingWithSound(tab: MediaTabSnapshot): boolean {
   const frame = pickFrameState(tab.frames)
-  if (frame) {
-    if (!frame.info.playing) {
-      return null
+  if (frame && frame.hasElement) {
+    if (!frame.info.playing || !frame.sound) {
+      return false
     }
-    let startedAt = frame.updatedAt
-    if (frame.playingSince !== null) {
-      startedAt = frame.playingSince
-    }
-    return {
-      tabId: tab.tabId,
-      info: frame.info,
-      playing: true,
-      startedAt
-    }
+    return tab.audible
   }
-  if (!tab.audible) {
-    return null
-  }
-  let startedAt = tab.lastActiveAt
-  if (tab.audibleSince !== null) {
-    startedAt = tab.audibleSince
-  }
-  return {
-    tabId: tab.tabId,
-    info: emptyMediaInfo(),
-    playing: true,
-    startedAt
-  }
+  return tab.audible
 }
 
-export function playbackStartedAt(tab: MediaTabSnapshot): number | null {
-  const candidate = candidateForTab(tab)
-  if (!candidate) {
-    return null
+export function playbackCanOpenSession(tab: MediaTabSnapshot): boolean {
+  if (!tabPlayingWithSound(tab)) {
+    return false
   }
-  return candidate.startedAt
+  const frame = pickFrameState(tab.frames)
+  if (!frame || !frame.hasElement) {
+    return true
+  }
+  return !isShortMedia(frame.duration)
 }
 
-export function selectMediaBarTab(tabs: readonly MediaTabSnapshot[]): MediaBarCandidate | null {
+export function tabKeepsSession(tab: MediaTabSnapshot): boolean {
+  if (tab.audible) {
+    return true
+  }
+  for (const frame of tab.frames) {
+    if (frame.hasMedia) {
+      return true
+    }
+  }
+  return false
+}
+
+export function selectMediaBarTab(tabs: readonly MediaTabSnapshot[], now: number = Date.now()): MediaBarCandidate | null {
   let best: MediaBarCandidate | null = null
   let bestLastActive = -1
   for (const tab of tabs) {
-    if (!tab.loaded || tab.active) {
+    if (!tab.loaded || tab.active || tab.pictureInPicture) {
       continue
     }
-    const candidate = candidateForTab(tab)
-    if (!candidate) {
+    const session = tab.session
+    if (!session || session.dismissed || session.visibleAfter > now) {
       continue
     }
-    if (tab.dismissedPlaybackAt !== null && tab.dismissedPlaybackAt === candidate.startedAt) {
-      continue
+    const frame = pickFrameState(tab.frames)
+    let info = emptyMediaInfo()
+    if (frame) {
+      info = frame.info
     }
-    const isNewer = best === null || candidate.startedAt > best.startedAt
-    const isSamePlayback = best !== null && candidate.startedAt === best.startedAt && tab.lastActiveAt > bestLastActive
-    if (isNewer || isSamePlayback) {
+    let playing = false
+    if (frame && frame.hasElement) {
+      playing = frame.info.playing
+    } else if (tab.audible) {
+      playing = true
+    }
+    const candidate: MediaBarCandidate = {
+      tabId: tab.tabId,
+      info,
+      playing,
+      activityAt: session.activityAt
+    }
+    const isNewer = best === null || candidate.activityAt > best.activityAt
+    const isSameActivity = best !== null && candidate.activityAt === best.activityAt && tab.lastActiveAt > bestLastActive
+    if (isNewer || isSameActivity) {
       best = candidate
       bestLastActive = tab.lastActiveAt
     }

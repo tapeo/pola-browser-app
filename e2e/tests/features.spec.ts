@@ -21,8 +21,10 @@ test('media: bar when the playing tab is not visible, play/pause, mute', async (
     const mediaTab = (await view()).activeTabId as string
     await execInTab(app, mediaTab, "document.getElementById('audio').play()")
     await waitFor(async () => (await view()).tabs[mediaTab].runtime.audible === true, 10000)
+    await new Promise((resolve) => setTimeout(resolve, 1300))
 
     await invokeFromPage(page, 'tabs.create', { url: `${server.url}/page1` })
+    const otherTab = (await view()).activeTabId as string
     await waitFor(async () => {
       const current = await view()
       return current.activeTabId !== null && current.activeTabId !== mediaTab && Boolean(current.mediaBar)
@@ -36,6 +38,27 @@ test('media: bar when the playing tab is not visible, play/pause, mute', async (
     expect(bar?.canNext).toBe(true)
     expect(bar?.playing).toBe(true)
 
+    await invokeFromPage(page, 'media.playPause', { tabId: mediaTab })
+    await waitFor(async () => (await execInTab(app, mediaTab, "document.getElementById('audio').paused")) === true)
+    await waitFor(async () => {
+      const current = await view()
+      return Boolean(current.mediaBar && current.mediaBar.playing === false)
+    }, 8000)
+    await invokeFromPage(page, 'media.playPause', { tabId: mediaTab })
+    await waitFor(async () => (await execInTab(app, mediaTab, "document.getElementById('audio').paused")) === false)
+    await waitFor(async () => {
+      const current = await view()
+      return Boolean(current.mediaBar && current.mediaBar.playing === true)
+    }, 8000)
+
+    await invokeFromPage(page, 'media.muteToggle', { tabId: mediaTab })
+    await waitFor(async () => (await view()).mutedTabs[mediaTab] === true)
+    const muted = await app.evaluate(({ BrowserWindow }, payload) => {
+      const hook = (globalThis as Record<string, unknown>).__polaE2E as { getTabManager: () => { getWebContents: (id: string) => Electron.WebContents | null } }
+      return hook.getTabManager().getWebContents(payload)?.isAudioMuted() ?? null
+    }, mediaTab)
+    expect(muted).toBe(true)
+
     const tabCount = Object.keys((await view()).tabs).length
     await invokeFromPage(page, 'media.dismiss', { tabId: mediaTab })
     await waitFor(async () => (await view()).mediaBar === null)
@@ -46,18 +69,13 @@ test('media: bar when the playing tab is not visible, play/pause, mute', async (
 
     await invokeFromPage(page, 'media.playPause', { tabId: mediaTab })
     await waitFor(async () => (await execInTab(app, mediaTab, "document.getElementById('audio').paused")) === true)
-    await waitFor(async () => (await view()).mediaBar === null, 8000)
+    await invokeFromPage(page, 'media.playPause', { tabId: mediaTab })
+    await waitFor(async () => (await execInTab(app, mediaTab, "document.getElementById('audio').paused")) === false)
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect((await view()).mediaBar).toBeNull()
 
-    await execInTab(app, mediaTab, "document.getElementById('audio').play()")
-    await waitFor(async () => (await view()).mediaBar !== null, 10000)
-    await invokeFromPage(page, 'media.muteToggle', { tabId: mediaTab })
-    await waitFor(async () => (await view()).mutedTabs[mediaTab] === true)
-    const muted = await app.evaluate(({ BrowserWindow }, payload) => {
-      const hook = (globalThis as Record<string, unknown>).__polaE2E as { getTabManager: () => { getWebContents: (id: string) => Electron.WebContents | null } }
-      return hook.getTabManager().getWebContents(payload)?.isAudioMuted() ?? null
-    }, mediaTab)
-    expect(muted).toBe(true)
-
+    await invokeFromPage(page, 'tabs.activate', { tabId: otherTab })
+    await waitFor(async () => (await view()).activeTabId === otherTab)
     await invokeFromPage(page, 'tabs.activate', { tabId: mediaTab })
     await waitFor(async () => (await view()).activeTabId === mediaTab)
     await waitFor(async () => (await view()).mediaBar === null)
@@ -84,11 +102,15 @@ test('video: Picture-in-Picture', { tag: '@window' }, async () => {
     const mediaTab = (await view()).activeTabId as string
     await execInTab(app, mediaTab, "(document.getElementById('video').muted = true, document.getElementById('video').play(), 1)")
     await waitFor(async () => (await execInTab(app, mediaTab, "document.getElementById('video').paused")) === false, 10000)
+    await new Promise((resolve) => setTimeout(resolve, 1300))
+    expect((await view()).mediaBar).toBeNull()
     await invokeFromPage(page, 'tabs.create', { url: `${server.url}/page1` })
     await waitFor(async () => {
       const current = await view()
-      return current.activeTabId !== null && current.activeTabId !== mediaTab && Boolean(current.mediaBar) && current.mediaBar?.hasVideo === true
-    }, 10000)
+      return current.activeTabId !== null && current.activeTabId !== mediaTab
+    })
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect((await view()).mediaBar).toBeNull()
     await invokeFromPage(page, 'media.pip', { tabId: mediaTab })
     await waitFor(async () => (await execInTab(app, mediaTab, 'document.pictureInPictureElement !== null')) === true, 8000)
   } finally {

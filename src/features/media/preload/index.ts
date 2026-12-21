@@ -36,7 +36,12 @@ window.addEventListener('message', (event) => {
       playing: Boolean(payload.playing),
       hasVideo: Boolean(payload.hasVideo),
       canPrev: Boolean(payload.canPrev),
-      canNext: Boolean(payload.canNext)
+      canNext: Boolean(payload.canNext),
+      hasElement: Boolean(payload.hasElement),
+      hasMedia: Boolean(payload.hasMedia),
+      sound: Boolean(payload.sound),
+      duration: typeof payload.duration === 'number' && Number.isFinite(payload.duration) ? payload.duration : null,
+      pictureInPicture: Boolean(payload.pictureInPicture)
     })
   } catch {
     return

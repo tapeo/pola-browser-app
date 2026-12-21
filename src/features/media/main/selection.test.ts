@@ -3,10 +3,13 @@ import type { MediaInfo } from '@/shared/common/types'
 import {
   emptyMediaInfo,
   pickFrameState,
-  playbackStartedAt,
+  playbackCanOpenSession,
   sameMediaInfo,
   selectMediaBarTab,
+  tabKeepsSession,
+  tabPlayingWithSound,
   type MediaFrameSnapshot,
+  type MediaSessionSnapshot,
   type MediaTabSnapshot
 } from './selection'
 
@@ -22,7 +25,20 @@ function frame(overrides: Partial<MediaFrameSnapshot> = {}): MediaFrameSnapshot 
   return {
     info: mediaInfo({ playing: true }),
     updatedAt: 100,
-    playingSince: 50,
+    hasElement: true,
+    hasMedia: true,
+    sound: true,
+    duration: 180,
+    pictureInPicture: false,
+    ...overrides
+  }
+}
+
+function session(overrides: Partial<MediaSessionSnapshot> = {}): MediaSessionSnapshot {
+  return {
+    dismissed: false,
+    activityAt: 100,
+    visibleAfter: 0,
     ...overrides
   }
 }
@@ -32,13 +48,21 @@ function tab(tabId: string, overrides: Partial<MediaTabSnapshot> = {}): MediaTab
     tabId,
     loaded: true,
     active: false,
-    dismissedPlaybackAt: null,
-    audible: false,
-    audibleSince: null,
+    pictureInPicture: false,
+    audible: true,
     lastActiveAt: 10,
-    frames: [],
+    frames: [frame()],
+    session: session(),
     ...overrides
   }
+}
+
+function pausedTab(tabId: string, overrides: Partial<MediaTabSnapshot> = {}): MediaTabSnapshot {
+  return tab(tabId, {
+    audible: false,
+    frames: [frame({ info: mediaInfo({ playing: false }), sound: true })],
+    ...overrides
+  })
 }
 
 describe('sameMediaInfo', () => {
@@ -81,82 +105,114 @@ describe('pickFrameState', () => {
   })
 })
 
-describe('selectMediaBarTab', () => {
-  it('shows a playing media tab even when it is muted or silent', () => {
-    const playing = tab('media', { frames: [frame()], audible: false })
-    const candidate = selectMediaBarTab([playing])
-    expect(candidate?.tabId).toBe('media')
-    expect(candidate?.playing).toBe(true)
-  })
-
-  it('does not hide a playing media tab when audio drops in and out', () => {
-    const silent = tab('media', { frames: [frame()], audible: false })
-    const audible = tab('media', { frames: [frame()], audible: true, audibleSince: 200 })
-    expect(selectMediaBarTab([silent])?.tabId).toBe('media')
-    expect(selectMediaBarTab([audible])?.tabId).toBe('media')
-  })
-
-  it('skips a paused media tab even if the runtime still reports sound', () => {
-    const paused = tab('media', {
-      frames: [frame({ info: mediaInfo({ playing: false }), playingSince: null })],
-      audible: true,
-      audibleSince: 200
+describe('session opening', () => {
+  it('requires playing media with sound and actual audio', () => {
+    expect(playbackCanOpenSession(tab('ok'))).toBe(true)
+    const mutedAutoplay = tab('muted', {
+      audible: false,
+      frames: [frame({ sound: false })]
     })
-    expect(selectMediaBarTab([paused])).toBeNull()
+    expect(playbackCanOpenSession(mutedAutoplay)).toBe(false)
+    const silent = tab('silent', { audible: false, frames: [frame()] })
+    expect(playbackCanOpenSession(silent)).toBe(false)
   })
 
-  it('falls back to audible when no media frame has reported', () => {
-    const audible = tab('audio', { audible: true, audibleSince: 300, lastActiveAt: 10 })
-    const candidate = selectMediaBarTab([audible])
-    expect(candidate?.tabId).toBe('audio')
-    expect(candidate?.startedAt).toBe(300)
+  it('excludes short media but allows live streams', () => {
+    expect(playbackCanOpenSession(tab('short', { frames: [frame({ duration: 2 })] }))).toBe(false)
+    expect(playbackCanOpenSession(tab('three', { frames: [frame({ duration: 3 })] }))).toBe(false)
+    expect(playbackCanOpenSession(tab('four', { frames: [frame({ duration: 4 })] }))).toBe(true)
+    expect(playbackCanOpenSession(tab('live', { frames: [frame({ duration: null })] }))).toBe(true)
   })
 
-  it('skips active, dismissed, unloaded and non-playing tabs', () => {
-    const active = tab('active', { active: true, frames: [frame()] })
-    const dismissed = tab('dismissed', { dismissedPlaybackAt: 50, frames: [frame()] })
-    const unloaded = tab('unloaded', { loaded: false, frames: [frame()] })
-    const paused = tab('paused', { frames: [frame({ info: mediaInfo({ playing: false }), playingSince: null })] })
-    const playing = tab('playing', { frames: [frame()] })
-    expect(selectMediaBarTab([active, dismissed, unloaded, paused, playing])?.tabId).toBe('playing')
+  it('allows audible fallback when no media element exists', () => {
+    const fallback = tab('audio', {
+      audible: true,
+      frames: [frame({ hasElement: false, hasMedia: false, info: mediaInfo({ playing: false }), sound: false })]
+    })
+    expect(tabPlayingWithSound(fallback)).toBe(true)
+    expect(playbackCanOpenSession(fallback)).toBe(true)
+  })
+})
+
+describe('session lifecycle', () => {
+  it('keeps the session while paused and between tracks but ends when media disappears', () => {
+    expect(tabKeepsSession(pausedTab('paused'))).toBe(true)
+    const removed = pausedTab('removed', {
+      audible: false,
+      frames: [frame({ hasElement: false, hasMedia: false, info: mediaInfo({ playing: false }), sound: false })]
+    })
+    expect(tabKeepsSession(removed)).toBe(false)
+  })
+})
+
+describe('selectMediaBarTab', () => {
+  it('keeps showing a paused tab that has an active session', () => {
+    const candidate = selectMediaBarTab([pausedTab('media')], 1000)
+    expect(candidate?.tabId).toBe('media')
+    expect(candidate?.playing).toBe(false)
   })
 
-  it('keeps the same tab while playback timestamps and periodic updates change', () => {
+  it('skips tabs without an active session even when they are playing', () => {
+    expect(selectMediaBarTab([tab('media', { session: null })], 1000)).toBeNull()
+  })
+
+  it('hides the active tab, PiP tabs, unloaded tabs and dismissed sessions', () => {
+    const active = tab('active', { active: true })
+    const pip = tab('pip', { pictureInPicture: true })
+    const unloaded = tab('unloaded', { loaded: false })
+    const dismissed = tab('dismissed', { session: session({ dismissed: true }) })
+    const playing = tab('playing')
+    expect(selectMediaBarTab([active, pip, unloaded, dismissed, playing], 1000)?.tabId).toBe('playing')
+  })
+
+  it('waits for the tab-switch delay before showing a session', () => {
+    const delayed = tab('media', { session: session({ visibleAfter: 1500 }) })
+    expect(selectMediaBarTab([delayed], 1000)).toBeNull()
+    expect(selectMediaBarTab([delayed], 1500)?.tabId).toBe('media')
+  })
+
+  it('keeps the same tab while periodic updates change and switches on newer activity', () => {
     const first = tab('first', {
-      frames: [frame({ playingSince: 500, updatedAt: 900 })],
-      lastActiveAt: 20
+      session: session({ activityAt: 500 }),
+      lastActiveAt: 20,
+      frames: [frame({ updatedAt: 900 })]
     })
     const second = tab('second', {
-      frames: [frame({ playingSince: 400, updatedAt: 901 })],
-      lastActiveAt: 30
+      session: session({ activityAt: 400 }),
+      lastActiveAt: 30,
+      frames: [frame({ updatedAt: 901 })]
     })
-    expect(selectMediaBarTab([first, second])?.tabId).toBe('first')
+    expect(selectMediaBarTab([first, second], 1000)?.tabId).toBe('first')
     const firstAgain = tab('first', {
-      frames: [frame({ playingSince: 500, updatedAt: 2000 })],
-      lastActiveAt: 20
+      session: session({ activityAt: 500 }),
+      lastActiveAt: 20,
+      frames: [frame({ updatedAt: 2000 })]
     })
-    expect(selectMediaBarTab([firstAgain, second])?.tabId).toBe('first')
+    expect(selectMediaBarTab([firstAgain, second], 1000)?.tabId).toBe('first')
+    const resumed = tab('second', { session: session({ activityAt: 600 }), lastActiveAt: 30 })
+    expect(selectMediaBarTab([firstAgain, resumed], 1000)?.tabId).toBe('second')
   })
 
-  it('switches to a tab that starts a newer playback', () => {
-    const first = tab('first', { frames: [frame({ playingSince: 300 })] })
-    const second = tab('second', { frames: [frame({ playingSince: 600 })] })
-    expect(selectMediaBarTab([first, second])?.tabId).toBe('second')
+  it('keeps the session dismissed across pause and resume of the same playback', () => {
+    const dismissed = tab('media', {
+      session: session({ dismissed: true }),
+      frames: [frame({ info: mediaInfo({ playing: false }) })]
+    })
+    expect(selectMediaBarTab([dismissed], 1000)).toBeNull()
+    const resumed = tab('media', {
+      session: session({ dismissed: true }),
+      frames: [frame({ info: mediaInfo({ playing: true }) })]
+    })
+    expect(selectMediaBarTab([resumed], 1000)).toBeNull()
   })
 
-  it('hides only the dismissed playback and shows a later one', () => {
-    const dismissed = tab('media', { frames: [frame({ playingSince: 500 })], dismissedPlaybackAt: 500 })
-    expect(selectMediaBarTab([dismissed])).toBeNull()
-    const restarted = tab('media', { frames: [frame({ playingSince: 900 })], dismissedPlaybackAt: 500 })
-    expect(selectMediaBarTab([restarted])?.tabId).toBe('media')
-  })
-
-  it('reports the playback start used to dismiss the bar', () => {
-    const media = tab('media', { frames: [frame({ playingSince: 500 })] })
-    expect(playbackStartedAt(media)).toBe(500)
-    const audible = tab('audio', { audible: true, audibleSince: 700, lastActiveAt: 10 })
-    expect(playbackStartedAt(audible)).toBe(700)
-    const paused = tab('paused', { frames: [frame({ info: mediaInfo({ playing: false }), playingSince: null })] })
-    expect(playbackStartedAt(paused)).toBeNull()
+  it('uses the audible fallback for metadata-free sessions', () => {
+    const fallback = tab('audio', {
+      audible: true,
+      frames: [frame({ hasElement: false, hasMedia: false, info: mediaInfo({ playing: false }), sound: false })]
+    })
+    const candidate = selectMediaBarTab([fallback], 1000)
+    expect(candidate?.tabId).toBe('audio')
+    expect(candidate?.playing).toBe(true)
   })
 })

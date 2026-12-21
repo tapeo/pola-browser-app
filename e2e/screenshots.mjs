@@ -50,7 +50,7 @@ const server = http.createServer((req, res) => {
   }
   if (url.pathname === '/tone.wav') {
     const sampleRate = 8000
-    const samples = sampleRate * 2
+    const samples = sampleRate * 8
     const buffer = Buffer.alloc(44 + samples)
     buffer.write('RIFF', 0)
     buffer.writeUInt32LE(36 + samples, 4)
@@ -140,10 +140,10 @@ await app.evaluate((_e, id) => {
   const m = globalThis.__polaE2E.getTabManager()
   return m.getWebContents(id).executeJavaScript("document.getElementById('audio').play()", true)
 }, mediaTab)
-await wait(500)
+await wait(1300)
 
 await invoke('tabs.create', { url: `${base}/slow` })
-await wait(500)
+await wait(800)
 v = await app.evaluate(() => globalThis.__polaE2E.getView())
 const activeTab = v.activeTabId
 await app.evaluate((_e, id) => {

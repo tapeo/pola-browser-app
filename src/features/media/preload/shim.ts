@@ -93,8 +93,21 @@ export const MEDIA_SHIM = `(function () {
     var playing = isPlaying(el);
     var hasVideo = false;
     if (el && el.tagName === 'VIDEO') { hasVideo = true; }
+    var duration = null;
+    if (el) {
+      try {
+        if (isFinite(el.duration) && el.duration > 0) { duration = el.duration; }
+      } catch (e) {}
+    }
+    var sound = false;
+    if (el) {
+      try { sound = !el.muted && el.volume > 0; } catch (e) {}
+    }
+    var pictureInPicture = false;
+    try { pictureInPicture = !!document.pictureInPictureElement; } catch (e) {}
     readMeta();
-    if (el || meta.title || meta.artist || meta.artwork || handlers.previoustrack || handlers.nexttrack) {
+    var hasMedia = !!(el || meta.title || meta.artist || meta.artwork);
+    if (hasMedia || handlers.previoustrack || handlers.nexttrack) {
       hadMedia = true;
     }
     post({
@@ -104,7 +117,12 @@ export const MEDIA_SHIM = `(function () {
       playing: playing,
       hasVideo: hasVideo,
       canPrev: !!handlers.previoustrack,
-      canNext: !!handlers.nexttrack
+      canNext: !!handlers.nexttrack,
+      hasElement: !!el,
+      hasMedia: hasMedia,
+      sound: sound,
+      duration: duration,
+      pictureInPicture: pictureInPicture
     });
   }
   function pauseAll() {
@@ -171,7 +189,7 @@ export const MEDIA_SHIM = `(function () {
       } catch (e) {}
     }
   }
-  var events = ['play', 'playing', 'pause', 'ended', 'volumechange', 'loadedmetadata', 'emptied', 'durationchange'];
+  var events = ['play', 'playing', 'pause', 'ended', 'volumechange', 'loadedmetadata', 'emptied', 'durationchange', 'enterpictureinpicture', 'leavepictureinpicture'];
   for (var e = 0; e < events.length; e++) {
     document.addEventListener(events[e], function () { report(); startBackgroundWork(); }, true);
   }

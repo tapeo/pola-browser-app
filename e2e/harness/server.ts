@@ -122,7 +122,7 @@ export async function startServer(): Promise<TestServer> {
     }
     if (parsed.pathname === '/tone.wav') {
       const sampleRate = 8000
-      const seconds = 2
+      const seconds = 8
       const samples = sampleRate * seconds
       const dataSize = samples
       const buffer = Buffer.alloc(44 + dataSize)

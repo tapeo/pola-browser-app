@@ -5,12 +5,16 @@ import type { MediaBarView, MediaInfo } from '@/shared/common/types'
 import type { FeatureContext } from '@/shared/main/feature'
 import { getTabManager } from '@/features/tabs/main'
 import { getTabsSlice } from '@/features/tabs/main'
+import { isPrivateProfileId } from '@/shared/common/profiles'
 import {
   pickFrameState,
-  playbackStartedAt,
+  playbackCanOpenSession,
   sameMediaInfo,
   selectMediaBarTab,
+  tabKeepsSession,
+  tabPlayingWithSound,
   type MediaFrameSnapshot,
+  type MediaSessionSnapshot,
   type MediaTabSnapshot
 } from './selection'
 
@@ -25,6 +29,22 @@ interface MediaSlice {
 interface TabMediaState extends MediaFrameSnapshot {
   frame: WebFrameMain | null
 }
+
+interface SessionState {
+  opened: boolean
+  dismissed: boolean
+  activityAt: number
+  visibleAfter: number
+  wasPlaying: boolean
+  pendingSince: number | null
+  pendingTimer: ReturnType<typeof setTimeout> | null
+  missingTimer: ReturnType<typeof setTimeout> | null
+  visibleTimer: ReturnType<typeof setTimeout> | null
+}
+
+const SESSION_OPEN_DELAY_MS = 1000
+const SESSION_MISSING_GRACE_MS = 3000
+const TAB_SWITCH_SHOW_DELAY_MS = 500
 
 const PIP_SCRIPT = `(function () {
   var vids = Array.prototype.slice.call(document.querySelectorAll('video'));
@@ -49,10 +69,10 @@ const PIP_SCRIPT = `(function () {
 
 let ctxRef: FeatureContext | null = null
 let handle: { get(): MediaSlice; update(mutate: (draft: MediaSlice) => void): void } | null = null
+let lastActiveTabId: string | null = null
 const mediaByTab = new Map<string, Map<string, TabMediaState>>()
 const audibleByTab = new Map<string, boolean>()
-const audibleSinceByTab = new Map<string, number>()
-const dismissedPlaybacks = new Map<string, number>()
+const sessions = new Map<string, SessionState>()
 const tabByWebContentsId = new Map<number, string>()
 
 function frameKey(frame: WebFrameMain): string {
@@ -78,7 +98,7 @@ function bestFrameState(tabId: string): TabMediaState | null {
   return pickFrameState(aliveFrameStates(tabId))
 }
 
-function makeTabSnapshot(tabId: string, activeTabId: string | null): MediaTabSnapshot | null {
+function makeTabSnapshot(tabId: string): MediaTabSnapshot | null {
   const manager = getTabManager()
   const tabs = getTabsSlice().tabs
   const record = tabs[tabId]
@@ -90,16 +110,167 @@ function makeTabSnapshot(tabId: string, activeTabId: string | null): MediaTabSna
   if (audible === undefined) {
     audible = runtime.audible
   }
+  const state = sessions.get(tabId)
+  let session: MediaSessionSnapshot | null = null
+  if (state && state.opened) {
+    session = {
+      dismissed: state.dismissed,
+      activityAt: state.activityAt,
+      visibleAfter: state.visibleAfter
+    }
+  }
+  const frames = aliveFrameStates(tabId)
+  let pictureInPicture = false
+  for (const frame of frames) {
+    if (frame.pictureInPicture) {
+      pictureInPicture = true
+      break
+    }
+  }
   return {
     tabId,
     loaded: runtime.loaded,
-    active: tabId === activeTabId,
-    dismissedPlaybackAt: dismissedPlaybacks.get(tabId) ?? null,
+    active: tabId === manager.getActiveTabId(),
+    pictureInPicture,
     audible,
-    audibleSince: audibleSinceByTab.get(tabId) ?? null,
     lastActiveAt: record.lastActiveAt,
-    frames: aliveFrameStates(tabId)
+    frames,
+    session
   }
+}
+
+function clearSessionTimers(state: SessionState): void {
+  if (state.pendingTimer !== null) {
+    clearTimeout(state.pendingTimer)
+    state.pendingTimer = null
+  }
+  if (state.missingTimer !== null) {
+    clearTimeout(state.missingTimer)
+    state.missingTimer = null
+  }
+  if (state.visibleTimer !== null) {
+    clearTimeout(state.visibleTimer)
+    state.visibleTimer = null
+  }
+}
+
+function endSession(tabId: string): void {
+  const state = sessions.get(tabId)
+  if (!state) {
+    return
+  }
+  clearSessionTimers(state)
+  sessions.delete(tabId)
+}
+
+function createSessionState(): SessionState {
+  return {
+    opened: false,
+    dismissed: false,
+    activityAt: 0,
+    visibleAfter: 0,
+    wasPlaying: false,
+    pendingSince: null,
+    pendingTimer: null,
+    missingTimer: null,
+    visibleTimer: null
+  }
+}
+
+function clearPending(tabId: string, state: SessionState): void {
+  if (state.pendingTimer !== null) {
+    clearTimeout(state.pendingTimer)
+    state.pendingTimer = null
+  }
+  state.pendingSince = null
+  if (!state.opened) {
+    clearSessionTimers(state)
+    sessions.delete(tabId)
+  }
+}
+
+function syncTabSession(tabId: string): void {
+  const snapshot = makeTabSnapshot(tabId)
+  if (!snapshot || !snapshot.loaded) {
+    endSession(tabId)
+    return
+  }
+  const existing = sessions.get(tabId)
+  if (existing && existing.opened) {
+    const nowPlaying = tabPlayingWithSound(snapshot)
+    if (nowPlaying && !existing.wasPlaying) {
+      existing.activityAt = Date.now()
+    }
+    existing.wasPlaying = nowPlaying
+    if (tabKeepsSession(snapshot)) {
+      if (existing.missingTimer !== null) {
+        clearTimeout(existing.missingTimer)
+        existing.missingTimer = null
+      }
+      return
+    }
+    if (existing.missingTimer === null) {
+      existing.missingTimer = setTimeout(() => {
+        const current = sessions.get(tabId)
+        if (current) {
+          current.missingTimer = null
+        }
+        const latest = makeTabSnapshot(tabId)
+        if (!latest || !latest.loaded || !tabKeepsSession(latest)) {
+          endSession(tabId)
+        }
+        ctxRef?.ui.notify()
+      }, SESSION_MISSING_GRACE_MS)
+    }
+    return
+  }
+  let state = existing
+  if (!state) {
+    state = createSessionState()
+    sessions.set(tabId, state)
+  }
+  if (!playbackCanOpenSession(snapshot)) {
+    clearPending(tabId, state)
+    return
+  }
+  if (state.pendingSince === null) {
+    state.pendingSince = Date.now()
+  }
+  if (state.pendingTimer !== null) {
+    return
+  }
+  state.pendingTimer = setTimeout(() => {
+    const current = sessions.get(tabId)
+    if (!current) {
+      return
+    }
+    current.pendingTimer = null
+    const latest = makeTabSnapshot(tabId)
+    if (!latest || !latest.loaded || !playbackCanOpenSession(latest)) {
+      clearPending(tabId, current)
+      return
+    }
+    current.opened = true
+    current.pendingSince = null
+    current.activityAt = Date.now()
+    current.wasPlaying = true
+    current.dismissed = false
+    ctxRef?.ui.notify()
+  }, SESSION_OPEN_DELAY_MS)
+}
+
+function scheduleVisibleAfter(tabId: string, state: SessionState): void {
+  if (state.visibleTimer !== null) {
+    clearTimeout(state.visibleTimer)
+  }
+  state.visibleAfter = Date.now() + TAB_SWITCH_SHOW_DELAY_MS
+  state.visibleTimer = setTimeout(() => {
+    const current = sessions.get(tabId)
+    if (current) {
+      current.visibleTimer = null
+    }
+    ctxRef?.ui.notify()
+  }, TAB_SWITCH_SHOW_DELAY_MS)
 }
 
 export function hasPictureInPicture(tabId: string): boolean {
@@ -108,16 +279,14 @@ export function hasPictureInPicture(tabId: string): boolean {
 }
 
 function getMediaBarView(): MediaBarView | null {
-  const manager = getTabManager()
+  if (ctxRef && ctxRef.layout.compute().htmlFullScreen) {
+    return null
+  }
   const tabs = getTabsSlice().tabs
-  const activeTabId = manager.getActiveTabId()
   const muted = handle ? handle.get().muted : {}
   const snapshots: MediaTabSnapshot[] = []
   for (const tabId of Object.keys(tabs)) {
-    if (tabId === activeTabId) {
-      continue
-    }
-    const snapshot = makeTabSnapshot(tabId, activeTabId)
+    const snapshot = makeTabSnapshot(tabId)
     if (snapshot) {
       snapshots.push(snapshot)
     }
@@ -138,13 +307,17 @@ function getMediaBarView(): MediaBarView | null {
   if (!title) {
     title = record.url
   }
+  let artwork = info.artwork
+  if (isPrivateProfileId(record.profileId)) {
+    artwork = ''
+  }
   return {
     tabId: selected.tabId,
     favicon: record.favicon,
     muted: Boolean(muted[selected.tabId]),
     title,
     artist: info.artist,
-    artwork: info.artwork,
+    artwork,
     playing: selected.playing,
     hasVideo: info.hasVideo,
     canPrev: info.canPrev,
@@ -220,18 +393,47 @@ function runPip(tabId: string): boolean {
   }
 }
 
+function sameFrameState(left: TabMediaState | undefined, right: TabMediaState): boolean {
+  if (!left) {
+    return false
+  }
+  if (left.frame !== right.frame) {
+    return false
+  }
+  if (!sameMediaInfo(left.info, right.info)) {
+    return false
+  }
+  return (
+    left.hasElement === right.hasElement &&
+    left.hasMedia === right.hasMedia &&
+    left.sound === right.sound &&
+    left.duration === right.duration &&
+    left.pictureInPicture === right.pictureInPicture
+  )
+}
+
 function clearTabMedia(tabId: string, webContentsId: number | null): void {
   if (webContentsId !== null) {
     tabByWebContentsId.delete(webContentsId)
   }
+  endSession(tabId)
   mediaByTab.delete(tabId)
   audibleByTab.delete(tabId)
-  audibleSinceByTab.delete(tabId)
-  dismissedPlaybacks.delete(tabId)
+}
+
+function parseDuration(value: unknown): number | null {
+  if (typeof value !== 'number') {
+    return null
+  }
+  if (!Number.isFinite(value) || value <= 0) {
+    return null
+  }
+  return value
 }
 
 export function registerMedia(ctx: FeatureContext): void {
   ctxRef = ctx
+  lastActiveTabId = getTabManager().getActiveTabId()
   const sliceHandle = ctx.store.register<MediaSlice>('media', {
     version: 1,
     schema: mediaSchema,
@@ -273,22 +475,19 @@ export function registerMedia(ctx: FeatureContext): void {
     }
     const key = frameKey(frame)
     const previous = frames.get(key)
-    const now = Date.now()
-    let playingSince: number | null = null
-    if (info.playing) {
-      if (previous && previous.info.playing && previous.playingSince !== null) {
-        playingSince = previous.playingSince
-      } else {
-        playingSince = now
-      }
-    }
-    frames.set(key, {
+    const nextState: TabMediaState = {
       info,
       frame,
-      updatedAt: now,
-      playingSince
-    })
-    if (!previous || previous.frame !== frame || !sameMediaInfo(previous.info, info)) {
+      updatedAt: Date.now(),
+      hasElement: Boolean(raw.hasElement),
+      hasMedia: Boolean(raw.hasMedia),
+      sound: Boolean(raw.sound),
+      duration: parseDuration(raw.duration),
+      pictureInPicture: Boolean(raw.pictureInPicture)
+    }
+    frames.set(key, nextState)
+    syncTabSession(tabId)
+    if (!sameFrameState(previous, nextState)) {
       ctx.ui.notify()
     }
   })
@@ -296,8 +495,9 @@ export function registerMedia(ctx: FeatureContext): void {
   ctx.events.on('tab.view-created', (payload) => {
     const data = payload as { tabId: string; webContentsId: number }
     tabByWebContentsId.set(data.webContentsId, data.tabId)
+    endSession(data.tabId)
+    mediaByTab.delete(data.tabId)
     audibleByTab.set(data.tabId, false)
-    audibleSinceByTab.delete(data.tabId)
     applyMuted(data.tabId)
   })
   ctx.events.on('tab.view-destroyed', (payload) => {
@@ -308,31 +508,46 @@ export function registerMedia(ctx: FeatureContext): void {
     const data = payload as { tabId: string }
     clearTabMedia(data.tabId, null)
   })
+  ctx.events.on('tab.crashed', (payload) => {
+    const data = payload as { tabId: string }
+    clearTabMedia(data.tabId, null)
+  })
   ctx.events.on('tab.navigated', (payload) => {
     const data = payload as { tabId: string; isInPage?: boolean }
     if (data.isInPage) {
       return
     }
+    endSession(data.tabId)
     mediaByTab.delete(data.tabId)
     audibleByTab.set(data.tabId, false)
-    audibleSinceByTab.delete(data.tabId)
-    dismissedPlaybacks.delete(data.tabId)
     ctx.ui.notify()
   })
   ctx.events.on('tab.audible-changed', (payload) => {
     const data = payload as { tabId: string; audible: boolean }
-    const previous = audibleByTab.get(data.tabId) ?? false
     audibleByTab.set(data.tabId, data.audible)
-    if (data.audible) {
-      if (!previous) {
-        audibleSinceByTab.set(data.tabId, Date.now())
-      }
-    } else {
-      audibleSinceByTab.delete(data.tabId)
-    }
+    syncTabSession(data.tabId)
     ctx.ui.notify()
   })
-  ctx.events.on('tab.activated', () => {
+  ctx.events.on('tab.activated', (payload) => {
+    const data = payload as { tabId: string | null }
+    const nextActive = data.tabId
+    if (lastActiveTabId && lastActiveTabId !== nextActive) {
+      const leaving = sessions.get(lastActiveTabId)
+      if (leaving) {
+        scheduleVisibleAfter(lastActiveTabId, leaving)
+      }
+    }
+    if (nextActive) {
+      const entering = sessions.get(nextActive)
+      if (entering) {
+        if (entering.visibleTimer !== null) {
+          clearTimeout(entering.visibleTimer)
+          entering.visibleTimer = null
+        }
+        entering.visibleAfter = 0
+      }
+    }
+    lastActiveTabId = nextActive
     ctx.ui.notify()
   })
 
@@ -424,12 +639,9 @@ export function registerMedia(ctx: FeatureContext): void {
     scope: 'any',
     schema: z.object({ tabId: z.string() }),
     run: (args) => {
-      const snapshot = makeTabSnapshot(args.tabId, getTabManager().getActiveTabId())
-      if (snapshot) {
-        const startedAt = playbackStartedAt(snapshot)
-        if (startedAt !== null) {
-          dismissedPlaybacks.set(args.tabId, startedAt)
-        }
+      const state = sessions.get(args.tabId)
+      if (state && state.opened) {
+        state.dismissed = true
       }
       ctx.ui.notify()
       return true
