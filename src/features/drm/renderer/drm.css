@@ -1,0 +1,115 @@
+.drm-root {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  padding: var(--space-12) var(--space-8);
+  background: var(--window-bg);
+  color: var(--label);
+}
+
+.drm-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  width: 100%;
+  max-width: var(--settings-section-width);
+}
+
+.drm-header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-5);
+}
+
+.drm-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--essential-size);
+  height: var(--essential-size);
+  border-radius: var(--radius-capsule);
+  background: var(--fill-2);
+  color: var(--profile-yellow);
+}
+
+.drm-heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.drm-title {
+  margin: 0;
+  font-size: var(--text-title);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.25;
+}
+
+.drm-body {
+  margin: 0;
+  color: var(--label-2);
+  font-size: var(--text-body);
+  line-height: 1.5;
+}
+
+.drm-address {
+  padding: var(--space-4) var(--space-5);
+  border: var(--border-hairline) solid var(--separator);
+  border-radius: var(--radius-md);
+  background: var(--fill-3);
+  color: var(--label);
+  font-family: var(--font-mono);
+  font-size: var(--text-caption);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.drm-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.drm-section-title {
+  color: var(--label-3);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-semibold);
+}
+
+.drm-browsers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.drm-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-6);
+}
+
+.drm-continue {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.drm-note {
+  margin: 0;
+  color: var(--label-2);
+  font-size: var(--text-caption);
+  line-height: 1.4;
+}
+
+.drm-error {
+  margin: 0;
+  color: var(--profile-red);
+  font-size: var(--text-caption);
+}

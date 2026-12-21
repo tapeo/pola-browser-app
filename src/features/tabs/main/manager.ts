@@ -453,6 +453,18 @@ export class TabManager {
     return this.dockedTabId
   }
 
+  refreshNavigationState(tabId: string): void {
+    const webContents = this.getWebContents(tabId)
+    if (!webContents || this.isWebContentsDestroyed(webContents)) {
+      return
+    }
+    const entry = this.runtime(tabId)
+    const nav = this.navigationState(webContents)
+    entry.canGoBack = nav.canBack
+    entry.canGoForward = nav.canForward
+    this.ctx.ui.notify()
+  }
+
   refreshVisibleViews(): void {
     const layout = this.ctx.layout.compute()
     if (this.activeTabId) {

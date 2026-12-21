@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { tmpdir } from 'node:os'
-import { app, components, ipcMain } from 'electron'
+import { app, ipcMain } from 'electron'
 import type { CommandResult, LayoutFrameEvent, UiEvent, ViewState } from '@/shared/common/types'
 import { isBackgroundWindows } from '@/shared/main/background-windows'
 import { CommandRegistry } from '@/shared/main/commands'
@@ -27,6 +27,7 @@ import {
 } from '@/features/updater/main'
 import { setBrowserScopeResolver } from '@/features/keybindings/main'
 import { hasPictureInPicture } from '@/features/media/main'
+import { registerDrmSchemePrivileges } from '@/features/drm/main'
 import { getActiveTabId, getSpacesSlice, setTabPictureInPictureResolver } from '@/features/spaces/main'
 import { faviconForUrl, setTabCandidatesProvider } from '@/features/suggestions/main'
 import type { TabCandidate } from '@/features/suggestions/shared/types'
@@ -68,14 +69,8 @@ function setupApplicationMenuFallback(): void {
 }
 
 async function bootstrap(): Promise<void> {
+  registerDrmSchemePrivileges()
   await app.whenReady()
-  if (!webAuthnSelfCheck && process.env.POLA_E2E !== '1' && typeof components?.whenReady === 'function') {
-    try {
-      await components.whenReady()
-    } catch (error) {
-      console.warn('[pola] Widevine component not ready', error)
-    }
-  }
   if (process.platform === 'darwin' && !app.isPackaged && app.dock) {
     app.dock.setIcon(path.join(app.getAppPath(), 'resources', 'icon.png'))
   }

@@ -136,6 +136,7 @@ import { registerOnboarding, startOnboarding } from '@/features/onboarding/main'
 import { registerSync, startSync, stopSync } from '@/features/sync/main'
 import { registerLicense, startLicense, stopLicense } from '@/features/license/main'
 import { registerMemory } from '@/features/memory/main'
+import { registerDrm } from '@/features/drm/main'
 import { registerUpdater, startUpdater, stopUpdater } from '@/features/updater/main'
 
 export function buildFeatures(): Feature[] {
@@ -185,6 +186,7 @@ export function buildFeatures(): Feature[] {
     { name: 'navigation', setup: (ctx: FeatureContext) => registerNavigation(ctx), start: (ctx: FeatureContext) => startNavigation(ctx) },
     { name: 'find', setup: (ctx: FeatureContext) => registerFind(ctx) },
     { name: 'media', setup: (ctx: FeatureContext) => registerMedia(ctx), start: () => startMedia() },
+    { name: 'drm', setup: (ctx: FeatureContext) => registerDrm(ctx) },
     { name: 'side-panel', setup: (ctx: FeatureContext) => registerSidePanel(ctx) },
     { name: 'memory', setup: (ctx: FeatureContext) => registerMemory(ctx) },
     { name: 'default-browser', setup: (ctx: FeatureContext) => registerDefaultBrowser(ctx), start: () => startDefaultBrowser() },

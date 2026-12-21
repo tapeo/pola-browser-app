@@ -514,7 +514,7 @@ Stable hooks:
 - `:root[data-theme-id='<id>']`, the resolved theme id;
 - `:root[data-sidebar-side='left']` and `:root[data-sidebar-side='right']`;
 - `:root[data-density='comfortable']` and `:root[data-density='compact']`;
-- `:root[data-window='<name>']`, with `sidebar`, `settings`, `downloads`, `newtab`, `welcome`, `panel-resizer` and `tab-drop` set statically on the window html;
+- `:root[data-window='<name>']`, with `sidebar`, `settings`, `downloads`, `newtab`, `welcome`, `panel-resizer`, `tab-drop` and `drm` set statically on the window html;
 - `[data-region='<name>']` for `sidebar`, `content`, `settings-nav`, `settings-content`, `downloads-toolbar`, `downloads-content`, `downloads-footer` and `tab-drop`;
 - `[data-part='<name>']` for `nav-row`, `url-bar`, `essentials`, `essential-tile`, `tab-list`, `tab-row`, `folder-header`, `media-bar`, `download-bar`, `sidebar-footer`, `license-notice`, `update-notice`, `find-bar`, `settings-nav-item`, `download-row`, `newtab-panel`, `tab-drop-zone`, `tab-drop-frame`, `tab-drop-pill`, `panel-header`, `button`, `icon-button`, `text-field`, `switch`, `select`, `chip`, `form-group`, `progress-bar` and `keycap`;
 - state attributes always present on their parts: `data-active` (`true`, `false`) on `tab-row`, `essential-tile`, `settings-nav-item` and `icon-button`; `data-unloaded` (`true`, `false`) on `tab-row` and `essential-tile`; `data-open` (`true`, `false`) on `folder-header`; `data-checked` (`true`, `false`) on `switch`; `data-variant` (`normal`, `primary`, `plain`) on `button`; `data-hovered` (`true`, `false`), `data-drop-zone` (`main`, `panel`) and `data-panel-mode` (`open`, `closed`) on `tab-drop-zone`.
