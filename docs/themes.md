@@ -130,6 +130,15 @@ Color tokens:
 | `essential-avatar-bg` | Essential avatar background |
 | `essential-avatar-bg-active` | Essential avatar background when active |
 | `essential-active-shadow` | Shadow below the active essential avatar |
+| `button-bg` | Normal button background |
+| `button-text` | Normal button text |
+| `button-border` | Normal button border |
+| `button-plain-text` | Plain button text |
+| `button-primary-bg` | Primary button background |
+| `button-primary-bg-hover` | Primary button background on hover and press |
+| `button-primary-text` | Primary button text |
+| `button-disabled-bg` | Disabled button background |
+| `button-disabled-text` | Disabled button text |
 | `control-shadow` | Shadow below buttons |
 | `knob-shadow` | Shadow below switch knobs |
 <!-- color-tokens:end -->
@@ -139,6 +148,17 @@ Color tokens:
 - `background`: `window-bg` is the background; `text-bg` mixes it with white (light background) or black (dark background) at 40%; `chrome-bg` is the background when `vibrancy` is `false`; if `foreground` is missing, foreground is black on a light background or white on a dark background with alpha 0.88.
 - `foreground`: `label` is the foreground; `label-2` has alpha times 0.55; `label-3` times 0.3; `placeholder` times 0.3; `separator` times 0.12; `fill-1` times 0.1; `fill-2` times 0.08; `fill-3` times 0.05; `fill-4` times 0.03.
 - `accent`: `accent`, `selection` and `link` are the accent; `focus-ring` has alpha times 0.5; `selection-text` is white when the accent luminance is below 0.55, otherwise black.
+
+### Buttons
+
+Buttons have their own text and background tokens, so a theme can restyle them without changing `accent`, `label` or `label-3`:
+
+- Normal buttons use `button-bg`, `button-text` and `button-border`. Hover and press blend `button-text` into `button-bg`.
+- Plain buttons use `button-plain-text` on the surface behind them.
+- Primary buttons use `button-primary-bg`, `button-primary-bg-hover` and `button-primary-text`.
+- Disabled buttons use `button-disabled-bg` and `button-disabled-text` in every variant; a disabled plain button keeps a transparent background.
+
+When a theme, region or part sets `accent` or `selection-text`, Pola derives the primary button from them and keeps its text at 4.5:1 or more. `button-primary-bg` is the accent, shaded by up to 20% when `selection-text` needs it. If that is not enough, the accent stays as it is and the text becomes white or black, whichever reads better. `button-primary-bg-hover` moves the background 10% further from the text. A button color you set in the theme is used as written.
 
 ## Metrics
 
@@ -519,7 +539,7 @@ Settings › Appearance has **Custom theme CSS**, on by default. When it is off,
 - **Blueprint** supports both slots: white lines and text on blueprint blue in dark mode, blue ink on pale drafting paper in light mode. It is opaque, with nearly square corners. Its `css` draws a major and minor drafting grid with gradients on `content`, `downloads-content`, `sidebar` and `settings-nav`. It also sets the address row, folder headers and settings section titles in a monospace font, puts dashed outlines on the active tab and the active settings item, and draws a double rule above the sidebar footer. No images, no motion.
 - **Risograph** supports the light slot only, with cream paper, blue-black ink, a deep pink accent and a blue link color. Its `css` adds paper grain from an inline SVG and halftone dots on `content`. It gives Essentials, the active tab and the active settings item offset pink and blue print shadows, marks hovered sidebar rows with a yellow highlighter, and gives settings section titles a misregistered pink shadow. No motion.
 
-Pola's tests check the built-in themes against WCAG contrast ratios on `window-bg`, `text-bg` and `chrome-bg`, at three levels: `standard` for themes with partial palettes, `full` for complete palettes, and `strict` for High contrast. The shared targets are `label` 7:1, `label-2` 4.5:1, `link` 4.5:1, `accent` 3:1 and `selection-text` 4.5:1 on `selection`; unloaded tab text at `tab-unloaded-opacity` must reach 3:1, or 4.5:1 for `strict`; the full level also requires every token and all 8 `profile-*` colors to be defined, `label-3` and `placeholder` at least 3:1, `focus-ring` at least 3:1 and `selection-text` 4.5:1 on `accent`. Keeping `label-3` at least 3:1 also keeps the Essentials tile borders readable. The same targets are a good starting point for your own themes.
+Pola's tests check the built-in themes against WCAG contrast ratios on `window-bg`, `text-bg` and `chrome-bg`, at three levels: `standard` for themes with partial palettes, `full` for complete palettes, and `strict` for High contrast. The shared targets are `label` 7:1, `label-2` 4.5:1, `link` 4.5:1, `accent` 3:1 and `selection-text` 4.5:1 on `selection`; unloaded tab text at `tab-unloaded-opacity` must reach 3:1, or 4.5:1 for `strict`; the full level also requires every token and all 8 `profile-*` colors to be defined, `label-3` and `placeholder` at least 3:1, `focus-ring` at least 3:1 and `selection-text` 4.5:1 on `accent`. Button text must reach 4.5:1 on its background in every state (7:1 for `strict`), and disabled button text 3:1 (4.5:1 for `strict`). Keeping `label-3` at least 3:1 also keeps the Essentials tile borders readable. The same targets are a good starting point for your own themes.
 
 Settings › Appearance has **New theme** (writes and opens a starter file and assigns it to both slots), **Paste JSON** (adds a theme from pasted JSON), **Theme guide** (opens the generated `design.md` with **Copy design.md** for the clipboard and the CSS recipes with **Copy CSS** and **Copy as JSON array**), **Duplicate** (copies a built-in or user theme into the same slots it occupies) and **Open themes folder**. Selecting a theme applies it immediately.
 

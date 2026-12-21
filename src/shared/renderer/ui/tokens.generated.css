@@ -42,6 +42,15 @@
   --essential-avatar-bg: var(--fill-3);
   --essential-avatar-bg-active: var(--fill-1);
   --essential-active-shadow: var(--content-shadow);
+  --button-bg: var(--text-bg);
+  --button-text: var(--label);
+  --button-border: var(--separator);
+  --button-plain-text: var(--label);
+  --button-primary-bg: #006ee6;
+  --button-primary-bg-hover: #0063cf;
+  --button-primary-text: #ffffff;
+  --button-disabled-bg: var(--fill-3);
+  --button-disabled-text: var(--label-2);
   --control-shadow: 0 0.5px 1px var(--separator);
   --knob-shadow: 0 0.5px 1.5px var(--separator);
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
@@ -231,6 +240,15 @@
     --essential-avatar-bg: var(--fill-3);
     --essential-avatar-bg-active: var(--fill-1);
     --essential-active-shadow: var(--content-shadow);
+    --button-bg: var(--text-bg);
+    --button-text: var(--label);
+    --button-border: var(--separator);
+    --button-plain-text: var(--label);
+    --button-primary-bg: #0970d9;
+    --button-primary-bg-hover: #0865c3;
+    --button-primary-text: #ffffff;
+    --button-disabled-bg: var(--fill-3);
+    --button-disabled-text: var(--label-2);
     --control-shadow: 0 0.5px 1px var(--separator);
     --knob-shadow: 0 0.5px 1.5px var(--separator);
   }
@@ -280,6 +298,15 @@
   --essential-avatar-bg: var(--fill-3);
   --essential-avatar-bg-active: var(--fill-1);
   --essential-active-shadow: var(--content-shadow);
+  --button-bg: var(--text-bg);
+  --button-text: var(--label);
+  --button-border: var(--separator);
+  --button-plain-text: var(--label);
+  --button-primary-bg: #0970d9;
+  --button-primary-bg-hover: #0865c3;
+  --button-primary-text: #ffffff;
+  --button-disabled-bg: var(--fill-3);
+  --button-disabled-text: var(--label-2);
   --control-shadow: 0 0.5px 1px var(--separator);
   --knob-shadow: 0 0.5px 1.5px var(--separator);
 }
@@ -328,6 +355,15 @@
   --essential-avatar-bg: var(--fill-3);
   --essential-avatar-bg-active: var(--fill-1);
   --essential-active-shadow: var(--content-shadow);
+  --button-bg: var(--text-bg);
+  --button-text: var(--label);
+  --button-border: var(--separator);
+  --button-plain-text: var(--label);
+  --button-primary-bg: #006ee6;
+  --button-primary-bg-hover: #0063cf;
+  --button-primary-text: #ffffff;
+  --button-disabled-bg: var(--fill-3);
+  --button-disabled-text: var(--label-2);
   --control-shadow: 0 0.5px 1px var(--separator);
   --knob-shadow: 0 0.5px 1.5px var(--separator);
 }

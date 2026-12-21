@@ -101,6 +101,17 @@ The background tokens `chrome-bg`, `sidebar-bg` and `panel-bg` also accept a CSS
 
 A light background is one with luminance 0.5 or more.
 
+### Buttons
+
+Buttons have their own text and background tokens, so a theme can restyle them without changing `accent`, `label` or `label-3`:
+
+- Normal buttons use `button-bg`, `button-text` and `button-border`. Hover and press blend `button-text` into `button-bg`.
+- Plain buttons use `button-plain-text` on the surface behind them.
+- Primary buttons use `button-primary-bg`, `button-primary-bg-hover` and `button-primary-text`.
+- Disabled buttons use `button-disabled-bg` and `button-disabled-text` in every variant; a disabled plain button keeps a transparent background.
+
+When a theme, region or part sets `accent` or `selection-text`, Pola derives the primary button from them and keeps its text at 4.5:1 or more. `button-primary-bg` is the accent, shaded by up to 20% when `selection-text` needs it. If that is not enough, the accent stays as it is and the text becomes white or black, whichever reads better. `button-primary-bg-hover` moves the background 10% further from the text. A button color you set in the theme is used as written.
+
 ### Color tokens
 
 <!-- pola:color-tokens -->
@@ -574,7 +585,7 @@ Contrast is checked on `window-bg`, `text-bg` and `chrome-bg` at three levels: `
 - `selection-text` 4.5:1 on `selection`;
 - unloaded tab text at `tab-unloaded-opacity` at least 3:1, or 4.5:1 for `strict`.
 
-The `full` level also requires every token and all 8 `profile-*` colors to be defined, `label-3` and `placeholder` at least 3:1, `focus-ring` at least 3:1 and `selection-text` 4.5:1 on `accent`. Keeping `label-3` at least 3:1 also keeps the Essentials tile borders readable. The same targets are a good starting point for your own themes.
+The `full` level also requires every token and all 8 `profile-*` colors to be defined, `label-3` and `placeholder` at least 3:1, `focus-ring` at least 3:1 and `selection-text` 4.5:1 on `accent`. Button text must reach 4.5:1 on its background in every state (7:1 for `strict`), and disabled button text 3:1 (4.5:1 for `strict`). Keeping `label-3` at least 3:1 also keeps the Essentials tile borders readable. The same targets are a good starting point for your own themes.
 
 ## Built-in themes
 

@@ -101,6 +101,17 @@ The background tokens `chrome-bg`, `sidebar-bg` and `panel-bg` also accept a CSS
 
 A light background is one with luminance 0.5 or more.
 
+### Buttons
+
+Buttons have their own text and background tokens, so a theme can restyle them without changing `accent`, `label` or `label-3`:
+
+- Normal buttons use `button-bg`, `button-text` and `button-border`. Hover and press blend `button-text` into `button-bg`.
+- Plain buttons use `button-plain-text` on the surface behind them.
+- Primary buttons use `button-primary-bg`, `button-primary-bg-hover` and `button-primary-text`.
+- Disabled buttons use `button-disabled-bg` and `button-disabled-text` in every variant; a disabled plain button keeps a transparent background.
+
+When a theme, region or part sets `accent` or `selection-text`, Pola derives the primary button from them and keeps its text at 4.5:1 or more. `button-primary-bg` is the accent, shaded by up to 20% when `selection-text` needs it. If that is not enough, the accent stays as it is and the text becomes white or black, whichever reads better. `button-primary-bg-hover` moves the background 10% further from the text. A button color you set in the theme is used as written.
+
 ### Color tokens
 
 | Token | Group | Accepts | Light default | Dark default | Meaning |
@@ -147,6 +158,15 @@ A light background is one with luminance 0.5 or more.
 | `essential-avatar-bg` | Essentials | color | `var(--fill-3)` | `var(--fill-3)` | Essential avatar background |
 | `essential-avatar-bg-active` | Essentials | color | `var(--fill-1)` | `var(--fill-1)` | Essential avatar background when active |
 | `essential-active-shadow` | Essentials | box-shadow | `var(--content-shadow)` | `var(--content-shadow)` | Shadow below the active essential avatar |
+| `button-bg` | Buttons | color | `var(--text-bg)` | `var(--text-bg)` | Normal button background |
+| `button-text` | Buttons | color | `var(--label)` | `var(--label)` | Normal button text |
+| `button-border` | Buttons | color | `var(--separator)` | `var(--separator)` | Normal button border |
+| `button-plain-text` | Buttons | color | `var(--label)` | `var(--label)` | Plain button text |
+| `button-primary-bg` | Buttons | color | `#006ee6` | `#0970d9` | Primary button background |
+| `button-primary-bg-hover` | Buttons | color | `#0063cf` | `#0865c3` | Primary button background on hover and press |
+| `button-primary-text` | Buttons | color | `#ffffff` | `#ffffff` | Primary button text |
+| `button-disabled-bg` | Buttons | color | `var(--fill-3)` | `var(--fill-3)` | Disabled button background |
+| `button-disabled-text` | Buttons | color | `var(--label-2)` | `var(--label-2)` | Disabled button text |
 | `control-shadow` | Effects | box-shadow | `0 0.5px 1px var(--separator)` | `0 0.5px 1px var(--separator)` | Shadow below buttons |
 | `knob-shadow` | Effects | box-shadow | `0 0.5px 1.5px var(--separator)` | `0 0.5px 1.5px var(--separator)` | Shadow below switch knobs |
 
@@ -860,7 +880,7 @@ Contrast is checked on `window-bg`, `text-bg` and `chrome-bg` at three levels: `
 - `selection-text` 4.5:1 on `selection`;
 - unloaded tab text at `tab-unloaded-opacity` at least 3:1, or 4.5:1 for `strict`.
 
-The `full` level also requires every token and all 8 `profile-*` colors to be defined, `label-3` and `placeholder` at least 3:1, `focus-ring` at least 3:1 and `selection-text` 4.5:1 on `accent`. Keeping `label-3` at least 3:1 also keeps the Essentials tile borders readable. The same targets are a good starting point for your own themes.
+The `full` level also requires every token and all 8 `profile-*` colors to be defined, `label-3` and `placeholder` at least 3:1, `focus-ring` at least 3:1 and `selection-text` 4.5:1 on `accent`. Button text must reach 4.5:1 on its background in every state (7:1 for `strict`), and disabled button text 3:1 (4.5:1 for `strict`). Keeping `label-3` at least 3:1 also keeps the Essentials tile borders readable. The same targets are a good starting point for your own themes.
 
 ## Built-in themes
 

@@ -3,10 +3,11 @@ import { DEFAULT_ICONS } from '@/shared/common/icons'
 
 import { createDefaultThemeLayoutValues } from '@/shared/common/themeLayout'
 
+import { applyPrimaryButtonVars } from './button-vars'
 import { parseColor, toOpaqueHex } from './color'
 import { partCssForTheme } from './parts-resolve'
 import type { ParsedTheme, ThemeBase, ThemeLayout, ThemeMetricValue, ThemeVariant } from './parse'
-import { metricsToVars, deriveFromBase, explicitTokens, mergedMetrics, propagateDerivedVars } from './resolve-vars'
+import { colorVarsForTheme, metricsToVars, deriveFromBase, explicitTokens, mergedMetrics, propagateDerivedVars } from './resolve-vars'
 import { REGION_NAMES, SYSTEM_THEME_ID } from './tokens'
 import type { ThemeRegionName } from './tokens'
 
@@ -28,7 +29,8 @@ function regionVars(
   variant: ThemeVariant | undefined,
   name: ThemeRegionName,
   dark: boolean,
-  globalExplicit: Set<string>
+  globalExplicit: Set<string>,
+  globalColors: Record<string, string>
 ): Record<string, string> {
   const top = theme.regions[name]
   const mode = variant ? variant.regions[name] : undefined
@@ -52,6 +54,7 @@ function regionVars(
   const vars = deriveFromBase(merged.base)
   Object.assign(vars, merged.colors)
   Object.assign(vars, metricsToVars(merged.metrics))
+  applyPrimaryButtonVars(vars, globalColors, dark, globalExplicit)
   propagateDerivedVars(vars, dark, globalExplicit)
   return vars
 }
@@ -60,8 +63,9 @@ export function regionVarsForTheme(theme: ParsedTheme, dark: boolean): Record<Th
   const result: Partial<Record<ThemeRegionName, Record<string, string>>> = {}
   const variant = dark ? theme.variants.dark : theme.variants.light
   const globalExplicit = explicitTokens(theme, variant)
+  const globalColors = colorVarsForTheme(theme, variant)
   for (const name of REGION_NAMES) {
-    const vars = regionVars(theme, variant, name, dark, globalExplicit)
+    const vars = regionVars(theme, variant, name, dark, globalExplicit, globalColors)
     if (Object.keys(vars).length > 0) {
       result[name] = vars
     }
@@ -126,15 +130,8 @@ export function resolveTheme(theme: ParsedTheme, dark: boolean, options: { custo
   } else {
     variant = theme.variants.light
   }
-  const mergedBase: ThemeBase = { ...theme.base }
-  if (variant) {
-    Object.assign(mergedBase, variant.base)
-  }
-  const vars = deriveFromBase(mergedBase)
-  Object.assign(vars, theme.colors)
-  if (variant) {
-    Object.assign(vars, variant.colors)
-  }
+  const vars = colorVarsForTheme(theme, variant)
+  applyPrimaryButtonVars(vars, {}, dark, explicitTokens(theme, variant))
   Object.assign(vars, metricsToVars(mergedMetrics(theme, variant)))
   const regionCss = regionCssForTheme(theme, dark)
   const partCss = partCssForTheme(theme, dark)

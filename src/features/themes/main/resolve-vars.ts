@@ -58,6 +58,19 @@ export function deriveFromBase(base: ThemeBase): Record<string, string> {
   return vars
 }
 
+export function colorVarsForTheme(theme: ParsedTheme, variant: ThemeVariant | undefined): Record<string, string> {
+  const base: ThemeBase = { ...theme.base }
+  if (variant) {
+    Object.assign(base, variant.base)
+  }
+  const vars = deriveFromBase(base)
+  Object.assign(vars, theme.colors)
+  if (variant) {
+    Object.assign(vars, variant.colors)
+  }
+  return vars
+}
+
 export function metricsToVars(metrics: Record<string, ThemeMetricValue>): Record<string, string> {
   const vars: Record<string, string> = {}
   for (const [name, value] of Object.entries(metrics)) {

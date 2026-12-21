@@ -1,7 +1,8 @@
+import { applyPrimaryButtonVars } from './button-vars'
 import { PART_NAMES, PART_STATE_ORDER, PART_STYLE_PROPERTIES, stateSelectorSuffix } from './part-registry'
 import type { PartStyleProperty, ThemePartName, ThemePartStateKey } from './part-registry'
 import type { ParsedTheme, ThemeBase, ThemeMetricValue, ThemePartConfig, ThemePartStateOverride, ThemePartStyle } from './parse'
-import { applyConcentricAvatar, deriveFromBase, explicitTokens, metricsToVars, propagateDerivedVars } from './resolve-vars'
+import { applyConcentricAvatar, colorVarsForTheme, deriveFromBase, explicitTokens, metricsToVars, propagateDerivedVars } from './resolve-vars'
 import { SYSTEM_THEME_ID } from './tokens'
 import { tokenCssValue } from './token-format'
 
@@ -146,13 +147,15 @@ function tokenVars(
   colors: Record<string, string>,
   metrics: Record<string, ThemeMetricValue>,
   dark: boolean,
-  globalExplicit: Set<string>
+  globalExplicit: Set<string>,
+  globalColors: Record<string, string>
 ): Record<string, string> {
   const vars = deriveFromBase(base)
   const scopedMetrics: Record<string, ThemeMetricValue> = { ...metrics }
   applyConcentricAvatar(scopedMetrics)
   Object.assign(vars, colors)
   Object.assign(vars, metricsToVars(scopedMetrics))
+  applyPrimaryButtonVars(vars, globalColors, dark, globalExplicit)
   propagateDerivedVars(vars, dark, globalExplicit)
   return vars
 }
@@ -174,11 +177,12 @@ function partBlocks(
   top: ThemePartConfig | undefined,
   mode: ThemePartConfig | undefined,
   dark: boolean,
-  globalExplicit: Set<string>
+  globalExplicit: Set<string>,
+  globalColors: Record<string, string>
 ): string[] {
   const { part, states } = mergePart(top, mode)
   const lines: string[] = []
-  const baseVars = tokenVars(part.base, part.colors, part.metrics, dark, globalExplicit)
+  const baseVars = tokenVars(part.base, part.colors, part.metrics, dark, globalExplicit, globalColors)
   const baseDeclarations = styleDeclarations(part.style)
   if (Object.keys(baseVars).length > 0 || baseDeclarations.length > 0) {
     lines.push(...block(`:root [data-part='${name}']`, baseVars, baseDeclarations))
@@ -188,7 +192,7 @@ function partBlocks(
     if (!override) {
       continue
     }
-    const stateVars = tokenVars({}, override.colors, override.metrics, dark, globalExplicit)
+    const stateVars = tokenVars({}, override.colors, override.metrics, dark, globalExplicit, globalColors)
     const stateDeclarations = styleDeclarations(override.style)
     if (Object.keys(stateVars).length === 0 && stateDeclarations.length === 0) {
       continue
@@ -204,6 +208,7 @@ export function partCssForTheme(theme: ParsedTheme, dark: boolean): string {
   }
   const variant = dark ? theme.variants.dark : theme.variants.light
   const globalExplicit = explicitTokens(theme, variant)
+  const globalColors = colorVarsForTheme(theme, variant)
   const lines: string[] = []
   for (const name of PART_NAMES) {
     const top = theme.parts[name]
@@ -211,7 +216,7 @@ export function partCssForTheme(theme: ParsedTheme, dark: boolean): string {
     if (!top && !mode) {
       continue
     }
-    lines.push(...partBlocks(name, top, mode, dark, globalExplicit))
+    lines.push(...partBlocks(name, top, mode, dark, globalExplicit, globalColors))
   }
   return lines.join('\n')
 }

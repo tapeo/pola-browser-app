@@ -187,3 +187,25 @@ export function isSafeCssValue(value: string): boolean {
   }
   return true
 }
+
+export function composite(foreground: Rgba, background: Rgba): Rgba {
+  return { ...mix(background, foreground, foreground.a), a: 1 }
+}
+
+function linearChannel(value: number): number {
+  const normalized = value / 255
+  if (normalized <= 0.04045) {
+    return normalized / 12.92
+  }
+  return ((normalized + 0.055) / 1.055) ** 2.4
+}
+
+function relativeLuminance(color: Rgba): number {
+  return 0.2126 * linearChannel(color.r) + 0.7152 * linearChannel(color.g) + 0.0722 * linearChannel(color.b)
+}
+
+export function contrastRatio(foreground: Rgba, background: Rgba): number {
+  const front = relativeLuminance(composite(foreground, background))
+  const back = relativeLuminance(background)
+  return (Math.max(front, back) + 0.05) / (Math.min(front, back) + 0.05)
+}

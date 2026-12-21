@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { getBuiltinThemes } from './builtins'
-import { formatColor, parseColor } from './color'
-import type { Rgba } from './color'
+import { composite, contrastRatio as colorContrast, formatColor, parseColor } from './color'
 import type { ParsedTheme } from './parse'
 import { regionVarsForTheme, resolveTheme, supportsSlot } from './resolve'
 import { findMetricToken } from './tokens'
@@ -82,31 +81,6 @@ const TIER_RULES: Record<ContrastTier, ContrastRule[]> = {
   ]
 }
 
-function channelToLinear(value: number): number {
-  const normalized = value / 255
-  if (normalized <= 0.04045) {
-    return normalized / 12.92
-  }
-  return ((normalized + 0.055) / 1.055) ** 2.4
-}
-
-function relativeLuminance(color: Rgba): number {
-  return 0.2126 * channelToLinear(color.r) + 0.7152 * channelToLinear(color.g) + 0.0722 * channelToLinear(color.b)
-}
-
-function composite(foreground: Rgba, background: Rgba): Rgba {
-  if (background.a < 1) {
-    throw new Error('background must be opaque')
-  }
-  const alpha = foreground.a
-  return {
-    r: foreground.r * alpha + background.r * (1 - alpha),
-    g: foreground.g * alpha + background.g * (1 - alpha),
-    b: foreground.b * alpha + background.b * (1 - alpha),
-    a: 1
-  }
-}
-
 function toOpaque(value: string, base: string): string {
   const foreground = parseColor(value)
   const background = parseColor(base)
@@ -122,12 +96,7 @@ function contrastRatio(foreground: string, background: string): number {
   if (!front || !back) {
     throw new Error('invalid color')
   }
-  const mixed = composite(front, back)
-  const first = relativeLuminance(mixed)
-  const second = relativeLuminance(back)
-  const max = Math.max(first, second)
-  const min = Math.min(first, second)
-  return (max + 0.05) / (min + 0.05)
+  return colorContrast(front, back)
 }
 
 function withAlphaMultiplied(value: string, factor: number): string {

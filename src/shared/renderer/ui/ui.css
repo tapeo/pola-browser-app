@@ -42,10 +42,10 @@
   gap: var(--space-2);
   height: var(--control-height);
   padding: 0 var(--space-5);
-  border: var(--border-hairline) solid var(--separator);
+  border: var(--border-hairline) solid var(--button-border);
   border-radius: var(--radius-capsule);
-  background: var(--text-bg);
-  color: var(--label);
+  background: var(--button-bg);
+  color: var(--button-text);
   font-size: var(--text-body);
   white-space: nowrap;
   box-shadow: var(--control-shadow);
@@ -53,27 +53,33 @@
 }
 
 .ui-button:hover:not(:disabled) {
-  background: var(--fill-4);
+  background: color-mix(in srgb, var(--button-text) 6%, var(--button-bg));
 }
 
 .ui-button:active:not(:disabled) {
-  background: var(--fill-1);
+  background: color-mix(in srgb, var(--button-text) 12%, var(--button-bg));
 }
 
 .ui-button:disabled {
-  color: var(--label-3);
+  border-color: transparent;
+  background: var(--button-disabled-bg);
+  color: var(--button-disabled-text);
   box-shadow: none;
+}
+
+.ui-button:focus-visible {
+  box-shadow: 0 0 0 var(--focus-ring-width) var(--focus-ring);
 }
 
 .ui-button-primary {
   border-color: transparent;
-  background: var(--accent);
-  color: var(--selection-text);
+  background: var(--button-primary-bg);
+  color: var(--button-primary-text);
 }
 
-.ui-button-primary:hover:not(:disabled) {
-  background: var(--accent);
-  filter: brightness(1.08);
+.ui-button-primary:hover:not(:disabled),
+.ui-button-primary:active:not(:disabled) {
+  background: var(--button-primary-bg-hover);
 }
 
 .ui-button-plain {
@@ -81,12 +87,19 @@
   background: transparent;
   box-shadow: none;
   padding: 0 var(--space-3);
-  color: var(--label-2);
+  color: var(--button-plain-text);
 }
 
 .ui-button-plain:hover:not(:disabled) {
   background: var(--fill-4);
-  color: var(--label);
+}
+
+.ui-button-plain:active:not(:disabled) {
+  background: var(--fill-1);
+}
+
+.ui-button-plain:disabled {
+  background: transparent;
 }
 
 .ui-button-sm {
@@ -437,7 +450,7 @@
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--accent);
+  color: var(--link);
   font-size: var(--text-secondary);
   white-space: nowrap;
 }

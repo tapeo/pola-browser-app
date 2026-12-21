@@ -1569,7 +1569,7 @@
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--profile-yellow);
+  color: var(--label);
   font-family: var(--font-sans);
   font-size: var(--text-caption);
   text-align: left;
