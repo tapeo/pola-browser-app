@@ -703,6 +703,21 @@
   border-radius: var(--radius-md);
 }
 
+.folder-body {
+  position: relative;
+}
+
+.folder-body-animating {
+  overflow: hidden;
+}
+
+.folder-body-animating > .folder-body-inner {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+
 .folder-children {
   padding-left: var(--space-6);
 }
@@ -746,9 +761,31 @@
 }
 
 .folder-icon {
+  position: relative;
   display: inline-flex;
+  flex-shrink: 0;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
   color: var(--folder-icon);
   transition: color 120ms ease;
+}
+
+.folder-icon svg {
+  position: absolute;
+  inset: 0;
+  transition: opacity var(--duration-medium) cubic-bezier(0, 0, 0.58, 1);
+}
+
+.folder-icon-open {
+  opacity: 0;
+}
+
+.folder-header[data-open='true'] .folder-icon-closed {
+  opacity: 0;
+}
+
+.folder-header[data-open='true'] .folder-icon-open {
+  opacity: 1;
 }
 
 .folder-header.drop-into {

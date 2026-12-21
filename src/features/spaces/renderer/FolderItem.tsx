@@ -9,6 +9,7 @@ import { dropMarkClass, dropMarkStyle } from './dropMark'
 import { sortedTabs } from './tabList'
 import { childFolders, folderDepth, folderSubtreeIds } from '../shared/folderTree'
 import type { DropMark } from '../shared/sidebarDrop'
+import { FolderBody } from './FolderBody'
 import { FolderNewInput } from './FolderNewInput'
 
 export interface NewFolderState {
@@ -133,6 +134,20 @@ export function FolderItem(props: Props) {
     setFolderDraft('')
   }
 
+  let collapsedRow = null
+  if (folder.collapsed && activeInside) {
+    collapsedRow = (
+      <TabRow
+        view={view}
+        tab={activeInside}
+        defaultProfileId={defaultProfileId}
+        lineDepth={activeInsideDepth}
+        dropMark={dnd.dropMark}
+        small
+      />
+    )
+  }
+
   return (
     <div
       className={className}
@@ -172,7 +187,8 @@ export function FolderItem(props: Props) {
         }}
       >
         <span className="folder-icon">
-          <Icon name={folder.collapsed ? 'folder' : 'folderOpen'} size={14} />
+          <Icon name="folder" size={14} className="folder-icon-closed" />
+          <Icon name="folderOpen" size={14} className="folder-icon-open" />
         </span>
         {isRenaming ? (
           <input
@@ -200,18 +216,7 @@ export function FolderItem(props: Props) {
         )}
         <span className="folder-count">{totalTabs}</span>
       </div>
-      {folder.collapsed ? (
-        activeInside ? (
-          <TabRow
-            view={view}
-            tab={activeInside}
-            defaultProfileId={defaultProfileId}
-            lineDepth={activeInsideDepth}
-            dropMark={dnd.dropMark}
-            small
-          />
-        ) : null
-      ) : (
+      <FolderBody open={!folder.collapsed} collapsed={collapsedRow}>
         <div className="folder-children">
           {children.map((child) => (
             <FolderItem
@@ -251,7 +256,7 @@ export function FolderItem(props: Props) {
             />
           ))}
         </div>
-      )}
+      </FolderBody>
     </div>
   )
 }
