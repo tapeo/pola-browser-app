@@ -1593,6 +1593,7 @@ function registerSpaces(ctx: FeatureContext): void {
   setupTabDrop(ctx, { activateTab })
   ctx.events.on('tab.unloaded', (payload) => {
     const data = payload as { tabId: string }
+    recentTabIds = recentTabIds.filter((id) => id !== data.tabId)
     let changed = false
     sliceMutate((draft) => {
       for (const space of draft.spaces) {

@@ -80,6 +80,51 @@ test('tabs: open, pin, unload with ⌘W resets to pinned URL', async () => {
   }
 })
 
+test('tabs: ⌘W unload drops the tab from the last-tab history', async () => {
+  const server = await startServer()
+  const launched = await launchApp()
+  try {
+    const { page, view, app } = launched
+    const createLoaded = async (path: string): Promise<string> => {
+      const created = await invokeFromPage(page, 'tabs.create', { url: `${server.url}${path}` })
+      const tabId = (created as { ok: boolean; result: string }).result
+      await waitFor(async () => {
+        const state = await view()
+        return state.activeTabId === tabId && state.tabs[tabId]?.runtime.loaded === true
+      })
+      return tabId
+    }
+    const firstId = await createLoaded('/page1')
+    const secondId = await createLoaded('/page2')
+    const thirdId = await createLoaded('/page3')
+
+    await invokeFromPage(page, 'tabs.activate', { tabId: secondId })
+    await waitFor(async () => (await view()).activeTabId === secondId)
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    await invokeFromPage(page, 'tabs.activate', { tabId: thirdId })
+    await waitFor(async () => (await view()).activeTabId === thirdId)
+    await invokeFromPage(page, 'tabs.pinToggle', { tabId: thirdId })
+    await waitFor(async () => (await view()).placements[thirdId]?.kind === 'pinned')
+
+    await pressKey(app, { keyCode: 'W', modifiers: ['meta'] })
+    await waitFor(async () => {
+      const state = await view()
+      return state.activeTabId === secondId && state.tabs[thirdId]?.runtime.loaded === false
+    })
+
+    await pressKey(app, { keyCode: 'Tab', modifiers: ['control'] })
+    await waitFor(async () => (await view()).activeTabId === firstId)
+    const state = await view()
+    expect(state.activeTabId).toBe(firstId)
+    expect(state.tabs[thirdId].runtime.loaded).toBe(false)
+    expect(state.tabs[firstId].runtime.loaded).toBe(true)
+  } finally {
+    await launched.app.close()
+    await cleanupUserData(launched.userDataDir)
+    await server.close()
+  }
+})
+
 test('touchpad swipe left and right navigates backward and forward', async () => {
   const server = await startServer()
   const launched = await launchApp()

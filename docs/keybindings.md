@@ -72,7 +72,7 @@ Show or hide sidebar (⌃⌘S) hides the tab sidebar and the page takes the full
 
 New tab (⌘T) opens the New tab panel over the page and closes it when pressed again; Edit address (⌘L) and a click on the sidebar address field open the same panel in edit mode with the current tab's URL prefilled and selected, and Enter navigates the current tab.
 
-Switch to last tab (⌃⇥) goes back and forth between the current tab and the last tab you viewed. Its history is shared by all spaces, is not kept after a restart, and skips the docked side-panel tab.
+Switch to last tab (⌃⇥) goes back and forth between the current tab and the last tab you viewed. Its history is shared by all spaces, is not kept after a restart, and skips the docked side-panel tab. Closing or unloading a tab removes it from the history.
 
 Other assignable commands with no default key: `tabs.unload`, `tabs.close`, `tabs.makeEssential`, `spaces.create`, `spaces.cleanRegular`, `spaces.unload`, `sidePanel.open`, `sidePanel.home`, `sidePanel.back`, `sidePanel.reload`, `sidePanel.close`, `media.playPause`, `media.next`, `media.prev`, `media.muteToggle`, `find.close`, `shell.chooseDownloadDir`, `downloads.openFolder`, `extensions.openStore`, `extensions.refresh`.
 
