@@ -5,6 +5,7 @@ import type { TabView, ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
 import { IconButton } from '@/shared/renderer/ui/components'
 import { Icon, type IconName } from '@/shared/renderer/ui/Icon'
+import { playClickBounce } from '@/shared/renderer/ui/clickBounce'
 import { TabAudioBadge, TabProfileEmoji, tabProfile } from './TabBadges'
 import { TabIcon } from './TabIcon'
 import { getDraggingTab, setDraggingTab, useDraggingTab } from './drag'
@@ -152,7 +153,10 @@ function TabRowComponent({ view, tab, defaultProfileId, nextId, dropTarget, setD
           setDropTarget(null)
         }
       }}
-      onClick={() => void invoke('tabs.activate', { tabId: tab.record.id })}
+      onClick={(event) => {
+        playClickBounce(event.currentTarget)
+        void invoke('tabs.activate', { tabId: tab.record.id })
+      }}
       onAuxClick={(event) => {
         if (event.button === 1) {
           void invoke('tabs.closeOrUnload', { tabId: tab.record.id })

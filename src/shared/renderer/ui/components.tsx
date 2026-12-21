@@ -11,6 +11,7 @@ import type {
 } from 'react'
 import { toSingleEmoji } from '@/shared/common/emoji'
 import { Icon, type IconName } from '@/shared/renderer/ui/Icon'
+import { playClickBounce } from '@/shared/renderer/ui/clickBounce'
 
 interface IconButtonProps {
   icon: IconName
@@ -55,7 +56,10 @@ export function IconButton({ icon, label, title, onClick, disabled, active, smal
       aria-haspopup={hasPopup}
       aria-controls={controls}
       disabled={disabled}
-      onClick={onClick}
+      onClick={(event) => {
+        playClickBounce(event.currentTarget)
+        onClick?.()
+      }}
     >
       <Icon name={icon} size={small ? 14 : 16} />
     </button>
@@ -68,7 +72,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   children?: ReactNode
 }
 
-export function Button({ variant = 'normal', small, className, children, ...rest }: ButtonProps) {
+export function Button({ variant = 'normal', small, className, children, onClick, ...rest }: ButtonProps) {
   let classes = 'ui-button'
   if (variant === 'primary') {
     classes += ' ui-button-primary'
@@ -82,7 +86,17 @@ export function Button({ variant = 'normal', small, className, children, ...rest
     classes += ` ${className}`
   }
   return (
-    <button type="button" className={classes} data-part="button" data-variant={variant} {...rest}>
+    <button
+      type="button"
+      className={classes}
+      data-part="button"
+      data-variant={variant}
+      {...rest}
+      onClick={(event) => {
+        playClickBounce(event.currentTarget)
+        onClick?.(event)
+      }}
+    >
       {children}
     </button>
   )
@@ -173,7 +187,16 @@ interface ChipProps {
 
 export function Chip({ children, onClick, title }: ChipProps) {
   return (
-    <button type="button" className="ui-chip" data-part="chip" title={title} onClick={onClick}>
+    <button
+      type="button"
+      className="ui-chip"
+      data-part="chip"
+      title={title}
+      onClick={(event) => {
+        playClickBounce(event.currentTarget)
+        onClick?.()
+      }}
+    >
       {children}
     </button>
   )

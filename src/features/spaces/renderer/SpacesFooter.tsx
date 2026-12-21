@@ -4,6 +4,7 @@ import type { ViewState } from '@/shared/common/types'
 import { invoke, useUiEvents } from '@/shared/renderer/pola'
 import { Icon } from '@/shared/renderer/ui/Icon'
 import { IconButton } from '@/shared/renderer/ui/components'
+import { playClickBounce } from '@/shared/renderer/ui/clickBounce'
 import { getDraggingTab, setDraggingTab, subscribeDragging } from './drag'
 
 interface Props {
@@ -324,7 +325,10 @@ export function SpacesFooter({ view }: Props) {
             ref={spaceOptionRef}
             type="button"
             className="space-create-option"
-            onClick={createSpaceFromChooser}
+            onClick={(event) => {
+              playClickBounce(event.currentTarget)
+              createSpaceFromChooser()
+            }}
           >
             <Icon name="plus" size={16} />
             <span>Space</span>
@@ -333,7 +337,10 @@ export function SpacesFooter({ view }: Props) {
             ref={folderOptionRef}
             type="button"
             className="space-create-option"
-            onClick={createFolderFromChooser}
+            onClick={(event) => {
+              playClickBounce(event.currentTarget)
+              createFolderFromChooser()
+            }}
           >
             <Icon name="folder" size={16} />
             <span>Folder</span>
@@ -374,7 +381,10 @@ export function SpacesFooter({ view }: Props) {
               className={className}
               aria-label={space.name}
               aria-describedby={describedBy}
-              onClick={() => void invoke('spaces.activate', { spaceId: space.id })}
+              onClick={(event) => {
+                playClickBounce(event.currentTarget)
+                void invoke('spaces.activate', { spaceId: space.id })
+              }}
               onDoubleClick={() => startRename(space.id, space.name)}
               onMouseEnter={(event) => {
                 if (renameSpaceId) {
