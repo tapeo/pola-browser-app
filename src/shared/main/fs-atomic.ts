@@ -57,12 +57,6 @@ export function renameSyncWithRetry(from: string, to: string): void {
   }
 }
 
-export async function writeFileAtomic(filePath: string, contents: string): Promise<void> {
-  const tempPath = `${filePath}.tmp`
-  await fs.promises.writeFile(tempPath, contents, 'utf8')
-  await renameWithRetry(tempPath, filePath)
-}
-
 export function writeFileAtomicSync(filePath: string, contents: string): void {
   const tempPath = `${filePath}.tmp`
   fs.writeFileSync(tempPath, contents, 'utf8')

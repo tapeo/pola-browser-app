@@ -3,7 +3,6 @@ import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
-  enabledScopeLabel,
   extensionOptionsUrl,
   extensionProfileState,
   extensionsSchema,
@@ -33,13 +32,6 @@ describe('extensions registry', () => {
     expect(extensionProfileState([], 'p1', false, true)).toBe('error')
     expect(extensionProfileState(['p1'], 'p1', true, true)).toBe('off')
     expect(extensionProfileState(['p1'], 'p1', false, false)).toBe('off')
-  })
-
-  it('labels the enabled profiles', () => {
-    expect(enabledScopeLabel([], ['p1', 'p2'])).toBe('On in all profiles')
-    expect(enabledScopeLabel(['p2'], ['p1', 'p2'])).toBe('On in 1 of 2 profiles')
-    expect(enabledScopeLabel(['p1', 'p2', 'p3'], ['p1', 'p2', 'p3'])).toBe('Off in all profiles')
-    expect(enabledScopeLabel(['deleted'], ['p1', 'p2'])).toBe('On in all profiles')
   })
 
   it('removes a profile from disabledIn without touching other profiles', () => {

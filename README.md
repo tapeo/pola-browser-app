@@ -151,7 +151,7 @@ Pola follows macOS conventions and the look of SwiftUI without using SwiftUI (wh
 - **System colors** are read in the main process (`systemPreferences.getColor`, `getAccentColor`, `nativeTheme`) and published as CSS variables by the `appearance` feature. The selected theme overrides them through `themes` (colors, metrics, optional CSS); a theme without overrides keeps the system colors. They update when the theme or accent color changes. There are no hex colors outside `src/shared/renderer/ui/tokens.css` (checked by `pnpm lint`).
 - **Native materials**: `sidebar` vibrancy for the main, settings and downloads windows, kept for the whole session; a theme with `vibrancy: false` paints an opaque background in CSS. Traffic lights, app and context menus, dialogs, native `<select>` elements, and real icons for downloaded files (`app.getFileIcon`).
 - **Lucide icons** (ISC) with a 1.75 stroke, all mapped in `src/shared/renderer/ui/Icon.tsx`.
-- **Components** in `src/shared/renderer/ui/` (IconButton, Button, TextField, Switch, PopUpButton, Chip, FormGroup/FormRow, ProgressBar/ProgressRing, DisclosureChevron, Keycap), with typography, spacing, radius, height and animation tokens in `tokens.css`.
+- **Components** in `src/shared/renderer/ui/` (IconButton, Button, TextField, Switch, PopUpButton, Chip, FormGroup/FormRow, ProgressBar/ProgressRing, Keycap), with typography, spacing, radius, height and animation tokens in `tokens.css`.
 - The active sidebar item uses a neutral fill, the settings list highlights the selection in the accent color, the profile menu is native (`Menu.popup`), and tab and panel views sit flush against the sidebar, separated by 1px dividers.
 
 ## Architecture and shortcuts

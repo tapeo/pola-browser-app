@@ -1,10 +1,6 @@
 import { translate, type Locale } from '@/shared/common/i18n'
 
 const GIB = 1024 * 1024 * 1024
-const HIGH_BYTES = 2 * GIB
-const CRITICAL_BYTES = 4 * GIB
-
-export type MemoryLevel = 'normal' | 'high' | 'critical'
 
 export function formatMemory(bytes: number, locale: Locale = 'en'): string {
   if (bytes >= GIB) {
@@ -21,12 +17,3 @@ export function formatMemory(bytes: number, locale: Locale = 'en'): string {
   return translate(locale, '{value} MB', { value: megabytes })
 }
 
-export function memoryLevel(bytes: number): MemoryLevel {
-  if (bytes >= CRITICAL_BYTES) {
-    return 'critical'
-  }
-  if (bytes >= HIGH_BYTES) {
-    return 'high'
-  }
-  return 'normal'
-}

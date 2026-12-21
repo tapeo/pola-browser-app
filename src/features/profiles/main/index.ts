@@ -47,9 +47,6 @@ export function profileIdentityArguments(): string[] {
   return [`${PROFILE_IDENTITY_ARGUMENT}${encodeURIComponent(JSON.stringify(metadata))}`]
 }
 
-export function isIdentityReady(profileId: string): boolean {
-  return identityDone.has(profileId)
-}
 let cachedIdentity: ChromeIdentity | null = null
 let identityIpcRegistered = false
 
@@ -85,14 +82,6 @@ export function resolveProfileId(profileId: string | null | undefined): string {
   return getDefaultProfileId()
 }
 
-export function profileColor(profileId: string): string {
-  const profile = getProfile(profileId)
-  if (!profile) {
-    return 'blue'
-  }
-  return profile.color
-}
-
 let privatePartition: string | null = null
 let privateSessionEnd: Promise<void> | null = null
 
@@ -108,10 +97,6 @@ export function partitionFor(profileId: string): string {
     return privatePartitionFor()
   }
   return `persist:profile-${profileId}`
-}
-
-export function getPrivatePartition(): string | null {
-  return privatePartition
 }
 
 function systemVersion(): string {

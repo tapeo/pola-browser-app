@@ -180,6 +180,3 @@ export function registerPermissions(ctx: FeatureContext): void {
   })
 }
 
-export function hasStoredPermission(profileId: string, origin: string, permission: string): boolean {
-  return storedDecision(profileId, origin, permission) !== null
-}

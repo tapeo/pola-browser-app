@@ -5,8 +5,6 @@ export function chromeNotFoundMessage(platform: PolaPlatform = 'darwin', locale:
   return translate(locale, 'Google Chrome bookmarks were not found on {device}.', { device: platformCopy(platform, locale).deviceNoun })
 }
 
-export const CHROME_NOT_FOUND = chromeNotFoundMessage('darwin')
-
 export const CHROME_UNREADABLE = 'Chrome bookmarks could not be read. Quit Chrome and check again.'
 
 export const CHROME_NO_ACCESS =

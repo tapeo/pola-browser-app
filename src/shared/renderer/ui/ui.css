@@ -304,19 +304,6 @@
   transition: stroke-dashoffset var(--duration-medium) var(--ease-swift);
 }
 
-.ui-disclosure {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--disclosure-icon-width);
-  color: var(--label-3);
-  transition: transform var(--duration-disclosure) var(--ease-swift);
-}
-
-.ui-disclosure.open {
-  transform: rotate(90deg);
-}
-
 .ui-keycap {
   display: inline-flex;
   align-items: center;

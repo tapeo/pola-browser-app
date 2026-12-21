@@ -185,4 +185,3 @@ export function syncTextsFor(platform: PolaPlatform = 'darwin', locale: Locale =
   }
 }
 
-export const SYNC_TEXTS: SyncTexts = syncTextsFor('darwin')

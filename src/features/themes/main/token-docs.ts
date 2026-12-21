@@ -69,15 +69,6 @@ export function generateMetricTokensTable(): string {
   return lines.join('\n')
 }
 
-export interface GuideBuiltinRow {
-  id: string
-  name: string
-  appearance: string
-  supportsLight: boolean
-  supportsDark: boolean
-  vibrancy: boolean
-}
-
 function markdownCell(value: string): string {
   return `\`${cell(value)}\``
 }

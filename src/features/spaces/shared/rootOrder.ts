@@ -61,9 +61,3 @@ export function rootItems(
   return items
 }
 
-export function sameRootItem(left: RootItem | null, right: RootItem | null): boolean {
-  if (!left || !right) {
-    return false
-  }
-  return left.type === right.type && left.id === right.id
-}

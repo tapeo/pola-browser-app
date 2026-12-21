@@ -1,7 +1,4 @@
 import { BrowserWindow, shell } from 'electron'
-import { z } from 'zod'
-
-import type { FeatureContext } from '@/shared/main/feature'
 import { showMessage } from '@/shared/main/dialogs'
 import { mainLocale, t } from '@/shared/main/i18n'
 import { getDefaultProfileId } from '@/features/profiles/main'
@@ -28,8 +25,6 @@ interface Prepared {
   profileDir: string | null
 }
 
-const scanSchema = z.object({ profileKey: z.string().optional() }).optional()
-const runSchema = z.object({ profileKey: z.string().optional() }).optional()
 const MAX_BOOKMARKS_TEXT = '2,000'
 
 function prepare(profileKey?: string): Prepared {
@@ -196,34 +191,4 @@ export async function runChromeImport(profileKey?: string): Promise<ChromeRunRes
 
 export async function openChromeImportAccessSettings(): Promise<void> {
   await shell.openExternal(chromeImportDriver.accessSettingsUrl())
-}
-
-export function registerChromeImport(ctx: FeatureContext): void {
-  ctx.commands.register({
-    id: 'chromeImport.scan',
-    title: 'Check Chrome bookmarks',
-    category: 'Import',
-    scope: 'any',
-    schema: scanSchema,
-    run: (args) => scan(args?.profileKey)
-  })
-  ctx.commands.register({
-    id: 'chromeImport.run',
-    title: 'Import from Chrome',
-    category: 'Import',
-    scope: 'any',
-    schema: runSchema,
-    run: (args) => run(args?.profileKey)
-  })
-  ctx.commands.register({
-    id: 'chromeImport.openAccessSettings',
-    title: 'Open Files & Folders settings',
-    category: 'Import',
-    scope: 'any',
-    schema: z.undefined(),
-    run: async () => {
-      await shell.openExternal(chromeImportDriver.accessSettingsUrl())
-      return true
-    }
-  })
 }

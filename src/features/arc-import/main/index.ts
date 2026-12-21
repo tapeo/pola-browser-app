@@ -1,9 +1,6 @@
 import path from 'node:path'
 
 import { BrowserWindow, shell } from 'electron'
-import { z } from 'zod'
-
-import type { FeatureContext } from '@/shared/main/feature'
 import { showMessage } from '@/shared/main/dialogs'
 import { mainLocale, t } from '@/shared/main/i18n'
 import { getDefaultProfileId } from '@/features/profiles/main'
@@ -22,8 +19,6 @@ interface Prepared {
   plan: ArcImportPlan | null
 }
 
-const scanSchema = z.object({ profileKey: z.string().optional() }).optional()
-const runSchema = z.object({ profileKey: z.string().optional() }).optional()
 const MAX_TABS_TEXT = '2,000'
 
 function prepare(profileKey?: string): Prepared {
@@ -145,34 +140,4 @@ export async function runArcImport(profileKey?: string): Promise<ArcRunResult> {
 
 export async function openArcImportAccessSettings(): Promise<void> {
   await shell.openExternal(arcImportDriver.accessSettingsUrl())
-}
-
-export function registerArcImport(ctx: FeatureContext): void {
-  ctx.commands.register({
-    id: 'arcImport.scan',
-    title: 'Check Arc data',
-    category: 'Import',
-    scope: 'any',
-    schema: scanSchema,
-    run: (args) => scan(args?.profileKey)
-  })
-  ctx.commands.register({
-    id: 'arcImport.run',
-    title: 'Import from Arc',
-    category: 'Import',
-    scope: 'any',
-    schema: runSchema,
-    run: (args) => run(args?.profileKey)
-  })
-  ctx.commands.register({
-    id: 'arcImport.openAccessSettings',
-    title: 'Open Files & Folders settings',
-    category: 'Import',
-    scope: 'any',
-    schema: z.undefined(),
-    run: async () => {
-      await shell.openExternal(arcImportDriver.accessSettingsUrl())
-      return true
-    }
-  })
 }

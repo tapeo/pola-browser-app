@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renameSyncWithRetry, renameWithRetry, writeFileAtomic, writeFileAtomicSync } from './fs-atomic'
+import { renameSyncWithRetry, renameWithRetry, writeFileAtomicSync } from './fs-atomic'
 
 function createTempDir(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'pola-fs-atomic-'))
@@ -22,16 +22,6 @@ describe('fs-atomic', () => {
     for (const dir of dirs.splice(0)) {
       fs.rmSync(dir, { recursive: true, force: true })
     }
-  })
-
-  it('writes a file atomically without leaving the temp file', async () => {
-    const dir = createTempDir()
-    dirs.push(dir)
-    const target = path.join(dir, 'state.json')
-    await writeFileAtomic(target, 'first')
-    await writeFileAtomic(target, 'second')
-    expect(fs.readFileSync(target, 'utf8')).toBe('second')
-    expect(fs.existsSync(`${target}.tmp`)).toBe(false)
   })
 
   it('writes a file atomically synchronously', () => {

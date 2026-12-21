@@ -346,7 +346,6 @@ export interface UpdaterView {
   lastCheckedAt: number | null
   skippedVersion: string | null
   dismissedVersion: string | null
-  downloadPageUrl: string
   errorMessage: string | null
 }
 

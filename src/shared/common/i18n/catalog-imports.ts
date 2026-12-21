@@ -87,6 +87,5 @@ export const importsMessages = {
     es: ' Tus espacios actuales quedan como están. Las pestañas se cargan solo al abrirlas. Importar de nuevo vuelve a añadir el espacio.'
   },
   'Import {bookmarks} from Safari?': { en: 'Import {bookmarks} from Safari?', it: 'Importare {bookmarks} da Safari?', fr: 'Importer {bookmarks} depuis Safari ?', de: '{bookmarks} aus Safari importieren?', es: '¿Importar {bookmarks} desde Safari?' },
-  'Themes folder already has {count} themes': { en: 'The themes folder already has {count} themes', it: 'La cartella dei temi contiene già {count} temi', fr: 'Le dossier des thèmes contient déjà {count} thèmes', de: 'Der Design-Ordner enthält bereits {count} Designs', es: 'La carpeta de temas ya tiene {count} temas' },
   'The themes folder already has {count} themes': { en: 'The themes folder already has {count} themes', it: 'La cartella dei temi contiene già {count} temi', fr: 'Le dossier des thèmes contient déjà {count} thèmes', de: 'Der Design-Ordner enthält bereits {count} Designs', es: 'La carpeta de temas ya tiene {count} temas' },
 } satisfies Record<string, Translation>

@@ -68,13 +68,6 @@ export function isMainWindowClosing(): boolean {
   return !mainWindow || mainWindow.isDestroyed()
 }
 
-export function getMainWebContentsId(): number | null {
-  if (!mainWindow || mainWindow.isDestroyed()) {
-    return null
-  }
-  return mainWindow.webContents.id
-}
-
 export function getSettings(): ReturnType<typeof readSettings> {
   return readSettings()
 }
@@ -319,13 +312,6 @@ export function isSettingsSection(section: string): boolean {
 }
 
 const SECTIONS_WITH_DEEP_LINK = ['general', 'profiles', 'appearance', 'panel', 'keybindings', 'extensions', 'downloads', 'search', 'history', 'sync', 'statistics', 'memory', 'import', 'license', 'about']
-
-export function isSettingsContents(webContents: Electron.WebContents): boolean {
-  if (!settingsWindow || settingsWindow.isDestroyed()) {
-    return false
-  }
-  return settingsWindow.webContents === webContents
-}
 
 export type RendererPage = 'sidebar' | 'settings' | 'downloads' | 'newtab' | 'panelresizer' | 'sidebaredge' | 'tabdrop' | 'welcome'
 

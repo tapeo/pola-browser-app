@@ -1,6 +1,5 @@
 export const RADIUS_UNITLESS_NUMBER_MAX = 999
 export const RADIUS_MAX_PERCENT = 100
-export const CORNER_SHAPE_KEYWORDS = ['round', 'squircle', 'bevel', 'notch', 'scoop']
 export const CORNER_SHAPE_PATTERN = /^(round|squircle|bevel|notch|scoop|superellipse\(\s*-?\d+(?:\.\d+)?\s*\))$/
 export const EASING_KEYWORDS = ['linear', 'ease', 'ease-in', 'ease-out', 'ease-in-out']
 export const FONT_WEIGHT_MIN = 100

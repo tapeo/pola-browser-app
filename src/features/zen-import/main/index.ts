@@ -1,9 +1,6 @@
 import { BrowserWindow, shell } from 'electron'
-import { z } from 'zod'
-
 import { platformCopy } from '@/shared/common/platform'
 import { mainLocale, t } from '@/shared/main/i18n'
-import type { FeatureContext } from '@/shared/main/feature'
 import { showMessage } from '@/shared/main/dialogs'
 import { getDefaultProfileId } from '@/features/profiles/main'
 import { getMainWindow } from '@/features/shell/main'
@@ -21,9 +18,6 @@ function zenNotFoundMessage(): string {
 }
 const PROFILE_GONE = 'That Zen profile is no longer available. Check again and retry.'
 const EMPTY_PROFILE = 'No spaces or tabs to import were found in this Zen profile.'
-
-const scanSchema = z.object({ profileKey: z.string().optional() }).optional()
-const runSchema = z.object({ profileKey: z.string().optional() }).optional()
 
 async function planFor(profile: ZenProfile): Promise<ZenImportPlan> {
   const session = await loadZenSession(profile.sessionFile)
@@ -153,34 +147,4 @@ export async function runZenImport(profileKey?: string): Promise<ZenRunResult> {
 
 export async function openZenImportAccessSettings(): Promise<void> {
   await shell.openExternal(zenImportDriver.accessSettingsUrl())
-}
-
-export function registerZenImport(ctx: FeatureContext): void {
-  ctx.commands.register({
-    id: 'zenImport.scan',
-    title: 'Check Zen Browser data',
-    category: 'Import',
-    scope: 'any',
-    schema: scanSchema,
-    run: (args) => scan(args?.profileKey)
-  })
-  ctx.commands.register({
-    id: 'zenImport.run',
-    title: 'Import from Zen Browser',
-    category: 'Import',
-    scope: 'any',
-    schema: runSchema,
-    run: (args) => run(args?.profileKey)
-  })
-  ctx.commands.register({
-    id: 'zenImport.openAccessSettings',
-    title: 'Open Files & Folders settings',
-    category: 'Import',
-    scope: 'any',
-    schema: z.undefined(),
-    run: async () => {
-      await shell.openExternal(zenImportDriver.accessSettingsUrl())
-      return true
-    }
-  })
 }

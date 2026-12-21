@@ -110,7 +110,6 @@ export function buildUpdaterView(): UpdaterView {
     lastCheckedAt: stored?.lastCheckedAt ?? null,
     skippedVersion: stored?.skippedVersion ?? null,
     dismissedVersion,
-    downloadPageUrl: DOWNLOAD_PAGE_URL,
     errorMessage
   }
 }

@@ -37,10 +37,6 @@ export function setBrowserScopeResolver(resolver: (contents: Electron.WebContent
   browserScopeResolver = resolver
 }
 
-export function getKeybindingsFilePath(): string {
-  return filePath
-}
-
 function commandInputs() {
   if (!ctxRef) {
     return []
@@ -645,6 +641,3 @@ export function stopKeybindings(): void {
   }
 }
 
-export function getEffectiveKeys(commandId: string): string[] {
-  return keymap.keyToCommand ? keymap.commands.find((command) => command.id === commandId)?.keys ?? [] : []
-}

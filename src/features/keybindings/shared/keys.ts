@@ -387,10 +387,6 @@ export function displayKey(raw: string, platform: PolaPlatform = 'darwin'): stri
   return displayTextKey(parsed)
 }
 
-export function displayKeys(keys: string[], platform: PolaPlatform = 'darwin'): string {
-  return keys.map((key) => displayKey(key, platform)).join('  ')
-}
-
 export function toElectronAccelerator(raw: string, platform: PolaPlatform = 'darwin'): string | null {
   const parsed = parseKeyString(raw)
   if (!parsed) {

@@ -41,10 +41,6 @@ export function applyCheck(
   return { status: statusForRecord(record, now), record }
 }
 
-export function checkFromValidation(valid: boolean): LicenseCheck {
-  return valid ? 'valid' : 'invalid'
-}
-
 export function trialEndsAt(trialStartedAt: number): number {
   return trialStartedAt + TRIAL_MS
 }

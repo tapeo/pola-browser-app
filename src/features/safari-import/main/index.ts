@@ -1,7 +1,4 @@
 import { BrowserWindow, shell } from 'electron'
-import { z } from 'zod'
-
-import type { FeatureContext } from '@/shared/main/feature'
 import { showMessage } from '@/shared/main/dialogs'
 import { mainLocale, t } from '@/shared/main/i18n'
 import { getDefaultProfileId } from '@/features/profiles/main'
@@ -124,34 +121,4 @@ export async function runSafariImport(): Promise<SafariRunResult> {
 
 export async function openSafariImportAccessSettings(): Promise<void> {
   await shell.openExternal(safariImportDriver.accessSettingsUrl())
-}
-
-export function registerSafariImport(ctx: FeatureContext): void {
-  ctx.commands.register({
-    id: 'safariImport.scan',
-    title: 'Check Safari bookmarks',
-    category: 'Import',
-    scope: 'any',
-    schema: z.undefined(),
-    run: () => scan()
-  })
-  ctx.commands.register({
-    id: 'safariImport.run',
-    title: 'Import from Safari',
-    category: 'Import',
-    scope: 'any',
-    schema: z.undefined(),
-    run: () => run()
-  })
-  ctx.commands.register({
-    id: 'safariImport.openAccessSettings',
-    title: 'Open Full Disk Access settings',
-    category: 'Import',
-    scope: 'any',
-    schema: z.undefined(),
-    run: async () => {
-      await shell.openExternal(safariImportDriver.accessSettingsUrl())
-      return true
-    }
-  })
 }

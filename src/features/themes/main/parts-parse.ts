@@ -1,5 +1,5 @@
 import { isSafeCssValue } from './color'
-import { PART_STYLE_PROPERTIES, allowedStatesForPart, findPartStyleProperty, isThemePartName } from './part-registry'
+import { allowedStatesForPart, findPartStyleProperty, isThemePartName } from './part-registry'
 import type { PartStyleProperty, ThemePartName, ThemePartStateKey } from './part-registry'
 import { isRecord, parseBase, parseColorValue, parseColors, parseMetrics } from './parse-values'
 import type { ThemeBase, ThemeMetricValue } from './parse-values'
@@ -263,6 +263,3 @@ export function parseParts(raw: unknown, path: string, issues: string[]): ThemeP
   return parts
 }
 
-export function partStylePropertyNames(): string[] {
-  return PART_STYLE_PROPERTIES.map((property) => property.name)
-}

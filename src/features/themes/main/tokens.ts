@@ -1,6 +1,6 @@
 import { TOKEN_DEFINITIONS } from './token-registry'
 import { isColorKind } from './token-types'
-import type { TokenDefinition, TokenKind } from './token-types'
+import type { TokenDefinition } from './token-types'
 
 export type { TokenDefinition, TokenKind } from './token-types'
 export { isColorKind } from './token-types'
@@ -45,22 +45,6 @@ export type ThemeRegionName = (typeof REGION_NAMES)[number]
 
 export const WINDOW_NAMES = ['sidebar', 'settings', 'downloads', 'newtab', 'welcome', 'panel-resizer', 'tab-drop', 'drm'] as const
 export type ThemeWindowName = (typeof WINDOW_NAMES)[number]
-
-export interface ThemeWindowDefinition {
-  name: ThemeWindowName
-  description: string
-}
-
-export const WINDOW_DEFINITIONS: ThemeWindowDefinition[] = [
-  { name: 'sidebar', description: 'Main browser window with the sidebar, tab list, find bar and side panel header' },
-  { name: 'settings', description: 'Settings window' },
-  { name: 'downloads', description: 'Downloads window' },
-  { name: 'newtab', description: 'New tab panel window, a transparent view' },
-  { name: 'welcome', description: 'Welcome and onboarding window' },
-  { name: 'panel-resizer', description: 'Side panel resize strip' },
-  { name: 'tab-drop', description: 'Tab drag and drop overlay over the browser areas' },
-  { name: 'drm', description: 'DRM warning page shown in a tab' }
-]
 
 export {
   PART_NAMES,
@@ -138,10 +122,6 @@ function findInList(list: TokenDefinition[], name: string): TokenDefinition | un
   return undefined
 }
 
-export function findToken(name: string): TokenDefinition | undefined {
-  return findInList(TOKEN_DEFINITIONS, name)
-}
-
 export function findColorToken(name: string): TokenDefinition | undefined {
   return findInList(COLOR_TOKENS, name)
 }
@@ -157,6 +137,3 @@ export function tokenDefault(token: TokenDefinition, dark: boolean): string | nu
   return token.default
 }
 
-export function isKeywordKind(kind: TokenKind): boolean {
-  return kind === 'keyword'
-}

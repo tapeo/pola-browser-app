@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { RECOMMENDED_EXTENSIONS } from './recommendedExtensions'
-import { ONBOARDING_STEPS, WELCOME_STEP_COUNT, onboardingStepsFor } from './steps'
+import { WELCOME_STEP_COUNT, onboardingStepsFor } from './steps'
+
+const ONBOARDING_STEPS = onboardingStepsFor('darwin')
 
 const ALLOWED_CAPITALS = ['Pola', 'Zen', 'Safari', 'Settings', 'Mac']
 

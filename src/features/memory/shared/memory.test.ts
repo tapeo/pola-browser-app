@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMemory, memoryLevel } from './memory'
+import { formatMemory } from './memory'
 
 const MIB = 1024 * 1024
 const GIB = 1024 * MIB
@@ -18,17 +18,3 @@ describe('formatMemory', () => {
   })
 })
 
-describe('memoryLevel', () => {
-  it('stays normal below two gigabytes', () => {
-    expect(memoryLevel(1.9 * GIB)).toBe('normal')
-  })
-
-  it('turns high from two gigabytes', () => {
-    expect(memoryLevel(2 * GIB)).toBe('high')
-    expect(memoryLevel(3.9 * GIB)).toBe('high')
-  })
-
-  it('turns critical from four gigabytes', () => {
-    expect(memoryLevel(4 * GIB)).toBe('critical')
-  })
-})

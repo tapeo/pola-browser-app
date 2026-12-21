@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { FEATURED_THEME_IDS, MORE_THEME_IDS, isCatalogBuiltin, isFeaturedBuiltin, isMoreBuiltin } from './themeCatalog'
+import { FEATURED_THEME_IDS, MORE_THEME_IDS, isFeaturedBuiltin, isMoreBuiltin } from './themeCatalog'
 
 describe('theme catalog', () => {
   it('keeps featured and more ids disjoint and unique', () => {
@@ -15,9 +15,5 @@ describe('theme catalog', () => {
     expect(isFeaturedBuiltin('graphite')).toBe(false)
     expect(isMoreBuiltin('graphite')).toBe(true)
     expect(isMoreBuiltin('haze')).toBe(false)
-    expect(isCatalogBuiltin('haze')).toBe(true)
-    expect(isCatalogBuiltin('graphite')).toBe(true)
-    expect(isCatalogBuiltin('classic-blue')).toBe(false)
-    expect(isCatalogBuiltin('custom')).toBe(false)
   })
 })

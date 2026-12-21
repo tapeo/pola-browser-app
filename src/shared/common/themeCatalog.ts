@@ -22,6 +22,3 @@ export function isMoreBuiltin(id: string): boolean {
   return (MORE_THEME_IDS as readonly string[]).includes(id)
 }
 
-export function isCatalogBuiltin(id: string): boolean {
-  return isFeaturedBuiltin(id) || isMoreBuiltin(id)
-}

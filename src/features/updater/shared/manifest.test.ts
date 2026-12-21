@@ -4,7 +4,6 @@ import {
   compareSemver,
   envelopeSchema,
   isInRollout,
-  isMinMacOSCompatible,
   isMinOsCompatible,
   isNewerVersion,
   manifestSchema,
@@ -62,9 +61,6 @@ describe('updater manifest', () => {
 
   it('checks macOS and Windows OS compatibility per platform', () => {
     expect(compareDottedVersions('14.5.0', '13.0')).toBe(1)
-    expect(isMinMacOSCompatible('13.0', '14.5.0')).toBe(true)
-    expect(isMinMacOSCompatible('13.0', '13.0.0')).toBe(true)
-    expect(isMinMacOSCompatible('13.0', '12.7.6')).toBe(false)
 
     const winManifest = manifestSchema.parse({
       ...payload(),

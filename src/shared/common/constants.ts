@@ -19,17 +19,6 @@ export const PROFILE_EMOJIS = [
   { emoji: '🙂', name: 'Smile' }
 ] as const
 
-export const PROFILE_COLOR_HEX: Record<string, string> = {
-  blue: '#0a84ff',
-  purple: '#bf5af2',
-  pink: '#ff375f',
-  red: '#ff453a',
-  orange: '#ff9f0a',
-  yellow: '#ffd60a',
-  green: '#32d74b',
-  teal: '#64d2ff'
-}
-
 export const SIDEBAR_MIN_WIDTH = 200
 export const SIDEBAR_MAX_WIDTH = 420
 export const PANEL_MIN_WIDTH = 260

@@ -62,10 +62,6 @@ if (!hasLock) {
   app.quit()
 }
 
-function setupApplicationMenuFallback(): void {
-  return
-}
-
 async function bootstrap(): Promise<void> {
   registerDrmSchemePrivileges()
   await app.whenReady()
@@ -325,7 +321,6 @@ async function bootstrap(): Promise<void> {
   app.on('window-all-closed', () => {
     app.quit()
   })
-  setupApplicationMenuFallback()
 }
 
 if (hasLock) {

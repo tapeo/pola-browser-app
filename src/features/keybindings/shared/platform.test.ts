@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { computeKeymap } from './keymap'
-import { displayKey, displayKeys, isAltGrInput, isValidKeyString, normalizeInput, toElectronAccelerator } from './keys'
+import { displayKey, isAltGrInput, isValidKeyString, normalizeInput, toElectronAccelerator } from './keys'
 import { keybindingsProfileFor, resolveDefaultKeys } from './platform'
 
 describe('keybindings profiles', () => {
@@ -24,7 +24,6 @@ describe('keybindings profiles', () => {
     expect(displayKey('Ctrl+Shift+E', 'win32')).toBe('Ctrl+Shift+E')
     expect(displayKey('Alt+Left', 'win32')).toBe('Alt+←')
     expect(displayKey('Delete', 'win32')).toBe('Del')
-    expect(displayKeys(['Ctrl+J', 'Alt+Left'], 'win32')).toBe('Ctrl+J  Alt+←')
     expect(toElectronAccelerator('Cmd+Shift+E', 'win32')).toBe('Control+Shift+E')
   })
 

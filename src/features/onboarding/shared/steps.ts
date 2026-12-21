@@ -46,4 +46,3 @@ export function onboardingStepsFor(platform: PolaPlatform = 'darwin', locale: Lo
   ]
 }
 
-export const ONBOARDING_STEPS: readonly OnboardingStep[] = onboardingStepsFor('darwin')

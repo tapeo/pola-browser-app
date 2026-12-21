@@ -279,14 +279,6 @@ export function ProgressRing({ percent, size = 28 }: { percent: number; size?: n
   )
 }
 
-export function DisclosureChevron({ open }: { open: boolean }) {
-  return (
-    <span className={'ui-disclosure' + (open ? ' open' : '')}>
-      <Icon name="chevronRight" size={10} />
-    </span>
-  )
-}
-
 export function Keycap({ children }: { children: ReactNode }) {
   return <span className="ui-keycap" data-part="keycap">{children}</span>
 }

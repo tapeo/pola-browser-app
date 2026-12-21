@@ -5,12 +5,6 @@ export function arcNotFoundMessage(platform: PolaPlatform = 'darwin', locale: Lo
   return translate(locale, 'Arc data was not found on {device}.', { device: platformCopy(platform, locale).deviceNoun })
 }
 
-export function arcUnreadableMessage(locale: Locale = 'en'): string {
-  return translate(locale, 'Arc data could not be read. Quit Arc and check again.')
-}
-
-export const ARC_NOT_FOUND = arcNotFoundMessage('darwin')
-
 export const ARC_UNREADABLE = 'Arc data could not be read. Quit Arc and check again.'
 
 export const ARC_NO_ACCESS =

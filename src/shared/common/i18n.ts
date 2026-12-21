@@ -19,10 +19,6 @@ export function isLocale(value: unknown): value is Locale {
   return typeof value === 'string' && LOCALES.includes(value as Locale)
 }
 
-export function isLanguageSetting(value: unknown): value is LanguageSetting {
-  return value === 'system' || isLocale(value)
-}
-
 export function localeFromTag(tag: string): Locale | null {
   const normalized = tag.trim().toLowerCase().replace(/_/g, '-')
   if (!normalized) {
@@ -62,18 +58,3 @@ export function translate(locale: Locale, key: MessageKey | string, params?: Mes
   })
 }
 
-export function formatNumber(value: number, locale: Locale, options?: Intl.NumberFormatOptions): string {
-  return new Intl.NumberFormat(locale, options).format(value)
-}
-
-export function formatDateTime(
-  value: number | Date,
-  locale: Locale,
-  options?: Intl.DateTimeFormatOptions
-): string {
-  return new Intl.DateTimeFormat(locale, options).format(value)
-}
-
-export function formatDate(value: number | Date, locale: Locale, options?: Intl.DateTimeFormatOptions): string {
-  return formatDateTime(value, locale, options)
-}

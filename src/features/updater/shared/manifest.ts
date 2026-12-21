@@ -33,8 +33,6 @@ export const envelopeSchema = z.object({
   signature: z.string().min(1)
 })
 
-export type UpdateEnvelope = z.infer<typeof envelopeSchema>
-
 function parseNumericParts(version: string): { core: number[]; prerelease: string[] } {
   const [corePart, prereleasePart = ''] = version.split('-', 2)
   const core = corePart.split('.').map((part) => {
@@ -106,10 +104,6 @@ export function compareDottedVersions(left: string, right: string): -1 | 0 | 1 {
     }
   }
   return 0
-}
-
-export function isMinMacOSCompatible(minMacOS: string, systemVersion: string): boolean {
-  return compareDottedVersions(systemVersion, minMacOS) >= 0
 }
 
 export function requiredMinOs(
