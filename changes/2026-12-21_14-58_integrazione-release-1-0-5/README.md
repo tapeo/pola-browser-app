@@ -16,7 +16,9 @@ Integrato nel branch `release/1.0.5` (base `origin/main` `0f10d91`) le cinque fu
 - `src/app/renderer/sidebar/Sidebar.tsx`, `src/app/renderer/settings/ExtensionsSection.tsx` (modified)
 - `src/features/drm/renderer/DrmWarningPage.tsx`, `src/features/extensions/main/updates.ts`, `src/features/navigation/renderer/UrlBar.tsx`, `src/features/spaces/main/index.ts`, `src/features/spaces/renderer/{SpacesFooter,TabRow}.tsx`, `src/shared/renderer/i18n.ts` (modified)
 - `scripts/after-pack.mjs`, `scripts/after-pack.test.ts`, `scripts/release.mjs`, `docs/building.md` (modified in merge)
+- `e2e/tests/features.spec.ts` (modified: attesa versione 7 dello schema settings)
 
 ## Verification
 
-- `pnpm typecheck`, `pnpm lint`, `pnpm test` (149 file, 952 test), `pnpm build` passati; suite e2e non eseguita perché il client Mac non era raggiungibile via SSH.
+- `pnpm typecheck`, `pnpm lint`, `pnpm test` (149 file, 952 test), `pnpm build` passati.
+- Sul client Mac: suite e2e completa 76/76 passata (con client OAuth di test in build), dopo l'aggiornamento di `e2e/tests/features.spec.ts` alla versione 7 dello schema settings.

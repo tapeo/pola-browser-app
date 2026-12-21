@@ -1252,7 +1252,7 @@ test('sidebar: hide and show, persisted, full-width tab', async () => {
   try {
     const statePath = path.join(userDataDir, 'state.json')
     const stored = JSON.parse(fs.readFileSync(statePath, 'utf8')) as { slices: { settings: { v: number; data: { sidebarVisible: boolean } } } }
-    expect(stored.slices.settings.v).toBe(6)
+    expect(stored.slices.settings.v).toBe(7)
     expect(stored.slices.settings.data.sidebarVisible).toBe(false)
 
     const second = await launchApp({ userDataDir })
