@@ -28,7 +28,8 @@ const FEATURES = [
   'sync',
   'memory',
   'license',
-  'updater'
+  'updater',
+  'drm'
 ]
 
 const FEATURE_DEPS = {
@@ -59,7 +60,8 @@ const FEATURE_DEPS = {
   sync: ['shell'],
   memory: ['shell', 'tabs'],
   license: [],
-  updater: []
+  updater: [],
+  drm: ['tabs']
 }
 
 const LEGACY_PLATFORM_FILES = [

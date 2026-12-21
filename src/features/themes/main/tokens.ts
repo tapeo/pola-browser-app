@@ -43,7 +43,7 @@ export const REGION_NAMES = [
 
 export type ThemeRegionName = (typeof REGION_NAMES)[number]
 
-export const WINDOW_NAMES = ['sidebar', 'settings', 'downloads', 'newtab', 'welcome', 'panel-resizer', 'tab-drop'] as const
+export const WINDOW_NAMES = ['sidebar', 'settings', 'downloads', 'newtab', 'welcome', 'panel-resizer', 'tab-drop', 'drm'] as const
 export type ThemeWindowName = (typeof WINDOW_NAMES)[number]
 
 export interface ThemeWindowDefinition {
@@ -58,7 +58,8 @@ export const WINDOW_DEFINITIONS: ThemeWindowDefinition[] = [
   { name: 'newtab', description: 'New tab panel window, a transparent view' },
   { name: 'welcome', description: 'Welcome and onboarding window' },
   { name: 'panel-resizer', description: 'Side panel resize strip' },
-  { name: 'tab-drop', description: 'Tab drag and drop overlay over the browser areas' }
+  { name: 'tab-drop', description: 'Tab drag and drop overlay over the browser areas' },
+  { name: 'drm', description: 'DRM warning page shown in a tab' }
 ]
 
 export {

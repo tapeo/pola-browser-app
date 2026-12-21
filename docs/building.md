@@ -82,15 +82,10 @@ export POLA_RELEASE_ENTITLEMENTS="/path/outside/repo/entitlements.mac.release.pl
 
 With all of these set, `scripts/patch-dev-app.mjs` embeds the provisioning profile and signs the dev bundle with Hardened Runtime. Missing variables or `POLA_DEV_SIGN=0` keep the unsigned `com.polabrowser.pola.dev` fallback.
 
-## Widevine DRM
+## DRM
 
-Widevine content needs castLabs VMP signing at packaging time. Install the EVS client in a virtualenv (`python3 -m venv evs-venv && evs-venv/bin/pip install castlabs-evs`), create or log in to a free EVS account (`evs-venv/bin/python -m castlabs_evs.account signup` or `reauth`), then set `EVS_ACCOUNT_NAME`, `EVS_PASSWD` and `EVS_PYTHON` (path to that virtualenv's `python`, default `python3` on macOS or `python` on Windows).
-
-- **macOS**: `scripts/vmp-sign.mjs` flips Electron fuses and runs `python -m castlabs_evs.vmp -n sign-pkg <appOutDir>` in `afterPack`, before Apple `codesign`.
-- **Windows**: `scripts/vmp-sign.mjs` flips Electron fuses in `afterPack` (before `resedit` and Authenticode signing), and `scripts/vmp-sign-win.mjs` runs `castlabs_evs.vmp -n sign-pkg <appOutDir>` in `afterSign` so the `.sig` sidecars cover the final, signed PE binaries before NSIS packages them.
-
-Without EVS credentials the hook skips VMP signing and DRM sites do not play; the rest of the browser still works.
+DRM playback is not supported in this release. Pola does not load the Widevine component and ships no castLabs VMP signing hooks; pages that request Widevine or PlayReady show the in-tab warning page described in the README. Packaging still applies the Electron fuses in `scripts/after-pack.mjs` during `afterPack`, before signing on macOS and Windows.
 
 ## Official build differences
 
-Official builds from [polabrowser.com](https://polabrowser.com) are signed with the vendor's Developer ID and notarized, include native iCloud Passkeys and iCloud Passwords, Widevine VMP signing, the official Google Drive OAuth client and the update channel. They are sold through Dodo Payments: the first launch starts a 7-day free trial, then Settings › License activates the key from the purchase email and shows a notice when the trial ends. The same trial and license check are in every build for transparency; after the trial Pola only shows a notice and does not block browsing. Development builds use the Dodo test server (`POLA_LICENSE_SERVER=live` switches to production). The private release pipeline used to produce them is not part of this repository.
+Official builds from [polabrowser.com](https://polabrowser.com) are signed with the vendor's Developer ID and notarized, include native iCloud Passkeys and iCloud Passwords, the official Google Drive OAuth client and the update channel. They are sold through Dodo Payments: the first launch starts a 7-day free trial, then Settings › License activates the key from the purchase email and shows a notice when the trial ends. The same trial and license check are in every build for transparency; after the trial Pola only shows a notice and does not block browsing. Development builds use the Dodo test server (`POLA_LICENSE_SERVER=live` switches to production). The private release pipeline used to produce them is not part of this repository.

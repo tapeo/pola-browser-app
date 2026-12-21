@@ -60,7 +60,8 @@ export default defineConfig({
           panelresizer: resolve(__dirname, 'src/app/renderer/panelresizer/index.html'),
           sidebaredge: resolve(__dirname, 'src/app/renderer/sidebaredge/index.html'),
           tabdrop: resolve(__dirname, 'src/app/renderer/tabdrop/index.html'),
-          welcome: resolve(__dirname, 'src/app/renderer/welcome/index.html')
+          welcome: resolve(__dirname, 'src/app/renderer/welcome/index.html'),
+          drm: resolve(__dirname, 'src/app/renderer/drm/index.html')
         }
       }
     }

@@ -222,6 +222,30 @@ export async function startServer(): Promise<TestServer> {
       res.end(`<!doctype html><html><head><title>Favicon dynamic</title><link id="icon" rel="icon" href="/favicon-a.png"></head><body><h1>Favicon dynamic</h1><script>setTimeout(function () { document.getElementById('icon').href = '/favicon-b.png' }, 1200)</script></body></html>`)
       return
     }
+    if (parsed.pathname === '/drm') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(`<!doctype html><html><head><title>DRM test</title></head><body>
+        <h1 id="title">DRM test</h1>
+        <script>
+          if (navigator.requestMediaKeySystemAccess) {
+            navigator.requestMediaKeySystemAccess('com.widevine.alpha', [{ initDataTypes: ['cenc'] }]).catch(function () {});
+          }
+        </script>
+      </body></html>`)
+      return
+    }
+    if (parsed.pathname === '/clearkey') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(`<!doctype html><html><head><title>Clear key test</title></head><body>
+        <h1 id="title">Clear key test</h1>
+        <script>
+          if (navigator.requestMediaKeySystemAccess) {
+            navigator.requestMediaKeySystemAccess('org.w3.clearkey', []).catch(function () {});
+          }
+        </script>
+      </body></html>`)
+      return
+    }
     if (parsed.pathname === '/another') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
       res.end('<!doctype html><html><head><title>Another page</title></head><body><h1>Another</h1></body></html>')

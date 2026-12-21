@@ -619,7 +619,7 @@ Root attributes:
 - `:root[data-theme-id='<id>']`, the resolved theme id;
 - `:root[data-sidebar-side='left']` and `:root[data-sidebar-side='right']`;
 - `:root[data-density='comfortable']` and `:root[data-density='compact']`;
-- `:root[data-window='<name>']`, the window name: `sidebar`, `settings`, `downloads`, `newtab`, `welcome`, `panel-resizer`, `tab-drop`.
+- `:root[data-window='<name>']`, the window name: `sidebar`, `settings`, `downloads`, `newtab`, `welcome`, `panel-resizer`, `tab-drop`, `drm`.
 
 Regions (`data-region`): `sidebar`, `content`, `settings-nav`, `settings-content`, `downloads-toolbar`, `downloads-content`, `downloads-footer`, `tab-drop`.
 

@@ -8,12 +8,12 @@ License: **source-available** under **PolyForm Shield 1.0.0** (see `LICENSE`). O
 
 ## Get Pola
 
-- **Official build (recommended):** buy the signed, notarized macOS build at [polabrowser.com](https://polabrowser.com). Includes native iCloud Passkeys, iCloud Passwords, Widevine DRM, the official Google Drive sync client and updates.
-- **Build from source:** developers can clone this repository and build their own ad-hoc signed copy following [docs/building.md](docs/building.md). The full browser UI works; notarization, restricted Apple entitlements, Widevine VMP signing and the built-in Google OAuth client are not included.
+- **Official build (recommended):** buy the signed, notarized macOS build at [polabrowser.com](https://polabrowser.com). Includes native iCloud Passkeys, iCloud Passwords, the official Google Drive sync client and updates.
+- **Build from source:** developers can clone this repository and build their own ad-hoc signed copy following [docs/building.md](docs/building.md). The full browser UI works; notarization, restricted Apple entitlements and the built-in Google OAuth client are not included.
 
 ## Features
 
-- **Chromium**: Electron 45 (castLabs ECS build `v45.5.0+wvcus`, with Widevine for VMP-signed DRM content).
+- **Chromium**: Electron 45 (castLabs ECS build `v45.5.0+wvcus`).
 - **Sidebar** on the left, resizable, with the address field (⌘L or a click opens the New tab panel with the current URL selected), back/forward/reload and extension icons.
 - **Touchpad navigation**: swipe left or right with two fingers on the trackpad to go back or forward in the tab's history. A horizontal scroll inside the page is left to the page; past the left or right edge the swipe becomes history navigation.
 - **Address field suggestions**: while typing in the New tab panel, a minimal list of the profile's past search queries and visited sites appears below the field, ranked by match quality, typing count and recency. It shows up to six rows, works with ↑/↓/Enter, can be turned off in Settings › Search and cleared per all profiles from there. Data stays local (`suggestions.json`), isolated per profile and filtered off non-web schemes, tracking parameters and sensitive query parameters. Search engine result pages (Google, DuckDuckGo, Bing, custom) are recognised to save queries instead of result pages.
@@ -122,7 +122,9 @@ Known extension limits (they come from `electron-chrome-extensions`): not every 
 
 ## DRM
 
-Widevine ships with the ECS build, but playing DRM content needs castLabs VMP signing (free EVS account), applied at packaging time with `EVS_ACCOUNT_NAME`, `EVS_PASSWD` and `EVS_LD_LIBRARY_PATH`. Without these variables `scripts/vmp-sign.mjs` skips signing and DRM sites do not work. Builds that others compile from source do not include VMP signing.
+DRM playback is not supported in this release, and Pola does not sign its binaries with castLabs VMP. When a page requires Widevine or PlayReady, Pola replaces the page in the tab with an internal warning page (`pola-drm://warning/`) that explains the limit and keeps the original URL in the address field. The warning page names the URL and offers explicit buttons to open it in another installed browser (Safari, Chrome, Edge, Firefox, Brave, Arc, Chromium, Opera or Vivaldi on macOS; Edge, Chrome, Firefox, Brave, Opera, Vivaldi or Chromium on Windows; matching PATH executables on Linux). Pola never opens itself and never calls the default browser handler, so nothing loops when Pola is the default browser, and nothing opens automatically without a click.
+
+Detection has two paths: a main-world shim on `navigator.requestMediaKeySystemAccess` reports requests for Widevine (`com.widevine.*`) and PlayReady (`com.microsoft.playready*`) key systems only, and a curated fallback list of DRM streaming domains in `src/features/drm/main/domains.ts` catches navigations when a site bypasses the shim. Other key systems such as ClearKey and non-streaming sites do not trigger the warning. When the warning comes from the domain fallback, the page also offers **Continue without DRM** for that tab and URL, since the site may work without protected media; a real key-system request has no continue action. **Go back** appears only when the tab has a previous page. The warning page replaces the DRM page in the tab history, so Back skips the page that triggered it. Builds from source and release builds share this behaviour; the Widevine component is not loaded and no VMP signing hooks are included.
 
 ## Google sign-in workaround
 

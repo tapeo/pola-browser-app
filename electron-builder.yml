@@ -69,8 +69,4 @@ nsis:
   deleteAppDataOnUninstall: false
   artifactName: Pola-${version}-${arch}-Setup.${ext}
   include: resources/installer.nsh
-afterPack: scripts/vmp-sign.mjs
-afterSign: scripts/vmp-sign-win.mjs
-# Electron fuses are applied in scripts/vmp-sign.mjs (afterPack) before signing on macOS and
-# Windows. macOS runs castLabs VMP signing in afterPack (before codesign); Windows runs VMP
-# signing in scripts/vmp-sign-win.mjs (afterSign) after resedit and Authenticode signing.
+afterPack: scripts/after-pack.mjs

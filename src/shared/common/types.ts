@@ -344,6 +344,15 @@ export interface NewTabState {
   requestId: number
 }
 
+export interface DrmBrowserOption {
+  id: string
+  name: string
+}
+
+export interface DrmView {
+  browsers: DrmBrowserOption[]
+}
+
 export interface KeybindingError {
   commandId: string | null
   key: string | null
@@ -494,6 +503,7 @@ export interface ViewState {
   panelAnimating: boolean
   find: FindView
   webauthn: WebAuthnView
+  drm?: DrmView
   newTab: NewTabState
   settingsSection?: string
   settingsSectionRequest?: number
