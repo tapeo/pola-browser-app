@@ -217,6 +217,27 @@ export async function startServer(): Promise<TestServer> {
       res.end('<!doctype html><html><head><title>Favicon SVG only</title><link rel="icon" type="image/svg+xml" href="/favicon-only.svg"></head><body><h1>Favicon SVG only</h1></body></html>')
       return
     }
+    if (parsed.pathname === '/favicon-multi') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end('<!doctype html><html><head><title>Favicon multi</title><link rel="icon" href="/favicon-b.png"><link rel="icon" href="/favicon-a.png"></head><body><h1>Favicon multi</h1></body></html>')
+      return
+    }
+    if (parsed.pathname === '/favicon-blob') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(`<!doctype html><html><head><title>Favicon blob</title><link id="icon" rel="icon" href="/favicon-a.png"><script>
+        var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="blue"/></svg>';
+        document.getElementById('icon').href = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+      </script></head><body><h1>Favicon blob</h1></body></html>`)
+      return
+    }
+    if (parsed.pathname === '/favicon-blink') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(`<!doctype html><html><head><title>Favicon blink</title><link id="icon" rel="icon" href="/favicon-a.png"><script>
+        var flip = false;
+        setInterval(function () { flip = !flip; document.getElementById('icon').href = flip ? '/favicon-b.png' : '/favicon-a.png'; }, 250);
+      </script></head><body><h1>Favicon blink</h1></body></html>`)
+      return
+    }
     if (parsed.pathname === '/favicon-dynamic') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
       res.end(`<!doctype html><html><head><title>Favicon dynamic</title><link id="icon" rel="icon" href="/favicon-a.png"></head><body><h1>Favicon dynamic</h1><script>setTimeout(function () { document.getElementById('icon').href = '/favicon-b.png' }, 1200)</script></body></html>`)

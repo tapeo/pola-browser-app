@@ -22,33 +22,72 @@ import { createTabRecord, trimHistory, type TabsSlice } from './state'
 import { decodeFavicon } from './favicon'
 import { faviconCandidates, isSvgFaviconUrl } from './favicon-candidates'
 import { declaredIconsFromHtml } from './favicon-html'
+import { faviconTarget } from './favicon-policy'
 import { ensureDevToolsDocked } from './devtools'
 import { isPopupFeatures } from './popupFeatures'
 
 const FAVICON_FETCH_TIMEOUT_MS = 8000
 const FAVICON_PAGE_MAX_CHARS = 1_000_000
+const FAVICON_BASE_WINDOW_MS = 5000
+const FAVICON_SVG_MAX_CHARS = 64 * 1024
+const FAVICON_CACHE_SIZE = 8
 const RECOVER_ICON_CONCURRENCY = 6
 
 function canViewFrameSource(url: string): boolean {
   return url.startsWith('http://') || url.startsWith('https://') || url.startsWith('file://')
 }
 
-const FAVICON_LINKS_SCRIPT = `(() => {
+const FAVICON_LINKS_SCRIPT = `(async () => {
   const iconTokens = ['icon', 'apple-touch-icon', 'apple-touch-icon-precomposed']
-  const hrefs = new Set()
+  const hrefs = []
   for (const link of Array.from(document.querySelectorAll('link[href]'))) {
     const rel = (link.getAttribute('rel') || '').toLowerCase().split(/\\s+/)
     if (!rel.some((token) => iconTokens.includes(token)) || !link.href) {
       continue
     }
-    const type = (link.getAttribute('type') || '').toLowerCase()
-    const path = link.href.toLowerCase().split(/[?#]/)[0]
-    if (type.includes('svg') || path.endsWith('.svg')) {
+    hrefs.push(link.href)
+  }
+  const blobToPng = (href) => new Promise((resolve) => {
+    const image = new Image()
+    image.onload = () => {
+      try {
+        const size = 32
+        const canvas = document.createElement('canvas')
+        canvas.width = size
+        canvas.height = size
+        const context = canvas.getContext('2d')
+        if (!context) {
+          resolve(null)
+          return
+        }
+        const sourceWidth = image.naturalWidth || size
+        const sourceHeight = image.naturalHeight || size
+        const scale = Math.min(size / sourceWidth, size / sourceHeight)
+        const width = Math.max(1, Math.round(sourceWidth * scale))
+        const height = Math.max(1, Math.round(sourceHeight * scale))
+        context.drawImage(image, (size - width) / 2, (size - height) / 2, width, height)
+        resolve(canvas.toDataURL('image/png'))
+      } catch {
+        resolve(null)
+      }
+    }
+    image.onerror = () => resolve(null)
+    image.src = href
+  })
+  const values = []
+  const seen = new Set()
+  for (const href of hrefs) {
+    let value = href
+    if (href.startsWith('blob:')) {
+      value = await blobToPng(href)
+    }
+    if (!value || seen.has(value)) {
       continue
     }
-    hrefs.add(link.href)
+    seen.add(value)
+    values.push(value)
   }
-  return Array.from(hrefs)
+  return values
 })()`
 
 export interface TabHooks {
@@ -80,17 +119,24 @@ interface RuntimeEntry {
   canGoForward: boolean
   audible: boolean
   crashed: boolean
-  faviconRequestId: number
   faviconGeneration: number
   faviconPending: boolean
-  faviconActiveRequestId: number
   faviconFoundGeneration: number
+  faviconBaseUntil: number
+  faviconRunning: Promise<void> | null
+  faviconQueued: boolean
+  faviconQueuedFinal: boolean
+  faviconQueuedForce: boolean
+  faviconQueuedChanged: boolean
+  liveFavicon: string
   pendingNav: 'reload' | 'history' | null
   restoring: boolean
   lastNavIndex: number | null
   lastNavUrl: string | null
   bounds: { x: number; y: number; width: number; height: number } | null
   faviconUrls: string[]
+  faviconPreviousUrls: string[]
+  faviconCache: Map<string, string>
 }
 
 const EMPTY_RUNTIME: TabRuntime = {
@@ -100,7 +146,8 @@ const EMPTY_RUNTIME: TabRuntime = {
   canGoForward: false,
   audible: false,
   crashed: false,
-  faviconPending: false
+  faviconPending: false,
+  liveFavicon: ''
 }
 
 function firstHttpUrl(...urls: string[]): string | null {
@@ -406,16 +453,23 @@ export class TabManager {
       ...EMPTY_RUNTIME,
       view: null,
       webContentsId: null,
-      faviconRequestId: 0,
       faviconGeneration: 0,
-      faviconActiveRequestId: 0,
       faviconFoundGeneration: -1,
+      faviconBaseUntil: 0,
+      faviconRunning: null,
+      faviconQueued: false,
+      faviconQueuedFinal: false,
+      faviconQueuedForce: false,
+      faviconQueuedChanged: false,
+      liveFavicon: '',
       pendingNav: null,
       restoring: false,
       lastNavIndex: null,
       lastNavUrl: null,
       bounds: null,
-      faviconUrls: []
+      faviconUrls: [],
+      faviconPreviousUrls: [],
+      faviconCache: new Map()
     }
   }
 
@@ -441,7 +495,8 @@ export class TabManager {
       canGoForward: entry.canGoForward,
       audible: entry.audible,
       crashed: entry.crashed,
-      faviconPending: entry.faviconPending
+      faviconPending: entry.faviconPending,
+      liveFavicon: entry.liveFavicon
     }
   }
 
@@ -590,8 +645,11 @@ export class TabManager {
     }
     const entry = this.runtime(tabId)
     entry.faviconGeneration += 1
-    entry.faviconActiveRequestId = 0
     entry.faviconPending = true
+    entry.liveFavicon = ''
+    entry.faviconUrls = []
+    entry.faviconPreviousUrls = []
+    entry.faviconBaseUntil = Date.now() + FAVICON_BASE_WINDOW_MS
     entry.pendingNav = null
     entry.restoring = false
     entry.lastNavIndex = null
@@ -930,8 +988,10 @@ export class TabManager {
 
     webContents.on('page-favicon-updated', (_event, favicons) => {
       const entry = this.runtime(tabId)
-      entry.faviconUrls = Array.isArray(favicons) ? favicons.filter((url): url is string => typeof url === 'string') : []
-      void this.refreshFavicon(tabId)
+      const urls = Array.isArray(favicons) ? favicons.filter((url): url is string => typeof url === 'string') : []
+      entry.faviconPreviousUrls = entry.faviconUrls
+      entry.faviconUrls = urls
+      void this.refreshFavicon(tabId, { changed: true })
     })
 
     webContents.on('did-start-navigation', (event) => {
@@ -940,8 +1000,11 @@ export class TabManager {
       }
       const entry = this.runtime(tabId)
       entry.faviconGeneration += 1
-      entry.faviconActiveRequestId = 0
       entry.faviconUrls = []
+      entry.faviconPreviousUrls = []
+      entry.faviconBaseUntil = Date.now() + FAVICON_BASE_WINDOW_MS
+      const hadLiveFavicon = entry.liveFavicon !== ''
+      entry.liveFavicon = ''
       const record = this.getRecord(tabId)
       if (!record) {
         return
@@ -961,6 +1024,10 @@ export class TabManager {
           draft.favicon = ''
         })
         this.ctx.ui.notify()
+        return
+      }
+      if (hadLiveFavicon) {
+        this.ctx.ui.notify()
       }
     })
 
@@ -971,12 +1038,14 @@ export class TabManager {
     webContents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
       if (isMainFrame) {
         this.onNavigated(tabId, webContents, url, true)
-        void this.refreshFavicon(tabId)
+        void this.refreshFavicon(tabId, { changed: true })
       }
     })
 
     webContents.on('did-finish-load', () => {
-      void this.refreshFavicon(tabId, true)
+      const entry = this.runtime(tabId)
+      entry.faviconBaseUntil = Date.now() + FAVICON_BASE_WINDOW_MS
+      void this.refreshFavicon(tabId, { finalCall: true })
     })
 
     webContents.on('did-start-loading', () => {
@@ -1007,7 +1076,7 @@ export class TabManager {
           })
         }
       }
-      if (entry.faviconPending && entry.faviconActiveRequestId === 0) {
+      if (entry.faviconPending && entry.faviconRunning === null && !entry.faviconQueued) {
         entry.faviconPending = false
       }
       entry.restoring = false
@@ -1021,7 +1090,6 @@ export class TabManager {
       }
       const entry = this.runtime(tabId)
       entry.faviconPending = false
-      entry.faviconActiveRequestId = 0
       this.ctx.ui.notify()
     })
 
@@ -1038,7 +1106,7 @@ export class TabManager {
       entry.loading = false
       entry.audible = false
       entry.faviconPending = false
-      entry.faviconActiveRequestId = 0
+      entry.liveFavicon = ''
       this.ctx.events.emit('tab.crashed', { tabId })
       this.ctx.ui.notify()
     })
@@ -1145,6 +1213,7 @@ export class TabManager {
     }
     const isRestore = entry.restoring
     entry.pendingNav = null
+    entry.faviconBaseUntil = Date.now() + FAVICON_BASE_WINDOW_MS
     if (index >= 0) {
       entry.lastNavIndex = index
     }
@@ -1195,16 +1264,55 @@ export class TabManager {
     }
   }
 
-  private isStaleFaviconRequest(tabId: string, entry: RuntimeEntry, requestId: number, generation: number): boolean {
-    return this.runtimes.get(tabId) !== entry || entry.faviconRequestId !== requestId || entry.faviconGeneration !== generation
+  private isStaleFaviconGeneration(tabId: string, entry: RuntimeEntry, generation: number): boolean {
+    return this.runtimes.get(tabId) !== entry || entry.faviconGeneration !== generation
   }
 
-  private async refreshFavicon(tabId: string, finalCall = false, force = false): Promise<void> {
-    const record = this.getRecord(tabId)
+  private refreshFavicon(tabId: string, options: { finalCall?: boolean; force?: boolean; changed?: boolean } = {}): Promise<void> {
     const entry = this.runtime(tabId)
+    entry.faviconQueued = true
+    if (options.finalCall) {
+      entry.faviconQueuedFinal = true
+    }
+    if (options.force) {
+      entry.faviconQueuedForce = true
+    }
+    if (options.changed) {
+      entry.faviconQueuedChanged = true
+    }
+    if (entry.faviconRunning) {
+      return entry.faviconRunning
+    }
+    entry.faviconRunning = this.runFaviconQueue(tabId, entry)
+    return entry.faviconRunning
+  }
+
+  private async runFaviconQueue(tabId: string, entry: RuntimeEntry): Promise<void> {
+    try {
+      while (entry.faviconQueued && this.runtimes.get(tabId) === entry) {
+        const finalCall = entry.faviconQueuedFinal
+        const force = entry.faviconQueuedForce
+        const changed = entry.faviconQueuedChanged
+        entry.faviconQueued = false
+        entry.faviconQueuedFinal = false
+        entry.faviconQueuedForce = false
+        entry.faviconQueuedChanged = false
+        await this.refreshFaviconNow(tabId, entry, { finalCall, force, changed })
+      }
+    } finally {
+      entry.faviconRunning = null
+    }
+  }
+
+  private async refreshFaviconNow(
+    tabId: string,
+    entry: RuntimeEntry,
+    options: { finalCall: boolean; force: boolean; changed: boolean }
+  ): Promise<void> {
+    const record = this.getRecord(tabId)
     const webContents = this.getWebContents(tabId)
     if (!record || !webContents || webContents.isDestroyed()) {
-      if (finalCall) {
+      if (options.finalCall) {
         entry.faviconPending = false
         this.ctx.ui.notify()
       }
@@ -1212,47 +1320,53 @@ export class TabManager {
     }
     const committedUrl = webContents.getURL()
     if (!committedUrl || committedUrl === 'about:blank' || committedUrl !== record.url) {
-      if (finalCall) {
+      if (options.finalCall) {
         entry.faviconPending = false
         this.ctx.ui.notify()
       }
       return
     }
-    if (!force && finalCall && entry.faviconFoundGeneration === entry.faviconGeneration && record.favicon !== '') {
+    const alreadyFound =
+      entry.faviconFoundGeneration === entry.faviconGeneration && record.favicon !== '' && entry.liveFavicon === ''
+    if (!options.force && !options.changed && options.finalCall && alreadyFound) {
       entry.faviconPending = false
       this.ctx.ui.notify()
       return
     }
-    entry.faviconRequestId += 1
-    const requestId = entry.faviconRequestId
     const generation = entry.faviconGeneration
-    entry.faviconActiveRequestId = requestId
-    let declared: unknown = entry.faviconUrls.length > 0 ? entry.faviconUrls : null
-    if (!declared) {
-      try {
-        declared = await webContents.executeJavaScript(FAVICON_LINKS_SCRIPT, false)
-      } catch {
-        declared = null
-      }
+    let ordered: unknown = null
+    try {
+      ordered = await webContents.executeJavaScript(FAVICON_LINKS_SCRIPT, false)
+    } catch {
+      ordered = null
     }
-    if (this.isStaleFaviconRequest(tabId, entry, requestId, generation)) {
+    if (this.isStaleFaviconGeneration(tabId, entry, generation)) {
       return
     }
-    for (const candidate of faviconCandidates(declared, committedUrl)) {
-      const favicon = await this.loadFavicon(record.profileId, candidate)
-      if (this.isStaleFaviconRequest(tabId, entry, requestId, generation)) {
+    const candidates = faviconCandidates({
+      declared: entry.faviconUrls,
+      ordered,
+      previous: entry.faviconPreviousUrls,
+      pageUrl: committedUrl
+    })
+    for (const candidate of candidates) {
+      const favicon = await this.loadFavicon(record.profileId, candidate, entry.faviconCache)
+      if (this.isStaleFaviconGeneration(tabId, entry, generation)) {
         return
       }
       if (!favicon) {
         continue
       }
-      entry.faviconActiveRequestId = 0
-      entry.faviconPending = false
       entry.faviconFoundGeneration = generation
-      this.applyFavicon(tabId, favicon)
+      entry.faviconPending = false
+      this.showFavicon(tabId, entry, favicon)
       return
     }
-    this.settleFaviconRequest(tabId, entry, requestId, generation, finalCall)
+    if (!options.finalCall && entry.loading) {
+      return
+    }
+    entry.faviconPending = false
+    this.ctx.ui.notify()
   }
 
   async reloadIcon(tabId: string): Promise<boolean> {
@@ -1263,8 +1377,9 @@ export class TabManager {
     if (this.getWebContents(tabId)) {
       const entry = this.runtime(tabId)
       entry.faviconPending = true
+      entry.faviconBaseUntil = Date.now() + FAVICON_BASE_WINDOW_MS
       this.ctx.ui.notify()
-      await this.refreshFavicon(tabId, true, true)
+      await this.refreshFavicon(tabId, { finalCall: true, force: true, changed: true })
       return true
     }
     return this.recoverIcon(tabId, record)
@@ -1286,7 +1401,7 @@ export class TabManager {
       }
       const pageUrl = page?.pageUrl ?? sourceUrl
       const declared = page?.declared ?? null
-      for (const candidate of faviconCandidates(declared, pageUrl)) {
+      for (const candidate of faviconCandidates({ declared, pageUrl })) {
         favicon = await this.loadFavicon(profileId, candidate)
         if (stale?.()) {
           return null
@@ -1306,17 +1421,13 @@ export class TabManager {
     }
     const entry = this.runtime(tabId)
     const generation = entry.faviconGeneration
-    entry.faviconRequestId += 1
-    const requestId = entry.faviconRequestId
-    entry.faviconActiveRequestId = requestId
     entry.faviconPending = true
     this.ctx.ui.notify()
-    const stale = (): boolean => this.isStaleFaviconRequest(tabId, entry, requestId, generation)
+    const stale = (): boolean => this.isStaleFaviconGeneration(tabId, entry, generation)
     const favicon = await this.resolveIcon(record.profileId, sourceUrl, stale)
     if (stale()) {
       return false
     }
-    entry.faviconActiveRequestId = 0
     entry.faviconPending = false
     if (!favicon) {
       this.ctx.ui.notify()
@@ -1426,25 +1537,60 @@ export class TabManager {
     this.ctx.ui.notify()
   }
 
-  private settleFaviconRequest(tabId: string, entry: RuntimeEntry, requestId: number, generation: number, finalCall: boolean): void {
-    if (this.isStaleFaviconRequest(tabId, entry, requestId, generation)) {
+  private showFavicon(tabId: string, entry: RuntimeEntry, favicon: string): void {
+    const record = this.getRecord(tabId)
+    if (!record) {
       return
     }
-    entry.faviconActiveRequestId = 0
-    if (!finalCall && entry.loading) {
+    const displayed = entry.liveFavicon || record.favicon
+    const target = faviconTarget({
+      favicon,
+      displayed,
+      withinBaseWindow: Date.now() <= entry.faviconBaseUntil
+    })
+    if (target === 'skip') {
+      this.ctx.ui.notify()
       return
     }
-    entry.faviconPending = false
-    this.ctx.ui.notify()
+    if (target === 'live') {
+      entry.liveFavicon = favicon
+      this.ctx.ui.notify()
+      return
+    }
+    entry.liveFavicon = ''
+    if (record.favicon === favicon) {
+      this.ctx.ui.notify()
+      return
+    }
+    this.applyFavicon(tabId, favicon)
   }
 
-  private async loadFavicon(profileId: string, url: string): Promise<string | null> {
-    if (!url || url === 'data:,' || url === 'data:' || isSvgFaviconUrl(url)) {
+  private cacheFavicon(cache: Map<string, string> | undefined, url: string, favicon: string): void {
+    if (!cache) {
+      return
+    }
+    if (cache.size >= FAVICON_CACHE_SIZE) {
+      const oldest = cache.keys().next().value
+      if (oldest !== undefined) {
+        cache.delete(oldest)
+      }
+    }
+    cache.set(url, favicon)
+  }
+
+  private async loadFavicon(profileId: string, url: string, cache?: Map<string, string>): Promise<string | null> {
+    if (!url || url === 'data:,' || url === 'data:' || url.startsWith('blob:')) {
       return null
     }
     if (url.startsWith('data:')) {
       if (!url.startsWith('data:image/')) {
         return null
+      }
+      if (isSvgFaviconUrl(url)) {
+        if (url.length > FAVICON_SVG_MAX_CHARS) {
+          return null
+        }
+        return url
       }
       const image = nativeImage.createFromDataURL(url)
       if (image.isEmpty()) {
@@ -1455,16 +1601,28 @@ export class TabManager {
     if (!url.startsWith('http')) {
       return null
     }
+    const cached = cache?.get(url)
+    if (cached) {
+      return cached
+    }
     try {
       const profileSession = getSession(profileId)
       const response = await profileSession.fetch(url, { signal: AbortSignal.timeout(FAVICON_FETCH_TIMEOUT_MS) })
       if (!response.ok) {
+        await response.body?.cancel()
         return null
       }
       const contentType = (response.headers.get('content-type') ?? '').toLowerCase()
-      if (contentType.includes('image/svg')) {
-        await response.body?.cancel()
-        return null
+      const svgByType = contentType.includes('image/svg')
+      const svgByUrl = !contentType.startsWith('image/') && isSvgFaviconUrl(url)
+      if (svgByType || svgByUrl) {
+        const svg = Buffer.from(await response.arrayBuffer())
+        if (svg.length === 0 || svg.length > FAVICON_SVG_MAX_CHARS) {
+          return null
+        }
+        const data = `data:image/svg+xml;base64,${svg.toString('base64')}`
+        this.cacheFavicon(cache, url, data)
+        return data
       }
       const buffer = Buffer.from(await response.arrayBuffer())
       if (buffer.length === 0 || buffer.length > 300000) {
@@ -1474,7 +1632,9 @@ export class TabManager {
       if (!image) {
         return null
       }
-      return image.resize({ width: 32, height: 32 }).toDataURL()
+      const favicon = image.resize({ width: 32, height: 32 }).toDataURL()
+      this.cacheFavicon(cache, url, favicon)
+      return favicon
     } catch {
       return null
     }
@@ -1645,7 +1805,10 @@ export class TabManager {
     if (!wc) {
       return
     }
-    this.runtime(tabId).pendingNav = 'reload'
+    const entry = this.runtime(tabId)
+    entry.pendingNav = 'reload'
+    entry.liveFavicon = ''
+    entry.faviconBaseUntil = Date.now() + FAVICON_BASE_WINDOW_MS
     if (ignoreCache) {
       wc.reloadIgnoringCache()
       return

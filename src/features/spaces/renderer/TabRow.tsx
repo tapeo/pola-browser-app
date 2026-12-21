@@ -239,7 +239,8 @@ function sameTabRow(left: Props, right: Props): boolean {
     leftRuntime.loading !== rightRuntime.loading ||
     leftRuntime.crashed !== rightRuntime.crashed ||
     leftRuntime.audible !== rightRuntime.audible ||
-    leftRuntime.faviconPending !== rightRuntime.faviconPending
+    leftRuntime.faviconPending !== rightRuntime.faviconPending ||
+    leftRuntime.liveFavicon !== rightRuntime.liveFavicon
   ) {
     return false
   }

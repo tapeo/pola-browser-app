@@ -108,6 +108,7 @@ export interface TabRuntime {
   audible: boolean
   crashed: boolean
   faviconPending: boolean
+  liveFavicon: string
 }
 
 export interface TabView {

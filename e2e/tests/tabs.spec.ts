@@ -514,7 +514,7 @@ test('favicon: updates on navigation, ignores stale fetches and clears without i
     await navigate('/favicon-svg-only')
     await waitFor(async () => {
       const record = (await view()).tabs[tabId].record
-      return record.title === 'Favicon SVG only' && record.favicon === icoFavicon
+      return record.title === 'Favicon SVG only' && record.favicon.startsWith('data:image/svg+xml') && record.favicon !== icoFavicon
     })
 
     await navigate('/favicon-dynamic')
@@ -526,6 +526,103 @@ test('favicon: updates on navigation, ignores stale fetches and clears without i
   } finally {
     await launched.app.close()
     await cleanupUserData(launched.userDataDir)
+    await server.close()
+  }
+})
+
+test('favicon: picks the first page link, converts blobs and accepts SVG', async () => {
+  const server = await startServer()
+  const launched = await launchApp()
+  try {
+    const { page, view, app } = launched
+    await invokeFromPage(page, 'tabs.create', { url: `${server.url}/favicon-a` })
+    await waitFor(async () => {
+      const state = await view()
+      const ids = Object.keys(state.tabs)
+      return ids.length === 1 && state.tabs[ids[0]].record.favicon.startsWith('data:image/')
+    })
+    const tabId = Object.keys((await view()).tabs)[0]
+    const faviconA = (await view()).tabs[tabId].record.favicon
+    const navigate = async (path: string): Promise<void> => {
+      await execInTab(app, tabId, `location.href = ${JSON.stringify(`${server.url}${path}`)}`)
+      await waitFor(async () => {
+        const state = await view()
+        return state.tabs[tabId].record.url.endsWith(path)
+      })
+    }
+    await navigate('/favicon-b')
+    await waitFor(async () => {
+      const record = (await view()).tabs[tabId].record
+      return record.title === 'Favicon B' && record.favicon.startsWith('data:image/') && record.favicon !== faviconA
+    })
+    const faviconB = (await view()).tabs[tabId].record.favicon
+    await navigate('/favicon-multi')
+    await waitFor(async () => {
+      const record = (await view()).tabs[tabId].record
+      return record.title === 'Favicon multi' && record.favicon === faviconB
+    })
+    await navigate('/favicon-blob')
+    await waitFor(async () => {
+      const record = (await view()).tabs[tabId].record
+      return (
+        record.title === 'Favicon blob' &&
+        record.favicon.startsWith('data:image/png') &&
+        record.favicon !== faviconA &&
+        record.favicon !== faviconB
+      )
+    })
+  } finally {
+    await launched.app.close()
+    await cleanupUserData(launched.userDataDir)
+    await server.close()
+  }
+})
+
+test('favicon: blinking icons keep the base icon and post-load changes stay in memory', async () => {
+  const server = await startServer()
+  const launched = await launchApp()
+  const userDataDir = launched.userDataDir
+  let tabId = ''
+  let baseFavicon = ''
+  try {
+    await invokeFromPage(launched.page, 'tabs.create', { url: `${server.url}/favicon-a` })
+    await waitFor(async () => {
+      const state = await launched.view()
+      const ids = Object.keys(state.tabs)
+      return ids.length === 1 && state.tabs[ids[0]].record.favicon.startsWith('data:image/')
+    })
+    tabId = Object.keys((await launched.view()).tabs)[0]
+    await execInTab(launched.app, tabId, `location.href = ${JSON.stringify(`${server.url}/favicon-blink`)}`)
+    await waitFor(async () => {
+      const state = await launched.view()
+      return state.tabs[tabId].record.url.endsWith('/favicon-blink') && state.tabs[tabId].record.favicon.startsWith('data:image/')
+    })
+    await invokeFromPage(launched.page, 'tabs.create', { url: `${server.url}/page2` })
+    await waitFor(async () => {
+      const state = await launched.view()
+      return state.tabs[tabId].runtime.liveFavicon !== ''
+    }, 20000)
+    baseFavicon = (await launched.view()).tabs[tabId].record.favicon
+    await new Promise((resolve) => setTimeout(resolve, 800))
+    expect((await launched.view()).tabs[tabId].record.favicon).toBe(baseFavicon)
+    await invokeFromPage(launched.page, 'tabs.unload', { tabId })
+    await waitFor(async () => {
+      const state = await launched.view()
+      return state.tabs[tabId].runtime.liveFavicon === ''
+    })
+  } finally {
+    await launched.app.close()
+  }
+  try {
+    const second = await launchApp({ userDataDir })
+    try {
+      const record = (await second.view()).tabs[tabId]?.record
+      expect(record?.favicon).toBe(baseFavicon)
+    } finally {
+      await second.app.close()
+    }
+  } finally {
+    await cleanupUserData(userDataDir)
     await server.close()
   }
 })

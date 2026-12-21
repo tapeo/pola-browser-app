@@ -7,26 +7,35 @@ interface Props {
   tab: TabView
 }
 
+function isUsableFavicon(favicon: string): boolean {
+  if (!favicon) {
+    return false
+  }
+  return favicon.startsWith('data:image/') || favicon.startsWith('http') || favicon.startsWith('blob:')
+}
+
 export function TabIcon({ tab }: Props) {
-  const [loadedFavicon, setLoadedFavicon] = useState<string | null>(null)
+  const [loaded, setLoaded] = useState(false)
   const [failedFavicon, setFailedFavicon] = useState<string | null>(null)
-  const favicon = tab.record.favicon
-  const faviconUsable = Boolean(favicon) && (favicon.startsWith('data:image/') || favicon.startsWith('http') || favicon.startsWith('blob:'))
+  let favicon = tab.record.favicon
+  if (tab.runtime.liveFavicon) {
+    favicon = tab.runtime.liveFavicon
+  }
+  const faviconUsable = isUsableFavicon(favicon)
   const imageFailed = faviconUsable && failedFavicon === favicon
   if (faviconUsable && !imageFailed) {
     let imageClass = 'tab-favicon-image'
-    if (loadedFavicon === favicon) {
+    if (loaded) {
       imageClass = 'tab-favicon-image tab-favicon-image-loaded'
     }
     return (
       <span className="tab-favicon">
         <img
-          key={favicon}
           className={imageClass}
           src={favicon}
           alt=""
           draggable={false}
-          onLoad={() => setLoadedFavicon(favicon)}
+          onLoad={() => setLoaded(true)}
           onError={() => setFailedFavicon(favicon)}
         />
       </span>

@@ -18,16 +18,21 @@ describe('declaredIconsFromHtml', () => {
     ])
   })
 
-  it('keeps raster data urls, drops svg icons and duplicates', () => {
+  it('keeps raster and SVG icons and drops duplicates and unsafe urls', () => {
     const html = `
       <link rel="icon" href="data:image/png;base64,abcd">
       <link rel="icon" href="data:image/png;base64,abcd">
       <link rel="icon" href="/icon.svg">
-      <link rel="icon" type="image/svg+xml" href="/icon.png">
+      <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg/>">
       <link rel="mask-icon" href="/mask.svg">
       <link rel="icon" href="javascript:alert(1)">
+      <link rel="icon" href="blob:https://site.test/1">
       <link rel="icon">`
-    expect(declaredIconsFromHtml(html, 'https://site.test/')).toEqual(['data:image/png;base64,abcd'])
+    expect(declaredIconsFromHtml(html, 'https://site.test/')).toEqual([
+      'data:image/png;base64,abcd',
+      'https://site.test/icon.svg',
+      'data:image/svg+xml,<svg/>'
+    ])
   })
 
   it('handles single quotes and unquoted attribute values', () => {

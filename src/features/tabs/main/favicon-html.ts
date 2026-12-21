@@ -1,7 +1,5 @@
-import { isSvgFaviconUrl } from './favicon-candidates'
-
 const ICON_RELS = new Set(['icon', 'apple-touch-icon', 'apple-touch-icon-precomposed'])
-const LINK_TAG = /<link\b[^>]*>/gi
+const LINK_TAG = /<link\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi
 const ATTRIBUTE = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g
 
 function attributesOf(tag: string): Map<string, string> {
@@ -18,9 +16,9 @@ function attributesOf(tag: string): Map<string, string> {
   return attrs
 }
 
-function resolveIconUrl(href: string, baseUrl: string, type: string): string | null {
+function resolveIconUrl(href: string, baseUrl: string): string | null {
   if (href.startsWith('data:')) {
-    if (!href.startsWith('data:image/') || isSvgFaviconUrl(href) || type.includes('svg')) {
+    if (!href.startsWith('data:image/')) {
       return null
     }
     return href
@@ -32,9 +30,6 @@ function resolveIconUrl(href: string, baseUrl: string, type: string): string | n
     return null
   }
   if (resolved.protocol !== 'http:' && resolved.protocol !== 'https:') {
-    return null
-  }
-  if (type.includes('svg') || isSvgFaviconUrl(resolved.toString())) {
     return null
   }
   return resolved.toString()
@@ -53,7 +48,7 @@ export function declaredIconsFromHtml(html: string, baseUrl: string): string[] {
     if (!href) {
       continue
     }
-    const icon = resolveIconUrl(href, baseUrl, (attrs.get('type') ?? '').toLowerCase())
+    const icon = resolveIconUrl(href, baseUrl)
     if (!icon || seen.has(icon)) {
       continue
     }

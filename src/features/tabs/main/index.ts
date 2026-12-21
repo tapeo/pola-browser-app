@@ -52,7 +52,8 @@ export function registerTabs(ctx: FeatureContext): void {
           canGoForward: false,
           audible: false,
           crashed: false,
-          faviconPending: false
+          faviconPending: false,
+          liveFavicon: ''
         },
         placement: null
       }

@@ -54,7 +54,8 @@ function makeTab(id: string, options: TabOptions): TabView {
     canGoForward: false,
     audible: false,
     crashed: false,
-    faviconPending: false
+    faviconPending: false,
+    liveFavicon: ''
   }
   return { record, runtime, placement: null }
 }

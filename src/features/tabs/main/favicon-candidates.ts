@@ -22,21 +22,74 @@ export function rootFaviconUrl(pageUrl: string): string | null {
   }
 }
 
-export function faviconCandidates(declared: unknown, pageUrl: string): string[] {
-  const candidates: string[] = []
-  const seen = new Set<string>()
-  if (Array.isArray(declared)) {
-    for (const entry of declared) {
-      if (typeof entry !== 'string' || entry === '' || isSvgFaviconUrl(entry) || seen.has(entry)) {
-        continue
-      }
-      seen.add(entry)
-      candidates.push(entry)
+export interface FaviconCandidateSource {
+  declared?: unknown
+  ordered?: unknown
+  previous?: readonly string[]
+  pageUrl: string
+}
+
+function textEntries(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return []
+  }
+  const entries: string[] = []
+  for (const entry of value) {
+    if (typeof entry === 'string' && entry !== '') {
+      entries.push(entry)
     }
   }
-  const root = rootFaviconUrl(pageUrl)
-  if (root && !seen.has(root)) {
-    candidates.push(root)
+  return entries
+}
+
+function candidateRank(url: string, previous: Set<string>): number {
+  let rank = 0
+  if (previous.has(url)) {
+    rank += 2
   }
-  return candidates
+  if (isSvgFaviconUrl(url)) {
+    rank += 1
+  }
+  return rank
+}
+
+interface RankedCandidate {
+  url: string
+  index: number
+  rank: number
+}
+
+function compareCandidates(left: RankedCandidate, right: RankedCandidate): number {
+  if (left.rank !== right.rank) {
+    return left.rank - right.rank
+  }
+  return left.index - right.index
+}
+
+export function faviconCandidates(source: FaviconCandidateSource): string[] {
+  const root = rootFaviconUrl(source.pageUrl)
+  const previous = new Set(source.previous ?? [])
+  const merged: string[] = []
+  const seen = new Set<string>()
+  const push = (url: string): void => {
+    if (url === root || seen.has(url)) {
+      return
+    }
+    seen.add(url)
+    merged.push(url)
+  }
+  for (const url of textEntries(source.ordered)) {
+    push(url)
+  }
+  for (const url of textEntries(source.declared)) {
+    push(url)
+  }
+  const ranked = merged
+    .map((url, index): RankedCandidate => ({ url, index, rank: candidateRank(url, previous) }))
+    .sort(compareCandidates)
+    .map((candidate) => candidate.url)
+  if (root) {
+    ranked.push(root)
+  }
+  return ranked
 }
