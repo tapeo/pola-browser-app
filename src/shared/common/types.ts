@@ -183,6 +183,27 @@ export interface StoreInstallResult {
   error?: string
 }
 
+export interface ExtensionUpdateEntry {
+  id: string
+  name: string
+  fromVersion: string
+  toVersion: string
+  failedProfiles: string[]
+}
+
+export interface ExtensionUpdateFailure {
+  id: string
+  name: string
+  error: string
+}
+
+export interface ExtensionUpdateResult {
+  checked: number
+  upToDate: number
+  updated: ExtensionUpdateEntry[]
+  failed: ExtensionUpdateFailure[]
+}
+
 export interface ExtensionInfo {
   id: string
   name: string
