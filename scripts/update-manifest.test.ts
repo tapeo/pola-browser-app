@@ -132,4 +132,48 @@ describe('update-manifest script', () => {
     expect(rejected.status).not.toBe(0)
     expect(rejected.output).toContain('signature is not valid')
   })
+
+  it('signs a Windows NSIS manifest using --artifact and minWindows', () => {
+    const keygen = run(['keygen', '--out', dir])
+    expect(keygen.status).toBe(0)
+    const exePath = path.join(dir, 'Pola-1.0.5-x64-Setup.exe')
+    const exeBytes = Buffer.from('windows-nsis-installer-bytes')
+    fs.writeFileSync(exePath, exeBytes)
+
+    const payload = {
+      schemaVersion: 1,
+      channel: 'stable',
+      version: '1.0.5',
+      buildVersion: 1015,
+      releasedAt: '2026-12-28T10:00:00Z',
+      minWindows: '10.0.19041',
+      rolloutPercent: 100,
+      downloadMode: 'direct',
+      notes: ['Windows NSIS support'],
+      artifact: {}
+    }
+    const inputPath = path.join(dir, 'win-payload.json')
+    const outPath = path.join(dir, 'win-latest.json')
+    fs.writeFileSync(inputPath, JSON.stringify(payload), 'utf8')
+
+    const signed = run([
+      'sign',
+      '--input',
+      inputPath,
+      '--artifact',
+      exePath,
+      '--url',
+      'https://github.com/tapeo/pola-browser-app/releases/download/v1.0.5/Pola-1.0.5-x64-Setup.exe',
+      '--key',
+      path.join(dir, 'update-private.pem'),
+      '--out',
+      outPath
+    ])
+    expect(signed.status).toBe(0)
+
+    const verified = run(['verify', '--input', outPath, '--public-key', path.join(dir, 'update-public.key')])
+    expect(verified.status).toBe(0)
+    expect(verified.output).toContain('ok: Pola 1.0.5')
+    expect(verified.output).toContain(createHash('sha256').update(exeBytes).digest('hex'))
+  })
 })

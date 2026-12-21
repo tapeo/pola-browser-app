@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import type { UpdaterView } from '@/shared/common/types'
 import { invokeOrThrow } from '@/shared/renderer/pola'
-import { currentPlatformCopy } from '@/shared/renderer/platform'
+import { currentPlatformCopy, currentRendererPlatform } from '@/shared/renderer/platform'
 import { Button, FormGroup, FormRow, ProgressBar, Switch } from '@/shared/renderer/ui/components'
 import { useUpdater } from './useUpdater'
 
@@ -64,8 +64,14 @@ function statusText(view: UpdaterView): { title: string; sub: string | null } {
       }
     case 'incompatible_os': {
       const osName = currentPlatformCopy().osName
+      const requiredVersion =
+        currentRendererPlatform() === 'win32'
+          ? (view.release?.minWindows ?? '')
+          : (view.release?.minMacOS ?? '')
       return {
-        title: view.release ? `Pola ${view.release.version} needs ${osName} ${view.release.minMacOS}` : `Update needs a newer ${osName}`,
+        title: view.release && requiredVersion
+          ? `Pola ${view.release.version} needs ${osName} ${requiredVersion}`
+          : `Update needs a newer ${osName}`,
         sub: 'Download the latest installer from polabrowser.com instead'
       }
     }

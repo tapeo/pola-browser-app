@@ -2,6 +2,7 @@ import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { app } from 'electron'
 import type { UpdaterPlatformDriver } from './platform'
+import { createSquirrelInstaller } from './squirrel'
 
 function bundlePathForExecutable(): string {
   return path.resolve(process.execPath, '..', '..', '..')
@@ -20,6 +21,7 @@ function isDeveloperIdSigned(bundlePath: string): Promise<boolean> {
 }
 
 export const darwinUpdaterDriver: UpdaterPlatformDriver = {
+  platform: 'darwin',
   isSupported() {
     return true
   },
@@ -31,5 +33,11 @@ export const darwinUpdaterDriver: UpdaterPlatformDriver = {
       return true
     }
     return app.isInApplicationsFolder()
+  },
+  stagingFileName(version: string) {
+    return `pola-${version}-arm64-mac.zip`
+  },
+  createInstaller() {
+    return createSquirrelInstaller()
   }
 }

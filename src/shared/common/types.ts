@@ -309,6 +309,7 @@ export interface UpdaterReleaseView {
   version: string
   releasedAt: string
   minMacOS: string
+  minWindows?: string
   notes: string[]
   notesUrl: string | null
   downloadPageUrl: string | null

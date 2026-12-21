@@ -4,7 +4,7 @@ Pola is source-available under PolyForm Shield 1.0.0. You can clone the reposito
 
 ## Requirements
 
-- macOS on Apple Silicon
+- macOS on Apple Silicon, or Windows 10/11 (x64)
 - Node.js 22.12 or later
 - pnpm
 
@@ -23,6 +23,17 @@ pnpm app install  # build the arm64 DMG and install it into /Applications
 `pnpm install` builds the native WebAuthn addon when possible and patches the Electron dev bundle. Without signing variables, `pnpm dev` runs as an unsigned `Pola Dev` (`com.polabrowser.pola.dev`) in `~/Library/Application Support/Pola Dev`.
 
 The local DMG from `pnpm app install` is ad-hoc signed and is not notarized. On first launch, right-click the app and choose Open, or run `xattr -dr com.apple.quarantine /Applications/Pola.app`. If you have a Developer ID Application certificate in your login keychain, set `POLA_SIGN_IDENTITY` (the full identity name shown by `security find-identity -v -p codesigning`) to sign the local DMG with it; this keeps a stable signature for the `Pola Safe Storage` keychain item. `scripts/dist.mjs` falls back to the ad-hoc signature when the variable is unset.
+
+### Windows packaging and code signing
+
+On Windows, run `pnpm build && node scripts/dist.mjs --win` to produce the NSIS installer (`release/Pola-<version>-x64-Setup.exe`). `resources/installer.nsh` registers Pola under `StartMenuInternet` and `RegisteredApplications` so Windows Default Apps (`ms-settings:defaultapps?registeredAppUser=Pola`) recognizes it.
+
+`scripts/dist.mjs` supports two Windows Authenticode signing modes:
+
+- **Azure Trusted Signing** (recommended for official releases): set `AZURE_SIGN_ENDPOINT`, `AZURE_SIGN_ACCOUNT`, `AZURE_SIGN_CERT_PROFILE`, `AZURE_SIGN_PUBLISHER` (and optionally `AZURE_SIGN_TIMESTAMP_URL`), together with standard Azure Entra ID credentials (`AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET`).
+- **PFX / SignTool**: set `WIN_CSC_LINK` (or `CSC_LINK`) and `WIN_CSC_KEY_PASSWORD` (or `CSC_KEY_PASSWORD`).
+
+Without signing credentials, `scripts/dist.mjs` builds an unsigned local NSIS installer.
 
 ## Cloud Sync (Google Drive)
 
@@ -45,7 +56,7 @@ export POLA_UPDATE_PUBLIC_KEY="<base64 raw Ed25519 public key>"   # output of up
 export POLA_BUILD_VERSION="1010"                                 # must match electron-builder buildVersion
 ```
 
-`electron.vite.config.ts` inlines them into the main bundle. Only Developer ID signed bundles in `/Applications` reach the `ready` capability. Release artifacts are uploaded with `scripts/update-manifest.mjs`:
+`electron.vite.config.ts` inlines them into the main bundle. On macOS only Developer ID signed bundles in `/Applications` reach `ready`; on Windows only Authenticode-signed builds reach `ready` (the updater verifies the Ed25519 manifest, SHA-256 checksum, and matching Authenticode signer thumbprint before launching the NSIS installer silently with `/S --updated --force-run`). For Windows releases, point `POLA_UPDATE_FEED_URL` at `https://polabrowser.com/updates/v1/win-x64/latest.json`, specify `minWindows` (e.g. `"10.0.19041"`) in the manifest payload, and sign with `--artifact Pola-<version>-x64-Setup.exe`. Release artifacts are uploaded with `scripts/update-manifest.mjs`:
 
 ```bash
 node scripts/update-manifest.mjs keygen --out /secure/pola-update-keys
@@ -73,7 +84,12 @@ With all of these set, `scripts/patch-dev-app.mjs` embeds the provisioning profi
 
 ## Widevine DRM
 
-Widevine content needs castLabs VMP signing at packaging time. Install the EVS client in a virtualenv (`python3 -m venv evs-venv && evs-venv/bin/pip install castlabs-evs`), create or log in to a free EVS account (`evs-venv/bin/python -m castlabs_evs.account signup` or `reauth`), then set `EVS_ACCOUNT_NAME`, `EVS_PASSWD` and `EVS_PYTHON` (path to that virtualenv's `python`, default `python3`). `scripts/vmp-sign.mjs` runs `python -m castlabs_evs.vmp -n sign-pkg <appOutDir>` in `afterPack`, before codesigning (macOS requires VMP signing before codesign). Without EVS credentials the hook skips signing and DRM sites do not play; the rest of the browser still works.
+Widevine content needs castLabs VMP signing at packaging time. Install the EVS client in a virtualenv (`python3 -m venv evs-venv && evs-venv/bin/pip install castlabs-evs`), create or log in to a free EVS account (`evs-venv/bin/python -m castlabs_evs.account signup` or `reauth`), then set `EVS_ACCOUNT_NAME`, `EVS_PASSWD` and `EVS_PYTHON` (path to that virtualenv's `python`, default `python3` on macOS or `python` on Windows).
+
+- **macOS**: `scripts/vmp-sign.mjs` flips Electron fuses and runs `python -m castlabs_evs.vmp -n sign-pkg <appOutDir>` in `afterPack`, before Apple `codesign`.
+- **Windows**: `scripts/vmp-sign.mjs` flips Electron fuses in `afterPack` (before `resedit` and Authenticode signing), and `scripts/vmp-sign-win.mjs` runs `castlabs_evs.vmp -n sign-pkg <appOutDir>` in `afterSign` so the `.sig` sidecars cover the final, signed PE binaries before NSIS packages them.
+
+Without EVS credentials the hook skips VMP signing and DRM sites do not play; the rest of the browser still works.
 
 ## Official build differences
 

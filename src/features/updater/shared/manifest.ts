@@ -1,9 +1,11 @@
 import { z } from 'zod'
+import type { PolaPlatform } from '@/shared/common/platform'
 
 export const UPDATE_ENVELOPE_FORMAT = 'pola-update-envelope-v1'
 export const ACTIVE_CHANNEL = 'stable'
 
 const httpsUrl = z.string().url().refine((value) => value.startsWith('https://'), 'must be an HTTPS URL')
+const dottedVersion = z.string().regex(/^\d+(?:\.\d+){0,3}$/, 'invalid OS version')
 
 export const manifestArtifactSchema = z.object({
   url: httpsUrl,
@@ -23,22 +25,27 @@ export const manifestDiskImageSchema = z.object({
   size: z.number().int().positive()
 })
 
-export const manifestSchema = z.object({
-  schemaVersion: z.literal(1),
-  channel: z.literal(ACTIVE_CHANNEL),
-  version: z.string().regex(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/, 'invalid version'),
-  buildVersion: z.number().int().nonnegative(),
-  releasedAt: z.string().min(1),
-  minMacOS: z.string().regex(/^\d+(?:\.\d+){0,2}$/, 'invalid macOS version'),
-  rolloutPercent: z.number().int().min(0).max(100),
-  downloadMode: z.enum(['direct', 'gated']).optional().default('direct'),
-  downloadEndpoint: httpsUrl.optional(),
-  notes: z.array(z.string()).max(100).optional().default([]),
-  notesUrl: httpsUrl.optional(),
-  downloadPageUrl: httpsUrl.optional(),
-  artifact: manifestArtifactSchema,
-  dmg: manifestDiskImageSchema.optional()
-})
+export const manifestSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    channel: z.literal(ACTIVE_CHANNEL),
+    version: z.string().regex(/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/, 'invalid version'),
+    buildVersion: z.number().int().nonnegative(),
+    releasedAt: z.string().min(1),
+    minMacOS: dottedVersion.optional(),
+    minWindows: dottedVersion.optional(),
+    rolloutPercent: z.number().int().min(0).max(100),
+    downloadMode: z.enum(['direct', 'gated']).optional().default('direct'),
+    downloadEndpoint: httpsUrl.optional(),
+    notes: z.array(z.string()).max(100).optional().default([]),
+    notesUrl: httpsUrl.optional(),
+    downloadPageUrl: httpsUrl.optional(),
+    artifact: manifestArtifactSchema,
+    dmg: manifestDiskImageSchema.optional()
+  })
+  .refine((value) => Boolean(value.minMacOS || value.minWindows), {
+    message: 'manifest must specify minMacOS or minWindows'
+  })
 
 export type UpdateManifest = z.infer<typeof manifestSchema>
 export type UpdateManifestArtifact = z.infer<typeof manifestArtifactSchema>
@@ -126,6 +133,28 @@ export function compareDottedVersions(left: string, right: string): -1 | 0 | 1 {
 
 export function isMinMacOSCompatible(minMacOS: string, systemVersion: string): boolean {
   return compareDottedVersions(systemVersion, minMacOS) >= 0
+}
+
+export function requiredMinOs(
+  manifest: Pick<UpdateManifest, 'minMacOS' | 'minWindows'>,
+  platform: PolaPlatform
+): string | null {
+  if (platform === 'win32') {
+    return manifest.minWindows ?? null
+  }
+  return manifest.minMacOS ?? null
+}
+
+export function isMinOsCompatible(
+  manifest: Pick<UpdateManifest, 'minMacOS' | 'minWindows'>,
+  systemVersion: string,
+  platform: PolaPlatform
+): boolean {
+  const required = requiredMinOs(manifest, platform)
+  if (!required) {
+    return true
+  }
+  return compareDottedVersions(systemVersion, required) >= 0
 }
 
 export function isNewerVersion(

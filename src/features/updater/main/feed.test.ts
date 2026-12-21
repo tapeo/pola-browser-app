@@ -95,6 +95,26 @@ describe('updater feed', () => {
     expect(outcome.kind).toBe('incompatible_os')
   })
 
+  it('evaluates minWindows on win32 without comparing against minMacOS', async () => {
+    const winPayload = payload({ minMacOS: undefined, minWindows: '10.0.19041' })
+    const fetchImpl: FetchLike = async () => response(envelopeFor(winPayload, keys.privateKey))
+    const ok = await checkForUpdate({
+      ...baseOptions,
+      platform: 'win32',
+      systemVersion: '10.0.22631',
+      fetchImpl
+    })
+    expect(ok.kind).toBe('available')
+
+    const tooOld = await checkForUpdate({
+      ...baseOptions,
+      platform: 'win32',
+      systemVersion: '10.0.18362',
+      fetchImpl
+    })
+    expect(tooOld.kind).toBe('incompatible_os')
+  })
+
   it('respects staged rollout buckets', async () => {
     const fetchImpl: FetchLike = async () => response(envelopeFor(payload({ rolloutPercent: 10 }), keys.privateKey))
     expect((await checkForUpdate({ ...baseOptions, rolloutBucket: 50, fetchImpl })).kind).toBe('up_to_date')

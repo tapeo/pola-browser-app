@@ -127,13 +127,14 @@ function commandSign(options) {
   } catch (error) {
     fail(`cannot read payload: ${error instanceof Error ? error.message : String(error)}`)
   }
-  if (typeof options.zip === 'string') {
-    const zipPath = path.resolve(options.zip)
-    if (!fs.existsSync(zipPath)) {
-      fail(`zip not found: ${zipPath}`)
+  const artifactOption = typeof options.artifact === 'string' ? options.artifact : options.zip
+  if (typeof artifactOption === 'string') {
+    const artifactPath = path.resolve(artifactOption)
+    if (!fs.existsSync(artifactPath)) {
+      fail(`artifact not found: ${artifactPath}`)
     }
     const artifact = payload.artifact && typeof payload.artifact === 'object' ? payload.artifact : {}
-    const { sha256, size } = sha256File(zipPath)
+    const { sha256, size } = sha256File(artifactPath)
     artifact.sha256 = sha256
     artifact.size = size
     if (typeof options.url === 'string') {
@@ -165,7 +166,7 @@ function commandSign(options) {
     fail('payload.dmg needs url, sha256 and size (pass --dmg and --dmg-url or fill the input file)')
   }
   if (!payload.artifact || !payload.artifact.url || !payload.artifact.sha256 || !payload.artifact.size) {
-    fail('payload.artifact needs url, sha256 and size (pass --zip and --url or fill the input file)')
+    fail('payload.artifact needs url, sha256 and size (pass --artifact/--zip and --url or fill the input file)')
   }
   const privateKey = loadPrivateKey(options.key)
   const payloadBytes = Buffer.from(`${JSON.stringify(payload, null, 2)}\n`, 'utf8')
@@ -225,7 +226,7 @@ if (command === 'keygen') {
 } else {
   console.log(`Usage:
   node scripts/update-manifest.mjs keygen [--out <dir>]
-  node scripts/update-manifest.mjs sign --input <payload.json> [--zip <zip>] [--url <artifactUrl>] [--dmg <dmg>] [--dmg-url <dmgUrl>] [--key <private.pem|base64>] [--out <latest.json>]
+  node scripts/update-manifest.mjs sign --input <payload.json> [--artifact <file>|--zip <zip>] [--url <artifactUrl>] [--dmg <dmg>] [--dmg-url <dmgUrl>] [--key <private.pem|base64>] [--out <latest.json>]
   node scripts/update-manifest.mjs verify --input <latest.json> [--public-key <public.key|base64>]`)
   if (command && command !== '--help' && command !== 'help') {
     process.exit(1)

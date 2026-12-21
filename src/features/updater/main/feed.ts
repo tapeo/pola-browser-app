@@ -1,9 +1,10 @@
 import { createPublicKey, verify, type KeyObject } from 'node:crypto'
+import type { PolaPlatform } from '@/shared/common/platform'
 import { CHECK_TIMEOUT_MS, MAX_FEED_BYTES, MAX_REDIRECTS } from '../shared/constants'
 import {
   envelopeSchema,
   isInRollout,
-  isMinMacOSCompatible,
+  isMinOsCompatible,
   isNewerVersion,
   manifestSchema,
   type UpdateManifest
@@ -133,6 +134,7 @@ export interface CheckForUpdateOptions {
   systemVersion: string
   rolloutBucket: number
   fetchImpl: FetchLike
+  platform?: PolaPlatform
 }
 
 export type CheckOutcome =
@@ -169,7 +171,7 @@ export async function checkForUpdate(options: CheckForUpdateOptions): Promise<Ch
   if (!isInRollout(options.rolloutBucket, manifest.rolloutPercent)) {
     return { kind: 'up_to_date' }
   }
-  if (!isMinMacOSCompatible(manifest.minMacOS, options.systemVersion)) {
+  if (!isMinOsCompatible(manifest, options.systemVersion, options.platform ?? 'darwin')) {
     return { kind: 'incompatible_os', manifest }
   }
   return { kind: 'available', manifest }

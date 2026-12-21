@@ -24,7 +24,8 @@ import { resolveUpdaterConfig } from './config'
 import { downloadToFile } from './download'
 import { UpdaterError } from './errors'
 import { checkForUpdate, type FetchLike } from './feed'
-import { createSquirrelInstaller, type UpdateInstaller } from './squirrel'
+import { updaterDriver } from './platform'
+import type { UpdateInstaller } from './squirrel'
 import { UpdaterRepo } from './store'
 
 export const DEBUG_UPDATER_STATES = [
@@ -60,7 +61,7 @@ let dismissedVersion: string | null = null
 
 let testFetch: FetchLike | null = null
 let testInstaller: UpdateInstaller | null = null
-let squirrelInstaller: UpdateInstaller | null = null
+let platformInstaller: UpdateInstaller | null = null
 let quitPreparer: (() => Promise<void>) | null = null
 
 let checkPromise: Promise<UpdaterView> | null = null
@@ -108,7 +109,8 @@ function toReleaseView(manifest: UpdateManifest): UpdaterReleaseView {
   return {
     version: manifest.version,
     releasedAt: manifest.releasedAt,
-    minMacOS: manifest.minMacOS,
+    minMacOS: manifest.minMacOS ?? '',
+    ...(manifest.minWindows ? { minWindows: manifest.minWindows } : {}),
     notes: [...manifest.notes],
     notesUrl: manifest.notesUrl ?? null,
     downloadPageUrl: manifest.downloadPageUrl ?? null
@@ -169,7 +171,7 @@ export function setupEngine(featureCtx: FeatureContext): void {
   dismissedVersion = null
   testFetch = null
   testInstaller = null
-  squirrelInstaller = null
+  platformInstaller = null
   quitPreparer = null
   checkPromise = null
   downloadPromise = null
@@ -222,7 +224,8 @@ async function runCheck(interactive: boolean): Promise<UpdaterView> {
       currentBuildVersion: config.buildVersion,
       systemVersion: systemVersion(),
       rolloutBucket: repo?.stored().rolloutBucket ?? 0,
-      fetchImpl: currentFetch()
+      fetchImpl: currentFetch(),
+      platform: updaterDriver.platform
     })
     backoffMs = 0
     touchLastChecked()
@@ -281,10 +284,10 @@ function currentInstaller(): UpdateInstaller {
   if (testInstaller) {
     return testInstaller
   }
-  if (!squirrelInstaller) {
-    squirrelInstaller = createSquirrelInstaller()
+  if (!platformInstaller) {
+    platformInstaller = updaterDriver.createInstaller()
   }
-  return squirrelInstaller
+  return platformInstaller
 }
 
 export function startDownload(): Promise<UpdaterView> {
@@ -314,14 +317,14 @@ async function runDownload(): Promise<UpdaterView> {
   notify()
   downloadController = new AbortController()
   const controller = downloadController
-  const zipPath = path.join(stagingDir, `pola-${manifest.version}-arm64-mac.zip`)
+  const artifactPath = path.join(stagingDir, updaterDriver.stagingFileName(manifest.version, manifest.artifact.url))
   let lastNotify = 0
   let lastPercent = -1
   try {
     fs.mkdirSync(stagingDir, { recursive: true })
     await downloadToFile({
       url: manifest.artifact.url,
-      destPath: zipPath,
+      destPath: artifactPath,
       stagingDir,
       expectedSha256: manifest.artifact.sha256,
       expectedSize: manifest.artifact.size,
@@ -348,7 +351,7 @@ async function runDownload(): Promise<UpdaterView> {
     notify()
     status = 'installing'
     notify()
-    await currentInstaller().install(zipPath, activeRelease)
+    await currentInstaller().install(artifactPath, activeRelease)
     status = 'ready'
     progress = null
     notify()
