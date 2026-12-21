@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { folderNameFromPath, formatBytes } from '@/shared/common/format'
 import type { DownloadItemView, ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
+import { currentLocale, t } from '@/shared/renderer/i18n'
 import { currentPlatformCopy, shortcutForCommand, withShortcutTitle } from '@/shared/renderer/platform'
 import { Icon } from '@/shared/renderer/ui/Icon'
 import { IconButton, ProgressBar, ProgressRing } from '@/shared/renderer/ui/components'
@@ -27,11 +28,11 @@ function activeBar(view: ViewState) {
     tooltip = item.path
     const folder = folderNameFromPath(item.path)
     if (item.state === 'paused') {
-      stateText = `Paused · ${folder}`
+      stateText = t('Paused · {folder}', { folder })
     } else if (item.totalBytes > 0) {
-      stateText = `${formatBytes(item.receivedBytes)} of ${formatBytes(item.totalBytes)} · ${folder}`
+      stateText = `${t('{received} of {total}', { received: formatBytes(item.receivedBytes, currentLocale()), total: formatBytes(item.totalBytes, currentLocale()) })} · ${folder}`
     } else {
-      stateText = `${formatBytes(item.receivedBytes)} · ${folder}`
+      stateText = `${formatBytes(item.receivedBytes, currentLocale())} · ${folder}`
     }
     progress = progressPercent(item)
   } else {
@@ -41,12 +42,12 @@ function activeBar(view: ViewState) {
       received += item.receivedBytes
       total += item.totalBytes
     }
-    title = `${active.length} downloads`
+    title = t('{count} downloads', { count: active.length })
     if (total > 0) {
-      stateText = `${formatBytes(received)} of ${formatBytes(total)}`
+      stateText = t('{received} of {total}', { received: formatBytes(received, currentLocale()), total: formatBytes(total, currentLocale()) })
       progress = Math.max(0, Math.min(100, (received / total) * 100))
     } else {
-      stateText = formatBytes(received)
+      stateText = formatBytes(received, currentLocale())
     }
   }
   return (
@@ -56,7 +57,7 @@ function activeBar(view: ViewState) {
         <button
           type="button"
           className="download-bar-info"
-          title={withShortcutTitle('Show downloads', shortcutForCommand(view, 'downloads.togglePanel'))}
+          title={withShortcutTitle(t('Show downloads'), shortcutForCommand(view, 'downloads.togglePanel'))}
           onClick={() => void invoke('downloads.togglePanel')}
         >
           <span className="download-bar-title">{title}</span>
@@ -107,9 +108,9 @@ function recentTerminalBar(view: ViewState, now: number, dismissed: string[], di
     return null
   }
   const folder = folderNameFromPath(latest.path)
-  let stateText = `Saved to ${folder}`
+  let stateText = t('Saved to {folder}', { folder })
   if (latest.state === 'interrupted') {
-    stateText = 'Download failed'
+    stateText = t('Download failed')
   }
   return (
     <div className="download-bar" data-testid="download-bar" data-part="download-bar">
@@ -118,7 +119,7 @@ function recentTerminalBar(view: ViewState, now: number, dismissed: string[], di
         <button
           type="button"
           className="download-bar-info"
-          title={withShortcutTitle('Show downloads', shortcutForCommand(view, 'downloads.togglePanel'))}
+          title={withShortcutTitle(t('Show downloads'), shortcutForCommand(view, 'downloads.togglePanel'))}
           onClick={() => void invoke('downloads.togglePanel')}
         >
           <span className="download-bar-title">{latest.filename}</span>
@@ -130,10 +131,10 @@ function recentTerminalBar(view: ViewState, now: number, dismissed: string[], di
           <IconButton
             small
             icon="reveal"
-            label={`Show in ${currentPlatformCopy().fileManager}`}
+            label={t('Show in {fileManager}', { fileManager: currentPlatformCopy().fileManager })}
             onClick={() => void invoke('downloads.reveal', { id: latest.id })}
           />
-          <IconButton small icon="close" label="Dismiss" onClick={() => dismiss(latest.id)} />
+          <IconButton small icon="close" label={t('Dismiss')} onClick={() => dismiss(latest.id)} />
         </div>
       </div>
     </div>
@@ -193,8 +194,8 @@ export function DownloadsButton({ view }: Props) {
     <span className="downloads-button-wrap">
       <IconButton
         icon="download"
-        label="Downloads"
-        title={withShortcutTitle('Downloads', shortcutForCommand(view, 'downloads.togglePanel'))}
+        label={t('Downloads')}
+        title={withShortcutTitle(t('Downloads'), shortcutForCommand(view, 'downloads.togglePanel'))}
         onClick={() => void invoke('downloads.togglePanel')}
       />
       {active.length > 0 && (

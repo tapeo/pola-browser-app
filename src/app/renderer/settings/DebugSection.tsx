@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { LicenseView, UpdaterView } from '@/shared/common/types'
 import { invokeOrThrow } from '@/shared/renderer/pola'
+import { t } from '@/shared/renderer/i18n'
 import { Button, FormGroup, FormRow } from '@/shared/renderer/ui/components'
 
 function errorMessage(error: unknown): string {
@@ -17,6 +18,13 @@ const UPDATER_DEBUG_STATES = [
   ['error', 'Error'],
   ['reset', 'Reset']
 ] as const
+
+function stateLabel(label: string): string {
+  if (label === 'Reset') {
+    return t('Reset')
+  }
+  return t(label)
+}
 
 export function DebugSection({
   license,
@@ -46,35 +54,35 @@ export function DebugSection({
 
   return (
     <div className="settings-section">
-      <h2>Debug</h2>
+      <h2>{t('Debug')}</h2>
       <p className="settings-hint">
-        Hidden tools for previews and development. Click the version value five times quickly in Settings › About to show or hide this section.
+        {t('Hidden tools for previews and development. Click the version value five times quickly in Settings › About to show or hide this section.')}
       </p>
       {error ? <div className="settings-error">{error}</div> : null}
       <FormGroup>
         <FormRow
-          label="License trial"
-          sub={`Current status: ${license?.status ?? 'unknown'}. These actions clear the active license so the trial state is visible.`}
+          label={t('License trial')}
+          sub={t('Current status: {status}. These actions clear the active license so the trial state is visible.', { status: license?.status ?? t('Unknown') })}
         >
           <Button small disabled={working} onClick={() => void setTrial(0)}>
-            Fresh trial
+            {t('Fresh trial')}
           </Button>
           <Button small disabled={working} onClick={() => void setTrial(4)}>
-            3 days left
+            {t('3 days left')}
           </Button>
           <Button small disabled={working} onClick={() => void setTrial(6)}>
-            1 day left
+            {t('1 day left')}
           </Button>
           <Button small disabled={working} onClick={() => void setTrial(8)}>
-            Trial expired
+            {t('Trial expired')}
           </Button>
           <Button small disabled={working} onClick={() => void run('license.debug.resetTrial')}>
-            Reset trial
+            {t('Reset trial')}
           </Button>
         </FormRow>
         <FormRow
-          label="Updater preview"
-          sub={`Current status: ${updater ? `${updater.capability} · ${updater.status}` : 'unknown'}`}
+          label={t('Updater preview')}
+          sub={t('Current status: {status}', { status: updater ? `${updater.capability} · ${updater.status}` : t('Unknown') })}
         >
           {UPDATER_DEBUG_STATES.map(([state, label]) => (
             <Button
@@ -84,7 +92,7 @@ export function DebugSection({
               data-testid={`updater-debug-${state}`}
               onClick={() => void setUpdateState(state)}
             >
-              {label}
+              {stateLabel(label)}
             </Button>
           ))}
         </FormRow>

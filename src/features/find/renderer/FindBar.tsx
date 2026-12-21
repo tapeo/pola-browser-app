@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { invoke, useUiEvents } from '@/shared/renderer/pola'
+import { t } from '@/shared/renderer/i18n'
 import type { UiEvent, ViewState } from '@/shared/common/types'
 import { Icon } from '@/shared/renderer/ui/Icon'
 import { IconButton } from '@/shared/renderer/ui/components'
@@ -46,8 +47,8 @@ export function FindBar({ view }: Props) {
         <input
           ref={inputRef}
           className="find-input"
-          aria-label="Find in page"
-          placeholder="Find in page"
+          aria-label={t('Find in page')}
+          placeholder={t('Find in page')}
           value={find.query}
           onChange={(event) => {
             void invoke('find.setQuery', { query: event.target.value })
@@ -68,9 +69,9 @@ export function FindBar({ view }: Props) {
         />
       </div>
       <span className="find-counter">{counter}</span>
-      <IconButton small icon="chevronUp" label="Previous match" onClick={() => void invoke('find.prev')} />
-      <IconButton small icon="chevronDown" label="Next match" onClick={() => void invoke('find.next')} />
-      <IconButton small icon="close" label="Close find bar" onClick={() => void invoke('find.close')} />
+      <IconButton small icon="chevronUp" label={t('Previous match')} onClick={() => void invoke('find.prev')} />
+      <IconButton small icon="chevronDown" label={t('Next match')} onClick={() => void invoke('find.next')} />
+      <IconButton small icon="close" label={t('Close find bar')} onClick={() => void invoke('find.close')} />
     </div>
   )
 }

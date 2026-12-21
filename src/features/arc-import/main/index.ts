@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 import type { FeatureContext } from '@/shared/main/feature'
 import { showMessage } from '@/shared/main/dialogs'
+import { mainLocale, t } from '@/shared/main/i18n'
 import { getDefaultProfileId } from '@/features/profiles/main'
 import { getMainWindow } from '@/features/shell/main'
 import { getSpacesImportState, importSpaces, recoverImportedIcons } from '@/features/spaces/main'
@@ -35,16 +36,16 @@ function prepare(profileKey?: string): Prepared {
     return { result: { status: 'missing' }, plan: null }
   }
   if (loaded.status === 'failed') {
-    return { result: { status: 'failed', error: ARC_UNREADABLE }, plan: null }
+    return { result: { status: 'failed', error: t(ARC_UNREADABLE) }, plan: null }
   }
   const names = loadArcProfileNames(path.join(dir, 'User Data', 'Local State'))
   const options = listArcProfiles(loaded.sidebar, names)
   if (options.length === 0) {
-    return { result: { status: 'failed', error: ARC_EMPTY }, plan: null }
+    return { result: { status: 'failed', error: t(ARC_EMPTY) }, plan: null }
   }
   const profile = resolveArcProfile(options, profileKey)
   if (!profile) {
-    return { result: { status: 'failed', error: ARC_PROFILE_GONE }, plan: null }
+    return { result: { status: 'failed', error: t(ARC_PROFILE_GONE) }, plan: null }
   }
   const existing = getSpacesImportState()
   const plan = buildArcImportPlan(loaded.sidebar, profile.key, {
@@ -54,7 +55,7 @@ function prepare(profileKey?: string): Prepared {
     now: Date.now()
   })
   if (plan.counts.tabs + plan.counts.favorites === 0) {
-    return { result: { status: 'failed', error: ARC_EMPTY }, plan: null }
+    return { result: { status: 'failed', error: t(ARC_EMPTY) }, plan: null }
   }
   return {
     result: {
@@ -74,53 +75,32 @@ function scan(profileKey?: string): ArcScanResult {
 
 function scanError(result: ArcScanResult): string {
   if (result.status === 'missing') {
-    return arcNotFoundMessage(arcImportPlatform)
+    return arcNotFoundMessage(arcImportPlatform, mainLocale())
   }
   if (result.status === 'failed') {
     return result.error
   }
-  return ARC_EMPTY
+  return t(ARC_EMPTY)
 }
 
-function spaceCount(count: number): string {
+function countLabel(count: number, singular: string, plural: string): string {
   if (count === 1) {
-    return 'space'
+    return t(`{count} ${singular}`, { count })
   }
-  return 'spaces'
-}
-
-function folderCount(count: number): string {
-  if (count === 1) {
-    return 'folder'
-  }
-  return 'folders'
-}
-
-function tabCount(count: number): string {
-  if (count === 1) {
-    return 'tab'
-  }
-  return 'tabs'
-}
-
-function favoriteCount(count: number): string {
-  if (count === 1) {
-    return 'favorite'
-  }
-  return 'favorites'
+  return t(`{count} ${plural}`, { count })
 }
 
 function dialogDetail(plan: ArcImportPlan): string {
   const counts = plan.counts
-  let detail = `Pola will add ${counts.folders} ${folderCount(counts.folders)} and ${counts.tabs} ${tabCount(counts.tabs)} as new spaces`
+  let detail = t('Pola will add {folders} and {tabs} as new spaces', { folders: countLabel(counts.folders, 'folder', 'folders'), tabs: countLabel(counts.tabs, 'tab', 'tabs') })
   if (counts.favorites > 0) {
-    detail += `, and ${counts.favorites} ${favoriteCount(counts.favorites)} as Essentials`
+    detail += t(', and {favorites} as Essentials', { favorites: countLabel(counts.favorites, 'favorite', 'favorites') })
   }
   detail += '.'
   if (plan.truncated > 0) {
-    detail += ` Pola imports up to ${MAX_TABS_TEXT} tabs, so ${plan.truncated} more will be left out.`
+    detail += ' ' + t('Pola imports up to {limit} tabs, so {count} more will be left out.', { limit: MAX_TABS_TEXT, count: plan.truncated })
   }
-  detail += ' Today tabs are not imported. Your current spaces stay as they are. Tabs load only when you open them. Importing again adds the spaces again.'
+  detail += t(' Today tabs are not imported. Your current spaces stay as they are. Tabs load only when you open them. Importing again adds the spaces again.')
   return detail
 }
 
@@ -135,9 +115,9 @@ async function run(profileKey?: string): Promise<ArcRunResult> {
   const window = BrowserWindow.getFocusedWindow() ?? getMainWindow()
   const answer = await showMessage(window, {
     type: 'question',
-    message: `Import ${counts.spaces} ${spaceCount(counts.spaces)} from Arc?`,
+    message: t('Import {spaces} from Arc?', { spaces: countLabel(counts.spaces, 'space', 'spaces') }),
     detail: dialogDetail(plan),
-    buttons: ['Import', 'Cancel'],
+    buttons: [t('Import'), t('Cancel')],
     defaultId: 0,
     cancelId: 1
   })

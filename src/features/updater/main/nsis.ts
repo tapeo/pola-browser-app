@@ -1,3 +1,4 @@
+import { t } from '@/shared/main/i18n'
 import fs from 'node:fs'
 import { execFile, spawn } from 'node:child_process'
 import { app } from 'electron'
@@ -129,20 +130,20 @@ export function createNsisInstaller(deps: NsisInstallerDeps = defaultDeps()): Up
     install: async (installerPath: string): Promise<void> => {
       stagedInstallerPath = null
       if (!deps.fileExistsAndNonEmpty(installerPath)) {
-        throw new UpdaterError('install_failed', 'The downloaded installer file is missing or empty.')
+        throw new UpdaterError('install_failed', t('The downloaded installer file is missing or empty.'))
       }
       const installerSig = await deps.verifySignature(installerPath)
       if (!installerSig.valid) {
         throw new UpdaterError(
           'invalid_signature',
-          'The Windows installer signature is not valid. The update was not installed.'
+          t('The Windows installer signature is not valid. The update was not installed.')
         )
       }
       const currentSig = await deps.verifySignature(deps.currentExecutablePath())
       if (currentSig.valid && currentSig.thumbprint && installerSig.thumbprint !== currentSig.thumbprint) {
         throw new UpdaterError(
           'invalid_signature',
-          'The Windows installer publisher does not match this build of Pola. The update was not installed.'
+          t('The Windows installer publisher does not match this build of Pola. The update was not installed.')
         )
       }
       stagedInstallerPath = installerPath

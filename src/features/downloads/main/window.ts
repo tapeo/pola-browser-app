@@ -1,6 +1,7 @@
 import { BrowserWindow } from 'electron'
 import type { Rectangle } from 'electron'
 import { presentWindow } from '@/shared/main/background-windows'
+import { t } from '@/shared/main/i18n'
 import { createAuxiliaryWindow } from '@/features/shell/main'
 import type { AuxiliaryWindowOptions } from '@/features/shell/main'
 
@@ -16,7 +17,7 @@ export function openDownloadsWindow(): void {
     return
   }
   const options: AuxiliaryWindowOptions = {
-    title: 'Downloads',
+    title: t('Downloads'),
     width: 520,
     height: 560,
     minWidth: 420,

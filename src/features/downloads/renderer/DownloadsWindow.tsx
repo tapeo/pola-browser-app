@@ -2,6 +2,7 @@ import { tildifyPath } from '@/shared/common/format'
 import { profileLabel } from '@/shared/common/profiles'
 import type { DownloadItemView, ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
+import { currentLocale, t } from '@/shared/renderer/i18n'
 import { currentPlatformCopy } from '@/shared/renderer/platform'
 import { Button, IconButton, ProgressBar, SectionHeader } from '@/shared/renderer/ui/components'
 import { Icon } from '@/shared/renderer/ui/Icon'
@@ -29,7 +30,7 @@ function DownloadRow({ item, view, bucket, now }: RowProps) {
   const completed = item.state === 'completed'
   const profile = view.profiles.find((profileItem) => profileItem.id === item.profileId)
   const showProfile = view.profiles.length > 1 && Boolean(profile)
-  const parts = downloadMetaParts(item, view.settings.downloadDir, bucket, now)
+  const parts = downloadMetaParts(item, view.settings.downloadDir, bucket, now, currentLocale())
 
   let rowAction: (() => void) | undefined = undefined
   if (completed) {
@@ -52,7 +53,7 @@ function DownloadRow({ item, view, bucket, now }: RowProps) {
             type="button"
             className="download-name is-openable"
             title={item.path}
-            aria-label={`Open ${item.filename}`}
+            aria-label={t('Open {filename}', { filename: item.filename })}
             onClick={() => void invoke('downloads.open', { id: item.id })}
           >
             {item.filename}
@@ -68,7 +69,7 @@ function DownloadRow({ item, view, bucket, now }: RowProps) {
               percent={progressPercent(item)}
               paused={item.state === 'paused'}
               indeterminate={item.state === 'progressing' && item.totalBytes <= 0}
-              label={`Download progress for ${item.filename}`}
+              label={t('Download progress for {filename}', { filename: item.filename })}
             />
           </div>
         )}
@@ -77,7 +78,7 @@ function DownloadRow({ item, view, bucket, now }: RowProps) {
             <span
               className="profile-badge"
               role="img"
-              aria-label={`${profile.name} profile`}
+              aria-label={t('{name} profile', { name: profile.name })}
               title={profileLabel(profile)}
             >
               {profile.emoji}
@@ -109,7 +110,7 @@ function DownloadRow({ item, view, bucket, now }: RowProps) {
           <IconButton
             small
             icon="pause"
-            label="Pause"
+            label={t('Pause')}
             onClick={() => void invoke('downloads.pause', { id: item.id })}
           />
         )}
@@ -117,7 +118,7 @@ function DownloadRow({ item, view, bucket, now }: RowProps) {
           <IconButton
             small
             icon="play"
-            label="Resume"
+            label={t('Resume')}
             onClick={() => void invoke('downloads.resume', { id: item.id })}
           />
         )}
@@ -125,7 +126,7 @@ function DownloadRow({ item, view, bucket, now }: RowProps) {
           <IconButton
             small
             icon="close"
-            label="Cancel download"
+            label={t('Cancel download')}
             onClick={() => void invoke('downloads.cancel', { id: item.id })}
           />
         )}
@@ -133,7 +134,7 @@ function DownloadRow({ item, view, bucket, now }: RowProps) {
           <IconButton
             small
             icon="reveal"
-            label={`Show in ${currentPlatformCopy().fileManager}`}
+            label={t('Show in {fileManager}', { fileManager: currentPlatformCopy().fileManager })}
             className="download-action-primary"
             onClick={() => void invoke('downloads.reveal', { id: item.id })}
           />
@@ -142,7 +143,7 @@ function DownloadRow({ item, view, bucket, now }: RowProps) {
           <IconButton
             small
             icon="remove"
-            label="Remove from list"
+            label={t('Remove from list')}
             className="download-action-secondary"
             onClick={() => void invoke('downloads.remove', { id: item.id })}
           />
@@ -155,18 +156,18 @@ function DownloadRow({ item, view, bucket, now }: RowProps) {
 export function DownloadsWindow({ view }: Props) {
   const items = view.downloads
   const now = Date.now()
-  const summary = summaryText(items)
+  const summary = summaryText(items, currentLocale())
   const finished = items.filter((item) => !isActive(item))
   const canClear = finished.length > 0
   const downloadDir = view.settings.downloadDir
   const displayDir = tildifyPath(downloadDir, view.homeDir)
-  const sections = groupDownloads(items, now)
+  const sections = groupDownloads(items, now, currentLocale())
 
   return (
     <div className="downloads-root">
       <header className="downloads-toolbar" data-region="downloads-toolbar">
         <div className="downloads-heading">
-          <h1 className="downloads-title">Downloads</h1>
+          <h1 className="downloads-title">{t('Downloads')}</h1>
           {summary && <span className="downloads-summary">{summary}</span>}
         </div>
         {items.length > 0 ? (
@@ -174,10 +175,10 @@ export function DownloadsWindow({ view }: Props) {
             variant="plain"
             small
             disabled={!canClear}
-            title={canClear ? 'Remove finished downloads from the list' : 'No finished downloads to clear'}
+            title={canClear ? t('Remove finished downloads from the list') : t('No finished downloads to clear')}
             onClick={() => void invoke('downloads.clear')}
           >
-            Clear list
+            {t('Clear list')}
           </Button>
         ) : null}
       </header>
@@ -187,8 +188,8 @@ export function DownloadsWindow({ view }: Props) {
             <span className="downloads-empty-icon">
               <Icon name="download" size={20} />
             </span>
-            <span className="downloads-empty-title">No downloads</span>
-            <span className="downloads-empty-hint">Files you download appear here.</span>
+            <span className="downloads-empty-title">{t('No downloads')}</span>
+            <span className="downloads-empty-hint">{t('Files you download appear here.')}</span>
           </div>
         ) : (
           <div className="downloads-sections">
@@ -209,11 +210,11 @@ export function DownloadsWindow({ view }: Props) {
         <div className="downloads-footer-location">
           <Icon name="folder" size={14} />
           <span className="downloads-footer-path" title={downloadDir}>
-            Saving to {displayDir}
+            {t('Saving to {path}', { path: displayDir })}
           </span>
         </div>
         <Button small onClick={() => void invoke('downloads.openFolder')}>
-          Open folder
+          {t('Open folder')}
         </Button>
       </footer>
     </div>

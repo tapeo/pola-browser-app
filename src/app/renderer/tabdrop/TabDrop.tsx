@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { CSSProperties, DragEvent } from 'react'
 import type { Rect, TabDragEvent, TabDropZone, UiEvent, ViewState } from '@/shared/common/types'
 import { invoke, usePolaView, useUiEvents } from '@/shared/renderer/pola'
+import { t } from '@/shared/renderer/i18n'
 import { Icon, type IconName } from '@/shared/renderer/ui/Icon'
 import { useThemeStyles } from '@/shared/renderer/useThemeStyles'
 
@@ -140,7 +141,7 @@ function TabDrop({ view }: { view: ViewState }) {
         {mainHovered ? (
           <div className="tab-drop-pill" data-part="tab-drop-pill">
             <Icon name="panelLeftOpen" size={14} />
-            <span>Open as main tab</span>
+            <span>{t('Open as main tab')}</span>
           </div>
         ) : null}
       </div>
@@ -158,7 +159,7 @@ function TabDrop({ view }: { view: ViewState }) {
         {panelHovered ? (
           <div className="tab-drop-pill" data-part="tab-drop-pill">
             <Icon name={panelIcon} size={14} />
-            <span>Open in side panel</span>
+            <span>{t('Open in side panel')}</span>
           </div>
         ) : null}
       </div>

@@ -1,6 +1,7 @@
 import { dialog } from 'electron'
 import { z } from 'zod'
 import { permissionsDriver } from './platform'
+import { t } from '@/shared/main/i18n'
 import type { Session } from 'electron'
 import type { FeatureContext } from '@/shared/main/feature'
 
@@ -96,7 +97,7 @@ function attachToSession(profileId: string, profileSession: Session): void {
       callback(saved === 'allow')
       return
     }
-    let label = PERMISSION_LABELS[permission] ?? permission
+    let label = t(PERMISSION_LABELS[permission] ?? permission)
     const mediaTypes: string[] = []
     if ('mediaTypes' in details && Array.isArray(details.mediaTypes)) {
       for (const item of details.mediaTypes) {
@@ -106,23 +107,23 @@ function attachToSession(profileId: string, profileSession: Session): void {
     if (permission === 'media' && mediaTypes.length > 0) {
       const names: string[] = []
       if (mediaTypes.includes('video')) {
-        names.push('your camera')
+        names.push(t('your camera'))
       }
       if (mediaTypes.includes('audio')) {
-        names.push('your microphone')
+        names.push(t('your microphone'))
       }
       if (names.length > 0) {
-        label = names.join(' and ')
+        label = names.join(` ${t('and')} `)
       }
     }
     void (async () => {
       const result = await dialog.showMessageBox({
         type: 'question',
-        buttons: ['Allow', 'Block'],
+        buttons: [t('Allow'), t('Block')],
         defaultId: 1,
         cancelId: 1,
-        message: `${origin} wants to use ${label}`,
-        detail: 'Pola will remember this choice for this profile.'
+        message: t('{origin} wants to use {permission}', { origin, permission: label }),
+        detail: t('Pola will remember this choice for this profile.')
       })
       const allowed = result.response === 0
       if (allowed && permission === 'media') {

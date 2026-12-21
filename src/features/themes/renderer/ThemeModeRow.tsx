@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
+import { t } from '@/shared/renderer/i18n'
 import { FormGroup, FormRow, PopUpButton, Switch } from '@/shared/renderer/ui/components'
 
 export function ThemeModeRow({ view }: { view: ViewState }): ReactNode {
@@ -9,29 +10,29 @@ export function ThemeModeRow({ view }: { view: ViewState }): ReactNode {
     return null
   }
   const applied = themesView.themes.find((theme) => theme.id === themesView.resolvedId)
-  let customCssSub = 'Lets themes add textures, borders and other styling with CSS. Turn it off if a theme makes Pola hard to use.'
+  let customCssSub = t('Lets themes add textures, borders and other styling with CSS. Turn it off if a theme makes Pola hard to use.')
   if (!themesView.customCss) {
-    customCssSub = 'Off: themes use only their colors, sizes and fonts.'
+    customCssSub = t('Off: themes use only their colors, sizes and fonts.')
     if (applied && applied.hasCss) {
-      customCssSub += ` "${applied.name}" is shown without its CSS.`
+      customCssSub += t(' "{name}" is shown without its CSS.', { name: applied.name })
     }
   }
   return (
     <FormGroup>
-      <FormRow label="Appearance" sub="Choose when the light and dark themes apply.">
+      <FormRow label={t('Appearance')} sub={t('Choose when the light and dark themes apply.')}>
         <PopUpButton
-          aria-label="Appearance"
+          aria-label={t('Appearance')}
           value={themesView.mode}
           onChange={(event) => void invoke('themes.setMode', { mode: event.target.value })}
         >
-          <option value="system">Match system</option>
-          <option value="light">Always light</option>
-          <option value="dark">Always dark</option>
+          <option value="system">{t('Match system')}</option>
+          <option value="light">{t('Always light')}</option>
+          <option value="dark">{t('Always dark')}</option>
         </PopUpButton>
       </FormRow>
-      <FormRow label="Custom theme CSS" sub={customCssSub}>
+      <FormRow label={t('Custom theme CSS')} sub={customCssSub}>
         <Switch
-          label="Custom theme CSS"
+          label={t('Custom theme CSS')}
           checked={themesView.customCss}
           onChange={(next) => void invoke('themes.setCustomCss', { enabled: next })}
         />

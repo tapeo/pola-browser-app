@@ -3,6 +3,7 @@ import '@/shared/renderer/ui/ui.css'
 import './panelresizer.css'
 import type { ViewState } from '@/shared/common/types'
 import { applyPlatformAttribute } from '@/shared/renderer/platform'
+import { setRendererLocale } from '@/shared/renderer/i18n'
 import { sidebarInset } from '@/shared/common/sidebar'
 import { applyThemeView, createThemeApplyState, type ThemeApplyState } from '@/shared/renderer/theme'
 
@@ -51,6 +52,7 @@ function renderLine(view: ViewState): void {
 }
 
 function render(view: ViewState): void {
+  setRendererLocale(view.locale)
   currentView = view
   applyThemeView(view, themeState)
   if (dragging) {

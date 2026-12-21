@@ -7,6 +7,7 @@ import {
   type PolaPlatform
 } from '@/shared/common/platform'
 import { commandShortcut, withShortcutTitle } from '@/shared/common/shortcuts'
+import { currentLocale } from './i18n'
 import type { ViewState } from '@/shared/common/types'
 
 export { withShortcutTitle }
@@ -16,7 +17,7 @@ export function currentRendererPlatform(): PolaPlatform {
 }
 
 export function currentPlatformCopy(): PlatformCopy {
-  return platformCopy(currentRendererPlatform())
+  return platformCopy(currentRendererPlatform(), currentLocale())
 }
 
 export function currentPlatformCapabilities(): PlatformCapabilities {

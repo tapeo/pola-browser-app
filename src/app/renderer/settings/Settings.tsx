@@ -1,8 +1,10 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { PROFILE_EMOJIS } from '@/shared/common/constants'
 import { nextEmoji, profileLabel } from '@/shared/common/profiles'
+import type { LanguageSetting } from '@/shared/common/i18n'
 import type { ViewState } from '@/shared/common/types'
 import { invokeOrThrow, usePolaView } from '@/shared/renderer/pola'
+import { t } from '@/shared/renderer/i18n'
 import { shortcutForCommand } from '@/shared/renderer/platform'
 import { useThemeStyles } from '@/shared/renderer/useThemeStyles'
 import { DefaultBrowserRow } from '@/features/default-browser/renderer'
@@ -37,6 +39,15 @@ import {
   Switch,
   TextField
 } from '@/shared/renderer/ui/components'
+
+const LANGUAGE_OPTIONS: { value: LanguageSetting; label: string }[] = [
+  { value: 'system', label: 'System' },
+  { value: 'en', label: 'English' },
+  { value: 'it', label: 'Italian' },
+  { value: 'fr', label: 'French' },
+  { value: 'de', label: 'German' },
+  { value: 'es', label: 'Spanish' }
+]
 
 type Section = 'general' | 'profiles' | 'appearance' | 'panel' | 'keybindings' | 'extensions' | 'downloads' | 'search' | 'history' | 'sync' | 'statistics' | 'memory' | 'import' | 'license' | 'about' | 'debug'
 
@@ -94,15 +105,15 @@ function ProfilesSection({ view }: { view: ViewState }) {
       try {
         await invokeOrThrow('profiles.setEmoji', { profileId, emoji })
       } catch {
-        throw new Error('Could not change the profile emoji')
+        throw new Error(t('Could not change the profile emoji'))
       }
     })
   }
 
   return (
     <div className="settings-section">
-      <h2>Profiles</h2>
-      <p className="settings-hint">Each profile has its own cookies, storage, cache, extensions and permissions.</p>
+      <h2>{t('Profiles')}</h2>
+      <p className="settings-hint">{t('Each profile has its own cookies, storage, cache, extensions and permissions.')}</p>
       {error ? <div className="settings-error">{error}</div> : null}
       <FormGroup>
         {view.profiles.map((profile) => (
@@ -113,7 +124,7 @@ function ProfilesSection({ view }: { view: ViewState }) {
                 <EmojiPicker
                   value={profile.emoji}
                   options={PROFILE_EMOJIS}
-                  label={`Profile emoji for ${profile.name}`}
+                  label={t('Profile emoji for {name}', { name: profile.name })}
                   allowCustom
                   onShowAll={showEmojiPanel}
                   onChange={(emoji) => changeEmoji(profile.id, emoji)}
@@ -147,7 +158,7 @@ function ProfilesSection({ view }: { view: ViewState }) {
                   void run(() => invokeOrThrow('profiles.rename', { profileId: profile.id, name: renameDraft }))
                 }}
               >
-                Save
+                {t('Save')}
               </Button>
             ) : (
               <Button
@@ -157,7 +168,7 @@ function ProfilesSection({ view }: { view: ViewState }) {
                   setRenameDraft(profile.name)
                 }}
               >
-                Rename
+                {t('Rename')}
               </Button>
             )}
             <Button
@@ -165,21 +176,21 @@ function ProfilesSection({ view }: { view: ViewState }) {
               disabled={view.profiles.length <= 1}
               onClick={() => void run(() => invokeOrThrow('profiles.delete', { profileId: profile.id }))}
             >
-              Delete
+              {t('Delete')}
             </Button>
           </FormRow>
         ))}
-        <FormRow label="New profile">
+        <FormRow label={t('New profile')}>
           <EmojiPicker
             value={newEmoji}
             options={PROFILE_EMOJIS}
-            label="New profile emoji"
+            label={t('New profile emoji')}
             allowCustom
             onShowAll={showEmojiPanel}
             onChange={setNewEmoji}
           />
           <TextField
-            placeholder="Profile name"
+            placeholder={t('Profile name')}
             value={newName}
             onChange={(event) => setNewName(event.target.value)}
             onKeyDown={(event) => {
@@ -189,7 +200,7 @@ function ProfilesSection({ view }: { view: ViewState }) {
             }}
           />
           <Button variant="primary" disabled={!newName.trim()} onClick={create}>
-            Create
+            {t('Create')}
           </Button>
         </FormRow>
       </FormGroup>
@@ -223,16 +234,16 @@ function PanelSection({ view }: { view: ViewState }) {
   const togglePanelShortcut = shortcutForCommand(view, 'sidePanel.toggle')
   return (
     <div className="settings-section">
-      <h2>Side panel</h2>
+      <h2>{t('Side panel')}</h2>
       <p className="settings-hint">
-        A page of your choice, shown to the right of the content.
-        {togglePanelShortcut ? ` ${togglePanelShortcut} opens and closes it without reloading.` : ''} If you leave the
-        URL empty, it opens your main search engine's home page.
+        {t('A page of your choice, shown to the right of the content.')}
+        {togglePanelShortcut ? ` ${t('{shortcut} opens and closes it without reloading.', { shortcut: togglePanelShortcut })}` : ''}{' '}
+        {t("If you leave the URL empty, it opens your main search engine's home page.")}
       </p>
       {error ? <div className="settings-error">{error}</div> : null}
-      {saved ? <div className="settings-ok">Saved</div> : null}
+      {saved ? <div className="settings-ok">{t('Saved')}</div> : null}
       <FormGroup>
-        <FormRow label="Fixed URL">
+        <FormRow label={t('Fixed URL')}>
           <TextField
             wide
             placeholder="https://web.whatsapp.com"
@@ -240,9 +251,9 @@ function PanelSection({ view }: { view: ViewState }) {
             onChange={(event) => setUrl(event.target.value)}
           />
         </FormRow>
-        <FormRow label="Profile">
-          <PopUpButton aria-label="Side panel profile" value={profileId} onChange={(event) => setProfileId(event.target.value)}>
-            <option value="">Default</option>
+        <FormRow label={t('Profile')}>
+          <PopUpButton aria-label={t('Side panel profile')} value={profileId} onChange={(event) => setProfileId(event.target.value)}>
+            <option value="">{t('Default')}</option>
             {view.profiles.map((profile) => (
               <option key={profile.id} value={profile.id}>
                 {profileLabel(profile)}
@@ -252,7 +263,7 @@ function PanelSection({ view }: { view: ViewState }) {
         </FormRow>
       </FormGroup>
       <Button variant="primary" onClick={() => void save()}>
-        Save
+        {t('Save')}
       </Button>
     </div>
   )
@@ -261,28 +272,27 @@ function PanelSection({ view }: { view: ViewState }) {
 function DownloadsSection({ view }: { view: ViewState }) {
   return (
     <div className="settings-section">
-      <h2>Downloads</h2>
+      <h2>{t('Downloads')}</h2>
       <p className="settings-hint">
-        Choose what happens when a site starts a download. Files go to the download folder under a unique name, like
-        “report (1).pdf”. Downloads still running when Pola quits show as interrupted after a restart.
+        {t('Choose what happens when a site starts a download. Files go to the download folder under a unique name, like “report (1).pdf”. Downloads still running when Pola quits show as interrupted after a restart.')}
       </p>
       <FormGroup>
-        <FormRow label={view.settings.downloadDir} sub="Download folder">
+        <FormRow label={view.settings.downloadDir} sub={t('Download folder')}>
           <Button small onClick={() => void invokeOrThrow('shell.chooseDownloadDir')}>
-            Change folder…
+            {t('Change folder…')}
           </Button>
         </FormRow>
-        <FormRow label="When a download starts">
+        <FormRow label={t('When a download starts')}>
           <PopUpButton
-            aria-label="When a download starts"
+            aria-label={t('When a download starts')}
             value={view.settings.downloadPrompt}
             onChange={(event) =>
               void invokeOrThrow('shell.updateSettings', { patch: { downloadPrompt: event.target.value } })
             }
           >
-            <option value="confirm">Ask before downloading</option>
-            <option value="saveAs">Ask where to save</option>
-            <option value="never">Download without asking</option>
+            <option value="confirm">{t('Ask before downloading')}</option>
+            <option value="saveAs">{t('Ask where to save')}</option>
+            <option value="never">{t('Download without asking')}</option>
           </PopUpButton>
         </FormRow>
       </FormGroup>
@@ -309,23 +319,23 @@ function SearchSection({ view }: { view: ViewState }) {
   }
   return (
     <div className="settings-section">
-      <h2>Search</h2>
-      <p className="settings-hint">The engine used when you type words instead of a URL in the address field.</p>
+      <h2>{t('Search')}</h2>
+      <p className="settings-hint">{t('The engine used when you type words instead of a URL in the address field.')}</p>
       <FormGroup>
-        <FormRow label="Engine">
+        <FormRow label={t('Engine')}>
           <PopUpButton
-            aria-label="Search engine"
+            aria-label={t('Search engine')}
             value={engine}
             onChange={(event) => void invokeOrThrow('shell.updateSettings', { patch: { searchEngine: event.target.value } })}
           >
             <option value="google">Google</option>
             <option value="duckduckgo">DuckDuckGo</option>
             <option value="bing">Bing</option>
-            <option value="custom">Custom</option>
+            <option value="custom">{t('Custom')}</option>
           </PopUpButton>
         </FormRow>
         {engine === 'custom' ? (
-          <FormRow label="Search URL" sub="Use %s in place of the query">
+          <FormRow label={t('Search URL')} sub={t('Use %s in place of the query')}>
             <TextField
               wide
               placeholder="https://example.com/search?q=%s"
@@ -335,19 +345,19 @@ function SearchSection({ view }: { view: ViewState }) {
             />
           </FormRow>
         ) : null}
-        <FormRow label="Address field suggestions" sub="Sidebar tabs, local visits and searches, per profile">
+        <FormRow label={t('Address field suggestions')} sub={t('Sidebar tabs, local visits and searches, per profile')}>
           <Switch
-            label="Address field suggestions"
+            label={t('Address field suggestions')}
             checked={view.settings.suggestionsEnabled !== false}
             onChange={(next) => void invokeOrThrow('shell.updateSettings', { patch: { suggestionsEnabled: next } })}
           />
         </FormRow>
-        <FormRow label="Saved suggestions">
+        <FormRow label={t('Saved suggestions')}>
           {cleared ? (
-            <span className="settings-row-value">Cleared</span>
+            <span className="settings-row-value">{t('Cleared')}</span>
           ) : (
             <Button small onClick={clearSuggestions}>
-              Clear suggestions
+              {t('Clear suggestions')}
             </Button>
           )}
         </FormRow>
@@ -408,7 +418,7 @@ export function Settings() {
             data-active={section === item.id ? 'true' : 'false'}
             onClick={() => setSection(item.id)}
           >
-            {item.label}
+            {t(item.label)}
           </button>
         ))}
       </nav>
@@ -416,8 +426,23 @@ export function Settings() {
         <Suspense fallback={null}>
         {section === 'general' ? (
           <div className="settings-section">
-            <h2>General</h2>
+            <h2>{t('General')}</h2>
             <FormGroup>
+              <FormRow label={t('Language')} sub={t('Use the system language, or choose one for the Pola interface.')}>
+                <PopUpButton
+                  aria-label={t('Language')}
+                  value={view.settings.language}
+                  onChange={(event) =>
+                    void invokeOrThrow('shell.updateSettings', { patch: { language: event.target.value } })
+                  }
+                >
+                  {LANGUAGE_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {t(option.label)}
+                    </option>
+                  ))}
+                </PopUpButton>
+              </FormRow>
               <DefaultBrowserRow />
               <WelcomeTourRow />
             </FormGroup>
@@ -439,9 +464,9 @@ export function Settings() {
         {section === 'debug' && debugUnlocked ? <DebugSection license={view.license} updater={view.updater} /> : null}
         {section === 'about' ? (
           <div className="settings-section">
-            <h2>About</h2>
+            <h2>{t('About')}</h2>
             <FormGroup>
-              <FormRow label="Version" sub="Pola" >
+              <FormRow label={t('Version')} sub="Pola" >
                 <span
                   className="settings-row-value"
                   data-testid="settings-version"
@@ -451,15 +476,15 @@ export function Settings() {
                 </span>
               </FormRow>
               <FormRow
-                label="License"
-                sub="Official builds are licensed under the Pola EULA. Source code is available under PolyForm Shield 1.0.0."
+                label={t('License')}
+                sub={t('Official builds are licensed under the Pola EULA. Source code is available under PolyForm Shield 1.0.0.')}
               />
-              <FormRow label="Source code" sub="Read, build and modify for permitted purposes. Official signed builds are available at polabrowser.com." />
+              <FormRow label={t('Source code')} sub={t('Read, build and modify for permitted purposes. Official signed builds are available at polabrowser.com.')} />
             </FormGroup>
-            <SectionHeader>Updates</SectionHeader>
+            <SectionHeader>{t('Updates')}</SectionHeader>
             <UpdatesCard />
             <SectionHeader>Pola</SectionHeader>
-            <p className="settings-hint">A minimal Chromium browser with spaces, profiles and pinned tabs.</p>
+            <p className="settings-hint">{t('A minimal Chromium browser with spaces, profiles and pinned tabs.')}</p>
           </div>
         ) : null}
         </Suspense>

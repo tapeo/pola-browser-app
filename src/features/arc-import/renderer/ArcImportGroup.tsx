@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import { currentLocale, t } from '@/shared/renderer/i18n'
 import { Button, FormGroup, FormRow, PopUpButton } from '@/shared/renderer/ui/components'
 
 import { foundText, useArcImport } from './useArcImport'
@@ -11,9 +12,9 @@ export function ArcImportGroup() {
   let profileRow: ReactNode = null
   if (profiles.length > 1) {
     profileRow = (
-      <FormRow label="Arc profile">
+      <FormRow label={t('Arc profile')}>
         <PopUpButton
-          aria-label="Arc profile"
+          aria-label={t('Arc profile')}
           value={selectedKey}
           disabled={busy}
           onChange={(event) => arcImport.changeProfile(event.target.value)}
@@ -28,11 +29,11 @@ export function ArcImportGroup() {
     )
   }
 
-  let value = 'Not available'
+  let value = t('Not available')
   if (counts) {
-    value = foundText(counts)
+    value = foundText(counts, currentLocale())
   } else if (busy || status === 'checking') {
-    value = 'Checking...'
+    value = t('Checking...')
   }
 
   let errorBanner: ReactNode = null
@@ -57,10 +58,10 @@ export function ArcImportGroup() {
       {errorBanner}
       <div className="settings-toolbar">
         <Button variant="primary" disabled={importDisabled} onClick={() => void arcImport.runImport()}>
-          Import from Arc
+          {t('Import from Arc')}
         </Button>
         <Button small disabled={busy} onClick={arcImport.checkAgain}>
-          Check again
+          {t('Check again')}
         </Button>
       </div>
     </div>

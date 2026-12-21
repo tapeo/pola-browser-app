@@ -1,3 +1,4 @@
+import { t } from '@/shared/main/i18n'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -446,7 +447,7 @@ function debugRelease(version = '1.0.2'): UpdaterReleaseView {
     version,
     releasedAt: new Date().toISOString(),
     minMacOS: '13.0',
-    notes: ['Built-in automatic updates', 'Faster tab restoration on startup'],
+    notes: [t('Built-in automatic updates'), t('Faster tab restoration on startup')],
     notesUrl: 'https://polabrowser.com/changelog',
     downloadPageUrl: DOWNLOAD_PAGE_URL
   }
@@ -489,7 +490,7 @@ export function debugSetState(state: DebugUpdaterState): UpdaterView {
   } else if (state === 'error') {
     status = 'error'
     release = null
-    errorMessage = 'Pola could not reach the update server. Check the connection and try again.'
+    errorMessage = t('Pola could not reach the update server. Check the connection and try again.')
   } else {
     release = debugRelease()
     status = state

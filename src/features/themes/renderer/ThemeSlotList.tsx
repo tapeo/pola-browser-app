@@ -2,32 +2,33 @@ import type { ReactNode } from 'react'
 import { isFeaturedBuiltin } from '@/shared/common/themeCatalog'
 import type { ThemeMode, ThemeSlot, ThemeSummary, ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
+import { t } from '@/shared/renderer/i18n'
 import { currentPlatformCopy } from '@/shared/renderer/platform'
 import { Button, FormGroup, FormRow } from '@/shared/renderer/ui/components'
 
 function sourceLabel(theme: ThemeSummary): string {
   if (theme.source === 'system') {
-    return 'System'
+    return t('System')
   }
   if (theme.source === 'builtin') {
-    return 'Built-in'
+    return t('Built-in')
   }
   if (theme.fileName) {
     return theme.fileName
   }
-  return 'User theme'
+  return t('User theme')
 }
 
 function themeDetails(theme: ThemeSummary): string {
   const parts: string[] = [sourceLabel(theme)]
   if (theme.status === 'error') {
-    parts.push('Error')
+    parts.push(t('Error'))
     return parts.join(' · ')
   }
   if (theme.issues.length === 1) {
-    parts.push('1 warning')
+    parts.push(t('1 warning, see the list above.'))
   } else if (theme.issues.length > 1) {
-    parts.push(`${theme.issues.length} warnings`)
+    parts.push(t('{count} warnings, see the list above.', { count: theme.issues.length }))
   }
   return parts.join(' · ')
 }
@@ -61,10 +62,10 @@ function ThemeRow({
   const showEdit = theme.source === 'user' && Boolean(theme.fileName)
   const showDuplicate = theme.source !== 'system' && theme.status !== 'error'
   let badgeClassName = 'theme-badge'
-  let badgeTitle = 'This theme uses custom CSS'
+  let badgeTitle = t('This theme uses custom CSS')
   if (!customCss) {
     badgeClassName += ' off'
-    badgeTitle = 'This theme uses custom CSS, which is turned off'
+    badgeTitle = t('This theme uses custom CSS, which is turned off')
   }
   return (
     <FormRow
@@ -75,7 +76,7 @@ function ThemeRow({
             name={`theme-${slot}`}
             checked={active}
             disabled={disabled}
-            aria-label={`Use ${theme.name} for ${slot} mode`}
+            aria-label={t('Use {name} for {slot} mode', { name: theme.name, slot: t(slot) })}
             onChange={() => void invoke('themes.select', { id: theme.id, slot })}
           />
           <Swatches colors={theme.swatches[slot]} />
@@ -91,12 +92,12 @@ function ThemeRow({
     >
       {showEdit ? (
         <Button small onClick={() => void invoke('themes.openFile', { id: theme.id })}>
-          Edit
+          {t('Edit')}
         </Button>
       ) : null}
       {showDuplicate ? (
         <Button small onClick={() => void invoke('themes.duplicate', { id: theme.id })}>
-          Duplicate
+          {t('Duplicate')}
         </Button>
       ) : null}
     </FormRow>
@@ -106,27 +107,27 @@ function ThemeRow({
 function slotHint(slot: ThemeSlot, mode: ThemeMode, osName: string): string {
   if (slot === 'light') {
     if (mode === 'system') {
-      return `Used when ${osName} is in light mode.`
+      return t('Used when {os} is in light mode.', { os: osName })
     }
     if (mode === 'light') {
-      return 'Used all the time.'
+      return t('Used all the time.')
     }
-    return 'Not used while appearance is Always dark.'
+    return t('Not used while appearance is Always dark.')
   }
   if (mode === 'system') {
-    return `Used when ${osName} is in dark mode.`
+    return t('Used when {os} is in dark mode.', { os: osName })
   }
   if (mode === 'dark') {
-    return 'Used all the time.'
+    return t('Used all the time.')
   }
-  return 'Not used while appearance is Always light.'
+  return t('Not used while appearance is Always light.')
 }
 
 function slotTitle(slot: ThemeSlot): string {
   if (slot === 'light') {
-    return 'Light theme'
+    return t('Light theme')
   }
-  return 'Dark theme'
+  return t('Dark theme')
 }
 
 export function ThemeSlotList({ view, slot }: { view: ViewState; slot: ThemeSlot }): ReactNode {
@@ -167,25 +168,25 @@ export function ThemeSlotList({ view, slot }: { view: ViewState; slot: ThemeSlot
       <h3 className="theme-slot-title">{title}</h3>
       <p className="settings-hint">{hint}</p>
       {status === 'missing' ? (
-        <div className="settings-error">The {slot} theme "{selectedId}" is missing. Using System.</div>
+        <div className="settings-error">{t('The {slot} theme "{id}" is missing. Using System.', { slot, id: selectedId })}</div>
       ) : null}
       {status === 'unsupported' ? (
         <div className="settings-error">
-          The {slot} theme "{selectedId}" does not support {slot} mode. Using System.
+          {t('The {slot} theme "{id}" does not support {slot} mode. Using System.', { slot, id: selectedId })}
         </div>
       ) : null}
       <div className={listClass}>
         <FormGroup>{rows([...system, ...featured])}</FormGroup>
         {user.length > 0 ? (
           <>
-            <h4 className="theme-group-title">Your themes</h4>
+            <h4 className="theme-group-title">{t('Your themes')}</h4>
             <FormGroup>{rows(user)}</FormGroup>
           </>
         ) : null}
         {more.length > 0 ? (
           <details className="theme-more" open={moreSelected || undefined}>
             <summary>
-              More themes <span className="theme-more-count">{more.length}</span>
+              {t('More themes')} <span className="theme-more-count">{more.length}</span>
             </summary>
             <FormGroup>{rows(more)}</FormGroup>
           </details>

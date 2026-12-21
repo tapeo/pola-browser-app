@@ -3,6 +3,7 @@ import type { DragEvent } from 'react'
 import { siteLabel } from '@/shared/common/url'
 import type { TabView, ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
+import { t } from '@/shared/renderer/i18n'
 import { IconButton } from '@/shared/renderer/ui/components'
 import { Icon, type IconName } from '@/shared/renderer/ui/Icon'
 import { playClickBounce } from '@/shared/renderer/ui/clickBounce'
@@ -81,21 +82,21 @@ function TabRowComponent({ view, tab, defaultProfileId, nextId, dropTarget, setD
   const isRegular = placement?.kind === 'regular'
   const showAction = isRegular || runtime.loaded
   let actionIcon: IconName = 'minus'
-  let actionLabel = 'Unload tab'
+  let actionLabel = t('Unload tab')
   let actionCommand = 'tabs.unload'
   if (isRegular) {
     actionIcon = 'close'
-    actionLabel = 'Close tab'
+    actionLabel = t('Close tab')
     actionCommand = 'tabs.close'
   }
   let loadedFlag = 'false'
   if (!runtime.loaded) {
     loadedFlag = 'true'
   }
-  const title = useMemo(() => siteLabel(tab.record.url) || 'New tab', [tab.record.url])
+  const title = useMemo(() => siteLabel(tab.record.url) || t('New tab'), [tab.record.url])
   let rowTitle = title
   if (inPanel) {
-    rowTitle = 'Shown in side panel'
+    rowTitle = t('Shown in side panel')
   }
   const markStyle = dropMarkStyle(mark, tab.record.id, lineDepthValue)
   return (
@@ -170,7 +171,7 @@ function TabRowComponent({ view, tab, defaultProfileId, nextId, dropTarget, setD
       <TabIcon tab={tab} />
       <span className="tab-title">{title}</span>
       {runtime.crashed ? (
-        <span className="tab-crash" title="This tab crashed">
+        <span className="tab-crash" title={t('This tab crashed')}>
           <Icon name="warning" size={13} />
         </span>
       ) : null}

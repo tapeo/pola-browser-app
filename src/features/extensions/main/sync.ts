@@ -1,3 +1,4 @@
+import { t } from '@/shared/main/i18n'
 import fs from 'node:fs'
 import path from 'node:path'
 import { profileLabel } from '@/shared/common/profiles'
@@ -132,11 +133,11 @@ export async function requestStoreInstall(
     }
     const answer = await showMessage(getMainWindow(), {
       type: 'question',
-      buttons: ['Turn on', 'Cancel'],
+      buttons: [t('Turn on'), t('Cancel')],
       defaultId: 0,
       cancelId: 1,
-      message: `Turn on "${item.name}" in this profile?`,
-      detail: `It's already installed but turned off in the ${label} profile.`
+      message: t('Turn on "{name}" in this profile?', { name: item.name }),
+      detail: t("It's already installed but turned off in the {profile} profile.", { profile: label }),
     })
     if (answer.response !== 0) {
       return { action: 'deny' }
@@ -150,16 +151,16 @@ export async function requestStoreInstall(
     installing.delete(details.id)
   }, 60000)
   const profiles = getProfiles()
-  let detail = 'You can remove it later in Settings › Extensions.'
+  let detail = t('You can remove it later in Settings › Extensions.')
   if (profiles.length > 1) {
-    detail = 'It will be turned on in all your profiles. You can turn it off for a profile in Settings › Extensions.'
+    detail = t('It will be turned on in all your profiles. You can turn it off for a profile in Settings › Extensions.')
   }
   const options: Electron.MessageBoxOptions = {
     type: 'question',
-    buttons: ['Add extension', 'Cancel'],
+    buttons: [t('Add extension'), t('Cancel')],
     defaultId: 0,
     cancelId: 1,
-    message: `Add "${details.localizedName}"?`,
+    message: t('Add "{name}"?', { name: details.localizedName }),
     detail
   }
   if (details.icon) {
@@ -205,8 +206,8 @@ export function handleExtensionLoaded(profileId: string, extension: Electron.Ext
     if (failed.length > 0) {
       await showMessage(getMainWindow(), {
         type: 'warning',
-        message: `"${item.name}" was added, but couldn't be turned on in every profile`,
-        detail: `It couldn't be loaded in: ${profileLabels(failed)}. You can try again from Settings › Extensions.`
+        message: t('"{name}" was added, but couldn\'t be turned on in every profile', { name: item.name }),
+        detail: t("It couldn't be loaded in: {profiles}. You can try again from Settings › Extensions.", { profiles: profileLabels(failed) }),
       })
     }
   })
@@ -235,7 +236,7 @@ export async function loadUnpacked(directory?: string): Promise<LoadUnpackedResu
   if (!target) {
     const result = await showOpen(getMainWindow(), {
       properties: ['openDirectory'],
-      title: 'Choose the extension folder'
+      title: t('Choose the extension folder')
     })
     if (result.canceled || result.filePaths.length === 0) {
       return null
@@ -246,7 +247,7 @@ export async function loadUnpacked(directory?: string): Promise<LoadUnpackedResu
   return runExclusive(async () => {
     const existingByPath = getExtensionItems().find((item) => path.resolve(item.path) === resolved)
     if (existingByPath) {
-      throw new Error(`"${existingByPath.name}" is already installed.`)
+      throw new Error(t('"{name}" is already installed.', { name: existingByPath.name }))
     }
     const targetInfo = { id: '', source: 'folder' as const, path: resolved }
     let loaded: Electron.Extension | null = null
@@ -267,14 +268,14 @@ export async function loadUnpacked(directory?: string): Promise<LoadUnpackedResu
       }
     }
     if (!loaded) {
-      throw new Error(`Couldn't load the extension: ${firstError}`)
+      throw new Error(t("Couldn't load the extension: {error}", { error: firstError }))
     }
     const existingById = findItem(getExtensionItems(), loaded.id)
     if (existingById) {
       for (const profile of getProfiles()) {
         unloadExtension(profile.id, loaded.id)
       }
-      throw new Error(`"${existingById.name}" is already installed.`)
+      throw new Error(t('"{name}" is already installed.', { name: existingById.name }))
     }
     const name = loaded.name || path.basename(resolved)
     const item: ExtensionItem = {
@@ -296,11 +297,11 @@ export async function setEnabled(extensionId: string, profileId: string, enabled
   return runExclusive(async () => {
     const item = findItem(getExtensionItems(), extensionId)
     if (!item) {
-      throw new Error('Extension not found')
+      throw new Error(t('Extension not found'))
     }
     const profile = getProfile(profileId)
     if (!profile) {
-      throw new Error('Profile not found')
+      throw new Error(t('Profile not found'))
     }
     const currentlyEnabled = isEnabledIn(item, profileId)
     if (enabled) {
@@ -315,7 +316,7 @@ export async function setEnabled(extensionId: string, profileId: string, enabled
           setProfileDisabled(extensionId, profileId, true)
           notifyExtensions()
           throw new Error(
-            `Couldn't turn on "${item.name}" in ${profileLabel(profile)}: ${errorMessage(error)}`
+            t("Couldn't turn on \"{name}\" in {profile}: {error}", { name: item.name, profile: profileLabel(profile), error: errorMessage(error) })
           )
         }
       }
@@ -334,25 +335,25 @@ export async function setEnabled(extensionId: string, profileId: string, enabled
 export async function removeExtension(extensionId: string, confirm?: boolean): Promise<boolean> {
   const current = findItem(getExtensionItems(), extensionId)
   if (!current) {
-    throw new Error('Extension not found')
+    throw new Error(t('Extension not found'))
   }
   if (confirm) {
     const multiple = getProfiles().length > 1
-    let detail = "The folder on your disk won't be deleted."
+    let detail = t("The folder on your disk won't be deleted.")
     if (current.source === 'store') {
-      detail = 'You can add it again from the Chrome Web Store.'
+      detail = t('You can add it again from the Chrome Web Store.')
       if (multiple) {
-        detail = 'It will be removed from all profiles. To keep it but stop using it in a profile, turn it off there instead.'
+        detail = t('It will be removed from all profiles. To keep it but stop using it in a profile, turn it off there instead.')
       }
     } else if (multiple) {
-      detail = "It will be removed from all profiles. The folder on your disk won't be deleted."
+      detail = t("It will be removed from all profiles. The folder on your disk won't be deleted.")
     }
     const answer = await showMessage(getMainWindow(), {
       type: 'question',
-      buttons: ['Remove', 'Cancel'],
+      buttons: [t('Remove'), t('Cancel')],
       defaultId: 1,
       cancelId: 1,
-      message: `Remove "${current.name}"?`,
+      message: t('Remove "{name}"?', { name: current.name }),
       detail
     })
     if (answer.response !== 0) {
@@ -362,7 +363,7 @@ export async function removeExtension(extensionId: string, confirm?: boolean): P
   return runExclusive(async () => {
     const item = findItem(getExtensionItems(), extensionId)
     if (!item) {
-      throw new Error('Extension not found')
+      throw new Error(t('Extension not found'))
     }
     removeItemRecord(item)
     return true

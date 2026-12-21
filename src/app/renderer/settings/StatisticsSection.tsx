@@ -4,21 +4,17 @@ import { profileLabel } from '@/shared/common/profiles'
 import { formatDuration, formatVisits } from '@/shared/common/format'
 import type { StatsRange, StatsSummary, ViewState } from '@/shared/common/types'
 import { invokeOrThrow } from '@/shared/renderer/pola'
+import { currentLocale, t } from '@/shared/renderer/i18n'
 import { currentPlatformCopy } from '@/shared/renderer/platform'
 import { Button, FormGroup, FormRow, PopUpButton, SectionHeader, Switch } from '@/shared/renderer/ui/components'
-
-const WEEKDAY_SHORT = new Intl.DateTimeFormat('en', { weekday: 'short' })
-const WEEKDAY_NARROW = new Intl.DateTimeFormat('en', { weekday: 'narrow' })
-const DAY_NUMBER = new Intl.DateTimeFormat('en', { day: 'numeric' })
-const MONTH_SHORT = new Intl.DateTimeFormat('en', { month: 'short' })
 
 function parseDayKey(key: string): Date {
   const parts = key.split('-').map(Number)
   return new Date(parts[0], parts[1] - 1, parts[2])
 }
 
-function dayTitle(date: Date): string {
-  return `${WEEKDAY_SHORT.format(date)} ${DAY_NUMBER.format(date)} ${MONTH_SHORT.format(date)}`
+function dayTitle(date: Date, locale = currentLocale()): string {
+  return new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short' }).format(date)
 }
 
 export function StatisticsSection({ view }: { view: ViewState }) {
@@ -118,11 +114,9 @@ export function StatisticsSection({ view }: { view: ViewState }) {
   } else if (!hasData) {
     content = (
       <div className="stats-empty">
-        <div className="stats-empty-title">{enabled ? 'No activity yet' : 'Statistics are off'}</div>
+        <div className="stats-empty-title">{enabled ? t('No activity yet') : t('Statistics are off')}</div>
         <div className="stats-empty-text">
-          {enabled
-            ? 'Time shows up here after you spend a little while on a site.'
-            : 'Turn on Record statistics to start counting.'}
+          {enabled ? t('Time shows up here after you spend a little while on a site.') : t('Turn on Record statistics to start counting.')}
         </div>
       </div>
     )
@@ -131,16 +125,16 @@ export function StatisticsSection({ view }: { view: ViewState }) {
       <>
         <div className="stats-tiles">
           <div className="stats-tile">
-            <div className="stats-tile-caption">Time</div>
-            <div className="stats-tile-value">{formatDuration(summary.totalMs)}</div>
-            {range !== 'today' ? <div className="stats-tile-note">About {formatDuration(averageMs)} a day</div> : null}
+            <div className="stats-tile-caption">{t('Time')}</div>
+            <div className="stats-tile-value">{formatDuration(summary.totalMs, currentLocale())}</div>
+            {range !== 'today' ? <div className="stats-tile-note">{t('About {duration} a day', { duration: formatDuration(averageMs, currentLocale()) })}</div> : null}
           </div>
           <div className="stats-tile">
-            <div className="stats-tile-caption">Sites</div>
+            <div className="stats-tile-caption">{t('Sites')}</div>
             <div className="stats-tile-value">{summary.sites}</div>
           </div>
           <div className="stats-tile">
-            <div className="stats-tile-caption">Visits</div>
+            <div className="stats-tile-caption">{t('Visits')}</div>
             <div className="stats-tile-value">{summary.visits}</div>
           </div>
         </div>
@@ -157,15 +151,15 @@ export function StatisticsSection({ view }: { view: ViewState }) {
               return (
                 <div className="stats-day" key={day.date}>
                   <div className="stats-bar-track">
-                    <div className={barClass} style={{ height }} title={`${dayTitle(date)}, ${formatDuration(day.ms)}`} />
+                    <div className={barClass} style={{ height }} title={`${dayTitle(date)}, ${formatDuration(day.ms, currentLocale())}`} />
                   </div>
-                  {range === 'week' ? <div className="stats-day-label">{WEEKDAY_NARROW.format(date)}</div> : null}
+                  {range === 'week' ? <div className="stats-day-label">{new Intl.DateTimeFormat(currentLocale(), { weekday: 'narrow' }).format(date)}</div> : null}
                 </div>
               )
             })}
           </div>
         ) : null}
-        <SectionHeader>Top sites</SectionHeader>
+        <SectionHeader>{t('Top sites')}</SectionHeader>
         <FormGroup>
           {summary.top.map((site) => {
             let width = '0%'
@@ -183,8 +177,8 @@ export function StatisticsSection({ view }: { view: ViewState }) {
                 <span className="stats-site-track">
                   <span className="stats-site-fill" style={{ width }} />
                 </span>
-                <span className="stats-site-time">{formatDuration(site.ms)}</span>
-                <span className="stats-site-visits">{formatVisits(site.visits)}</span>
+                <span className="stats-site-time">{formatDuration(site.ms, currentLocale())}</span>
+                <span className="stats-site-visits">{formatVisits(site.visits, currentLocale())}</span>
               </div>
             )
           })}
@@ -193,34 +187,34 @@ export function StatisticsSection({ view }: { view: ViewState }) {
     )
   }
 
-  let clearControl = <Button small onClick={clearStatistics}>Clear statistics…</Button>
+  let clearControl = <Button small onClick={clearStatistics}>{t('Clear statistics…')}</Button>
   if (cleared) {
-    clearControl = <span className="settings-row-value">Cleared</span>
+    clearControl = <span className="settings-row-value">{t('Cleared')}</span>
   }
 
   return (
     <div className="settings-section">
-      <h2>Statistics</h2>
+      <h2>{t('Statistics')}</h2>
       <p className="settings-hint">
-        Time and visits on the sites you open, kept only on {currentPlatformCopy().deviceNoun}.
+        {t('Time and visits on the sites you open, kept only on {device}.', { device: currentPlatformCopy().deviceNoun })}
       </p>
       <div className="stats-controls">
         <PopUpButton
-          aria-label="Range"
+          aria-label={t('Range')}
           value={range}
           onChange={(event) => setRange(event.target.value as StatsRange)}
         >
-          <option value="today">Today</option>
-          <option value="week">Last 7 days</option>
-          <option value="month">Last 30 days</option>
+          <option value="today">{t('Today')}</option>
+          <option value="week">{t('Last 7 days')}</option>
+          <option value="month">{t('Last 30 days')}</option>
         </PopUpButton>
         {multipleProfiles ? (
           <PopUpButton
-            aria-label="Profile"
+            aria-label={t('Profile')}
             value={profileFilter}
             onChange={(event) => setProfileFilter(event.target.value)}
           >
-            <option value="all">All profiles</option>
+            <option value="all">{t('All profiles')}</option>
             {view.profiles.map((profile) => (
               <option key={profile.id} value={profile.id}>
                 {profileLabel(profile)}
@@ -233,12 +227,12 @@ export function StatisticsSection({ view }: { view: ViewState }) {
       {content}
       <FormGroup>
         <FormRow
-          label="Record statistics"
-          sub="Counts the active tab while Pola is in front and you are not away"
+          label={t('Record statistics')}
+          sub={t('Counts the active tab while Pola is in front and you are not away')}
         >
-          <Switch label="Record statistics" checked={enabled} onChange={toggleEnabled} />
+          <Switch label={t('Record statistics')} checked={enabled} onChange={toggleEnabled} />
         </FormRow>
-        <FormRow label="Saved statistics">{clearControl}</FormRow>
+        <FormRow label={t('Saved statistics')}>{clearControl}</FormRow>
       </FormGroup>
     </div>
   )

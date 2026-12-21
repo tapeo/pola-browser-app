@@ -9,6 +9,7 @@ import type {
 } from 'react'
 import type { ViewState } from '@/shared/common/types'
 import type { BrowserActionActivateDetails, ExtensionAction } from '@/shared/renderer/global'
+import { t } from '@/shared/renderer/i18n'
 import { IconButton } from '@/shared/renderer/ui/components'
 import { Icon } from '@/shared/renderer/ui/Icon'
 import {
@@ -157,7 +158,7 @@ function ExtensionsPopover({
       id={menuId}
       className="extensions-menu"
       role="menu"
-      aria-label="Extensions"
+      aria-label={t('Extensions')}
       style={{
         top: position.top,
         right: position.right,
@@ -185,8 +186,8 @@ function ExtensionsPopover({
               role="menuitem"
               className="extensions-menu-options"
               tabIndex={-1}
-              title={`Settings for ${name}`}
-              aria-label={`Settings for ${name}`}
+              title={t('Settings for {name}', { name })}
+              aria-label={t('Settings for {name}', { name })}
               onClick={() => onOpenOptions(action)}
             >
               <Icon name="settings" size={14} />
@@ -440,8 +441,8 @@ export function ExtensionsMenu({ view }: Props) {
       <IconButton
         ref={buttonRef}
         icon="extensions"
-        label="Extensions"
-        title="Extensions"
+        label={t('Extensions')}
+        title={t('Extensions')}
         active={open}
         className="nav-extensions-toggle"
         expanded={open}

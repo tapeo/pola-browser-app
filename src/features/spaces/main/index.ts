@@ -1,4 +1,5 @@
 import { Menu, type MenuItemConstructorOptions } from 'electron'
+import { t } from '@/shared/main/i18n'
 import { z } from 'zod'
 import { MAX_CLOSED_TABS } from '@/shared/common/constants'
 import { newId } from '@/shared/common/ids'
@@ -182,13 +183,13 @@ export function createTab(options: {
   beforeId?: string | null
 }): string {
   if (!ctxRef || !handle) {
-    throw new Error('Spaces not ready')
+    throw new Error(t('Spaces not ready'))
   }
   const slice = getSpacesSlice()
   const spaceIdResolved = options.spaceId ?? slice.activeSpaceId
   const space = slice.spaces.find((item) => item.id === spaceIdResolved)
   if (!space) {
-    throw new Error('Space not found')
+    throw new Error(t('Space not found'))
   }
   const kind = options.kind ?? 'regular'
   const profileId = options.profileId && getProfile(options.profileId) ? options.profileId : space.defaultProfileId
@@ -214,7 +215,7 @@ export function createTab(options: {
 
 export function importSpaces(plan: SpacesImport): { spaces: number; folders: number; tabs: number; tabIds: string[] } {
   if (!ctxRef || !handle) {
-    throw new Error('Spaces not ready')
+    throw new Error(t('Spaces not ready'))
   }
   const manager = getTabManager()
   const ids = {
@@ -298,7 +299,7 @@ function createSpace(name?: string, emoji?: string, switchTo = true): Space {
   const index = slice.spaces.length
   const space: Space = {
     id: newId('sp'),
-    name: name && name.trim() ? name.trim() : `Space ${index + 1}`,
+    name: name && name.trim() ? name.trim() : t('Space {count}', { count: index + 1 }),
     emoji: emoji ?? SPACE_EMOJIS[index % SPACE_EMOJIS.length],
     defaultProfileId: getDefaultProfileId()
   }
@@ -315,12 +316,12 @@ function createSpace(name?: string, emoji?: string, switchTo = true): Space {
 function renameSpace(spaceId: string, name: string, emoji?: string): void {
   const cleaned = name.trim()
   if (!cleaned) {
-    throw new Error('Space name is required')
+    throw new Error(t('Space name is required'))
   }
   sliceMutate((draft) => {
     const space = draft.spaces.find((item) => item.id === spaceId)
     if (!space) {
-      throw new Error('Space not found')
+      throw new Error(t('Space not found'))
     }
     space.name = cleaned
     if (emoji) {
@@ -332,7 +333,7 @@ function renameSpace(spaceId: string, name: string, emoji?: string): void {
 async function deleteSpace(spaceId: string): Promise<boolean> {
   const slice = getSpacesSlice()
   if (slice.spaces.length <= 1) {
-    throw new Error('At least one space must remain')
+    throw new Error(t('At least one space must remain'))
   }
   const space = slice.spaces.find((item) => item.id === spaceId)
   if (!space) {
@@ -341,11 +342,11 @@ async function deleteSpace(spaceId: string): Promise<boolean> {
   const window = getMainWindow()
   const answer = await showMessage(window, {
     type: 'warning',
-    buttons: ['Delete', 'Cancel'],
+    buttons: [t('Delete'), t('Cancel')],
     defaultId: 1,
     cancelId: 1,
-    message: `Delete the space "${space.name}"?`,
-    detail: 'The tabs in this space will be closed.'
+    message: t('Delete the space "{name}"?', { name: space.name }),
+    detail: t('The tabs in this space will be closed.')
   })
   if (answer.response !== 0) {
     return false
@@ -380,17 +381,17 @@ async function deleteSpace(spaceId: string): Promise<boolean> {
 function createFolder(spaceId: string, name: string, tabId?: string | null, parentId?: string | null): string {
   const cleaned = name.trim()
   if (!cleaned) {
-    throw new Error('Folder name is required')
+    throw new Error(t('Folder name is required'))
   }
   const resolvedParentId = parentId ?? null
   const slice = getSpacesSlice()
   if (resolvedParentId !== null) {
     const parent = slice.folders.find((folder) => folder.id === resolvedParentId)
     if (!parent || parent.spaceId !== spaceId) {
-      throw new Error('Folder not found')
+      throw new Error(t('Folder not found'))
     }
     if (folderDepth(slice.folders, resolvedParentId) >= MAX_FOLDER_DEPTH) {
-      throw new Error('Folder nesting too deep')
+      throw new Error(t('Folder nesting too deep'))
     }
   }
   const folderId = newId('fd')
@@ -464,12 +465,12 @@ function moveFolder(
 function renameFolder(folderId: string, name: string): void {
   const cleaned = name.trim()
   if (!cleaned) {
-    throw new Error('Folder name is required')
+    throw new Error(t('Folder name is required'))
   }
   sliceMutate((draft) => {
     const folder = draft.folders.find((item) => item.id === folderId)
     if (!folder) {
-      throw new Error('Folder not found')
+      throw new Error(t('Folder not found'))
     }
     folder.name = cleaned
   })
@@ -534,7 +535,7 @@ function moveTab(
   const slice = getSpacesSlice()
   const previous = slice.placements[tabId]
   if (!previous) {
-    throw new Error('Tab not found')
+    throw new Error(t('Tab not found'))
   }
   if (kind === 'essential') {
     spaceId = null
@@ -550,7 +551,7 @@ function moveTab(
     }
   }
   if (kind !== 'essential' && !spaceId) {
-    throw new Error('Missing space')
+    throw new Error(t('Missing space'))
   }
   const previousSpace = previous.spaceId
   const wasActiveInSpace = previousSpace ? slice.activeTabIdBySpace[previousSpace] === tabId : false
@@ -950,11 +951,11 @@ function showSpaceContextMenu(spaceId: string): void {
   const hasLoadedTabs = loadedSpaceTabIds(spaceId).length > 0
   const template: MenuItemConstructorOptions[] = [
     {
-      label: 'Rename',
+      label: t('Rename'),
       click: () => ctxRef?.ui.push({ type: 'space-rename', spaceId })
     },
     {
-      label: 'Default profile',
+      label: t('Default profile'),
       submenu: getProfiles().map((profile) => ({
         label: profile.name,
         type: 'radio' as const,
@@ -964,21 +965,21 @@ function showSpaceContextMenu(spaceId: string): void {
     },
     { type: 'separator' },
     {
-      label: 'Unload space',
+      label: t('Unload space'),
       enabled: hasLoadedTabs,
       click: () => runContextCommand('spaces.unload', { spaceId })
     }
   ]
   if (hasRegularTabs) {
     template.push({
-      label: 'Clear unpinned tabs',
+      label: t('Clear unpinned tabs'),
       click: () => runContextCommand('spaces.cleanRegular', { spaceId })
     })
   }
   template.push(
     { type: 'separator' },
     {
-      label: 'Delete space',
+      label: t('Delete space'),
       enabled: slice.spaces.length > 1,
       click: () => runContextCommand('spaces.delete', { spaceId })
     }
@@ -1036,7 +1037,7 @@ function showFolderContextMenu(folderId: string): void {
   }
   const moveToItems: MenuItemConstructorOptions[] = [
     {
-      label: 'Top level',
+      label: t('Top level'),
       enabled: parentId !== null,
       click: () => runContextCommand('spaces.moveFolder', { folderId, parentId: null, beforeFolderId: null })
     },
@@ -1060,7 +1061,7 @@ function showFolderContextMenu(folderId: string): void {
   }
   const template: MenuItemConstructorOptions[] = [
     {
-      label: 'New subfolder',
+      label: t('New subfolder'),
       enabled: folderDepth(slice.folders, folderId) < MAX_FOLDER_DEPTH,
       click: () => {
         if (folder.collapsed) {
@@ -1070,7 +1071,7 @@ function showFolderContextMenu(folderId: string): void {
       }
     },
     {
-      label: 'Move up',
+      label: t('Move up'),
       enabled: index > 0,
       click: () =>
         runContextCommand('spaces.moveFolder', {
@@ -1081,7 +1082,7 @@ function showFolderContextMenu(folderId: string): void {
         })
     },
     {
-      label: 'Move down',
+      label: t('Move down'),
       enabled: moveDownEnabled,
       click: () =>
         runContextCommand('spaces.moveFolder', {
@@ -1092,16 +1093,16 @@ function showFolderContextMenu(folderId: string): void {
         })
     },
     {
-      label: 'Move to',
+      label: t('Move to'),
       submenu: moveToItems
     },
     { type: 'separator' },
     {
-      label: 'Rename',
+      label: t('Rename'),
       click: () => ctxRef?.ui.push({ type: 'folder-rename', folderId })
     },
     {
-      label: 'Delete folder',
+      label: t('Delete folder'),
       click: () => runContextCommand('spaces.deleteFolder', { folderId })
     }
   ]
@@ -1457,7 +1458,7 @@ function registerSpaces(ctx: FeatureContext): void {
     schema: z.object({ spaceId: z.string(), profileId: z.string() }),
     run: (args: { spaceId: string; profileId: string }) => {
       if (!getProfile(args.profileId)) {
-        throw new Error('Profile not found')
+        throw new Error(t('Profile not found'))
       }
       sliceMutate((draft) => {
         const space = draft.spaces.find((item) => item.id === args.spaceId)
@@ -1499,7 +1500,7 @@ function registerSpaces(ctx: FeatureContext): void {
       .optional(),
     run: (args?: { spaceId?: string; name: string; tabId?: string | null; parentId?: string | null }) => {
       const spaceId = args?.spaceId ?? currentSpaceId()
-      return createFolder(spaceId, args?.name ?? 'Folder', args?.tabId ?? null, args?.parentId ?? null)
+      return createFolder(spaceId, args?.name ?? t('Folder'), args?.tabId ?? null, args?.parentId ?? null)
     }
   })
   registerCommand({
@@ -1614,7 +1615,7 @@ function registerSpaces(ctx: FeatureContext): void {
     const slice = getSpacesSlice()
     for (const space of slice.spaces) {
       if (space.defaultProfileId === data.profileId) {
-        data.uses.push(`space "${space.name}"`)
+        data.uses.push(t('space "{name}"', { name: space.name }))
       }
     }
     const tabsSlice = getTabsSlice()
@@ -1625,7 +1626,11 @@ function registerSpaces(ctx: FeatureContext): void {
       }
     }
     if (tabCount > 0) {
-      data.uses.push(`${tabCount} ${tabCount === 1 ? 'tab' : 'tabs'}`)
+      let tabUses = t('{count} tabs', { count: tabCount })
+      if (tabCount === 1) {
+        tabUses = t('{count} tab', { count: tabCount })
+      }
+      data.uses.push(tabUses)
     }
   })
 }
@@ -1651,7 +1656,7 @@ function startSpaces(): void {
     sliceMutate((draft) => {
       const space: Space = {
         id: newId('sp'),
-        name: 'Personal',
+        name: t('Personal'),
         emoji: '🏠',
         defaultProfileId: getDefaultProfileId()
       }

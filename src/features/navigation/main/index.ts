@@ -1,3 +1,4 @@
+import { t } from '@/shared/main/i18n'
 import { app, BrowserWindow, Menu, WebContentsView, ipcMain, webContents } from 'electron'
 import { z } from 'zod'
 import { MAX_NEW_TAB_PANEL_HEIGHT, NEW_TAB_PANEL_HEIGHT } from '@/shared/common/constants'
@@ -342,7 +343,7 @@ export function registerNavigation(ctx: FeatureContext): void {
       }))
       const template: Electron.MenuItemConstructorOptions[] =
         args.mode === 'edit'
-          ? [{ label: 'Reopen this tab in…', enabled: false }, { type: 'separator' }, ...items]
+          ? [{ label: t('Reopen this tab in…'), enabled: false }, { type: 'separator' }, ...items]
           : items
       const menu = Menu.buildFromTemplate(template)
       const popupOptions: Electron.PopupOptions = {

@@ -1,6 +1,7 @@
 import { displayUrl } from '@/shared/common/url'
 import type { ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
+import { t } from '@/shared/renderer/i18n'
 import { shortcutForCommand } from '@/shared/renderer/platform'
 import { IconButton } from '@/shared/renderer/ui/components'
 
@@ -14,7 +15,7 @@ export function UrlBar({ view }: Props) {
   const chipProfileId = activeRecord ? activeRecord.profileId : ''
   const currentProfile = view.profiles.find((profile) => profile.id === chipProfileId) ?? null
   let chipEmoji = '🏠'
-  let chipName = 'Profile'
+  let chipName = t('Profile')
   if (currentProfile) {
     chipEmoji = currentProfile.emoji
     chipName = currentProfile.name
@@ -37,17 +38,17 @@ export function UrlBar({ view }: Props) {
 
   const newTabShortcut = shortcutForCommand(view, 'tabs.new')
   let inputValue = ''
-  let placeholder = newTabShortcut ? `Press ${newTabShortcut} to open a tab` : 'Open a tab'
+  let placeholder = newTabShortcut ? t('Press {shortcut} to open a tab', { shortcut: newTabShortcut }) : t('Open a tab')
   if (activeRecord) {
     inputValue = displayUrl(activeRecord.url)
-    placeholder = 'Search or enter address'
+    placeholder = t('Search or enter address')
   }
 
   return (
     <div className="url-bar" data-part="url-bar">
       <input
         className="url-input"
-        aria-label="Address field"
+        aria-label={t('Address field')}
         aria-haspopup="dialog"
         readOnly
         spellCheck={false}
@@ -66,8 +67,8 @@ export function UrlBar({ view }: Props) {
           type="button"
           className="profile-chip ui-chip"
           data-testid="profile-chip"
-          aria-label="Reopen this tab in another profile"
-          title="Reopen this tab in another profile"
+          aria-label={t('Reopen this tab in another profile')}
+          title={t('Reopen this tab in another profile')}
           onMouseDown={(event) => event.preventDefault()}
           onClick={openProfileMenu}
         >
@@ -88,19 +89,19 @@ export function NavButtons({ view }: Props) {
     <>
       <IconButton
         icon="back"
-        label="Back"
+        label={t('Back')}
         disabled={!runtime || !runtime.canGoBack}
         onClick={() => void invoke('tabs.back')}
       />
       <IconButton
         icon="forward"
-        label="Forward"
+        label={t('Forward')}
         disabled={!runtime || !runtime.canGoForward}
         onClick={() => void invoke('tabs.forward')}
       />
       <IconButton
         icon={runtime && runtime.loading ? 'stop' : 'reload'}
-        label={runtime && runtime.loading ? 'Stop loading' : 'Reload'}
+        label={runtime && runtime.loading ? t('Stop loading') : t('Reload')}
         disabled={!activeTab}
         onClick={() => void invoke(runtime && runtime.loading ? 'tabs.stop' : 'tabs.reload')}
       />

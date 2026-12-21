@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 
 import { currentRendererPlatform } from '@/shared/renderer/platform'
 import { invokeOrThrow } from '@/shared/renderer/pola'
+import { currentLocale } from '@/shared/renderer/i18n'
+import { translate, type Locale } from '@/shared/common/i18n'
 
 import { chromeNotFoundMessage } from '../shared/messages'
 import type {
@@ -27,16 +29,16 @@ export interface ChromeImport {
   checkAgain: () => void
 }
 
-function countLabel(count: number, singular: string, plural: string): string {
+function countLabel(count: number, singular: string, plural: string, locale: Locale = 'en'): string {
   if (count === 1) {
-    return `${count} ${singular}`
+    return translate(locale, `{count} ${singular}`, { count })
   }
-  return `${count} ${plural}`
+  return translate(locale, `{count} ${plural}`, { count })
 }
 
-export function foundText(counts: ChromeImportCounts): string {
-  const bookmarks = countLabel(counts.bookmarks, 'bookmark', 'bookmarks')
-  const folders = countLabel(counts.folders, 'folder', 'folders')
+export function foundText(counts: ChromeImportCounts, locale: Locale = 'en'): string {
+  const bookmarks = countLabel(counts.bookmarks, 'bookmark', 'bookmarks', locale)
+  const folders = countLabel(counts.folders, 'folder', 'folders', locale)
   return `${bookmarks}, ${folders}`
 }
 
@@ -44,21 +46,22 @@ export function importedText(
   counts: ChromeImportCounts,
   skipped: number,
   truncated: number,
-  spaceName: string
+  spaceName: string,
+  locale: Locale = 'en'
 ): string {
-  const bookmarks = countLabel(counts.bookmarks, 'bookmark', 'bookmarks')
-  let text = `Imported ${bookmarks} into the “${spaceName}” space.`
+  const bookmarks = countLabel(counts.bookmarks, 'bookmark', 'bookmarks', locale)
+  let text = translate(locale, 'Imported {bookmarks} into the “{space}” space.', { bookmarks, space: spaceName })
   if (counts.folders > 0) {
-    const folders = countLabel(counts.folders, 'folder', 'folders')
-    text = `Imported ${bookmarks} and ${folders} into the “${spaceName}” space.`
+    const folders = countLabel(counts.folders, 'folder', 'folders', locale)
+    text = translate(locale, 'Imported {bookmarks} and {folders} into the “{space}” space.', { bookmarks, folders, space: spaceName })
   }
   if (skipped === 1) {
-    text += ' Skipped 1 bookmark that was a duplicate or not a web page.'
+    text += ` ${translate(locale, 'Skipped 1 bookmark that was a duplicate or not a web page.')}`
   } else if (skipped > 1) {
-    text += ` Skipped ${skipped} bookmarks that were duplicates or not web pages.`
+    text += ` ${translate(locale, 'Skipped {count} bookmarks that were duplicates or not web pages.', { count: skipped })}`
   }
   if (truncated > 0) {
-    text += ` ${truncated} more were left out because Pola imports up to 2,000 at a time.`
+    text += ` ${translate(locale, '{count} more were left out because Pola imports up to 2,000 at a time.', { count: truncated })}`
   }
   return text
 }
@@ -93,7 +96,7 @@ export function useChromeImport(): ChromeImport {
     if (result.status === 'missing') {
       setProfiles([])
       setSelectedKey('')
-      setError(chromeNotFoundMessage(currentRendererPlatform()))
+      setError(chromeNotFoundMessage(currentRendererPlatform(), currentLocale()))
       return
     }
     if (result.profiles) {
@@ -143,7 +146,7 @@ export function useChromeImport(): ChromeImport {
     try {
       const result = (await invokeOrThrow('chromeImport.run', args)) as ChromeRunResult
       if (result.status === 'imported') {
-        setOk(importedText(result.counts, result.skipped, result.truncated, result.spaceName))
+        setOk(importedText(result.counts, result.skipped, result.truncated, result.spaceName, currentLocale()))
       }
     } catch (caught) {
       setError(toMessage(caught))

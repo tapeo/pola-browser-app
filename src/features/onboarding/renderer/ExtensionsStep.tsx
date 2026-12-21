@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ReactNode } from 'react'
 import type { StoreInstallResult, ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
+import { t } from '@/shared/renderer/i18n'
 import { Button, FormGroup, FormRow } from '@/shared/renderer/ui/components'
 import { RECOMMENDED_EXTENSIONS } from '../shared/recommendedExtensions'
 import { extensionRowState } from './extensionRowState'
@@ -65,29 +66,29 @@ export function ExtensionsStep({ view }: { view: ViewState }): ReactNode {
   const rows: ReactNode[] = []
   for (const extension of RECOMMENDED_EXTENSIONS) {
     const state = extensionRowState(extension.id, installedIds, pending, failed)
-    let sub = extension.description
+    let sub = t(extension.description)
     let wrapperClass = 'welcome-extension-row'
     let control: ReactNode = null
     if (state === 'installing') {
       control = (
         <Button small disabled>
-          Adding…
+          {t('Adding…')}
         </Button>
       )
     } else if (state === 'installed') {
-      control = <span className="welcome-value">Added</span>
+      control = <span className="welcome-value">{t('Added')}</span>
     } else if (state === 'failed') {
-      sub = "Couldn't download it. Check your connection and try again."
+      sub = t("Couldn't download it. Check your connection and try again.")
       wrapperClass += ' has-error'
       control = (
         <Button small data-extension-id={extension.id} onClick={() => void add(extension.id)}>
-          Try again
+          {t('Try again')}
         </Button>
       )
     } else {
       control = (
         <Button small data-extension-id={extension.id} onClick={() => void add(extension.id)}>
-          Add
+          {t('Add')}
         </Button>
       )
     }

@@ -1,3 +1,4 @@
+import { t } from '@/shared/main/i18n'
 import { Menu, clipboard, nativeImage, type ContextMenuParams, type MenuItem } from 'electron'
 import { WebContentsView } from 'electron'
 import type { WebContents } from 'electron'
@@ -1779,13 +1780,13 @@ export class TabManager {
     const template: Electron.MenuItemConstructorOptions[] = []
     if (params.linkURL) {
       template.push({
-        label: 'Open link in new tab',
+        label: t('Open link in new tab'),
         click: () => {
           this.openUrlHandler?.(params.linkURL, false)
         }
       })
       template.push({
-        label: 'Copy link address',
+        label: t('Copy link address'),
         click: () => {
           clipboard.writeText(params.linkURL)
         }
@@ -1794,13 +1795,13 @@ export class TabManager {
     }
     if (params.mediaType === 'image' && params.srcURL) {
       template.push({
-        label: 'Open image in new tab',
+        label: t('Open image in new tab'),
         click: () => {
           this.openUrlHandler?.(params.srcURL, false)
         }
       })
       template.push({
-        label: 'Save image…',
+        label: t('Save image…'),
         click: () => {
           webContents.downloadURL(params.srcURL)
         }
@@ -1809,14 +1810,14 @@ export class TabManager {
     }
     if (params.isEditable) {
       template.push(
-        { label: 'Cut', role: 'cut' },
-        { label: 'Copy', role: 'copy' },
-        { label: 'Paste', role: 'paste' },
-        { label: 'Select all', role: 'selectAll' },
+        { label: t('Cut'), role: 'cut' },
+        { label: t('Copy'), role: 'copy' },
+        { label: t('Paste'), role: 'paste' },
+        { label: t('Select all'), role: 'selectAll' },
         { type: 'separator' }
       )
     } else if (params.selectionText) {
-      template.push({ label: 'Copy', role: 'copy' }, { type: 'separator' })
+      template.push({ label: t('Copy'), role: 'copy' }, { type: 'separator' })
     }
     const frame = params.frame
     let isSubframe = false
@@ -1831,20 +1832,20 @@ export class TabManager {
     }
     if (isSubframe && frameUrl && hasAllowedScheme(frameUrl)) {
       template.push({
-        label: 'Open frame in new tab',
+        label: t('Open frame in new tab'),
         click: () => {
           this.openUrlHandler?.(frameUrl, false)
         }
       })
       template.push({
-        label: 'Copy frame address',
+        label: t('Copy frame address'),
         click: () => {
           clipboard.writeText(frameUrl)
         }
       })
       if (canViewFrameSource(frameUrl)) {
         template.push({
-          label: 'View frame source',
+          label: t('View frame source'),
           click: () => {
             this.openUrlHandler?.(`view-source:${frameUrl}`, false)
           }
@@ -1861,28 +1862,28 @@ export class TabManager {
     }
     template.push(
       {
-        label: 'Back',
+        label: t('Back'),
         enabled: webContents.navigationHistory.canGoBack(),
         click: () => {
           this.goBack(tabId)
         }
       },
       {
-        label: 'Forward',
+        label: t('Forward'),
         enabled: webContents.navigationHistory.canGoForward(),
         click: () => {
           this.goForward(tabId)
         }
       },
       {
-        label: 'Reload',
+        label: t('Reload'),
         click: () => {
           this.reload(tabId, false)
         }
       },
       { type: 'separator' },
       {
-        label: 'Inspect element',
+        label: t('Inspect element'),
         click: () => {
           ensureDevToolsDocked(webContents)
           webContents.inspectElement(params.x, params.y)
@@ -1950,7 +1951,7 @@ export function setTabManager(manager: TabManager): void {
 
 export function getTabManager(): TabManager {
   if (!managerRef) {
-    throw new Error('TabManager not initialized')
+    throw new Error(t('TabManager not initialized'))
   }
   return managerRef
 }

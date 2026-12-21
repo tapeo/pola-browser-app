@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import { currentLocale, t } from '@/shared/renderer/i18n'
 import { Button, FormGroup, FormRow } from '@/shared/renderer/ui/components'
 
 import { foundText, useSafariImport } from './useSafariImport'
@@ -8,11 +9,11 @@ export function SafariImportGroup() {
   const safariImport = useSafariImport()
   const { status, counts, busy, error, ok } = safariImport
 
-  let value = 'Not available'
+  let value = t('Not available')
   if (counts) {
-    value = foundText(counts)
+    value = foundText(counts, currentLocale())
   } else if (busy || status === 'checking') {
-    value = 'Checking...'
+    value = t('Checking...')
   }
 
   let errorBanner: ReactNode = null
@@ -27,7 +28,7 @@ export function SafariImportGroup() {
   if (status === 'denied') {
     accessButton = (
       <Button small disabled={busy} onClick={() => void safariImport.openAccess()}>
-        Open System Settings
+        {t('Open System Settings')}
       </Button>
     )
   }
@@ -44,10 +45,10 @@ export function SafariImportGroup() {
       {errorBanner}
       <div className="settings-toolbar">
         <Button variant="primary" disabled={importDisabled} onClick={() => void safariImport.runImport()}>
-          Import from Safari
+          {t('Import from Safari')}
         </Button>
         <Button small disabled={busy} onClick={safariImport.checkAgain}>
-          Check again
+          {t('Check again')}
         </Button>
         {accessButton}
       </div>

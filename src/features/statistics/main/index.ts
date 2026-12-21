@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { profileLabel } from '@/shared/common/profiles'
 import type { FeatureContext } from '@/shared/main/feature'
 import { showMessage } from '@/shared/main/dialogs'
+import { t } from '@/shared/main/i18n'
 import { getSettings, getMainWindow, isMainWindowClosing } from '@/features/shell/main'
 import { getProfile } from '@/features/profiles/main'
 import { getTabManager, getTabsSlice } from '@/features/tabs/main'
@@ -220,17 +221,17 @@ export function registerStatistics(ctx: FeatureContext): void {
         targetLabel = profileLabel(profile)
       }
       const parent = BrowserWindow.getFocusedWindow() ?? getMainWindow()
-      let message = 'Clear statistics for all profiles?'
+      let message = t('Clear statistics for all profiles?')
       if (targetLabel) {
-        message = `Clear statistics for "${targetLabel}"?`
+        message = t('Clear statistics for "{profile}"?', { profile: targetLabel })
       }
       const answer = await showMessage(parent, {
         type: 'warning',
-        buttons: ['Clear', 'Cancel'],
+        buttons: [t('Clear'), t('Cancel')],
         defaultId: 1,
         cancelId: 1,
         message,
-        detail: "Time and visits recorded so far will be removed. This can't be undone."
+        detail: t("Time and visits recorded so far will be removed. This can't be undone.")
       })
       if (answer.response !== 0) {
         return false

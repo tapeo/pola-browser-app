@@ -2,6 +2,7 @@ import { BrowserWindow } from 'electron'
 import { z } from 'zod'
 
 import { platformCopy } from '@/shared/common/platform'
+import { mainLocale, t } from '@/shared/main/i18n'
 import type { FeatureContext } from '@/shared/main/feature'
 import { showMessage } from '@/shared/main/dialogs'
 import { getDefaultProfileId } from '@/features/profiles/main'
@@ -15,7 +16,7 @@ import { ZenSessionError, loadZenSession } from './zen-session'
 import { zenImportDriver, zenImportPlatform } from './platform'
 
 function zenNotFoundMessage(): string {
-  return `Zen Browser data was not found on ${platformCopy(zenImportPlatform).deviceNoun}.`
+  return t('Zen Browser data was not found on {device}.', { device: platformCopy(zenImportPlatform, mainLocale()).deviceNoun })
 }
 const PROFILE_GONE = 'That Zen profile is no longer available. Check again and retry.'
 const EMPTY_PROFILE = 'No spaces or tabs to import were found in this Zen profile.'
@@ -40,25 +41,25 @@ async function scan(profileKey?: string): Promise<ZenScanResult> {
   const found = scanZenProfiles(zenImportDriver.dataDir())
   if (found.profiles.length === 0) {
     if (profileKey) {
-      return { found: true, error: PROFILE_GONE }
+      return { found: true, error: t(PROFILE_GONE) }
     }
     return { found: false }
   }
   const profile = resolveZenProfile(found, profileKey)
   if (!profile) {
-    return { found: true, error: PROFILE_GONE }
+    return { found: true, error: t(PROFILE_GONE) }
   }
   let plan: ZenImportPlan
   try {
     plan = await planFor(profile)
   } catch (error) {
     if (error instanceof ZenSessionError) {
-      return { found: true, error: error.message }
+      return { found: true, error: t(error.message as never) }
     }
     throw error
   }
   if (plan.counts.spaces === 0 || plan.counts.tabs === 0) {
-    return { found: true, error: EMPTY_PROFILE }
+    return { found: true, error: t(EMPTY_PROFILE) }
   }
   return {
     found: true,
@@ -68,25 +69,11 @@ async function scan(profileKey?: string): Promise<ZenScanResult> {
   }
 }
 
-function folderCount(count: number): string {
+function countLabel(count: number, singular: 'space' | 'folder' | 'tab', plural: 'spaces' | 'folders' | 'tabs'): string {
   if (count === 1) {
-    return 'folder'
+    return t('{count} ' + singular, { count } as never)
   }
-  return 'folders'
-}
-
-function spaceCount(count: number): string {
-  if (count === 1) {
-    return 'space'
-  }
-  return 'spaces'
-}
-
-function tabCount(count: number): string {
-  if (count === 1) {
-    return 'tab'
-  }
-  return 'tabs'
+  return t('{count} ' + plural, { count } as never)
 }
 
 async function run(profileKey?: string): Promise<ZenRunResult> {
@@ -96,27 +83,27 @@ async function run(profileKey?: string): Promise<ZenRunResult> {
   }
   const profile = resolveZenProfile(found, profileKey)
   if (!profile) {
-    throw new Error(PROFILE_GONE)
+    throw new Error(t(PROFILE_GONE))
   }
   let plan: ZenImportPlan
   try {
     plan = await planFor(profile)
   } catch (error) {
     if (error instanceof ZenSessionError) {
-      throw new Error(error.message)
+      throw new Error(t(error.message as never))
     }
     throw error
   }
   if (plan.counts.spaces === 0 || plan.counts.tabs === 0) {
-    throw new Error(EMPTY_PROFILE)
+    throw new Error(t(EMPTY_PROFILE))
   }
   const counts = plan.counts
   const window = BrowserWindow.getFocusedWindow() ?? getMainWindow()
   const answer = await showMessage(window, {
     type: 'question',
-    message: `Import ${counts.spaces} ${spaceCount(counts.spaces)} from Zen Browser?`,
-    detail: `Pola will add ${counts.folders} ${folderCount(counts.folders)} and ${counts.tabs} ${tabCount(counts.tabs)} as new spaces. Your current spaces stay as they are. Tabs load only when you open them. Importing again adds the spaces again.`,
-    buttons: ['Import', 'Cancel'],
+    message: t('Import {spaces} from Zen Browser?', { spaces: countLabel(counts.spaces, 'space', 'spaces') }),
+    detail: t('Pola will add {folders} and {tabs} as new spaces. Your current spaces stay as they are. Tabs load only when you open them. Importing again adds the spaces again.', { folders: countLabel(counts.folders, 'folder', 'folders'), tabs: countLabel(counts.tabs, 'tab', 'tabs') }),
+    buttons: [t('Import'), t('Cancel')],
     defaultId: 0,
     cancelId: 1
   })

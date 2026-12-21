@@ -7,6 +7,7 @@ import type { SliceRegistration } from '@/shared/main/store'
 import { syncFilesSchema } from '../shared/schema'
 import { SYNCED_SLICES, isValidThemeFile, syncsKeybindingsFile } from '../shared/scope'
 import { syncTextsFor } from '../shared/texts'
+import { mainLocale } from '@/shared/main/i18n'
 import type { RemoteSliceData, SyncEnvelope, SyncFiles } from '../shared/types'
 
 export const PENDING_FILE = 'state.pending-sync.json'
@@ -69,7 +70,7 @@ export function applyPending(
   registrations: SliceRegistration[],
   platform: PolaPlatform = 'darwin'
 ): ApplyResult {
-  const texts = syncTextsFor(platform)
+  const texts = syncTextsFor(platform, mainLocale())
   const pendingPath = path.join(dir, PENDING_FILE)
   if (!fs.existsSync(pendingPath)) {
     return { status: 'none' }

@@ -9,6 +9,7 @@ import {
   manifestSchema,
   type UpdateManifest
 } from '../shared/manifest'
+import { t } from '@/shared/main/i18n'
 import { UpdaterError } from './errors'
 
 export type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>
@@ -33,7 +34,7 @@ export async function fetchHttps(
   try {
     current = new URL(url)
   } catch {
-    throw new UpdaterError('unreadable', 'The update URL is not valid.')
+    throw new UpdaterError('unreadable', t('The update URL is not valid.'))
   }
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     const allowLocalHttp = process.env.POLA_E2E === '1' && isLoopbackHttp(current)
@@ -52,12 +53,12 @@ export async function fetchHttps(
     if (REDIRECT_STATUSES.has(response.status)) {
       const location = response.headers.get('location')
       if (!location) {
-        throw new UpdaterError('unreadable', 'The update server sent an empty redirect.')
+        throw new UpdaterError('unreadable', t('The update server sent an empty redirect.'))
       }
       try {
         current = new URL(location, current)
       } catch {
-        throw new UpdaterError('unreadable', 'The update server sent an invalid redirect.')
+        throw new UpdaterError('unreadable', t('The update server sent an invalid redirect.'))
       }
       continue
     }
@@ -102,7 +103,7 @@ export function verifyManifestText(text: string, publicKey: string): UpdateManif
   try {
     key = loadPublicKey(publicKey)
   } catch {
-    throw new UpdaterError('missing_public_key', 'This build has an invalid update signing key configured.')
+    throw new UpdaterError('missing_public_key', t('This build has an invalid update signing key configured.'))
   }
   let valid = false
   try {
@@ -121,7 +122,7 @@ export function verifyManifestText(text: string, publicKey: string): UpdateManif
   }
   const manifest = manifestSchema.safeParse(payloadJson)
   if (!manifest.success) {
-    throw new UpdaterError('unreadable', 'The update manifest is not valid.')
+    throw new UpdaterError('unreadable', t('The update manifest is not valid.'))
   }
   return manifest.data
 }
@@ -159,11 +160,11 @@ export async function checkForUpdate(options: CheckForUpdateOptions): Promise<Ch
   }
   const text = await response.text()
   if (text.length > MAX_FEED_BYTES) {
-    throw new UpdaterError('unreadable', 'The update manifest is too large.')
+    throw new UpdaterError('unreadable', t('The update manifest is too large.'))
   }
   const manifest = verifyManifestText(text, options.publicKey)
   if (manifest.downloadMode !== 'direct') {
-    throw new UpdaterError('unsupported_feature', 'This update can only be downloaded from polabrowser.com.')
+    throw new UpdaterError('unsupported_feature', t('This update can only be downloaded from polabrowser.com.'))
   }
   if (!isNewerVersion(manifest, options.currentVersion, options.currentBuildVersion)) {
     return { kind: 'up_to_date' }

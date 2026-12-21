@@ -3,6 +3,7 @@ import path from 'node:path'
 import { BrowserWindow, Menu, app, shell } from 'electron'
 import { z } from 'zod'
 import { platformCapabilities } from '@/shared/common/platform'
+import { localizeCommandTitle, localizeText, mainLocale, t } from '@/shared/main/i18n'
 import { writeFileAtomicSync } from '@/shared/main/fs-atomic'
 import type { KeybindingCommandView, KeybindingError, KeybindingsView } from '@/shared/common/types'
 import type { FeatureContext } from '@/shared/main/feature'
@@ -54,8 +55,8 @@ function commandInputs() {
     const defaultKeys = resolveDefaultKeys(def.id, def.defaultKeys, keybindingsPlatform)
     return {
       id: def.id,
-      title: def.title,
-      category: def.category,
+      title: localizeCommandTitle(def.title),
+      category: localizeText(def.category),
       defaultKeys,
       scope: def.scope ?? 'browser',
       order: index
@@ -79,13 +80,13 @@ function loadFromDisk(initial: boolean): void {
       return
     }
     const parsed = JSON.parse(text) as unknown
-    const result = parseOverridesFile(parsed, keybindingsPlatform)
+    const result = parseOverridesFile(parsed, keybindingsPlatform, mainLocale())
     overrides = result.overrides
     fileErrors = result.errors
     lastWrittenContent = text
   } catch {
     overrides = {}
-    fileErrors = [{ commandId: null, key: null, message: 'keybindings.json is not valid JSON, using the default shortcuts' }]
+    fileErrors = [{ commandId: null, key: null, message: t('keybindings.json is not valid JSON, using the default shortcuts') }]
   }
 }
 
@@ -119,7 +120,7 @@ function writeOverrides(): void {
 
 function rebuild(): void {
   const inputs = commandInputs()
-  keymap = computeKeymap(inputs, overrides, keybindingsPlatform)
+  keymap = computeKeymap(inputs, overrides, keybindingsPlatform, mainLocale())
   rebuildMenu()
   ctxRef?.ui.notify()
 }
@@ -168,11 +169,11 @@ function effectiveKeysFor(commandId: string): string[] {
 function setKeys(commandId: string, value: string | string[] | null, stealFrom?: string[]): boolean {
   const def = ctxRef?.commands.get(commandId)
   if (!def) {
-    throw new Error('Unknown command')
+    throw new Error(t('Unknown command'))
   }
   const normalized = normalizeNewKeys(value)
   if (normalized === undefined) {
-    throw new Error('Invalid or reserved key')
+    throw new Error(t('Invalid or reserved key'))
   }
   const newKey = normalized && normalized.length === 1 ? normalized[0] : null
   if (stealFrom && newKey) {
@@ -234,7 +235,7 @@ function openKeybindingsFile(): boolean {
 function buildCommandItem(command: EffectiveCommand, labelOverride?: string): Electron.MenuItemConstructorOptions {
   const accelerator = command.keys.length > 0 ? toElectronAccelerator(command.keys[0], keybindingsPlatform) : null
   const item: Electron.MenuItemConstructorOptions = {
-    label: labelOverride ?? command.title,
+    label: labelOverride ?? localizeCommandTitle(command.title),
     registerAccelerator: false,
     click: () => {
       void ctxRef?.commands.execute(command.id, undefined, { source: 'menu' })
@@ -272,7 +273,7 @@ function rebuildMenu(): void {
     }
     const findCommands = (category: string, ids: string[]): Electron.MenuItemConstructorOptions[] => {
       return ids
-        .map((id) => keymap.commands.find((command) => command.id === id && command.category === category))
+        .map((id) => keymap.commands.find((command) => command.id === id && command.category === localizeText(category)))
         .filter((command): command is EffectiveCommand => command !== undefined)
         .map((command) => makeItem(command.id))
     }
@@ -281,21 +282,21 @@ function rebuildMenu(): void {
       {
         label: appName,
         submenu: [
-          { role: 'about', label: `About ${appName}` },
-          makeItem('updater.check', 'Check for Updates…'),
+          { role: 'about', label: t('About {app}', { app: appName }) },
+          makeItem('updater.check', t('Check for Updates…')),
           { type: 'separator' },
           makeItem('onboarding.open'),
           makeItem('shell.openSettings'),
           { type: 'separator' },
-          { role: 'hide', label: `Hide ${appName}` },
-          { role: 'hideOthers', label: 'Hide others' },
-          { role: 'unhide', label: 'Show all' },
+          { role: 'hide', label: t('Hide {app}', { app: appName }) },
+          { role: 'hideOthers', label: t('Hide others') },
+          { role: 'unhide', label: t('Show all') },
           { type: 'separator' },
-          { role: 'quit', label: `Quit ${appName}` }
+          { role: 'quit', label: t('Quit {app}', { app: appName }) }
         ]
       },
       {
-        label: 'File',
+        label: t('File'),
         submenu: [
           makeItem('tabs.new'),
           makeItem('tabs.closeOrUnload'),
@@ -307,21 +308,21 @@ function rebuildMenu(): void {
         ]
       },
       {
-        label: 'Edit',
+        label: t('Edit'),
         submenu: [
-          { role: 'undo', label: 'Undo' },
-          { role: 'redo', label: 'Redo' },
+          { role: 'undo', label: t('Undo') },
+          { role: 'redo', label: t('Redo') },
           { type: 'separator' },
-          { role: 'cut', label: 'Cut' },
-          { role: 'copy', label: 'Copy' },
-          { role: 'paste', label: 'Paste' },
-          { role: 'selectAll', label: 'Select all' },
+          { role: 'cut', label: t('Cut') },
+          { role: 'copy', label: t('Copy') },
+          { role: 'paste', label: t('Paste') },
+          { role: 'selectAll', label: t('Select all') },
           { type: 'separator' },
           ...findCommands('Find', ['find.open', 'find.next', 'find.prev'])
         ]
       },
       {
-        label: 'View',
+        label: t('View'),
         submenu: [
           ...findCommands('Navigation', ['tabs.reload', 'tabs.hardReload']),
           { type: 'separator' },
@@ -332,17 +333,17 @@ function rebuildMenu(): void {
           makeItem('media.pip'),
           { type: 'separator' },
           {
-            label: 'Toggle custom theme CSS',
+            label: t('Toggle custom theme CSS'),
             click: () => void ctxRef?.commands.execute('themes.toggleCustomCss', undefined, { source: 'menu' })
           },
           { type: 'separator' },
           makeItem('tabs.devtools'),
           { type: 'separator' },
-          { role: 'togglefullscreen', label: 'Full screen' }
+          { role: 'togglefullscreen', label: t('Full screen') }
         ]
       },
       {
-        label: 'Tab',
+        label: t('Tab'),
         submenu: [
           makeItem('tabs.pinToggle'),
           makeItem('tabs.switchRecent'),
@@ -350,35 +351,35 @@ function rebuildMenu(): void {
           makeItem('tabs.prev'),
           { type: 'separator' },
           {
-            label: 'Go to tab',
+            label: t('Go to tab'),
             submenu: Array.from({ length: 9 }, (_item, index) => {
               const number = index + 1
-              return makeItem(`tabs.activate${number}`, number === 9 ? 'Last tab' : `Tab ${number}`)
+              return makeItem(`tabs.activate${number}`, number === 9 ? t('Last tab') : t('Tab {n}', { n: number }))
             })
           }
         ]
       },
       {
-        label: 'Spaces',
+        label: t('Spaces'),
         submenu: [
           {
-            label: 'Go to space',
+            label: t('Go to space'),
             submenu: Array.from({ length: 9 }, (_item, index) => {
               const number = index + 1
-              return makeItem(`spaces.activate${number}`, `Space ${number}`)
+              return makeItem(`spaces.activate${number}`, t('Space {n}', { n: number }))
             })
           }
         ]
       },
       {
-        label: 'Window',
+        label: t('Window'),
         submenu: [
-          { role: 'minimize', label: 'Minimize' },
-          { role: 'zoom', label: 'Zoom' },
+          { role: 'minimize', label: t('Minimize') },
+          { role: 'zoom', label: t('Zoom') },
           { type: 'separator' },
           makeItem('downloads.togglePanel'),
           { type: 'separator' },
-          { role: 'front', label: 'Bring all to front' }
+          { role: 'front', label: t('Bring all to front') }
         ]
       }
     ]
@@ -462,8 +463,8 @@ function onBeforeInput(contents: Electron.WebContents, event: Electron.Event, in
 export function buildKeybindingsView(): KeybindingsView {
   const commands: KeybindingCommandView[] = keymap.commands.map((command) => ({
     id: command.id,
-    title: command.title,
-    category: command.category,
+    title: localizeCommandTitle(command.title),
+    category: localizeText(command.category),
     keys: command.keys,
     defaultKeys: command.defaultKeys,
     overridden: command.overridden,
@@ -540,11 +541,14 @@ export function startKeybindings(): void {
     // schema is used only for typing validation of stored file shape
   }
   const inputs = commandInputs()
-  keymap = computeKeymap(inputs, overrides, keybindingsPlatform)
+  keymap = computeKeymap(inputs, overrides, keybindingsPlatform, mainLocale())
   app.on('web-contents-created', (_event, contents) => {
     contents.on('before-input-event', (event, input) => {
       onBeforeInput(contents, event, input)
     })
+  })
+  ctxRef?.events.on('locale.updated', () => {
+    rebuild()
   })
   setImmediate(() => {
     if (!ctxRef) {

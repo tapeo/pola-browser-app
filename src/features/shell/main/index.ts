@@ -1,7 +1,9 @@
 import { BrowserWindow, app, dialog, nativeTheme, shell, systemPreferences } from 'electron'
 import { z } from 'zod'
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, SIDEBAR_TRAFFIC_LIGHTS_MIN_WIDTH } from '@/shared/common/constants'
-import { downloadPromptSchema, migrateSettingsSlice, settingsSchema } from '@/shared/common/settings'
+import { languageSettingSchema, downloadPromptSchema, migrateSettingsSlice, settingsSchema } from '@/shared/common/settings'
+import { resolveLocale } from '@/shared/common/i18n'
+import { setMainLocale, t } from '@/shared/main/i18n'
 import type { Settings, WindowMaterial } from '@/shared/common/types'
 import { createDefaultWindowState, windowStateSchema, type WindowState } from '@/shared/common/window-state'
 import { mainOutPath } from '@/shared/main/app-paths'
@@ -16,6 +18,7 @@ let ctxRef: FeatureContext | null = null
 let mainWindow: BrowserWindow | null = null
 let settingsWindow: BrowserWindow | null = null
 const auxiliaryWindows = new Set<BrowserWindow>()
+const auxiliaryPages = new WeakMap<BrowserWindow, 'settings' | 'downloads' | 'welcome'>()
 let settingsHandle: SliceHandle<Settings> | null = null
 let windowStateHandle: SliceHandle<WindowState> | null = null
 let htmlFullScreen = false
@@ -76,9 +79,20 @@ export function getSettings(): ReturnType<typeof readSettings> {
   return readSettings()
 }
 
+function currentLocaleFromSettings(): ReturnType<typeof resolveLocale> {
+  return resolveLocale(readSettings().language, [app.getLocale(), ...app.getPreferredSystemLanguages()])
+}
+
+export function applyLocaleFromSettings(): void {
+  const locale = currentLocaleFromSettings()
+  setMainLocale(locale)
+  ctxRef?.events.emit('locale.updated', { locale })
+}
+
 function readSettings(): Settings {
   if (!ctxRef || !ctxRef.store.getEntry('settings')) {
     return {
+      language: 'system',
       searchEngine: 'google',
       customSearchUrl: '',
       downloadDir: '',
@@ -142,6 +156,9 @@ export function updateSettings(patch: Partial<Settings>): void {
   })
   ctxRef?.layout.refresh({ animate: patch.sidebarVisible !== undefined })
   onSidebarPeekSettingsChange()
+  if (patch.language !== undefined) {
+    applyLocaleFromSettings()
+  }
   ctxRef?.events.emit('settings.updated', patch)
 }
 
@@ -241,6 +258,7 @@ export function createAuxiliaryWindow(page: 'settings' | 'downloads' | 'welcome'
     }
   })
   auxiliaryWindows.add(window)
+  auxiliaryPages.set(window, page)
   shellWindowDriver.configureWindow(window)
   window.once('ready-to-show', () => {
     if (!window.isDestroyed()) {
@@ -278,7 +296,7 @@ export function openSettings(section?: string): void {
   }
   settingsSectionRequest += 1
   settingsWindow = createAuxiliaryWindow('settings', {
-    title: 'Pola settings',
+    title: t('Pola settings'),
     width: 880,
     height: 680,
     minWidth: 640,
@@ -331,6 +349,7 @@ export function openExternal(url: string): void {
 export function registerShell(ctx: FeatureContext): void {
   ctxRef = ctx
   const defaultSettings: Settings = {
+    language: 'system',
     searchEngine: 'google',
     customSearchUrl: '',
     downloadDir: app.getPath('downloads'),
@@ -342,7 +361,7 @@ export function registerShell(ctx: FeatureContext): void {
     historyEnabled: true
   }
   settingsHandle = ctx.store.register<Settings>('settings', {
-    version: 6,
+    version: 7,
     schema: settingsSchema,
     createDefault: () => ({ ...defaultSettings }),
     migrate: migrateSettingsSlice
@@ -360,8 +379,27 @@ export function registerShell(ctx: FeatureContext): void {
     return readSettings().sidebarWidth
   })
   ctx.events.on('theme.updated', updateWindowThemeFromEvent)
+  ctx.events.on('locale.updated', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.setTitle(app.getName())
+    }
+    for (const window of auxiliaryWindows) {
+      if (window.isDestroyed()) {
+        continue
+      }
+      const page = auxiliaryPages.get(window)
+      if (page === 'settings') {
+        window.setTitle(t('Pola settings'))
+      } else if (page === 'downloads') {
+        window.setTitle(t('Downloads'))
+      } else if (page === 'welcome') {
+        window.setTitle(t('Welcome to Pola'))
+      }
+    }
+  })
   windowTheme = { dark: nativeTheme.shouldUseDarkColors }
   ctx.view.register(() => ({
+    locale: currentLocaleFromSettings(),
     settings: readSettings(),
     homeDir: app.getPath('home'),
     htmlFullScreen,
@@ -408,6 +446,7 @@ export function registerShell(ctx: FeatureContext): void {
     scope: 'any',
     schema: z.object({
       patch: z.object({
+        language: languageSettingSchema.optional(),
         searchEngine: z.string().optional(),
         customSearchUrl: z.string().optional(),
         downloadDir: z.string().optional(),

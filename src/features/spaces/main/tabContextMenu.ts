@@ -1,3 +1,5 @@
+import { t } from '@/shared/main/i18n'
+
 export type TabPlacementKind = 'essential' | 'pinned' | 'regular'
 
 export interface TabMenuProfile {
@@ -66,9 +68,9 @@ export type TabMenuItem =
 
 function muteLabel(muted: boolean): string {
   if (muted) {
-    return 'Unmute tab'
+    return t('Unmute tab')
   }
-  return 'Mute tab'
+  return t('Mute tab')
 }
 
 function pinnedUrlGroup(input: TabMenuInput): TabMenuItem[] {
@@ -78,14 +80,14 @@ function pinnedUrlGroup(input: TabMenuInput): TabMenuItem[] {
   return [
     {
       type: 'command',
-      label: 'Reset to pinned URL',
+      label: t('Reset to pinned URL'),
       enabled: input.canResetPinnedUrl,
       commandId: 'tabs.restorePinnedUrl',
       args: { tabId: input.tabId }
     },
     {
       type: 'command',
-      label: 'Use current page as pinned URL',
+      label: t('Use current page as pinned URL'),
       enabled: input.canSetPinnedUrl,
       commandId: 'tabs.setPinnedUrl',
       args: { tabId: input.tabId }
@@ -101,7 +103,7 @@ function profileSubmenu(input: TabMenuInput): TabMenuSubmenu {
     commandId: 'tabs.openInProfile',
     args: { tabId: input.tabId, profileId: profile.id }
   }))
-  return { type: 'submenu', label: 'Change profile', enabled: true, items }
+  return { type: 'submenu', label: t('Change profile'), enabled: true, items }
 }
 
 function tabGroup(input: TabMenuInput): TabMenuItem[] {
@@ -118,7 +120,7 @@ function tabGroup(input: TabMenuInput): TabMenuItem[] {
   if (input.canPictureInPicture) {
     items.push({
       type: 'command',
-      label: 'Picture-in-Picture',
+      label: t('Picture-in-Picture'),
       enabled: true,
       commandId: 'media.pip',
       args: { tabId: input.tabId }
@@ -127,7 +129,7 @@ function tabGroup(input: TabMenuInput): TabMenuItem[] {
   items.push(profileSubmenu(input))
   items.push({
     type: 'command',
-    label: 'Reload icon',
+    label: t('Reload icon'),
     enabled: input.canReloadIcon,
     commandId: 'tabs.reloadIcon',
     args: { tabId: input.tabId }
@@ -143,7 +145,7 @@ function moveToSpaceSubmenu(input: TabMenuInput): TabMenuSubmenu {
     commandId: 'tabs.moveToSpace',
     args: { tabId: input.tabId, spaceId: space.id }
   }))
-  return { type: 'submenu', label: 'Move to space', enabled: items.length > 0, items }
+  return { type: 'submenu', label: t('Move to space'), enabled: items.length > 0, items }
 }
 
 function placementGroup(input: TabMenuInput): TabMenuItem[] {
@@ -151,23 +153,23 @@ function placementGroup(input: TabMenuInput): TabMenuItem[] {
     return [
       {
         type: 'command',
-        label: 'Pin to space',
+        label: t('Pin to space'),
         enabled: true,
         commandId: 'tabs.pinToSpace',
         args: { tabId: input.tabId }
       },
       {
         type: 'command',
-        label: 'Remove from essentials',
+        label: t('Remove from essentials'),
         enabled: true,
         commandId: 'tabs.removeEssential',
         args: { tabId: input.tabId }
       }
     ]
   }
-  let pinLabel = 'Pin to space'
+  let pinLabel = t('Pin to space')
   if (input.kind === 'pinned') {
-    pinLabel = 'Unpin'
+    pinLabel = t('Unpin')
   }
   return [
     {
@@ -179,13 +181,13 @@ function placementGroup(input: TabMenuInput): TabMenuItem[] {
     },
     {
       type: 'command',
-      label: 'Add to essentials',
+      label: t('Add to essentials'),
       enabled: true,
       commandId: 'tabs.makeEssential',
       args: { tabId: input.tabId }
     },
     moveToSpaceSubmenu(input),
-    { type: 'newFolder', label: 'Move to new folder' }
+    { type: 'newFolder', label: t('Move to new folder') }
   ]
 }
 
@@ -194,7 +196,7 @@ function endGroup(input: TabMenuInput): TabMenuItem[] {
   if (input.kind !== 'regular') {
     items.push({
       type: 'command',
-      label: 'Unload',
+      label: t('Unload'),
       enabled: input.loaded,
       commandId: 'tabs.unload',
       args: { tabId: input.tabId }
@@ -202,7 +204,7 @@ function endGroup(input: TabMenuInput): TabMenuItem[] {
   }
   items.push({
     type: 'command',
-    label: 'Close',
+    label: t('Close'),
     enabled: true,
     commandId: 'tabs.close',
     args: { tabId: input.tabId }

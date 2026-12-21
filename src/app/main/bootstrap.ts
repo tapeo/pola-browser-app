@@ -11,7 +11,7 @@ import { LayoutRegistry } from '@/shared/main/layout'
 import { Store } from '@/shared/main/store'
 import { ViewRegistry } from '@/shared/main/view'
 import { buildFeatures } from '@/app/main/features'
-import { getMainWindow, getRendererContents, isMainContent, isRendererContents } from '@/features/shell/main'
+import { applyLocaleFromSettings, getMainWindow, getRendererContents, isMainContent, isRendererContents } from '@/features/shell/main'
 import { captureOpenUrls } from '@/features/default-browser/main'
 import { cleanUserAgent } from '@/features/profiles/main'
 import { getTabManager, getTabsSlice, setFaviconCacheProvider } from '@/features/tabs/main'
@@ -32,6 +32,7 @@ import { faviconForUrl, setTabCandidatesProvider } from '@/features/suggestions/
 import type { TabCandidate } from '@/features/suggestions/shared/types'
 import { getWebAuthnMode, getWebAuthnReason } from '@/shared/main/web-authn-mode'
 import { resolveRuntimeIdentity } from './runtime-paths'
+import { t } from '@/shared/main/i18n'
 
 const webAuthnSelfCheck = process.argv.includes('--webauthn-self-check')
 const runtimeIdentity = resolveRuntimeIdentity({
@@ -208,9 +209,10 @@ async function bootstrap(): Promise<void> {
     return
   }
   store.load()
+  applyLocaleFromSettings()
   ipcMain.handle('pola:command', async (event, payload: unknown): Promise<CommandResult> => {
     if (!payload || typeof payload !== 'object') {
-      return { ok: false, error: 'Invalid request' }
+      return { ok: false, error: t('Invalid request') }
     }
     const data = payload as { command?: unknown; args?: unknown }
     return commands.execute(String(data.command), data.args, { source: 'ui' })

@@ -1,3 +1,4 @@
+import { t } from '@/shared/main/i18n'
 import fs from 'node:fs'
 import path from 'node:path'
 import { z } from 'zod'
@@ -59,12 +60,12 @@ export function enabledScopeLabel(disabledIn: string[], profileIds: string[]): s
     }
   }
   if (enabledCount === 0) {
-    return 'Off in all profiles'
+    return t('Off in all profiles')
   }
   if (enabledCount === profileIds.length) {
-    return 'On in all profiles'
+    return t('On in all profiles')
   }
-  return `On in ${enabledCount} of ${profileIds.length} profiles`
+  return t('On in {enabled} of {total} profiles', { enabled: enabledCount, total: profileIds.length })
 }
 
 export function removeProfileFromItems(items: ExtensionItem[], profileId: string): void {

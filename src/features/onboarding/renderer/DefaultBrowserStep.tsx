@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { t } from '@/shared/renderer/i18n'
 import { Button, FormGroup, FormRow } from '@/shared/renderer/ui/components'
 import { subtitleFor, useDefaultBrowser } from '@/features/default-browser/renderer'
 import { StatsPreview } from './StatsPreview'
@@ -15,7 +16,7 @@ export function DefaultBrowserStep(): ReactNode {
   } else if (status.state !== 'checking') {
     control = (
       <Button small disabled={disabled} onClick={() => void browser.makeDefault()}>
-        Make default
+        {t('Make default')}
       </Button>
     )
   }
@@ -23,7 +24,7 @@ export function DefaultBrowserStep(): ReactNode {
   return (
     <>
       <FormGroup>
-        <FormRow label="Default browser" sub={subtitle}>
+        <FormRow label={t('Default browser')} sub={subtitle}>
           {control}
         </FormRow>
       </FormGroup>

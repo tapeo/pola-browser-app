@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import { currentLocale, t } from '@/shared/renderer/i18n'
 import { Button, FormGroup, FormRow, PopUpButton } from '@/shared/renderer/ui/components'
 
 import { foundText, useZenImport } from './useZenImport'
@@ -11,9 +12,9 @@ export function ZenImportGroup() {
   let profileRow: ReactNode = null
   if (profiles.length > 1) {
     profileRow = (
-      <FormRow label="Zen profile">
+      <FormRow label={t('Zen profile')}>
         <PopUpButton
-          aria-label="Zen profile"
+          aria-label={t('Zen profile')}
           value={selectedKey}
           disabled={busy}
           onChange={(event) => zenImport.changeProfile(event.target.value)}
@@ -28,11 +29,11 @@ export function ZenImportGroup() {
     )
   }
 
-  let value = 'Not available'
+  let value = t('Not available')
   if (counts) {
-    value = foundText(counts)
+    value = foundText(counts, currentLocale())
   } else if (busy) {
-    value = 'Checking...'
+    value = t('Checking...')
   }
 
   let errorBanner: ReactNode = null
@@ -57,10 +58,10 @@ export function ZenImportGroup() {
       {errorBanner}
       <div className="settings-toolbar">
         <Button variant="primary" disabled={importDisabled} onClick={() => void zenImport.runImport()}>
-          Import from Zen
+          {t('Import from Zen')}
         </Button>
         <Button small disabled={busy} onClick={zenImport.checkAgain}>
-          Check again
+          {t('Check again')}
         </Button>
       </div>
     </div>

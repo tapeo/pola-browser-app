@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import type { ViewState } from '@/shared/common/types'
 import { invoke, useUiEvents } from '@/shared/renderer/pola'
+import { t } from '@/shared/renderer/i18n'
 import { shortcutForCommand } from '@/shared/renderer/platform'
 import { Button } from '@/shared/renderer/ui/components'
 import { rootItems } from '../shared/rootOrder'
@@ -292,11 +293,11 @@ export function SpaceTree({ view }: Props) {
             variant="plain"
             small
             className="regular-divider-clear"
-            title="Close all unpinned tabs in this space"
-            aria-label="Close all unpinned tabs in this space"
+            title={t('Close all unpinned tabs in this space')}
+            aria-label={t('Close all unpinned tabs in this space')}
             onClick={() => void invoke('spaces.cleanRegular', { spaceId })}
           >
-            Clear
+            {t('Clear')}
           </Button>
         </div>
       ) : null}
@@ -340,7 +341,7 @@ export function SpaceTree({ view }: Props) {
       </div>
       {allSpaceIds.length === 0 ? (
         <div className="empty-hint">
-          {shortcutForCommand(view, 'tabs.new') ? `Press ${shortcutForCommand(view, 'tabs.new')} to open a tab` : 'Open a tab'}
+          {shortcutForCommand(view, 'tabs.new') ? t('Press {shortcut} to open a tab', { shortcut: shortcutForCommand(view, 'tabs.new') ?? '' }) : t('Open a tab')}
         </div>
       ) : null}
     </div>

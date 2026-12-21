@@ -91,6 +91,7 @@ describe('settings migration', () => {
     expect(migrated.historyEnabled).toBe(true)
     const parsed = settingsSchema.parse(migrated)
     expect(parsed.historyEnabled).toBe(true)
+    expect(parsed.language).toBe('system')
   })
 
   it('keeps an explicit historyEnabled false', () => {
@@ -136,6 +137,38 @@ describe('settings migration', () => {
     expect(migrated.sidebarVisible).toBe(false)
   })
 
+
+  it('adds language system to version 6 settings', () => {
+    const migrated = migrateSettingsSlice(6, {
+      searchEngine: 'google',
+      customSearchUrl: '',
+      downloadDir: '/tmp/Downloads',
+      downloadPrompt: 'confirm',
+      sidebarWidth: 268,
+      sidebarVisible: true,
+      suggestionsEnabled: true,
+      statisticsEnabled: true,
+      historyEnabled: true
+    }) as Record<string, unknown>
+    expect(migrated.language).toBe('system')
+  })
+
+  it('keeps an explicit language setting', () => {
+    const migrated = migrateSettingsSlice(6, {
+      searchEngine: 'google',
+      customSearchUrl: '',
+      downloadDir: '/tmp/Downloads',
+      downloadPrompt: 'confirm',
+      sidebarWidth: 268,
+      sidebarVisible: true,
+      suggestionsEnabled: true,
+      statisticsEnabled: true,
+      historyEnabled: true,
+      language: 'it'
+    }) as Record<string, unknown>
+    expect(migrated.language).toBe('it')
+  })
+
   it('takes version 1 settings through every migration', () => {
     const migrated = migrateSettingsSlice(1, {
       searchEngine: 'google',
@@ -147,5 +180,6 @@ describe('settings migration', () => {
     const parsed = settingsSchema.parse(migrated)
     expect(parsed.sidebarVisible).toBe(true)
     expect(parsed.historyEnabled).toBe(true)
+    expect(parsed.language).toBe('system')
   })
 })

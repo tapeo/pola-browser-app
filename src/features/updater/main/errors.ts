@@ -1,3 +1,5 @@
+import { t } from '@/shared/main/i18n'
+
 export type UpdaterErrorCode =
   | 'missing_feed_url'
   | 'missing_public_key'
@@ -33,41 +35,41 @@ export class UpdaterError extends Error {
 function defaultMessage(code: UpdaterErrorCode, status?: number): string {
   switch (code) {
     case 'missing_feed_url':
-      return 'This build has no update feed configured.'
+      return t('This build has no update feed configured.')
     case 'missing_public_key':
-      return 'This build has no update signing key configured.'
+      return t('This build has no update signing key configured.')
     case 'insecure_url':
-      return 'The update feed is not served over HTTPS.'
+      return t('The update feed is not served over HTTPS.')
     case 'too_many_redirects':
-      return 'The update feed redirected too many times.'
+      return t('The update feed redirected too many times.')
     case 'network':
-      return 'Pola could not reach the update server. Check the connection and try again.'
+      return t('Pola could not reach the update server. Check the connection and try again.')
     case 'http_status':
-      return `The update server answered ${status ?? 'an error'}. Try again in a moment.`
+      return t('The update server answered {status}. Try again in a moment.', { status: status ?? t('an error') })
     case 'unreadable':
-      return 'The update server sent an answer Pola could not read.'
+      return t('The update server sent an answer Pola could not read.')
     case 'invalid_signature':
-      return 'The update manifest signature is not valid. The update was not installed.'
+      return t('The update manifest signature is not valid. The update was not installed.')
     case 'unsupported_feature':
-      return 'This update requires a newer version of Pola.'
+      return t('This update requires a newer version of Pola.')
     case 'disk_space':
-      return 'There is not enough free disk space to download the update.'
+      return t('There is not enough free disk space to download the update.')
     case 'size_mismatch':
-      return 'The downloaded update size does not match the manifest.'
+      return t('The downloaded update size does not match the manifest.')
     case 'hash_mismatch':
-      return 'The downloaded update checksum does not match the manifest.'
+      return t('The downloaded update checksum does not match the manifest.')
     case 'cancelled':
-      return 'The update download was cancelled.'
+      return t('The update download was cancelled.')
     case 'no_update':
-      return 'No update is available.'
+      return t('No update is available.')
     case 'not_ready':
-      return 'Automatic updates are not available in this build.'
+      return t('Automatic updates are not available in this build.')
     case 'install_failed':
-      return 'Pola could not prepare the update for installation.'
+      return t('Pola could not prepare the update for installation.')
     case 'install_timeout':
-      return 'The update took too long to prepare. Try again.'
+      return t('The update took too long to prepare. Try again.')
     case 'no_installer':
-      return 'No update is ready to install.'
+      return t('No update is ready to install.')
   }
 }
 

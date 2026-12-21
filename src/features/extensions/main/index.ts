@@ -1,3 +1,4 @@
+import { t } from '@/shared/main/i18n'
 import fs from 'node:fs'
 import type { Session } from 'electron'
 import { z } from 'zod'
@@ -179,7 +180,7 @@ export function registerExtensions(ctx: FeatureContext): void {
         targetProfile = profiles[0]?.id
       }
       if (!targetProfile) {
-        const failed: StoreInstallResult = { status: 'failed', error: 'No profile' }
+        const failed: StoreInstallResult = { status: 'failed', error: t('No profile') }
         return failed
       }
       return installFromStore(args.extensionId, targetProfile)
@@ -194,25 +195,25 @@ export function registerExtensions(ctx: FeatureContext): void {
     run: async (args) => {
       const item = findItem(getExtensionItems(), args.extensionId)
       if (!item) {
-        throw new Error('Extension not found')
+        throw new Error(t('Extension not found'))
       }
       const page = readManifestOptionsPage(item.path)
       if (!page) {
-        throw new Error(`"${item.name}" has no settings page`)
+        throw new Error(t('"{name}" has no settings page', { name: item.name }))
       }
       const url = extensionOptionsUrl(item.id, page)
       if (!url) {
-        throw new Error(`"${item.name}" has an invalid settings page`)
+        throw new Error(t('"{name}" has an invalid settings page', { name: item.name }))
       }
       let profileId = args.profileId
       if (!profileId) {
         profileId = getProfiles()[0]?.id
       }
       if (!profileId || !getProfile(profileId)) {
-        throw new Error('Profile not found')
+        throw new Error(t('Profile not found'))
       }
       if (!isEnabledIn(item, profileId)) {
-        throw new Error(`Turn on "${item.name}" in this profile to open its settings.`)
+        throw new Error(t('Turn on "{name}" in this profile to open its settings.', { name: item.name }))
       }
       await ensureProfileSetup(profileId)
       if (!isLoaded(profileId, item.id)) {

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import type { KeybindingCommandView, ViewState } from '@/shared/common/types'
 import { platformCopy } from '@/shared/common/platform'
 import { invoke } from '@/shared/renderer/pola'
+import { t } from '@/shared/renderer/i18n'
 import { currentRendererPlatform } from '@/shared/renderer/platform'
 import { displayKey, isValidKeyString, normalizeInput } from '@/features/keybindings/shared/keys'
 import { Button, FormGroup, IconButton, Keycap, SectionHeader, TextField } from '@/shared/renderer/ui/components'
@@ -48,13 +49,13 @@ function groupByCategory(commands: KeybindingCommandView[]): { category: string;
 
 function fieldContent(command: KeybindingCommandView, recording: boolean): ReactNode {
   if (recording) {
-    return <span className="keybinding-field-placeholder">Press keys…</span>
+    return <span className="keybinding-field-placeholder">{t('Press keys…')}</span>
   }
   if (command.disabled) {
-    return <span className="keybinding-field-note">Disabled</span>
+    return <span className="keybinding-field-note">{t('Disabled')}</span>
   }
   if (command.keys.length === 0) {
-    return <span className="keybinding-field-placeholder">Record shortcut</span>
+    return <span className="keybinding-field-placeholder">{t('Record shortcut')}</span>
   }
   return (
     <span className="keycap-row">
@@ -67,12 +68,12 @@ function fieldContent(command: KeybindingCommandView, recording: boolean): React
 
 function fieldLabel(command: KeybindingCommandView, recording: boolean): string {
   if (recording) {
-    return `Recording shortcut for ${command.title}, press Escape to cancel`
+    return t('Recording shortcut for {title}, press Escape to cancel', { title: command.title })
   }
   if (command.keys.length === 0) {
-    return `Record a shortcut for ${command.title}`
+    return t('Record a shortcut for {title}', { title: command.title })
   }
-  return `Change shortcut for ${command.title}`
+  return t('Change shortcut for {title}', { title: command.title })
 }
 
 function KeybindingRow({ command, recording, onRecord, onCancel }: RowProps) {
@@ -108,7 +109,7 @@ function KeybindingRow({ command, recording, onRecord, onCancel }: RowProps) {
   let conflictNote: ReactNode = null
   if (hasConflict) {
     const keys = command.conflicts.map((key) => displayKey(key, platform)).join(', ')
-    conflictNote = <span className="keybinding-conflict">{keys} is used by another command</span>
+    conflictNote = <span className="keybinding-conflict">{t('{keys} is used by another command', { keys })}</span>
   }
 
   return (
@@ -122,10 +123,10 @@ function KeybindingRow({ command, recording, onRecord, onCancel }: RowProps) {
         small
         className={resetClass}
         disabled={!canReset}
-        title="Restore the default shortcut"
+        title={t('Restore the default shortcut')}
         onClick={() => void invoke('keybindings.reset', { commandId: command.id })}
       >
-        Reset
+        {t('Reset')}
       </Button>
       <button type="button" className={fieldClass} aria-label={fieldLabel(command, recording)} onClick={toggleRecording}>
         {fieldContent(command, recording)}
@@ -133,7 +134,7 @@ function KeybindingRow({ command, recording, onRecord, onCancel }: RowProps) {
       <IconButton
         icon="remove"
         small
-        label={`Remove shortcut for ${command.title}`}
+        label={t('Remove shortcut for {title}', { title: command.title })}
         className={clearClass}
         disabled={!canClear}
         onClick={() => void invoke('keybindings.set', { commandId: command.id, keys: null })}
@@ -181,14 +182,14 @@ export function KeybindingsSection({ view }: Props) {
         return
       }
       if (!isValidKeyString(normalized, platform)) {
-        setMessage(`${displayKey(normalized, platform)} is not a valid key or is reserved by ${copy.osName}`)
+        setMessage(t('{key} is not a valid key or is reserved by {os}', { key: displayKey(normalized, platform), os: copy.osName }))
         return
       }
       const conflicts = bindings.commands.filter((command) => command.id !== recordingId && command.keys.includes(normalized))
       let stealFrom: string[] = []
       if (conflicts.length > 0) {
         const names = conflicts.map((command) => `"${command.title}"`).join(', ')
-        const accepted = window.confirm(`${displayKey(normalized, platform)} is already used by ${names}. Replace it?`)
+        const accepted = window.confirm(t('{key} is already used by {names}. Replace it?', { key: displayKey(normalized, platform), names }))
         if (!accepted) {
           stopRecording()
           setMessage('')
@@ -227,7 +228,7 @@ export function KeybindingsSection({ view }: Props) {
   }
 
   const resetAll = () => {
-    if (window.confirm('Restore all default shortcuts?')) {
+    if (window.confirm(t('Restore all default shortcuts?'))) {
       void invoke('keybindings.resetAll')
     }
   }
@@ -255,22 +256,22 @@ export function KeybindingsSection({ view }: Props) {
 
   let emptyBox: ReactNode = null
   if (groups.length === 0) {
-    emptyBox = <div className="keybinding-empty">No commands match "{filter.trim()}".</div>
+    emptyBox = <div className="keybinding-empty">{t('No commands match "{filter}".', { filter: filter.trim() })}</div>
   }
 
   return (
     <div className="settings-section">
-      <h2>Shortcuts</h2>
-      <p className="settings-hint">Click a shortcut to record a new key combination. Changes apply right away, without a restart.</p>
+      <h2>{t('Shortcuts')}</h2>
+      <p className="settings-hint">{t('Click a shortcut to record a new key combination. Changes apply right away, without a restart.')}</p>
       {errorBox}
       {messageBox}
       <div className="settings-toolbar">
-        <TextField placeholder="Search commands" value={filter} onChange={(event) => setFilter(event.target.value)} />
+        <TextField placeholder={t('Search commands')} value={filter} onChange={(event) => setFilter(event.target.value)} />
         <Button disabled={!hasOverrides} onClick={resetAll}>
-          Reset all
+          {t('Reset all')}
         </Button>
         <Button title={bindings.filePath} onClick={() => void invoke('keybindings.openFile')}>
-          Open keybindings.json
+          {t('Open keybindings.json')}
         </Button>
       </div>
       {emptyBox}

@@ -207,6 +207,7 @@ function makeCtx(dir: string): Handles {
     version: 1,
     schema: z.any(),
     createDefault: () => ({
+      language: 'system',
       searchEngine: 'google',
       customSearchUrl: '',
       downloadDir: '/Users/me/Downloads',

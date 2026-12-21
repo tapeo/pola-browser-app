@@ -1,3 +1,5 @@
+import { mainLocale } from '@/shared/main/i18n'
+import { translate } from '@/shared/common/i18n'
 import type { ThemeAppearance, ThemeStatus } from '@/shared/common/types'
 import { DEFAULT_ICONS, ICON_CHOICES, ICON_KEYS } from '@/shared/common/icons'
 import { createDefaultThemeLayoutValues } from '@/shared/common/themeLayout'
@@ -77,12 +79,16 @@ const TOP_LEVEL_KEYS = [
   'css'
 ]
 
+function tr(key: string, params?: Record<string, string | number>): string {
+  return translate(mainLocale(), key, params)
+}
+
 function validateId(id: string, origin: ThemeOrigin): string | null {
   if (!THEME_ID_PATTERN.test(id)) {
-    return 'theme id must use lowercase letters, digits and hyphens'
+    return tr('theme id must use lowercase letters, digits and hyphens')
   }
   if (origin === 'user' && RESERVED_IDS.includes(id)) {
-    return `theme id "${id}" is reserved`
+    return tr('theme id "{id}" is reserved', { id })
   }
   return null
 }
@@ -113,7 +119,7 @@ function parseRegion(raw: unknown, path: string, issues: string[]): ThemeRegion 
   let colors: Record<string, string> = {}
   let metrics: Record<string, ThemeMetricValue> = {}
   if (!isRecord(raw)) {
-    issues.push(`${path} must be an object`)
+    issues.push(tr('{path} must be an object', { path }))
     return { base, colors, metrics }
   }
   for (const [key, value] of Object.entries(raw)) {
@@ -129,7 +135,7 @@ function parseRegion(raw: unknown, path: string, issues: string[]): ThemeRegion 
       metrics = parseMetrics(value, `${path}.metrics`, issues)
       continue
     }
-    issues.push(`unknown key "${path}.${key}"`)
+    issues.push(tr('unknown key "{key}"', { key: `${path}.${key}` }))
   }
   return { base, colors, metrics }
 }
@@ -140,12 +146,12 @@ export function parseRegions(raw: unknown, path: string, issues: string[]): Them
     return regions
   }
   if (!isRecord(raw)) {
-    issues.push(`${path} must be an object`)
+    issues.push(tr('{path} must be an object', { path }))
     return regions
   }
   for (const [key, value] of Object.entries(raw)) {
     if (!(REGION_NAMES as readonly string[]).includes(key)) {
-      issues.push(`unknown region "${path}.${key}"`)
+      issues.push(tr('unknown region "{key}"', { key: `${path}.${key}` }))
       continue
     }
     regions[key as ThemeRegionName] = parseRegion(value, `${path}.${key}`, issues)
@@ -160,7 +166,7 @@ function parseVariant(raw: unknown, path: string, issues: string[]): ThemeVarian
   let regions: ThemeRegions = {}
   let parts: ThemeParts = {}
   if (!isRecord(raw)) {
-    issues.push(`${path} must be an object`)
+    issues.push(tr('{path} must be an object', { path }))
     return { base, colors, metrics, regions, parts }
   }
   for (const [key, value] of Object.entries(raw)) {
@@ -184,7 +190,7 @@ function parseVariant(raw: unknown, path: string, issues: string[]): ThemeVarian
       parts = parseParts(value, `${path}.parts`, issues)
       continue
     }
-    issues.push(`unknown key "${path}.${key}"`)
+    issues.push(tr('unknown key "{key}"', { key: `${path}.${key}` }))
   }
   return { base, colors, metrics, regions, parts }
 }
@@ -195,21 +201,21 @@ function parseIcons(raw: unknown, issues: string[]): Record<string, string> {
     return icons
   }
   if (!isRecord(raw)) {
-    issues.push('icons must be an object')
+    issues.push(tr('icons must be an object'))
     return icons
   }
   for (const [key, value] of Object.entries(raw)) {
     if (!(ICON_KEYS as readonly string[]).includes(key)) {
-      issues.push(`unknown icon "icons.${key}"`)
+      issues.push(tr('unknown icon "{key}"', { key: `icons.${key}` }))
       continue
     }
     if (typeof value !== 'string') {
-      issues.push(`icons.${key} must be an icon name`)
+      issues.push(tr('{key} must be an icon name', { key: `icons.${key}` }))
       continue
     }
     const trimmed = value.trim().toLowerCase()
     if (!ICON_CHOICES.includes(trimmed)) {
-      issues.push(`icons.${key} is not an available icon`)
+      issues.push(tr('{key} is not an available icon', { key: `icons.${key}` }))
       continue
     }
     if (trimmed !== DEFAULT_ICONS[key as keyof typeof DEFAULT_ICONS]) {
@@ -224,7 +230,7 @@ function parseMaterial(raw: unknown, issues: string[]): ThemeWindowMaterial {
     return 'sidebar'
   }
   if (typeof raw !== 'string' || !(WINDOW_MATERIALS as readonly string[]).includes(raw)) {
-    issues.push(`material must be one of ${WINDOW_MATERIALS.join(', ')}`)
+    issues.push(tr('material must be one of {values}', { values: WINDOW_MATERIALS.join(', ') }))
     return 'sidebar'
   }
   return raw as ThemeWindowMaterial
@@ -236,12 +242,12 @@ function parseVariants(raw: unknown, issues: string[]): ThemeVariants {
     return variants
   }
   if (!isRecord(raw)) {
-    issues.push('variants must be an object')
+    issues.push(tr('variants must be an object'))
     return variants
   }
   for (const [key, value] of Object.entries(raw)) {
     if (key !== 'light' && key !== 'dark') {
-      issues.push(`unknown variant "${key}"`)
+      issues.push(tr('unknown variant "{key}"', { key }))
       continue
     }
     const variant = parseVariant(value, `variants.${key}`, issues)
@@ -260,13 +266,13 @@ export function parseThemeObject(id: string, raw: unknown, origin: ThemeOrigin):
     return createErrorTheme(id, id, idIssue)
   }
   if (!isRecord(raw)) {
-    return createErrorTheme(id, id, 'theme root must be an object')
+    return createErrorTheme(id, id, tr('theme root must be an object'))
   }
   if (raw.version !== 1) {
-    return createErrorTheme(id, id, 'version must be 1')
+    return createErrorTheme(id, id, tr('version must be 1'))
   }
   if (raw.name !== undefined && typeof raw.name !== 'string') {
-    return createErrorTheme(id, id, 'name must be a string')
+    return createErrorTheme(id, id, tr('name must be a string'))
   }
   let name = id
   if (typeof raw.name === 'string') {
@@ -278,7 +284,7 @@ export function parseThemeObject(id: string, raw: unknown, origin: ThemeOrigin):
   const issues: string[] = []
   for (const key of Object.keys(raw)) {
     if (!TOP_LEVEL_KEYS.includes(key)) {
-      issues.push(`unknown key "${key}"`)
+      issues.push(tr('unknown key "{key}"', { key }))
     }
   }
   let appearance: ThemeAppearance = 'system'
@@ -286,7 +292,7 @@ export function parseThemeObject(id: string, raw: unknown, origin: ThemeOrigin):
     if (raw.appearance === 'system' || raw.appearance === 'light' || raw.appearance === 'dark') {
       appearance = raw.appearance
     } else {
-      issues.push('appearance must be "system", "light" or "dark"')
+      issues.push(tr('appearance must be "system", "light" or "dark"'))
     }
   }
   let vibrancy = true
@@ -294,7 +300,7 @@ export function parseThemeObject(id: string, raw: unknown, origin: ThemeOrigin):
     if (typeof raw.vibrancy === 'boolean') {
       vibrancy = raw.vibrancy
     } else {
-      issues.push('vibrancy must be true or false')
+      issues.push(tr('vibrancy must be true or false'))
     }
   }
   const base = parseBase(raw.base, 'base', issues)
@@ -317,7 +323,7 @@ export function parseThemeObject(id: string, raw: unknown, origin: ThemeOrigin):
       for (let index = 0; index < raw.css.length; index += 1) {
         const item = raw.css[index]
         if (typeof item !== 'string') {
-          cssIssue = `css[${index}] must be a string`
+          cssIssue = tr('css[{index}] must be a string', { index })
           break
         }
         items.push(item)
@@ -326,7 +332,7 @@ export function parseThemeObject(id: string, raw: unknown, origin: ThemeOrigin):
         cssText = items.join('\n')
       }
     } else {
-      cssIssue = 'css must be a string or an array of strings'
+      cssIssue = tr('css must be a string or an array of strings')
     }
     if (cssIssue !== null) {
       issues.push(cssIssue)
@@ -373,13 +379,13 @@ export function parseThemeFile(fileName: string, text: string): ParsedTheme {
     return createErrorTheme(id, id, idIssue)
   }
   if (Buffer.byteLength(text, 'utf8') > MAX_FILE_BYTES) {
-    return createErrorTheme(id, id, 'file is larger than 256 KiB')
+    return createErrorTheme(id, id, tr('file is larger than 256 KiB'))
   }
   let raw: unknown
   try {
     raw = JSON.parse(text)
   } catch {
-    return createErrorTheme(id, id, 'JSON is not valid')
+    return createErrorTheme(id, id, tr('JSON is not valid'))
   }
   return parseThemeObject(id, raw, 'user')
 }

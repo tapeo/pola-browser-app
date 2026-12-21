@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import type { ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
+import { currentLocale, t } from '@/shared/renderer/i18n'
 import { currentRendererPlatform } from '@/shared/renderer/platform'
 import { Button } from '@/shared/renderer/ui/components'
 import { onboardingStepsFor, WELCOME_STEP_COUNT } from '../shared/steps'
@@ -29,7 +30,7 @@ export function WelcomeTour({ view }: { view: ViewState }) {
   const [index, setIndex] = useState(0)
   const primaryRef = useRef<HTMLButtonElement | null>(null)
   const titleId = useId()
-  const steps = onboardingStepsFor(currentRendererPlatform())
+  const steps = onboardingStepsFor(currentRendererPlatform(), currentLocale())
   const step = steps[index]
   const lastStep = index === steps.length - 1
 
@@ -75,21 +76,21 @@ export function WelcomeTour({ view }: { view: ViewState }) {
     close('skipped')
   }
 
-  let primaryLabel = 'Continue'
+  let primaryLabel = t('Continue')
   if (lastStep) {
-    primaryLabel = 'Start browsing'
+    primaryLabel = t('Start browsing')
   }
   let skipButton: ReactNode = null
   if (!lastStep) {
     skipButton = (
       <Button variant="plain" onClick={skip}>
-        Skip setup
+        {t('Skip setup')}
       </Button>
     )
   }
   let backButton: ReactNode = null
   if (index > 0) {
-    backButton = <Button onClick={goBack}>Back</Button>
+    backButton = <Button onClick={goBack}>{t('Back')}</Button>
   }
   let noteNode: ReactNode = null
   if (step.note) {
@@ -103,7 +104,7 @@ export function WelcomeTour({ view }: { view: ViewState }) {
         <div key={step.id} className="welcome-step">
           <div className="welcome-live" aria-live="polite">
             <div className="welcome-counter">
-              Step {index + 1} of {WELCOME_STEP_COUNT}
+              {t('Step {current} of {total}', { current: index + 1, total: WELCOME_STEP_COUNT })}
             </div>
             <h1 className="welcome-title" id={titleId}>
               {step.title}

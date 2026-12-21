@@ -18,10 +18,10 @@ src/
 │     ├─ tabdrop/              tab drag overlay over the browser areas
 │     └─ welcome/              welcome window: the first-run setup
 ├─ shared/                     common core, knows no feature
-│  ├─ common/                  types, ids, url (input parsing, search engines), constants
+│  ├─ common/                  types, ids, url (input parsing, search engines), constants, i18n catalogs
 │  ├─ main/                    slice store, command registry, event bus, layout, views, dialogs
 │  ├─ preload/                 (reserved)
-│  └─ renderer/                typed window.pola, usePolaView / useUiEvents hooks
+│  └─ renderer/                typed window.pola, usePolaView / useUiEvents hooks, t() and locale helpers
 └─ features/
    ├─ appearance/              macOS system colors → CSS variables (unsaved runtime slice)
    ├─ themes/                  JSON theme files: parsing, validation, live reload, resolution
@@ -108,7 +108,7 @@ The store (`src/shared/main/store.ts`) holds one slice per feature, each with a 
 |---|---|---|
 | `appearance` | appearance | unsaved runtime: dark theme and current system colors |
 | `themes` | themes | appearance mode, light and dark theme ids |
-| `settings` | shell | search engine, custom URL, download folder, download prompt, sidebar width |
+| `settings` | shell | language, search engine, custom URL, download folder, download prompt, sidebar width |
 | `profiles` | profiles | profiles (id, name, emoji, color, date) |
 | `permissions` | permissions | decisions per profile → origin → permission |
 | `downloads` | downloads | last 200 downloads |
@@ -152,6 +152,11 @@ Placements live in `spaces`, so `tabs` knows nothing about spaces. Runtime state
 - 1px dividers between sidebar, tab and panel are drawn by the renderer placeholder from the live layout insets; views have no radius;
 - motion: `LayoutMotionController` (`src/shared/main/layoutMotion.ts`) runs one shared 16 ms clock in `LayoutRegistry` for two tracks, `sidebar` and `panel` (`200 ms` open, `160 ms` close, `--ease-swift`, integer-pixel dedup, retarget from the live value with `80 ms` floor). `refresh({ animate: true })` starts or retargets tracks for sidebar visibility, holds and panel open close; width drags, window resize, HTML fullscreen, theme side flips and instant mode snap. Each frame `app/main` sends a `layout-frame` event on `pola:ui` only to the main window, and the sidebar renderer writes CSS custom properties (`--sidebar-live-width`, `--sidebar-live-inset`, `--sidebar-content-opacity`, `--panel-live-width`, `--panel-content-opacity`, `--tab-live-left`, `--tab-live-right`) without React re-renders or store writes; a full `pola:view` update fires at start and settle. Sidebar and panel headers slide full width with a clipped drawer; `WebContentsView` bounds follow the same live widths (flush-right panel view keeps target width and slides offscreen, right-sidebar themes clip it to the live width; panel resizer and sidebar resizer hide while animating). Traffic lights reappear on left-sidebar themes once the live sidebar width reaches `80`. `configureMotion` in `startShell` snaps when `prefersReducedMotion` or `POLA_E2E=1` without `POLA_E2E_MOTION=1`;
 - HTML5 full screen: the tab view fills the whole window and the renderer hides the sidebar.
+
+
+## Localization
+
+Pola supports English (`en`), Italian (`it`), French (`fr`), German (`de`) and Spanish (`es`), with English as the default and fallback. `shared/common/i18n.ts` owns the locale list, `resolveLocale(setting, systemLocales)` and the translation catalogs under `shared/common/i18n/catalog-*.ts`; each message is stored once with all five translations and supports `{name}` parameters. `localeFromTag` accepts regional tags (`it-IT`, `fr_CA`, `de-DE`, `es-419`) and maps them to the base language; unsupported tags are skipped, and if no system locale matches the resolver returns English. The `language` field in the `settings` slice is `'system' | 'en' | 'it' | 'fr' | 'de' | 'es'`, defaults to `'system'` (migration from version 6 adds it), syncs with the other settings and is chosen in Settings › General › Language. With `'system'`, the main process reads `app.getPreferredSystemLanguages()` and `app.getLocale()`, so changing the selector relocalizes menus, dialogs, view titles and renderer text without a restart. `shared/main/i18n.ts` exposes `t()` and `setMainLocale()` for main-process menus, context menus, native dialogs, notifications and errors; `keybindings` rebuilds the application menu on `locale.updated` and localizes command titles and categories. Renderers read `ViewState.locale` through `shared/renderer/i18n.ts` (`t()`, `currentLocale()`, `setRendererLocale()` called by `usePolaView` and the panel resizer), and `setRendererLocale` sets `<html lang>` on every renderer page; the HTML files keep `lang="en"` as the static fallback. Dates, times, numbers and plural labels use `Intl` with the active locale in statistics, history, downloads, license and updater views; `formatBytes`, `formatDuration`, `formatVisits` and `formatMemory` accept an optional locale and keep English output when omitted. Native window titles and `platformCopy()` (device nouns, file manager, system settings and task monitor names) also take the locale. When adding UI copy, put the English string in the matching catalog and call `t()` instead of hardcoding text; update every locale in the same change.
 
 ## Tabs and unloading
 

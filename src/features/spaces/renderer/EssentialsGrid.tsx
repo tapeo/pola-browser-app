@@ -3,6 +3,7 @@ import type { DragEvent } from 'react'
 import type { TabView, ViewState } from '@/shared/common/types'
 import { siteLabel } from '@/shared/common/url'
 import { invoke } from '@/shared/renderer/pola'
+import { t } from '@/shared/renderer/i18n'
 import { TabIcon } from './TabIcon'
 import { TabAudioBadge, TabProfileEmoji, tabProfile } from './TabBadges'
 import { essentialsOverflow } from './essentialsLayout'
@@ -300,7 +301,7 @@ export function EssentialsGrid({ view }: Props) {
             ariaLabel = site
           }
           if (!ariaLabel) {
-            ariaLabel = 'New tab'
+            ariaLabel = t('New tab')
           }
           let tooltip = ariaLabel
           if (pageTitle && site) {
@@ -309,7 +310,7 @@ export function EssentialsGrid({ view }: Props) {
           const profile = tabProfile(view, tab)
           const showProfile = tab.record.profileId !== defaultProfileId
           if (showProfile && profile) {
-            ariaLabel += `, ${profile.name} profile`
+            ariaLabel += `, ${t('{name} profile', { name: profile.name })}`
           }
           let tabIndex = -1
           if (tabbableId === id) {

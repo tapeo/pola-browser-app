@@ -1,6 +1,7 @@
 import { profileLabel } from '@/shared/common/profiles'
 import type { Profile, TabView, ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
+import { t } from '@/shared/renderer/i18n'
 import { IconButton } from '@/shared/renderer/ui/components'
 import { Icon } from '@/shared/renderer/ui/Icon'
 
@@ -18,7 +19,7 @@ export function TabProfileEmoji({ profile, show }: ProfileEmojiProps) {
     return null
   }
   return (
-    <span className="profile-badge" role="img" aria-label={`${profile.name} profile`} title={profileLabel(profile)}>
+    <span className="profile-badge" role="img" aria-label={t('{name} profile', { name: profile.name })} title={profileLabel(profile)}>
       {profile.emoji}
     </span>
   )
@@ -37,10 +38,10 @@ export function TabAudioBadge({ view, tab, variant }: AudioBadgeProps) {
     return null
   }
   let icon: 'audio' | 'muted' = 'audio'
-  let label = 'Mute'
+  let label = t('Mute')
   if (muted) {
     icon = 'muted'
-    label = 'Unmute'
+    label = t('Unmute')
   }
   const toggle = () => void invoke('media.muteToggle', { tabId: tab.record.id })
   if (variant === 'tile') {

@@ -30,6 +30,7 @@ function repairedData(): RemoteSliceData {
     themes: { mode: 'dark', lightId: 'mine', darkId: 'mine' },
     panel: { url: '', profileId: 'p1', width: 400, open: false },
     settings: {
+      language: 'system',
       searchEngine: 'duckduckgo',
       customSearchUrl: '',
       downloadDir: '/Users/me/Downloads',

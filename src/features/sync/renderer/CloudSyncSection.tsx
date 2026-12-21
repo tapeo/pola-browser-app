@@ -1,28 +1,34 @@
 import { invokeOrThrow } from '@/shared/renderer/pola'
+import { currentLocale, t } from '@/shared/renderer/i18n'
 import { currentRendererPlatform } from '@/shared/renderer/platform'
+import { translate } from '@/shared/common/i18n'
 import { Button, FormGroup, FormRow, Switch } from '@/shared/renderer/ui/components'
 import { syncTextsFor } from '../shared/texts'
 import { useCloudSync } from './useCloudSync'
 
-const texts = syncTextsFor(currentRendererPlatform())
-
-function formatLastSync(timestamp: number | null): string {
+function formatLastSync(timestamp: number | null, locale = currentLocale()): string {
   if (timestamp === null) {
-    return texts.neverSynced
+    return translate(locale, 'Never synced')
   }
   const diff = Date.now() - timestamp
   if (diff < 60000) {
-    return 'just now'
+    return translate(locale, 'just now')
   }
   if (diff < 3600000) {
     const minutes = Math.floor(diff / 60000)
-    return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'} ago`
+    if (minutes === 1) {
+      return translate(locale, '{count} minute ago', { count: minutes })
+    }
+    return translate(locale, '{count} minutes ago', { count: minutes })
   }
   if (diff < 86400000) {
     const hours = Math.floor(diff / 3600000)
-    return `${hours} ${hours === 1 ? 'hour' : 'hours'} ago`
+    if (hours === 1) {
+      return translate(locale, '{count} hour ago', { count: hours })
+    }
+    return translate(locale, '{count} hours ago', { count: hours })
   }
-  return new Date(timestamp).toLocaleString()
+  return new Date(timestamp).toLocaleString(locale)
 }
 
 function run(command: string, args?: unknown): void {
@@ -30,6 +36,7 @@ function run(command: string, args?: unknown): void {
 }
 
 export function CloudSyncSection() {
+  const texts = syncTextsFor(currentRendererPlatform(), currentLocale())
   const sync = useCloudSync()
   if (!sync) {
     return (
@@ -53,7 +60,7 @@ export function CloudSyncSection() {
       {sync.pendingRestart ? <div className="settings-ok">{texts.restartBanner}</div> : null}
       <FormGroup>
         {sync.signedIn && sync.account ? (
-          <FormRow label={sync.account.name || 'Google Account'} sub={sync.account.email}>
+          <FormRow label={sync.account.name || t('Google Account')} sub={sync.account.email}>
             <Button small disabled={syncing} onClick={() => run('sync.signOut')}>
               {texts.signOut}
             </Button>
@@ -72,7 +79,7 @@ export function CloudSyncSection() {
         )}
         <FormRow
           label={texts.enable}
-          sub={sync.enabled ? 'Cloud sync is enabled' : 'Cloud sync is disabled'}
+          sub={sync.enabled ? t('Cloud sync is enabled') : t('Cloud sync is disabled')}
         >
           <Switch
             label={texts.enable}
@@ -85,7 +92,7 @@ export function CloudSyncSection() {
           <>
             <FormRow
               label={`${texts.lastSyncPrefix} ${formatLastSync(sync.lastSyncAt)}`}
-              sub={sync.lastSyncAt !== null && sync.lastSyncDeviceName ? `from ${sync.lastSyncDeviceName}` : undefined}
+              sub={sync.lastSyncAt !== null && sync.lastSyncDeviceName ? t('from {device}', { device: sync.lastSyncDeviceName }) : undefined}
             />
             <FormRow label={texts.syncNow}>
               <Button
