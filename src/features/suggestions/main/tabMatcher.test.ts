@@ -116,6 +116,83 @@ describe('rankSuggestions with saved tabs', () => {
     }
   })
 
+  it('keeps sidebar tabs above suggestions and caps them at three when suggestions fill the rest', () => {
+    const profile = emptyProfile()
+    for (let index = 0; index < 4; index += 1) {
+      const url = `https://history-alpha-${index}.example/`
+      profile.visits[url] = {
+        url,
+        title: `Alpha history ${index}`,
+        visitCount: index + 1,
+        typedCount: 0,
+        lastVisitAt: NOW
+      }
+    }
+    const tabs = Array.from({ length: 5 }, (_, index) =>
+      candidate({
+        tabId: `t-alpha-${index}`,
+        url: `https://alpha-${index}.example/`,
+        title: `Alpha ${index}`,
+        spaceId: 's1',
+        spaceName: 'Home'
+      })
+    )
+    const items = rankSuggestions(profile, 'alpha', NOW, 6, snapshot(tabs))
+    expect(items.length).toBe(6)
+    expect(items.slice(0, 3).every((item) => item.kind === 'tab')).toBe(true)
+    expect(items.slice(3).every((item) => item.kind === 'visit')).toBe(true)
+  })
+
+  it('lets more sidebar tabs fill the list when suggestions are scarce', () => {
+    const profile = emptyProfile()
+    for (let index = 0; index < 2; index += 1) {
+      const url = `https://history-beta-${index}.example/`
+      profile.visits[url] = {
+        url,
+        title: `Beta history ${index}`,
+        visitCount: 2,
+        typedCount: 0,
+        lastVisitAt: NOW
+      }
+    }
+    const tabs = Array.from({ length: 5 }, (_, index) =>
+      candidate({
+        tabId: `t-beta-${index}`,
+        url: `https://beta-${index}.example/`,
+        title: `Beta ${index}`
+      })
+    )
+    const items = rankSuggestions(profile, 'beta', NOW, 6, snapshot(tabs))
+    expect(items.length).toBe(6)
+    expect(items.filter((item) => item.kind === 'tab').length).toBe(4)
+    expect(items.filter((item) => item.kind === 'visit').length).toBe(2)
+    expect(items.slice(0, 4).every((item) => item.kind === 'tab')).toBe(true)
+  })
+
+  it('surfaces a visit for a sidebar tab dropped by the cap', () => {
+    const profile = emptyProfile()
+    const droppedUrl = 'https://delta4.example/page'
+    const historyUrls = [droppedUrl, 'https://delta-history.example/one', 'https://delta-history.example/two']
+    for (const [index, url] of historyUrls.entries()) {
+      profile.visits[url] = {
+        url,
+        title: index === 0 ? 'Delta dropped page' : `Delta history ${index}`,
+        visitCount: 1,
+        typedCount: 0,
+        lastVisitAt: NOW
+      }
+    }
+    const tabs = [
+      candidate({ tabId: 't-delta-1', url: 'https://delta1.example/page', title: 'Delta one', tabKind: 'essential', spaceId: null, spaceName: '', spaceEmoji: '' }),
+      candidate({ tabId: 't-delta-2', url: 'https://delta2.example/page', title: 'Delta two', tabKind: 'essential', spaceId: null, spaceName: '', spaceEmoji: '' }),
+      candidate({ tabId: 't-delta-3', url: 'https://delta3.example/page', title: 'Delta three', tabKind: 'essential', spaceId: null, spaceName: '', spaceEmoji: '' }),
+      candidate({ tabId: 't-delta-4', url: droppedUrl, title: 'Delta four', tabKind: 'regular', lastActiveAt: NOW - 100 * 86400000 })
+    ]
+    const items = rankSuggestions(profile, 'delta', NOW, 6, snapshot(tabs))
+    expect(items.filter((item) => item.kind === 'tab').length).toBe(3)
+    expect(items.some((item) => item.kind === 'visit' && item.url === droppedUrl)).toBe(true)
+  })
+
   it('sanitizes sensitive query parameters and skips non-web tabs', () => {
     const profile = emptyProfile()
     const tabs = [

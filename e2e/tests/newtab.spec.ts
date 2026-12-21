@@ -189,7 +189,7 @@ test('new tab: the empty panel lists open tabs, switches with the keyboard and y
       return Number(count) === 2
     })
     const label = await execInNewTab(app, `(() => document.querySelector('#new-tab-open-tabs-label')?.textContent ?? '')()`)
-    expect(String(label)).toBe('Open tabs')
+    expect(String(label)).toBe('Sidebar')
     const titles = await execInNewTab(
       app,
       `(() => Array.from(document.querySelectorAll('#new-tab-open-tabs .suggestion-title')).map((node) => node.textContent))()`

@@ -139,6 +139,17 @@ export function NewTabPanel({ view }: Props) {
   })
   const { selectedIndex, setSelectedIndex } = useSuggestionSelection(items)
   const showSuggestions = suggestionsEnabled && items.length > 0
+  const tabItems = items.filter((item) => item.kind === 'tab')
+  const otherItems = items.filter((item) => item.kind !== 'tab')
+  let suggestionSections:
+    | { key: string; label?: string; items: SuggestionItem[] }[]
+    | undefined
+  if (tabItems.length > 0) {
+    suggestionSections = [{ key: 'sidebar', label: 'Sidebar', items: tabItems }]
+    if (otherItems.length > 0) {
+      suggestionSections.push({ key: 'suggestions', label: 'Suggestions', items: otherItems })
+    }
+  }
   const openTabs = openTabSuggestions({
     spaces: view.spaces,
     tabs: view.tabs,
@@ -382,7 +393,7 @@ export function NewTabPanel({ view }: Props) {
         {showOpenTabs ? (
           <div className="new-tab-open-tabs">
             <div id="new-tab-open-tabs-label" className="new-tab-open-tabs-label">
-              Open tabs
+              Sidebar
             </div>
             <SuggestionList
               id="new-tab-open-tabs"
@@ -399,7 +410,8 @@ export function NewTabPanel({ view }: Props) {
           <SuggestionList
             id="new-tab-suggestions"
             variant="panel"
-            items={items}
+            items={suggestionSections ? undefined : items}
+            sections={suggestionSections}
             selectedIndex={activeSelectedIndex}
             onHover={setSelectedIndex}
             onSelect={choose}

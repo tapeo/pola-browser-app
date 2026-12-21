@@ -369,17 +369,14 @@ export function rankSuggestions(
       }
     }
   }
-  const tabs = [...keptTabs.values()].map((entry) => entry.scored)
-  tabs.sort(compareScored)
-
+  const allTabs = [...keptTabs.values()]
   const visitsByUrl = new Map<string, Scored>()
   for (const visit of rawVisits) {
     if (visit.item.kind === 'visit') {
       visitsByUrl.set(visit.item.url, visit)
     }
   }
-  const suppressedUrls = new Set<string>()
-  for (const tab of keptTabs.values()) {
+  for (const tab of allTabs) {
     const item = tab.scored.item
     if (item.kind !== 'tab') {
       continue
@@ -387,34 +384,60 @@ export function rankSuggestions(
     const visit = visitsByUrl.get(item.url)
     if (visit) {
       tab.scored.score = Math.max(tab.scored.score, visit.score * 1.15)
-      suppressedUrls.add(item.url)
     }
   }
-  const visits = rawVisits.filter((visit) => visit.item.kind !== 'visit' || !suppressedUrls.has(visit.item.url))
-  visits.sort(compareScored)
+  allTabs.sort((a, b) => compareScored(a.scored, b.scored))
+  rawVisits.sort(compareScored)
   rawQueries.sort(compareScored)
 
   const urlLike = hasAllowedScheme(trimmed) || looksLikeHost(trimmed)
-  let chosen: Scored[] = []
-  if (urlLike) {
-    const pages = [...tabs, ...visits].sort(compareScored)
-    chosen = pages.slice(0, limit)
-    if (chosen.length < limit) {
-      chosen = chosen.concat(rawQueries.slice(0, limit - chosen.length))
+  const selectSuggestions = (suppressedUrls: Set<string>, capacity: number): Scored[] => {
+    if (capacity <= 0) {
+      return []
     }
-  } else {
-    const initial = [tabs.slice(0, 2), visits.slice(0, 2), rawQueries.slice(0, 2)]
-    chosen = initial.flat()
-    const rest = [
-      ...tabs.slice(2),
-      ...visits.slice(2),
-      ...rawQueries.slice(2)
-    ].sort(compareScored)
-    if (chosen.length < limit) {
-      chosen = chosen.concat(rest.slice(0, limit - chosen.length))
+    const visits = rawVisits.filter(
+      (visit) => visit.item.kind !== 'visit' || !suppressedUrls.has(visit.item.url)
+    )
+    let chosen: Scored[] = []
+    if (urlLike) {
+      chosen = visits.slice(0, capacity)
+      if (chosen.length < capacity) {
+        chosen = chosen.concat(rawQueries.slice(0, capacity - chosen.length))
+      }
+    } else {
+      const initial = [visits.slice(0, 2), rawQueries.slice(0, 2)]
+      chosen = initial.flat()
+      const rest = [...visits.slice(2), ...rawQueries.slice(2)].sort(compareScored)
+      if (chosen.length < capacity) {
+        chosen = chosen.concat(rest.slice(0, capacity - chosen.length))
+      }
     }
+    chosen.sort(compareScored)
+    return chosen.slice(0, capacity)
   }
-  chosen.sort(compareScored)
+
+  let tabCount = Math.min(allTabs.length, Math.min(3, limit))
+  let suggestionItems: Scored[] = []
+  while (true) {
+    const selectedTabs = allTabs.slice(0, tabCount)
+    const suppressedUrls = new Set<string>()
+    for (const tab of selectedTabs) {
+      const item = tab.scored.item
+      if (item.kind === 'tab') {
+        suppressedUrls.add(item.url)
+      }
+    }
+    const capacity = Math.max(0, limit - tabCount)
+    suggestionItems = selectSuggestions(suppressedUrls, capacity)
+    if (suggestionItems.length >= capacity || tabCount >= allTabs.length || tabCount >= limit) {
+      break
+    }
+    tabCount += 1
+  }
+  const chosen = [
+    ...allTabs.slice(0, tabCount).map((entry) => entry.scored),
+    ...suggestionItems
+  ]
   return chosen.slice(0, limit).map((entry) => entry.item)
 }
 

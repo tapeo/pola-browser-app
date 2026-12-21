@@ -335,7 +335,7 @@ function SearchSection({ view }: { view: ViewState }) {
             />
           </FormRow>
         ) : null}
-        <FormRow label="Address field suggestions" sub="Saved tabs, local visits and searches, per profile">
+        <FormRow label="Address field suggestions" sub="Sidebar tabs, local visits and searches, per profile">
           <Switch
             label="Address field suggestions"
             checked={view.settings.suggestionsEnabled !== false}
