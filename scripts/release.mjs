@@ -13,6 +13,7 @@ import {
   derivePublicKey,
   describeFile,
   openManifest,
+  parseLatestReleaseTag,
   parseReleaseNotes
 } from './release-manifest.mjs'
 
@@ -21,6 +22,7 @@ const OUTPUT_DIR = path.join(ROOT, 'release')
 const CONFIG_DIR = path.join(os.homedir(), '.config', 'pola')
 const REPOSITORY = 'tapeo/pola-browser-app'
 const RELEASES_URL = `https://github.com/${REPOSITORY}/releases`
+const RELEASES_FEED_URL = `${RELEASES_URL}.atom`
 const LATEST_MANIFEST_URL = `${RELEASES_URL}/latest/download/latest.json`
 const SITE_FEED_URL = 'https://polabrowser.com/updates/v1/mac-arm64/latest.json'
 const STABLE_DMG_NAME = 'Pola-arm64.dmg'
@@ -51,6 +53,7 @@ package.json, the notes from release-notes/<version>.md.
 
   --build-only    build into release/ without touching GitHub
   --draft         upload to GitHub but leave the release as a draft
+  --prerelease    publish as a pre-release instead of the latest stable release
   --reuse-build   upload the artifacts already built from this commit
   --skip-checks   skip typecheck, lint and unit tests
   --help          show this message`
@@ -64,6 +67,7 @@ function parseOptions() {
     options: {
       'build-only': { type: 'boolean', default: false },
       draft: { type: 'boolean', default: false },
+      prerelease: { type: 'boolean', default: false },
       'reuse-build': { type: 'boolean', default: false },
       'skip-checks': { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false }
@@ -149,11 +153,19 @@ function assertCanSign() {
 }
 
 async function assertNewerThanPublished(release) {
-  const response = await fetch(LATEST_MANIFEST_URL)
-  if (!response.ok) {
-    throw new Error(`cannot read the published manifest: GitHub answered ${response.status}`)
+  const feed = await fetch(RELEASES_FEED_URL)
+  if (!feed.ok) {
+    throw new Error(`cannot read the releases feed: GitHub answered ${feed.status}`)
   }
-  assertNewerRelease(release, openManifest(await response.text(), process.env.POLA_UPDATE_SIGNING_KEY))
+  const latestTag = parseLatestReleaseTag(await feed.text())
+  if (!latestTag) {
+    return
+  }
+  const manifest = await fetch(`${RELEASES_URL}/download/${latestTag}/latest.json`)
+  if (!manifest.ok) {
+    throw new Error(`cannot read the manifest of ${latestTag}: GitHub answered ${manifest.status}`)
+  }
+  assertNewerRelease(release, openManifest(await manifest.text(), process.env.POLA_UPDATE_SIGNING_KEY))
 }
 
 function buildRecordPath(version) {
@@ -255,12 +267,13 @@ async function waitForFeed(url, expected) {
   throw new Error(`the release is published, but ${url} still serves another manifest`)
 }
 
-async function uploadRelease({ github, release, notes, commit, artifacts, manifest }) {
+async function uploadRelease({ github, release, notes, commit, artifacts, manifest, prerelease }) {
   const draft = await github.prepareDraft({
     tag: release.tag,
     name: `Pola ${release.version}`,
     body: notes.body,
-    commit
+    commit,
+    prerelease
   })
   const assets = [
     artifacts.zip,
@@ -322,15 +335,31 @@ async function main() {
   }
 
   step('uploading to GitHub')
-  const draft = await uploadRelease({ github, release, notes, commit: source.commit, artifacts, manifest })
+  const draft = await uploadRelease({
+    github,
+    release,
+    notes,
+    commit: source.commit,
+    artifacts,
+    manifest,
+    prerelease: options.prerelease
+  })
   if (options.draft) {
     step(`draft ready: ${draft.html_url}`)
     return
   }
 
   step('publishing')
-  const published = await github.publishDraft(draft)
+  const published = await github.publishDraft(draft, { prerelease: options.prerelease })
   const expected = fs.readFileSync(manifest.path, 'utf8')
+  if (options.prerelease) {
+    const asset = await fetch(`${RELEASES_URL}/download/${release.tag}/latest.json`)
+    if (!asset.ok || (await asset.text()) !== expected) {
+      throw new Error(`the pre-release is published, but its latest.json is not available yet`)
+    }
+    step(`Pola ${release.version} is live as a pre-release: ${published.html_url}`)
+    return
+  }
   await waitForFeed(LATEST_MANIFEST_URL, expected)
   await waitForFeed(SITE_FEED_URL, expected)
   step(`Pola ${release.version} is live: ${published.html_url}`)

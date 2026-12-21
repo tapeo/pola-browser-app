@@ -67,12 +67,13 @@ export POLA_BUILD_VERSION="1010"                                 # must match el
 3. Commit and push to `main`. The Mac copy must be clean and on the same commit as `main` on GitHub.
 4. Run `pnpm release` in Terminal, with the login keychain unlocked. It does not work over SSH while the keychain is locked.
 
-The script stops before building if the configuration, the signing identity, the Apple credentials, the version or the commit is wrong. Then it runs typecheck, lint and unit tests, builds the Windows installer, builds, signs and notarizes the macOS app and DMG, signs `latest.json`, uploads everything to a draft, publishes it and waits until GitHub and polabrowser.com serve the new manifest. E2E tests are not included: run `pnpm e2e` before a release.
+The script stops before building if the configuration, the signing identity, the Apple credentials, the version or the commit is wrong. The version is compared with the latest published release in the GitHub releases Atom feed, including pre-releases, using that release's `latest.json`. Then it runs typecheck, lint and unit tests, builds the Windows installer, builds, signs and notarizes the macOS app and DMG, signs `latest.json`, uploads everything to a draft and publishes it. A stable release waits until GitHub and polabrowser.com serve the new manifest; a pre-release waits until its `latest.json` asset is downloadable from its tag. E2E tests are not included: run `pnpm e2e` before a release.
 
 | Option | Effect |
 | --- | --- |
 | `--build-only` | Build into `release/` without touching GitHub; uncommitted changes are allowed |
 | `--draft` | Upload, but leave the release as a draft |
+| `--prerelease` | Publish as a pre-release, like the alpha releases, without making it the latest stable release |
 | `--reuse-build` | Upload the artifacts already built from the same commit, for example after a failed upload or a draft |
 | `--skip-checks` | Skip typecheck, lint and unit tests |
 

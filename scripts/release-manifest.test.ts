@@ -10,6 +10,7 @@ import {
   createManifestPayload,
   derivePublicKey,
   openManifest,
+  parseLatestReleaseTag,
   parseReleaseNotes
 } from './release-manifest.mjs'
 
@@ -74,6 +75,12 @@ describe('release manifest', () => {
     expect(() => assertNewerRelease({ version: '1.10.0', buildVersion: 1020 }, published)).not.toThrow()
     expect(() => assertNewerRelease({ version: '1.9.0', buildVersion: 1020 }, published)).toThrow('package.json')
     expect(() => assertNewerRelease({ version: '1.10.0', buildVersion: 1019 }, published)).toThrow('buildVersion')
+  })
+
+  it('reads the latest release tag from the releases Atom feed even when it is a pre-release', () => {
+    const xml = '<feed><entry><link href="https://github.com/tapeo/pola-browser-app/releases/tag/v1.0.4"/></entry></feed>'
+    expect(parseLatestReleaseTag(xml)).toBe('v1.0.4')
+    expect(parseLatestReleaseTag('<feed></feed>')).toBeNull()
   })
 
   it('reads the notes shown in the app from the list items', () => {

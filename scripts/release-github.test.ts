@@ -124,6 +124,13 @@ describe('GitHub release client', () => {
     await expect(client.uploadAsset(draft, asset)).rejects.toThrow('damaged copy')
   })
 
+  it('creates and publishes a pre-release without making it the latest stable release', async () => {
+    releases = [createRelease(true)]
+    const draft = await client.prepareDraft({ ...fields, prerelease: true })
+    expect(requests).toContain('PATCH /releases/7')
+    expect(await client.publishDraft(draft, { prerelease: true })).not.toHaveProperty('make_latest')
+  })
+
   it('reuses an interrupted draft after removing its assets', async () => {
     releases = [createRelease(true)]
     await client.prepareDraft(fields)

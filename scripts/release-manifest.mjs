@@ -84,3 +84,7 @@ export function createManifestPayload({ version, buildVersion, releasedAt, notes
     windows: describeAsset(windows)
   }
 }
+
+export function parseLatestReleaseTag(feedXml) {
+  return /\/releases\/tag\/([^"<]+)/.exec(feedXml)?.[1] ?? null
+}

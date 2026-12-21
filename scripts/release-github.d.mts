@@ -13,9 +13,9 @@ export interface UploadableAsset {
 
 export interface GitHubClient {
   assertCanPublish(tag: string, commit: string): Promise<void>
-  prepareDraft(fields: { tag: string; name: string; body: string; commit: string }): Promise<GitHubRelease>
+  prepareDraft(fields: { tag: string; name: string; body: string; commit: string; prerelease?: boolean }): Promise<GitHubRelease>
   uploadAsset(release: GitHubRelease, asset: UploadableAsset): Promise<void>
-  publishDraft(release: GitHubRelease): Promise<GitHubRelease>
+  publishDraft(release: GitHubRelease, options?: { prerelease?: boolean }): Promise<GitHubRelease>
 }
 
 export declare function createGitHubClient(options: {

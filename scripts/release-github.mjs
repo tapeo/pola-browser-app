@@ -90,8 +90,8 @@ export function createGitHubClient({ repository, token, apiUrl = 'https://api.gi
     return release
   }
 
-  async function prepareDraft({ tag, name, body, commit }) {
-    const fields = { tag_name: tag, target_commitish: commit, name, body, draft: true, prerelease: false }
+  async function prepareDraft({ tag, name, body, commit, prerelease = false }) {
+    const fields = { tag_name: tag, target_commitish: commit, name, body, draft: true, prerelease }
     const existing = await findDraft(tag)
     if (!existing) {
       return request('POST', '/releases', fields)
@@ -112,8 +112,12 @@ export function createGitHubClient({ repository, token, apiUrl = 'https://api.gi
     }
   }
 
-  function publishDraft(release) {
-    return request('PATCH', `/releases/${release.id}`, { draft: false, make_latest: 'true' })
+  function publishDraft(release, { prerelease = false } = {}) {
+    const fields = { draft: false, prerelease }
+    if (!prerelease) {
+      fields.make_latest = 'true'
+    }
+    return request('PATCH', `/releases/${release.id}`, fields)
   }
 
   return { assertCanPublish, prepareDraft, uploadAsset, publishDraft }
