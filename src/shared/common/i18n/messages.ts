@@ -7,6 +7,7 @@ import { onboardingMessages } from './catalog-onboarding'
 import { themesMessages } from './catalog-themes'
 import { servicesMessages } from './catalog-services'
 import { mainMessages } from './catalog-main'
+import { drmMessages } from './catalog-drm'
 
 export const MESSAGES = {
   ...commonMessages,
@@ -17,5 +18,6 @@ export const MESSAGES = {
   ...onboardingMessages,
   ...themesMessages,
   ...servicesMessages,
-  ...mainMessages
+  ...mainMessages,
+  ...drmMessages
 }

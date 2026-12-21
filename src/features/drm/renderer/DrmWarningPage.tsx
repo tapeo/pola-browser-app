@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 
 import type { DrmBrowserOption, ViewState } from '@/shared/common/types'
+import { t } from '@/shared/renderer/i18n'
 import { Button } from '@/shared/renderer/ui/components'
 import { Icon } from '@/shared/renderer/ui/Icon'
 
@@ -15,9 +16,9 @@ import './drm.css'
 function explanationFor(target: DrmWarningTarget): string {
   const keySystem = warningKeySystemLabel(target.reason, target.keySystem)
   if (keySystem) {
-    return `This page asked for ${keySystem}-protected media. This build of Pola does not support DRM playback.`
+    return t('This page asked for {keySystem}-protected media. This build of Pola does not support DRM playback.', { keySystem })
   }
-  return 'This site is a known streaming service that uses DRM-protected media. This build of Pola does not support DRM playback.'
+  return t('This site is a known streaming service that uses DRM-protected media. This build of Pola does not support DRM playback.')
 }
 
 export function DrmWarningPage({ view }: { view: ViewState }) {
@@ -46,7 +47,7 @@ export function DrmWarningPage({ view }: { view: ViewState }) {
       browserId: browser.id
     })
     if (!result.ok || result.result !== true) {
-      setError(`Could not open ${browser.name}.`)
+      setError(t('Could not open {browser}.', { browser: browser.name }))
     }
     setBusy(null)
   }
@@ -64,9 +65,9 @@ export function DrmWarningPage({ view }: { view: ViewState }) {
     if (index === 0) {
       variant = 'primary'
     }
-    let label = `Open in ${browser.name}`
+    let label = t('Open in {browser}', { browser: browser.name })
     if (busy === browser.id) {
-      label = 'Opening…'
+      label = t('Opening…')
     }
     return (
       <Button key={browser.id} variant={variant} disabled={busy !== null} onClick={() => void openInBrowser(browser)}>
@@ -75,7 +76,7 @@ export function DrmWarningPage({ view }: { view: ViewState }) {
     )
   })
 
-  let browserSection: ReactNode = <p className="drm-note">No other browser was found on this computer.</p>
+  let browserSection: ReactNode = <p className="drm-note">{t('No other browser was found on this computer.')}</p>
   if (browserButtons.length > 0) {
     browserSection = <div className="drm-browsers">{browserButtons}</div>
   }
@@ -91,7 +92,7 @@ export function DrmWarningPage({ view }: { view: ViewState }) {
   if (canGoBack) {
     backButton = (
       <Button variant="normal" onClick={() => void goBack()}>
-        Go back
+        {t('Go back')}
       </Button>
     )
   }
@@ -100,9 +101,9 @@ export function DrmWarningPage({ view }: { view: ViewState }) {
     continueSection = (
       <div className="drm-continue">
         <Button variant="plain" onClick={() => void continueAnyway()}>
-          Continue without DRM
+          {t('Continue without DRM')}
         </Button>
-        <p className="drm-note">The page may load, but protected audio and video will not play.</p>
+        <p className="drm-note">{t('The page may load, but protected audio and video will not play.')}</p>
       </div>
     )
   }
@@ -115,13 +116,13 @@ export function DrmWarningPage({ view }: { view: ViewState }) {
             <Icon name="warning" size={20} />
           </span>
           <div className="drm-heading">
-            <h1 className="drm-title">DRM is not supported in this build of Pola</h1>
+            <h1 className="drm-title">{t('DRM is not supported in this build of Pola')}</h1>
             <p className="drm-body">{explanationFor(target)}</p>
           </div>
         </div>
         <div className="drm-address">{target.url}</div>
         <section className="drm-section">
-          <div className="drm-section-title">Open the same URL in another browser</div>
+          <div className="drm-section-title">{t('Open the same URL in another browser')}</div>
           {browserSection}
           {errorNode}
         </section>

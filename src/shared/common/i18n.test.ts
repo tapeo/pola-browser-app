@@ -41,7 +41,25 @@ describe('translations', () => {
   it('has a non-empty translation in every locale for every message', () => {
     for (const [key, entry] of Object.entries(MESSAGES)) {
       for (const locale of LOCALES) {
-        expect(entry[locale], `${key} in ${locale}`).toBeTruthy()
+        expect(entry[locale].trim(), `${key} in ${locale}`).not.toBe('')
+      }
+    }
+  })
+
+  it('keeps the same interpolation parameters in every locale', () => {
+    const placeholders = (text: string): string[] => {
+      const found: string[] = []
+      for (const match of text.matchAll(/\{(\w+)\}/g)) {
+        if (!found.includes(match[1])) {
+          found.push(match[1])
+        }
+      }
+      return found.sort()
+    }
+    for (const [key, entry] of Object.entries(MESSAGES)) {
+      const expected = placeholders(entry.en)
+      for (const locale of LOCALES) {
+        expect(placeholders(entry[locale]), `${key} in ${locale}`).toEqual(expected)
       }
     }
   })

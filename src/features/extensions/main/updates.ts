@@ -5,6 +5,7 @@ import type {
   ExtensionUpdateFailure,
   ExtensionUpdateResult
 } from '@/shared/common/types'
+import { t } from '@/shared/main/i18n'
 import { extensionUpdateServicePlatform, extensionsPlatform } from './platform'
 import { isEnabledIn, readManifestVersion, type ExtensionItem } from './registry'
 import { errorMessage } from './queue'
@@ -67,7 +68,7 @@ function parseUpdateResponse(text: string): Map<string, string> {
   try {
     parsed = JSON.parse(text.slice(UPDATE_RESPONSE_PREFIX.length))
   } catch {
-    throw new Error('The Chrome Web Store update service returned an invalid response')
+    throw new Error(t('The Chrome Web Store update service returned an invalid response'))
   }
   const response = (parsed as { response?: { app?: unknown } }).response
   if (!response || !Array.isArray(response.app)) {
@@ -132,10 +133,10 @@ async function requestUpdateVersions(
       })
     })
   } catch (error) {
-    throw new Error(`Couldn't check for updates. Check your connection and try again. ${errorMessage(error)}`)
+    throw new Error(t("Couldn't check for updates. Check your connection and try again. {error}", { error: errorMessage(error) }))
   }
   if (!response.ok) {
-    throw new Error(`Couldn't check for updates (HTTP ${response.status}).`)
+    throw new Error(t("Couldn't check for updates (HTTP {status}).", { status: response.status }))
   }
   const text = await response.text()
   return parseUpdateResponse(text)
@@ -188,7 +189,7 @@ export async function updateStoreExtensions(environment: StoreUpdateEnvironment)
       const failure: ExtensionUpdateFailure = {
         id: item.id,
         name: item.name,
-        error: `Files not found: ${item.path}`
+        error: t('Files not found: {path}', { path: item.path })
       }
       result.failed.push(failure)
       continue
@@ -220,14 +221,14 @@ export async function updateStoreExtensions(environment: StoreUpdateEnvironment)
     try {
       downloadedPath = await environment.downloadExtension(item.id, environment.storeDir)
       if (!isInsideStore(environment.storeDir, downloadedPath)) {
-        throw new Error('Downloaded extension files are outside the extension store')
+        throw new Error(t('Downloaded extension files are outside the extension store'))
       }
       nextVersion = readManifestVersion(downloadedPath)
       if (!nextVersion) {
-        throw new Error('Downloaded extension has no version')
+        throw new Error(t('Downloaded extension has no version'))
       }
       if (compareExtensionVersions(nextVersion, currentVersion) <= 0) {
-        throw new Error(`No newer version found (downloaded ${nextVersion})`)
+        throw new Error(t('No newer version found (downloaded {version})', { version: nextVersion }))
       }
     } catch (error) {
       removeDownloadedPath(environment.storeDir, downloadedPath, item.path)

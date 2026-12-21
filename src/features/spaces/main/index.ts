@@ -1111,12 +1111,12 @@ function showSpaceContextMenu(spaceId: string): void {
   if (space.private) {
     const template: MenuItemConstructorOptions[] = [
       {
-        label: 'New private tab',
+        label: t('New private tab'),
         click: () => runContextCommand('private.newTab')
       },
       { type: 'separator' },
       {
-        label: 'Close private session',
+        label: t('Close private session'),
         click: () => runContextCommand('private.closeSession')
       }
     ]

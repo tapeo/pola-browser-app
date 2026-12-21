@@ -78,27 +78,27 @@ function profileNames(profileIds: string[], profiles: Profile[]): string {
 function updateFeedbackFor(result: ExtensionUpdateResult, profiles: Profile[]): UpdateFeedback {
   if (result.updated.length === 0 && result.failed.length === 0) {
     if (result.checked === 0) {
-      return { tone: 'ok', text: 'No extensions from the Chrome Web Store are installed.' }
+      return { tone: 'ok', text: t('No extensions from the Chrome Web Store are installed.') }
     }
     if (result.upToDate === 1) {
-      return { tone: 'ok', text: 'The Chrome Web Store extension is up to date.' }
+      return { tone: 'ok', text: t('The Chrome Web Store extension is up to date.') }
     }
-    return { tone: 'ok', text: `All ${result.upToDate} Chrome Web Store extensions are up to date.` }
+    return { tone: 'ok', text: t('All {count} Chrome Web Store extensions are up to date.', { count: result.upToDate }) }
   }
   const parts: string[] = []
   if (result.updated.length === 1) {
     const entry = result.updated[0]
-    parts.push(`Updated ${entry.name} to ${entry.toVersion}.`)
+    parts.push(t('Updated {name} to {version}.', { name: entry.name, version: entry.toVersion }))
   } else if (result.updated.length > 1) {
     const names = result.updated.map((entry) => `${entry.name} to ${entry.toVersion}`)
-    parts.push(`Updated ${result.updated.length} extensions: ${names.join(', ')}.`)
+    parts.push(t('Updated {count} extensions: {names}.', { count: result.updated.length, names: names.join(', ') }))
   }
   let hasProfileWarning = false
   for (const entry of result.updated) {
     if (entry.failedProfiles.length > 0) {
       hasProfileWarning = true
       const labels = profileNames(entry.failedProfiles, profiles)
-      parts.push(`Couldn't turn on ${entry.name} in: ${labels}.`)
+      parts.push(t("Couldn't turn on {name} in: {profiles}.", { name: entry.name, profiles: labels }))
     }
   }
   for (const failure of result.failed) {
@@ -106,7 +106,7 @@ function updateFeedbackFor(result: ExtensionUpdateResult, profiles: Profile[]): 
     if (!failureText.endsWith('.')) {
       failureText = `${failureText}.`
     }
-    parts.push(`Couldn't update ${failure.name}: ${failureText}`)
+    parts.push(t("Couldn't update {name}: {error}", { name: failure.name, error: failureText }))
   }
   if (result.updated.length === 0) {
     return { tone: 'error', text: parts.join(' ') }
@@ -283,15 +283,15 @@ export function ExtensionsSection({ view }: { view: ViewState }) {
   if (error) {
     errorBox = <div className="settings-error" role="alert">{error}</div>
   }
-  let updatesLabel = 'Check for updates'
+  let updatesLabel = t('Check for updates')
   if (updating) {
-    updatesLabel = 'Checking…'
+    updatesLabel = t('Checking…')
   }
   let feedbackBox: ReactNode = null
   if (updating) {
     feedbackBox = (
       <div className="settings-hint" role="status" aria-live="polite">
-        Checking for updates…
+        {t('Checking for updates…')}
       </div>
     )
   } else if (updateFeedback) {
@@ -338,8 +338,8 @@ export function ExtensionsSection({ view }: { view: ViewState }) {
       </FormGroup>
       <FormGroup>
         <FormRow
-          label="Extension updates"
-          sub="Extensions from the Chrome Web Store don't update automatically. Folder extensions are updated by replacing their files."
+          label={t('Extension updates')}
+          sub={t("Extensions from the Chrome Web Store don't update automatically. Folder extensions are updated by replacing their files.")}
         >
           <Button disabled={updating} onClick={checkForUpdates}>
             {updatesLabel}

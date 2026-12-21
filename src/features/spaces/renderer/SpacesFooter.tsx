@@ -383,7 +383,7 @@ export function SpacesFooter({ view }: Props) {
           let spaceLabel = space.name
           let spaceFace: ReactNode = space.emoji
           if (space.private) {
-            spaceLabel = 'Private browsing'
+            spaceLabel = t('Private browsing')
             spaceFace = <Icon name="private" size={14} />
           }
           return (

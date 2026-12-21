@@ -6,7 +6,8 @@ const DOCUMENT_TITLES: Record<string, string> = {
   settings: 'Pola settings',
   downloads: 'Downloads',
   welcome: 'Welcome to Pola',
-  newtab: 'New tab'
+  newtab: 'New tab',
+  drm: 'DRM not supported'
 }
 
 export function setRendererLocale(locale: Locale): void {

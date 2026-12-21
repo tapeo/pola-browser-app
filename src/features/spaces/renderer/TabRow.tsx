@@ -181,7 +181,7 @@ function TabRowComponent({ view, tab, defaultProfileId, nextId, dropTarget, setD
         </span>
       ) : null}
       {privateTab ? (
-        <span className="private-tab-badge" role="img" aria-label="Private tab" title="Private tab">
+        <span className="private-tab-badge" role="img" aria-label={t('Private tab')} title={t('Private tab')}>
           <Icon name="private" size={12} />
         </span>
       ) : null}

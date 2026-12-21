@@ -256,9 +256,9 @@ function SidebarContent({ view }: { view: ViewState }) {
   if (privateBrowsing) {
     rootClassName += ' private-browsing'
   }
-  let windowTitle = 'Pola'
+  let windowTitle = t('Pola')
   if (privateBrowsing) {
-    windowTitle = 'Pola — Private browsing'
+    windowTitle = t('Pola — Private browsing')
   }
   let privateAttr: string | undefined
   if (privateBrowsing) {
@@ -272,14 +272,14 @@ function SidebarContent({ view }: { view: ViewState }) {
           <Icon name="private" size={14} />
         </span>
         <span className="private-banner-text">
-          <span className="private-banner-title">Private browsing</span>
-          <span className="private-banner-sub">Data cleared on close</span>
+          <span className="private-banner-title">{t('Private browsing')}</span>
+          <span className="private-banner-sub">{t('Data cleared on close')}</span>
         </span>
         <IconButton
           small
           icon="close"
-          label="Close private session"
-          title="Close private session"
+          label={t('Close private session')}
+          title={t('Close private session')}
           onClick={() => void invoke('private.closeSession')}
         />
       </div>

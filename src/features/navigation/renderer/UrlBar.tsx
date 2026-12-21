@@ -25,7 +25,7 @@ export function UrlBar({ view }: Props) {
     chipName = currentProfile.name
   }
   if (privateTab) {
-    chipName = 'Private'
+    chipName = t('Private')
   }
 
   const openProfileMenu = () => {
