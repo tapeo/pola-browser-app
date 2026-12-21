@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { profileLabel } from '@/shared/common/profiles'
-import type { ExtensionInfo, Profile, ViewState } from '@/shared/common/types'
+import type { ExtensionInfo, ExtensionUpdateResult, Profile, ViewState } from '@/shared/common/types'
 import { invokeOrThrow } from '@/shared/renderer/pola'
 import { Button, FormGroup, FormRow, Switch } from '@/shared/renderer/ui/components'
 
@@ -57,9 +57,71 @@ function extensionSub(extension: ExtensionInfo, profiles: Profile[]): string {
   return parts.join(' · ')
 }
 
+interface UpdateFeedback {
+  tone: 'ok' | 'warning' | 'error'
+  text: string
+}
+
+function profileNames(profileIds: string[], profiles: Profile[]): string {
+  const names: string[] = []
+  for (const profileId of profileIds) {
+    const profile = profiles.find((item) => item.id === profileId)
+    if (profile) {
+      names.push(profileLabel(profile))
+    } else {
+      names.push(profileId)
+    }
+  }
+  return names.join(', ')
+}
+
+function updateFeedbackFor(result: ExtensionUpdateResult, profiles: Profile[]): UpdateFeedback {
+  if (result.updated.length === 0 && result.failed.length === 0) {
+    if (result.checked === 0) {
+      return { tone: 'ok', text: 'No extensions from the Chrome Web Store are installed.' }
+    }
+    if (result.upToDate === 1) {
+      return { tone: 'ok', text: 'The Chrome Web Store extension is up to date.' }
+    }
+    return { tone: 'ok', text: `All ${result.upToDate} Chrome Web Store extensions are up to date.` }
+  }
+  const parts: string[] = []
+  if (result.updated.length === 1) {
+    const entry = result.updated[0]
+    parts.push(`Updated ${entry.name} to ${entry.toVersion}.`)
+  } else if (result.updated.length > 1) {
+    const names = result.updated.map((entry) => `${entry.name} to ${entry.toVersion}`)
+    parts.push(`Updated ${result.updated.length} extensions: ${names.join(', ')}.`)
+  }
+  let hasProfileWarning = false
+  for (const entry of result.updated) {
+    if (entry.failedProfiles.length > 0) {
+      hasProfileWarning = true
+      const labels = profileNames(entry.failedProfiles, profiles)
+      parts.push(`Couldn't turn on ${entry.name} in: ${labels}.`)
+    }
+  }
+  for (const failure of result.failed) {
+    let failureText = failure.error
+    if (!failureText.endsWith('.')) {
+      failureText = `${failureText}.`
+    }
+    parts.push(`Couldn't update ${failure.name}: ${failureText}`)
+  }
+  if (result.updated.length === 0) {
+    return { tone: 'error', text: parts.join(' ') }
+  }
+  if (result.failed.length > 0 || hasProfileWarning) {
+    return { tone: 'warning', text: parts.join(' ') }
+  }
+  return { tone: 'ok', text: parts.join(' ') }
+}
+
 export function ExtensionsSection({ view }: { view: ViewState }) {
   const [error, setError] = useState('')
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
+  const [updateFeedback, setUpdateFeedback] = useState<UpdateFeedback | null>(null)
+  const [updating, setUpdating] = useState(false)
   const profiles = view.profiles
   const singleProfile = profiles.length === 1
 
@@ -86,6 +148,22 @@ export function ExtensionsSection({ view }: { view: ViewState }) {
 
   const openOptions = (extensionId: string) => {
     void run(() => invokeOrThrow('extensions.openOptions', { extensionId, profileId: view.activeProfileId }))
+  }
+
+  const checkForUpdates = () => {
+    void (async () => {
+      setError('')
+      setUpdateFeedback(null)
+      setUpdating(true)
+      try {
+        const result = (await invokeOrThrow('extensions.checkForUpdates')) as ExtensionUpdateResult
+        setUpdateFeedback(updateFeedbackFor(result, profiles))
+      } catch (caught) {
+        setError(caught instanceof Error ? caught.message : String(caught))
+      } finally {
+        setUpdating(false)
+      }
+    })()
   }
 
   const loadFolder = () => {
@@ -203,7 +281,40 @@ export function ExtensionsSection({ view }: { view: ViewState }) {
 
   let errorBox: ReactNode = null
   if (error) {
-    errorBox = <div className="settings-error">{error}</div>
+    errorBox = <div className="settings-error" role="alert">{error}</div>
+  }
+  let updatesLabel = 'Check for updates'
+  if (updating) {
+    updatesLabel = 'Checking…'
+  }
+  let feedbackBox: ReactNode = null
+  if (updating) {
+    feedbackBox = (
+      <div className="settings-hint" role="status" aria-live="polite">
+        Checking for updates…
+      </div>
+    )
+  } else if (updateFeedback) {
+    let feedbackClass = 'settings-ok'
+    let feedbackRole: 'status' | 'alert' = 'status'
+    let feedbackLive: 'polite' | 'assertive' = 'polite'
+    if (updateFeedback.tone === 'warning') {
+      feedbackClass = 'settings-warning'
+    } else if (updateFeedback.tone === 'error') {
+      feedbackClass = 'settings-error'
+      feedbackRole = 'alert'
+      feedbackLive = 'assertive'
+    }
+    feedbackBox = (
+      <div
+        className={feedbackClass}
+        role={feedbackRole}
+        aria-live={feedbackLive}
+        data-testid="extensions-updates-status"
+      >
+        {updateFeedback.text}
+      </div>
+    )
   }
   let emptyBox: ReactNode = null
   if (view.extensions.length === 0) {
@@ -225,6 +336,17 @@ export function ExtensionsSection({ view }: { view: ViewState }) {
           <Button onClick={loadFolder}>Load folder…</Button>
         </FormRow>
       </FormGroup>
+      <FormGroup>
+        <FormRow
+          label="Extension updates"
+          sub="Extensions from the Chrome Web Store don't update automatically. Folder extensions are updated by replacing their files."
+        >
+          <Button disabled={updating} onClick={checkForUpdates}>
+            {updatesLabel}
+          </Button>
+        </FormRow>
+      </FormGroup>
+      {feedbackBox}
       {emptyBox}
       {view.extensions.map(renderExtension)}
     </div>

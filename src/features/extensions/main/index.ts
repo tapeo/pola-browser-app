@@ -31,6 +31,7 @@ import {
   updateExtensionItems
 } from './runtime'
 import type { StoreInstallResult } from '@/shared/common/types'
+import { updateInstalledExtensions } from './storeUpdate'
 import { installFromStore } from './storeInstall'
 import {
   handleExtensionLoaded,
@@ -152,6 +153,14 @@ export function registerExtensions(ctx: FeatureContext): void {
     scope: 'any',
     schema: z.object({ extensionId: z.string(), profileId: z.string(), enabled: z.boolean() }),
     run: (args) => setEnabled(args.extensionId, args.profileId, args.enabled)
+  })
+  ctx.commands.register({
+    id: 'extensions.checkForUpdates',
+    title: 'Check for extension updates',
+    category: 'Extensions',
+    scope: 'any',
+    schema: z.undefined(),
+    run: () => updateInstalledExtensions()
   })
   ctx.commands.register({
     id: 'extensions.openStore',

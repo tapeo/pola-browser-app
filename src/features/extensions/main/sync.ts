@@ -5,6 +5,7 @@ import { showMessage, showOpen } from '@/shared/main/dialogs'
 import { getProfile, getProfiles } from '@/features/profiles/main'
 import { getMainWindow } from '@/features/shell/main'
 import { findItem, isEnabledIn, type ExtensionItem } from './registry'
+import { errorMessage, runExclusive } from './queue'
 import {
   ensureProfileSetup,
   extensionsStoreDir,
@@ -23,7 +24,6 @@ export interface LoadUnpackedResult {
   failed: string[]
 }
 
-let queue: Promise<unknown> = Promise.resolve()
 const installing = new Set<string>()
 
 export function isInstalling(id: string): boolean {
@@ -39,22 +39,6 @@ export function markInstalling(id: string): void {
 
 export function clearInstalling(id: string): void {
   installing.delete(id)
-}
-
-function runExclusive<T>(task: () => Promise<T>): Promise<T> {
-  const next = queue.then(task, task)
-  queue = next.then(
-    () => undefined,
-    () => undefined
-  )
-  return next
-}
-
-function errorMessage(error: unknown): string {
-  if (error instanceof Error) {
-    return error.message
-  }
-  return String(error)
 }
 
 function profileLabels(profileIds: string[]): string {
