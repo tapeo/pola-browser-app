@@ -9,7 +9,7 @@
   "main": "./out/main/index.js",
   "author": "Matteo Ricupero",
   "scripts": {
-    "dev": "node scripts/build-webauthn-native.mjs --if-missing && node scripts/patch-dev-app.mjs && electron-vite dev",
+    "dev": "node scripts/dev.mjs",
     "build": "node scripts/build-webauthn-native.mjs && electron-vite build",
     "lint": "eslint . && node scripts/check-licenses.mjs && node scripts/check-tokens.mjs",
     "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit",
