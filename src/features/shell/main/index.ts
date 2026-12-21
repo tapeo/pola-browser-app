@@ -313,7 +313,7 @@ export function isSettingsSection(section: string): boolean {
 
 const SECTIONS_WITH_DEEP_LINK = ['general', 'profiles', 'appearance', 'panel', 'keybindings', 'extensions', 'downloads', 'search', 'history', 'sync', 'statistics', 'memory', 'import', 'license', 'about']
 
-export type RendererPage = 'sidebar' | 'settings' | 'downloads' | 'newtab' | 'panelresizer' | 'sidebaredge' | 'tabdrop' | 'welcome'
+export type RendererPage = 'sidebar' | 'settings' | 'downloads' | 'newtab' | 'panelresizer' | 'sidebaredge' | 'tabdrop' | 'welcome' | 'sitesettings'
 
 export function loadRendererContents(contents: Electron.WebContents, page: RendererPage): void {
   const devUrl = process.env['ELECTRON_RENDERER_URL']

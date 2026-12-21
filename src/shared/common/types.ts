@@ -371,6 +371,13 @@ export interface DrmView {
   browsers: DrmBrowserOption[]
 }
 
+export interface SiteSettingsView {
+  tabId: string
+  site: string
+  remembered: boolean
+  privateProfile: boolean
+}
+
 export interface KeybindingError {
   commandId: string | null
   key: string | null
@@ -523,6 +530,7 @@ export interface ViewState {
   find: FindView
   webauthn: WebAuthnView
   drm?: DrmView
+  siteSettings?: SiteSettingsView | null
   newTab: NewTabState
   settingsSection?: string
   settingsSectionRequest?: number

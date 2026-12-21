@@ -26,6 +26,7 @@ export function DrmWarningPage({ view }: { view: ViewState }) {
   const target = parseDrmWarningUrl(window.location.href)
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [rememberChoice, setRememberChoice] = useState(false)
   const icons = useBrowserIcons()
   if (!target) {
     return null
@@ -58,7 +59,7 @@ export function DrmWarningPage({ view }: { view: ViewState }) {
   }
 
   const continueAnyway = async (): Promise<void> => {
-    await window.pola.invoke('drm.continue', { tabId: target.tabId })
+    await window.pola.invoke('drm.continue', { tabId: target.tabId, remember: rememberChoice })
   }
 
   const browserRows = browsers.map((browser) => {
@@ -133,6 +134,14 @@ export function DrmWarningPage({ view }: { view: ViewState }) {
               onSelect={() => void continueAnyway()}
             />
           </FormGroup>
+          <label className="drm-remember">
+            <input
+              type="checkbox"
+              checked={rememberChoice}
+              onChange={(event) => setRememberChoice(event.target.checked)}
+            />
+            <span>{t('Remember this choice for this site')}</span>
+          </label>
         </section>
         {backButton}
       </div>

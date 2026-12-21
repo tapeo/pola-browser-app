@@ -1,3 +1,7 @@
+import { isWebUrl } from '@/shared/common/url'
+
+export { isWebUrl }
+
 export const DRM_SCHEME = 'pola-drm'
 export const DRM_WARNING_HOST = 'warning'
 export const DRM_REQUEST_CHANNEL = 'pola:drm:request'
@@ -17,19 +21,6 @@ export interface DrmWarningTarget {
 
 export interface DrmKeySystemRequest {
   keySystem: string
-}
-
-export function isWebUrl(raw: string): boolean {
-  let parsed: URL
-  try {
-    parsed = new URL(raw)
-  } catch {
-    return false
-  }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    return false
-  }
-  return parsed.hostname.length > 0
 }
 
 export function keySystemFamily(keySystem: string): UnsupportedKeySystemFamily | null {

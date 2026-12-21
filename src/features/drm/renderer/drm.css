@@ -167,3 +167,18 @@
   align-self: flex-start;
   margin-inline-start: calc(-1 * var(--space-3));
 }
+
+.drm-remember {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  align-self: flex-start;
+  color: var(--label-2);
+  font-size: var(--text-caption);
+  cursor: pointer;
+}
+
+.drm-remember input {
+  margin: 0;
+  accent-color: var(--accent);
+}

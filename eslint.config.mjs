@@ -61,7 +61,7 @@ const FEATURE_DEPS = {
   memory: ['shell', 'tabs'],
   license: [],
   updater: [],
-  drm: ['tabs']
+  drm: ['tabs', 'shell']
 }
 
 const LEGACY_PLATFORM_FILES = [

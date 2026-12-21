@@ -12,6 +12,7 @@ function baseInput(overrides?: Partial<TabMenuInput>): TabMenuInput {
     canResetPinnedUrl: true,
     canSetPinnedUrl: true,
     canReloadIcon: true,
+    canOpenSiteSettings: true,
     profiles: [
       { id: 'p1', name: 'Default' },
       { id: 'p2', name: 'Work' }
@@ -87,6 +88,8 @@ describe('tab context menu', () => {
       'Move to space',
       'Move to new folder',
       '|',
+      'Site settings…',
+      '|',
       'Close'
     ])
   })
@@ -109,6 +112,8 @@ describe('tab context menu', () => {
       'Move to space',
       'Move to new folder',
       '|',
+      'Site settings…',
+      '|',
       'Unload',
       'Close'
     ])
@@ -125,6 +130,8 @@ describe('tab context menu', () => {
       '|',
       'Pin to space',
       'Remove from essentials',
+      '|',
+      'Site settings…',
       '|',
       'Unload',
       'Close'
@@ -160,21 +167,33 @@ describe('tab context menu', () => {
     expect(enabledOf(essential, 'Unload')).toBe(true)
     expect(enabledOf(essential, 'Reset to pinned URL')).toBe(true)
     expect(enabledOf(essential, 'Use current page as pinned URL')).toBe(true)
+    expect(enabledOf(pinned, 'Site settings…')).toBe(true)
+    const withoutSite = buildTabMenuItems(baseInput({ canOpenSiteSettings: false }))
+    expect(enabledOf(withoutSite, 'Site settings…')).toBe(false)
   })
 
-  it('keeps the shared tab and end groups identical across kinds', () => {
+  it('keeps the shared tab, site and end groups identical across kinds', () => {
     const input = baseInput({ hasAudio: true, canPictureInPicture: true })
     const pinned = groups(buildTabMenuItems({ ...input, kind: 'pinned' }))
     const essential = groups(buildTabMenuItems({ ...input, kind: 'essential' }))
     expect(pinned[1]).toEqual(essential[1])
     expect(pinned[3]).toEqual(essential[3])
+    expect(pinned[4]).toEqual(essential[4])
   })
 
   it('offers only audio, icon reload and close actions for a private tab', () => {
     const items = buildTabMenuItems(
       baseInput({ kind: 'regular', privateTab: true, hasAudio: true, canPictureInPicture: true })
     )
-    expect(labels(items)).toEqual(['Mute tab', 'Picture-in-Picture', 'Reload icon', '|', 'Close'])
+    expect(labels(items)).toEqual([
+      'Mute tab',
+      'Picture-in-Picture',
+      'Reload icon',
+      '|',
+      'Site settings…',
+      '|',
+      'Close'
+    ])
   })
 
   it('never places separators at the edges or back to back', () => {

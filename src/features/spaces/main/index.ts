@@ -2,6 +2,7 @@ import { Menu, type MenuItemConstructorOptions } from 'electron'
 import { t } from '@/shared/main/i18n'
 import { z } from 'zod'
 import { MAX_CLOSED_TABS } from '@/shared/common/constants'
+import { isWebUrl } from '@/shared/common/url'
 import { newId } from '@/shared/common/ids'
 import { isPrivateProfileId, PRIVATE_PROFILE_ID } from '@/shared/common/profiles'
 import type { Placement, Space, SpacesImport, TabKind, TabRecord } from '@/shared/common/types'
@@ -1088,6 +1089,7 @@ function showTabContextMenu(tabId: string): void {
     canResetPinnedUrl: Boolean(record && record.pinnedUrl && record.url !== record.pinnedUrl),
     canSetPinnedUrl: Boolean(record && record.url && record.url !== record.pinnedUrl),
     canReloadIcon: Boolean(record && (record.url || record.pinnedUrl)),
+    canOpenSiteSettings: Boolean(record && isWebUrl(record.url)),
     profiles: getProfiles().map((profile) => ({ id: profile.id, name: profile.name })),
     currentProfileId: record?.profileId ?? null,
     otherSpaces: slice.spaces

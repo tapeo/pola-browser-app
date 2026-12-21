@@ -23,6 +23,7 @@ export interface TabMenuInput {
   canResetPinnedUrl: boolean
   canSetPinnedUrl: boolean
   canReloadIcon: boolean
+  canOpenSiteSettings: boolean
   profiles: TabMenuProfile[]
   currentProfileId: string | null
   otherSpaces: TabMenuSpace[]
@@ -140,6 +141,18 @@ function tabGroup(input: TabMenuInput): TabMenuItem[] {
   return items
 }
 
+function siteGroup(input: TabMenuInput): TabMenuItem[] {
+  return [
+    {
+      type: 'command',
+      label: t('Site settings…'),
+      enabled: input.canOpenSiteSettings,
+      commandId: 'drm.openSiteSettings',
+      args: { tabId: input.tabId }
+    }
+  ]
+}
+
 function moveToSpaceSubmenu(input: TabMenuInput): TabMenuSubmenu {
   const items = input.otherSpaces.map((space): TabMenuCommand => ({
     type: 'command',
@@ -235,5 +248,5 @@ function joinGroups(groups: TabMenuItem[][]): TabMenuItem[] {
 }
 
 export function buildTabMenuItems(input: TabMenuInput): TabMenuItem[] {
-  return joinGroups([pinnedUrlGroup(input), tabGroup(input), placementGroup(input), endGroup(input)])
+  return joinGroups([pinnedUrlGroup(input), tabGroup(input), placementGroup(input), siteGroup(input), endGroup(input)])
 }

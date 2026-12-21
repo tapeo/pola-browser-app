@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { displayUrl, resolveInput, searchHomeUrl, siteLabel } from '@/shared/common/url'
+import { displayUrl, isWebUrl, resolveInput, searchHomeUrl, siteLabel } from '@/shared/common/url'
 
 describe('resolveInput', () => {
   it('keeps urls with scheme', () => {
@@ -50,5 +50,19 @@ describe('siteLabel', () => {
     expect(siteLabel('')).toBe('')
     expect(siteLabel('about:blank')).toBe('')
     expect(siteLabel('not a url')).toBe('')
+  })
+})
+
+describe('isWebUrl', () => {
+  it('accepts http and https urls with a host', () => {
+    expect(isWebUrl('https://www.netflix.com/watch/1')).toBe(true)
+    expect(isWebUrl('http://localhost:3000/page')).toBe(true)
+  })
+  it('rejects internal, file and malformed urls', () => {
+    expect(isWebUrl('pola-drm://warning/')).toBe(false)
+    expect(isWebUrl('pola://newtab')).toBe(false)
+    expect(isWebUrl('file:///tmp/page.html')).toBe(false)
+    expect(isWebUrl('about:blank')).toBe(false)
+    expect(isWebUrl('not a url')).toBe(false)
   })
 })

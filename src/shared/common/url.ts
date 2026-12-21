@@ -107,6 +107,19 @@ export function siteLabel(url: string): string {
   }
 }
 
+export function isWebUrl(raw: string): boolean {
+  let parsed: URL
+  try {
+    parsed = new URL(raw)
+  } catch {
+    return false
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return false
+  }
+  return parsed.hostname.length > 0
+}
+
 export function sameOrigin(a: string, b: string): boolean {
   try {
     return new URL(a).origin === new URL(b).origin

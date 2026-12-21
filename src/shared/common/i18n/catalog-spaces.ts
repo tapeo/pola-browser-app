@@ -31,6 +31,7 @@ export const spacesMessages = {
   'Use current page as pinned URL': { en: 'Use current page as pinned URL', it: 'Usa la pagina corrente come URL fissato', fr: 'Utiliser la page actuelle comme URL épinglée', de: 'Aktuelle Seite als angeheftete URL verwenden', es: 'Usar la página actual como URL fijada' },
   'Change profile': { en: 'Change profile', it: 'Cambia profilo', fr: 'Changer de profil', de: 'Profil ändern', es: 'Cambiar perfil' },
   'Reload icon': { en: 'Reload icon', it: 'Ricarica icona', fr: 'Actualiser l’icône', de: 'Symbol neu laden', es: 'Recargar icono' },
+  'Site settings…': { en: 'Site settings…', it: 'Impostazioni del sito…', fr: 'Réglages du site…', de: 'Website-Einstellungen…', es: 'Ajustes del sitio…' },
   'Move to space': { en: 'Move to space', it: 'Sposta nello spazio', fr: 'Déplacer vers l’espace', de: 'In Bereich verschieben', es: 'Mover al espacio' },
   'Pin to space': { en: 'Pin to space', it: 'Fissa allo spazio', fr: 'Épingler à l’espace', de: 'An Bereich anheften', es: 'Fijar al espacio' },
   Unpin: { en: 'Unpin', it: 'Rimuovi fissaggio', fr: 'Désépingler', de: 'Lösen', es: 'Desfijar' },
