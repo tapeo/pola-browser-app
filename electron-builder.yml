@@ -61,7 +61,7 @@ win:
       - sha256
     rfc3161TimeStampServer: http://timestamp.digicert.com
 linux:
-  icon: resources/icon.png
+  icon: resources/icons
   executableName: pola
   syncDesktopName: true
   category: Utility
