@@ -145,7 +145,7 @@ export function ThemeGuidePanel({ onClose }: ThemeGuidePanelProps): ReactNode {
         value={text}
       />
       <div className="theme-recipes">
-        <h3 className="theme-slot-title">{t('CSS recipes')}</h3>
+        <h3 className="theme-heading">{t('CSS recipes')}</h3>
         <p className="settings-hint">
           {t('Ready-made CSS that uses only stable hooks and token variables. Copy one into the css of a theme, as CSS text or as a JSON array of lines.')}
         </p>

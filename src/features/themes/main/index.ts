@@ -67,6 +67,7 @@ let currentIcons: Record<string, string> = {}
 let currentLayout: ThemeLayoutView = { ...createDefaultThemeLayoutValues(), sidebarPosition: 'left', density: 'comfortable' }
 let currentCss = ''
 let stateKey = ''
+let revision = 0
 let stopWatch: (() => void) | null = null
 let docsTimer: ReturnType<typeof setTimeout> | null = null
 let recomputing = false
@@ -139,6 +140,7 @@ function recompute(): void {
   }
   const nextSummaries = buildSummaries(allThemes, builtinIds, userFileNames)
   const nextKey = JSON.stringify({
+    revision,
     mode,
     customCss: customCssEnabled,
     lightId,
@@ -227,6 +229,7 @@ function rescan(): void {
   userFileNames = currentFileNames
   userThemes = parsed
   allThemes = [SYSTEM_THEME, ...builtinThemes, ...userThemes]
+  revision += 1
   recompute()
 }
 
@@ -249,6 +252,7 @@ function buildView(): ThemesViewState {
     lightStatus,
     darkStatus,
     resolvedId,
+    revision,
     dir: themesDir,
     customCss: customCssEnabled,
     themes: cloned,

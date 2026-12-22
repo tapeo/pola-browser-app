@@ -491,6 +491,7 @@ export interface ThemesViewState {
   lightStatus: ThemeSlotStatus
   darkStatus: ThemeSlotStatus
   resolvedId: string
+  revision: number
   dir: string
   customCss: boolean
   themes: ThemeSummary[]

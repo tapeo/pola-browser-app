@@ -8,7 +8,7 @@ import { parseColor, toOpaqueHex } from './color'
 import { partCssForTheme } from './parts-resolve'
 import type { ParsedTheme, ThemeBase, ThemeLayout, ThemeMetricValue, ThemeVariant } from './parse'
 import { colorVarsForTheme, metricsToVars, deriveFromBase, explicitTokens, mergedMetrics, propagateDerivedVars } from './resolve-vars'
-import { REGION_NAMES, SYSTEM_THEME_ID } from './tokens'
+import { REGION_NAMES, SYSTEM_THEME_ID, findColorToken, tokenDefault } from './tokens'
 import type { ThemeRegionName } from './tokens'
 
 export { deriveFromBase } from './resolve-vars'
@@ -22,6 +22,7 @@ export interface ResolvedTheme {
   issues: string[]
 }
 
+const SYSTEM_SWATCH_TOKENS = ['window-bg', 'text-bg', 'accent', 'label']
 const TRANSPARENT_MATERIAL: WindowMaterial = { vibrancy: true, material: 'sidebar', backgroundColor: '#00000000' }
 
 function regionVars(
@@ -176,6 +177,17 @@ export function resolveTheme(theme: ParsedTheme, dark: boolean, options: { custo
   return { vars, css, material, icons, layout, issues }
 }
 
+function systemSwatches(dark: boolean): string[] {
+  const swatches: string[] = []
+  for (const name of SYSTEM_SWATCH_TOKENS) {
+    const token = findColorToken(name)
+    if (token) {
+      swatches.push(String(tokenDefault(token, dark)))
+    }
+  }
+  return swatches
+}
+
 export function swatchesFor(theme: ParsedTheme, dark: boolean): string[] {
   let slot: ThemeSlot = 'light'
   if (dark) {
@@ -184,8 +196,11 @@ export function swatchesFor(theme: ParsedTheme, dark: boolean): string[] {
   if (!supportsSlot(theme, slot)) {
     return []
   }
-  if (theme.id === SYSTEM_THEME_ID || theme.status === 'error') {
+  if (theme.status === 'error') {
     return []
+  }
+  if (theme.id === SYSTEM_THEME_ID) {
+    return systemSwatches(dark)
   }
   const resolved = resolveTheme(theme, dark)
   let chrome = resolved.vars['chrome-bg']

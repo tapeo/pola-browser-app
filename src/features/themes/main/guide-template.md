@@ -296,13 +296,13 @@ The app has an appearance mode, saved with the theme selection:
 
 The mode sets the native appearance source. Native menus, dialogs and `<select>` elements follow the mode. The web pages in tabs see the same `prefers-color-scheme`, and the macOS system colors used as a base layer follow the mode.
 
-Settings › Appearance has two lists, **Light theme** and **Dark theme**, with one selected theme per slot. A theme supports a slot when:
+Settings › Appearance shows every theme in one slider. Clicking a theme applies it right away to every slot it supports. A theme supports a slot when:
 
 - its `appearance` is `"system"`;
 - its `appearance` matches the slot (`"light"` or `"dark"`);
 - or it has a `variants` entry for the other slot. For example, a light theme with `variants.dark` works in both slots.
 
-The `appearance` field in a theme file is the primary mode, not a forced app mode. A light or dark theme that should support the other slot adds the matching variant. Selecting a theme for a slot it does not support is rejected; if a theme loses support after an edit, that slot falls back to System with a message. The System theme and error themes are listed in both slots.
+The `appearance` field in a theme file is the primary mode, not a forced app mode. A light or dark theme that should support the other slot adds the matching variant. Selecting a theme for a slot it does not support is rejected; if a theme loses support after an edit, that slot falls back to System with a message. The System theme supports both slots. A theme with errors stays in the slider with its messages, but it cannot be selected.
 
 The theme accent is used only inside Pola. The macOS system accent color is not changed.
 

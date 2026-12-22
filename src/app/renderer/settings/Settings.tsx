@@ -17,8 +17,8 @@ import { ExtensionsSection } from './ExtensionsSection'
 import { ImportSection } from './ImportSection'
 import { StatisticsSection } from './StatisticsSection'
 
-const ThemesSection = lazy(() =>
-  import('@/features/themes/renderer').then((mod) => ({ default: mod.ThemesSection }))
+const AppearanceSection = lazy(() =>
+  import('./AppearanceSection').then((mod) => ({ default: mod.AppearanceSection }))
 )
 const KeybindingsSection = lazy(() =>
   import('@/features/keybindings/renderer').then((mod) => ({ default: mod.KeybindingsSection }))
@@ -449,7 +449,7 @@ export function Settings() {
           </div>
         ) : null}
         {section === 'profiles' ? <ProfilesSection view={view} /> : null}
-        {section === 'appearance' ? <ThemesSection view={view} /> : null}
+        {section === 'appearance' ? <AppearanceSection view={view} /> : null}
         {section === 'panel' ? <PanelSection view={view} /> : null}
         {section === 'keybindings' ? <KeybindingsSection view={view} /> : null}
         {section === 'extensions' ? <ExtensionsSection view={view} /> : null}

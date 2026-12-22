@@ -181,8 +181,8 @@ describe('resolveTheme', () => {
     const swatches = swatchesFor(theme, false)
     expect(swatches).toEqual(['#eeeeee', '#ffffff', '#007aff', '#000000'])
     expect(swatchesFor(theme, true)).toEqual([])
-    expect(swatchesFor(SYSTEM_THEME, false)).toEqual([])
-    expect(swatchesFor(SYSTEM_THEME, true)).toEqual([])
+    expect(swatchesFor(SYSTEM_THEME, false)).toEqual(['#ececec', '#ffffff', '#007aff', 'rgba(0, 0, 0, 0.85)'])
+    expect(swatchesFor(SYSTEM_THEME, true)).toEqual(['#323232', '#1e1e1e', '#0a84ff', 'rgba(255, 255, 255, 0.85)'])
   })
 })
 

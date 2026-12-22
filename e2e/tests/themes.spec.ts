@@ -231,15 +231,11 @@ test('themes: custom css switch, badge and css recipes', async () => {
     const settings = await waitForWindow(app, '/settings/index.html')
     await settings.getByRole('button', { name: 'Appearance' }).click()
     expect((await view()).themes?.customCss).toBe(true)
-    const lightList = settings.locator('.theme-slot-list').first()
-    await expect(lightList.locator('.theme-more > summary')).toContainText('More themes')
-    await expect(lightList.getByRole('radio', { name: 'Use Graphite for light mode' })).toBeHidden()
-    await expect(lightList.getByRole('radio', { name: 'Use Haze for light mode' })).toBeVisible()
     const selected = await invokeFromPage(page, 'themes.select', { id: 'dossier', slot: 'light' })
     expect((selected as { ok: boolean }).ok).toBe(true)
     const mode = await invokeFromPage(page, 'themes.setMode', { mode: 'light' })
     expect((mode as { ok: boolean }).ok).toBe(true)
-    const dossierBadge = settings.locator('.theme-row-label', { hasText: 'Dossier' }).first().locator('.theme-badge')
+    const dossierBadge = settings.locator('.theme-details-name', { hasText: 'Dossier' }).locator('.theme-badge')
     await expect(dossierBadge).toHaveText('CSS')
     await expect(dossierBadge).toHaveAttribute('title', 'This theme uses custom CSS')
     await expect
@@ -322,6 +318,44 @@ test('themes: custom css switch, badge and css recipes', async () => {
         return checked.length === 3 && checked.every((theme) => theme.status === 'ok' && theme.issues.length === 0)
       })
       .toBe(true)
+  } finally {
+    await launched.app.close()
+    await cleanupUserData(userDataDir)
+  }
+})
+
+test('themes: slider applies a theme as soon as it is chosen', async () => {
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pola-themes-slider-'))
+  const launched = await launchApp({ userDataDir })
+  try {
+    const { page, view, app } = launched
+    await invokeFromPage(page, 'themes.setMode', { mode: 'light' })
+    await invokeFromPage(page, 'shell.openSettings')
+    const settings = await waitForWindow(app, '/settings/index.html')
+    await settings.getByRole('button', { name: 'Appearance' }).click()
+    const slider = settings.getByRole('radiogroup', { name: 'Theme' })
+    await expect(slider.getByRole('radio')).toHaveCount(13)
+    await expect(slider.getByRole('radio', { name: 'System, In use' })).toBeChecked()
+    await expect(settings.getByRole('button', { name: 'Use theme' })).toHaveCount(0)
+    await expect(settings.locator('.theme-preview')).toHaveCount(0)
+
+    await settings.getByRole('button', { name: 'Next theme' }).click()
+    await expect.poll(async () => (await view()).themes?.lightId).toBe('haze')
+    await expect.poll(async () => (await view()).themes?.darkId).toBe('haze')
+    await expect(slider.getByRole('radio', { name: 'Haze, In use' })).toBeChecked()
+    await expect(settings.getByText('In light mode: Haze. In dark mode: Haze.')).toBeVisible()
+
+    await slider.getByRole('radio', { name: 'Paper', exact: true }).check({ force: true })
+    await expect.poll(async () => (await view()).themes?.lightId).toBe('paper')
+    expect((await view()).themes?.darkId).toBe('haze')
+    await expect(settings.getByText('In light mode: Paper. In dark mode: Haze.')).toBeVisible()
+    await expect(slider.getByRole('radio', { name: 'Paper, In use' })).toBeChecked()
+
+    await invokeFromPage(page, 'themes.create')
+    await expect.poll(async () => (await view()).themes?.lightId).toBe('my-theme')
+    await expect.poll(async () => (await view()).themes?.darkId).toBe('my-theme')
+    await expect(settings.locator('.theme-details-name')).toContainText('My theme')
+    await expect(slider.getByRole('radio', { name: 'My theme, In use' })).toBeChecked()
   } finally {
     await launched.app.close()
     await cleanupUserData(userDataDir)
