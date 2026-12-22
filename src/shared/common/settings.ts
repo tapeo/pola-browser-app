@@ -15,7 +15,8 @@ export const settingsSchema: z.ZodType<Settings> = z.object({
   sidebarVisible: z.boolean(),
   suggestionsEnabled: z.boolean(),
   statisticsEnabled: z.boolean(),
-  historyEnabled: z.boolean()
+  historyEnabled: z.boolean(),
+  linkPreviewAuto: z.boolean()
 })
 
 interface StoredSettingsV1 {
@@ -59,6 +60,11 @@ export function migrateSettingsSlice(version: number, data: unknown): unknown {
   if (currentVersion < 7 && current && typeof current === 'object') {
     const record = current as Record<string, unknown>
     current = { ...record, language: record.language ?? 'system' }
+    currentVersion = 7
+  }
+  if (currentVersion < 8 && current && typeof current === 'object') {
+    const record = current as Record<string, unknown>
+    current = { ...record, linkPreviewAuto: record.linkPreviewAuto ?? true }
   }
   return current
 }

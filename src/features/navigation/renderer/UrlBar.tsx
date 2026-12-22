@@ -13,7 +13,8 @@ interface Props {
 }
 
 export function UrlBar({ view }: Props) {
-  const activeTab = view.activeTabId ? view.tabs[view.activeTabId] : null
+  const previewTabId = view.linkPreview?.previewTabId ?? null
+  const activeTab = previewTabId ? view.tabs[previewTabId] : view.activeTabId ? view.tabs[view.activeTabId] : null
   const activeRecord = activeTab ? activeTab.record : null
   const chipProfileId = activeRecord ? activeRecord.profileId : ''
   const privateTab = isPrivateProfileId(chipProfileId)
@@ -103,7 +104,8 @@ export function UrlBar({ view }: Props) {
 }
 
 export function NavButtons({ view }: Props) {
-  const activeTab = view.activeTabId ? view.tabs[view.activeTabId] : null
+  const previewTabId = view.linkPreview?.previewTabId ?? null
+  const activeTab = previewTabId ? view.tabs[previewTabId] : view.activeTabId ? view.tabs[view.activeTabId] : null
   const runtime = activeTab ? activeTab.runtime : null
   return (
     <>

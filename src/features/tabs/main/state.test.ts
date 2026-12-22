@@ -9,4 +9,12 @@ describe('tabs persistence projection', () => {
     expect(Object.keys(projected.tabs)).toEqual(['t1'])
     expect(projected.tabs.t1).toBe(normal)
   })
+
+  it('drops link preview tabs', () => {
+    const parent = createTabRecord('t1', 'pr_1', 'https://example.test/a')
+    const preview = createTabRecord('t2', 'pr_1', 'https://example.test/b')
+    preview.previewOf = 't1'
+    const projected = projectTabsForPersistence({ tabs: { t1: parent, t2: preview } })
+    expect(Object.keys(projected.tabs)).toEqual(['t1'])
+  })
 })

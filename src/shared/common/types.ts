@@ -92,6 +92,7 @@ export interface TabRecord {
   id: string
   profileId: string
   returnProfileId?: string
+  previewOf?: string
   url: string
   title: string
   favicon: string
@@ -147,6 +148,7 @@ export interface Settings {
   suggestionsEnabled: boolean
   statisticsEnabled: boolean
   historyEnabled: boolean
+  linkPreviewAuto: boolean
 }
 
 export type StatsRange = 'today' | 'week' | 'month'
@@ -358,6 +360,13 @@ export interface OnboardingView {
   open: boolean
 }
 
+export interface LinkPreviewView {
+  previewTabId: string | null
+  parentTabId: string | null
+  card: Rect | null
+  opening: boolean
+}
+
 export interface NewTabState {
   open: boolean
   mode: 'new' | 'edit'
@@ -537,6 +546,7 @@ export interface ViewState {
   drm?: DrmView
   siteSettings?: SiteSettingsView | null
   newTab: NewTabState
+  linkPreview: LinkPreviewView
   settingsSection?: string
   settingsSectionRequest?: number
   onboarding?: OnboardingView

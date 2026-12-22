@@ -3,6 +3,7 @@ import { Menu, clipboard, nativeImage, type ContextMenuParams, type MenuItem } f
 import { WebContentsView } from 'electron'
 import type { WebContents } from 'electron'
 import { MAX_HISTORY_ENTRIES } from '@/shared/common/constants'
+import { newId } from '@/shared/common/ids'
 import { isPrivateProfileId } from '@/shared/common/profiles'
 import type { TabRuntime, TabView } from '@/shared/common/types'
 import { hasAllowedScheme, sameOrigin } from '@/shared/common/url'
@@ -25,6 +26,8 @@ import { declaredIconsFromHtml } from './favicon-html'
 import { faviconTarget } from './favicon-policy'
 import { ensureDevToolsDocked } from './devtools'
 import { isPopupFeatures } from './popupFeatures'
+import { previewCardRect } from '@/features/link-preview/shared/bounds'
+import { previewableUrl } from '@/features/link-preview/shared/domain'
 
 const FAVICON_FETCH_TIMEOUT_MS = 8000
 const FAVICON_PAGE_MAX_CHARS = 1_000_000
@@ -111,6 +114,19 @@ export type PopupTabHandler = (request: PopupTabRequest) => PopupTabResult | nul
 export type OpenUrlHandler = (url: string, background: boolean, profileId?: string | null) => void
 export type FaviconCacheProvider = (profileId: string, url: string) => string
 
+export interface LinkPreviewPolicy {
+  autoEnabled(): boolean
+  isAutoSource(tabId: string): boolean
+  allowNavigate(sourceUrl: string, targetUrl: string): boolean
+  allowNewTab(sourceUrl: string, targetUrl: string): boolean
+}
+
+export interface LinkClickPayload {
+  url: string
+  shift?: boolean
+  newTab?: boolean
+}
+
 interface RuntimeEntry {
   view: WebContentsView | null
   webContentsId: number | null
@@ -185,6 +201,9 @@ export class TabManager {
   private internalRemovalIds = new Set<number>()
   private backgroundAdoptions = new Set<string>()
   private dockedTabId: string | null = null
+  private previewByParent = new Map<string, string>()
+  private previewOverlayView: WebContentsView | null = null
+  private previewPolicy: LinkPreviewPolicy | null = null
   private startedAt = Date.now()
   private warmOrder: string[] = []
   private warmTimers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -206,7 +225,7 @@ export class TabManager {
     return views
   }
 
-  private raiseTabView(view: WebContentsView): void {
+  private restack(baseView: WebContentsView | null): void {
     const window = getMainWindow()
     if (!window || window.isDestroyed()) {
       return
@@ -215,37 +234,261 @@ export class TabManager {
       const contentView = window.contentView
       const children = [...(contentView.children as Electron.View[])]
       const tabViews = this.knownTabViews()
-      let topTab: Electron.View | null = null
-      for (let i = children.length - 1; i >= 0; i -= 1) {
-        const child = children[i]
-        if (tabViews.has(child as WebContentsView)) {
-          topTab = child
-          break
-        }
-      }
-      if (topTab === view) {
-        return
-      }
-      const overlays: Electron.View[] = []
+      const overlay = this.previewOverlayView
+      const activePreviewId = this.getActivePreviewId()
+      const previewView = activePreviewId ? this.runtimes.get(activePreviewId)?.view ?? null : null
+      const others: Electron.View[] = []
       for (const child of children) {
-        if (tabViews.has(child as WebContentsView)) {
+        if (tabViews.has(child as WebContentsView) || child === overlay) {
           continue
         }
         try {
           if (child.getVisible()) {
-            overlays.push(child)
+            others.push(child)
           }
         } catch {
           // ignore
         }
       }
-      contentView.addChildView(view)
-      for (const overlay of overlays) {
-        contentView.addChildView(overlay)
+      if (baseView && !this.isWebContentsDestroyed(baseView.webContents)) {
+        contentView.addChildView(baseView)
+      }
+      if (overlay && !this.isWebContentsDestroyed(overlay.webContents)) {
+        let visible = false
+        try {
+          visible = overlay.getVisible()
+        } catch {
+          visible = false
+        }
+        if (visible) {
+          contentView.addChildView(overlay)
+        }
+      }
+      if (
+        previewView &&
+        previewView !== baseView &&
+        !this.isWebContentsDestroyed(previewView.webContents)
+      ) {
+        let visible = false
+        try {
+          visible = previewView.getVisible()
+        } catch {
+          visible = false
+        }
+        if (visible) {
+          contentView.addChildView(previewView)
+        }
+      }
+      for (const other of others) {
+        contentView.addChildView(other)
       }
     } catch {
       // z-order is an optimization
     }
+  }
+
+  private raiseTabView(view: WebContentsView): void {
+    this.restack(view)
+  }
+
+  private syncPreviewViews(): void {
+    const layout = this.ctx.layout.compute()
+    const activePreviewId = this.getActivePreviewId()
+    for (const [parentTabId, previewId] of this.previewByParent) {
+      const entry = this.runtimes.get(previewId)
+      if (!entry || !entry.view) {
+        continue
+      }
+      const visible = previewId === activePreviewId && parentTabId === this.activeTabId && !entry.crashed
+      if (visible) {
+        const bounds = layout.htmlFullScreen ? layout.tab : previewCardRect(layout.tab)
+        this.setViewBounds(entry, bounds)
+        if (!entry.view.getVisible()) {
+          entry.view.setVisible(true)
+        }
+      } else if (entry.view.getVisible()) {
+        entry.view.setVisible(false)
+      }
+    }
+  }
+
+  private focusPreview(previewId: string): void {
+    const baseView = this.activeTabId ? this.runtimes.get(this.activeTabId)?.view ?? null : null
+    this.restack(baseView)
+    setImmediate(() => {
+      if (this.getActivePreviewId() !== previewId) {
+        return
+      }
+      const wc = this.getWebContents(previewId)
+      if (!wc || this.isWebContentsDestroyed(wc)) {
+        return
+      }
+      try {
+        wc.focus()
+      } catch {
+        // ignore
+      }
+      this.hooks?.onTabSelected(previewId, wc)
+    })
+  }
+
+  private focusBaseContent(): void {
+    const wc = this.activeTabId ? this.getWebContents(this.activeTabId) : null
+    if (wc && !this.isWebContentsDestroyed(wc)) {
+      try {
+        wc.focus()
+      } catch {
+        // ignore
+      }
+      return
+    }
+    const baseView = this.activeTabId ? this.runtimes.get(this.activeTabId)?.view ?? null : null
+    this.restack(baseView)
+  }
+
+  private createPreviewRecord(parentTabId: string, url: string): string | null {
+    const parent = this.getRecord(parentTabId)
+    if (!parent || parent.previewOf) {
+      return null
+    }
+    if (!previewableUrl(url)) {
+      return null
+    }
+    const previewId = newId('tb')
+    this.addRecord(previewId, parent.profileId, url, parentTabId)
+    this.previewByParent.set(parentTabId, previewId)
+    return previewId
+  }
+
+  private finishOpenPreview(previewId: string, parentTabId: string): void {
+    this.syncPreviewViews()
+    this.restack(this.activeTabId ? this.runtimes.get(this.activeTabId)?.view ?? null : null)
+    this.ctx.events.emit('link-preview.changed', { previewTabId: previewId, parentTabId })
+    this.ctx.ui.notify()
+    this.focusPreview(previewId)
+  }
+
+  openPreview(
+    parentTabId: string,
+    url: string,
+    options?: {
+      view?: WebContentsView
+      guest?: WebContents | null
+      details?: Electron.HandlerDetails
+    }
+  ): string | null {
+    const parent = this.getRecord(parentTabId)
+    if (!parent || parent.previewOf || !previewableUrl(url) || parentTabId === this.dockedTabId) {
+      return null
+    }
+    const existing = this.getPreviewIdForParent(parentTabId)
+    if (existing) {
+      const existingRecord = this.getRecord(existing)
+      if (existingRecord && existingRecord.url !== url) {
+        this.openUrl(existing, url)
+      }
+      this.finishOpenPreview(existing, parentTabId)
+      return existing
+    }
+    const previewId = this.createPreviewRecord(parentTabId, url)
+    if (!previewId) {
+      return null
+    }
+    const details = options?.details
+    if (options?.view) {
+      this.adoptView(previewId, options.view, !options.guest)
+      if (!options.guest) {
+        const loadOptions: Electron.LoadURLOptions = {}
+        if (details?.referrer) {
+          loadOptions.httpReferrer = details.referrer
+        }
+        if (details?.postBody) {
+          loadOptions.postData = details.postBody.data
+          loadOptions.extraHeaders = `Content-Type: ${details.postBody.contentType}`
+        }
+        void options.view.webContents.loadURL(url, loadOptions).catch(() => undefined)
+      }
+    } else {
+      this.ensureView(previewId)
+    }
+    this.finishOpenPreview(previewId, parentTabId)
+    return previewId
+  }
+
+  closePreview(previewId: string, options?: { remember?: boolean; focus?: boolean }): boolean {
+    const record = this.getRecord(previewId)
+    if (!record || !record.previewOf) {
+      return false
+    }
+    const parentTabId = record.previewOf
+    const snapshot = { ...record }
+    if (this.previewByParent.get(parentTabId) === previewId) {
+      this.previewByParent.delete(parentTabId)
+    }
+    this.deleteTabRecord(previewId)
+    this.ctx.events.emit('link-preview.closed', {
+      previewTabId: previewId,
+      parentTabId,
+      remember: options?.remember === true,
+      record: snapshot
+    })
+    if (options?.focus !== false) {
+      this.focusBaseContent()
+    }
+    this.syncPreviewViews()
+    this.restack(this.activeTabId ? this.runtimes.get(this.activeTabId)?.view ?? null : null)
+    this.ctx.ui.notify()
+    return true
+  }
+
+  promotePreview(previewId: string): string | null {
+    const record = this.getRecord(previewId)
+    if (!record || !record.previewOf) {
+      return null
+    }
+    const parentTabId = record.previewOf
+    if (this.previewByParent.get(parentTabId) === previewId) {
+      this.previewByParent.delete(parentTabId)
+    }
+    this.updateRecord(previewId, (draft) => {
+      delete draft.previewOf
+    })
+    this.ctx.events.emit('link-preview.changed', { previewTabId: previewId, parentTabId, promoted: true })
+    this.syncPreviewViews()
+    this.restack(this.activeTabId ? this.runtimes.get(this.activeTabId)?.view ?? null : null)
+    this.ctx.ui.notify()
+    return previewId
+  }
+
+  handlePreviewLinkClick(webContentsId: number, payload: LinkClickPayload): boolean {
+    if (!payload || typeof payload.url !== 'string' || !previewableUrl(payload.url)) {
+      return false
+    }
+    const tabId = this.findTabIdByWebContentsId(webContentsId)
+    if (!tabId) {
+      return false
+    }
+    const record = this.getRecord(tabId)
+    if (!record || record.previewOf || tabId === this.dockedTabId) {
+      return false
+    }
+    const policy = this.previewPolicy
+    if (!policy) {
+      return false
+    }
+    if (payload.shift === true) {
+      return this.openPreview(tabId, payload.url) !== null
+    }
+    if (!policy.autoEnabled() || !policy.isAutoSource(tabId)) {
+      return false
+    }
+    const allowed = payload.newTab === true
+      ? policy.allowNewTab(record.url, payload.url)
+      : policy.allowNavigate(record.url, payload.url)
+    if (!allowed) {
+      return false
+    }
+    return this.openPreview(tabId, payload.url) !== null
   }
 
   private setViewBounds(entry: RuntimeEntry, rect: { x: number; y: number; width: number; height: number }): void {
@@ -389,13 +632,69 @@ export class TabManager {
     this.faviconCacheProvider = provider
   }
 
+  setPreviewPolicy(policy: LinkPreviewPolicy | null): void {
+    this.previewPolicy = policy
+  }
+
+  setPreviewOverlayView(view: WebContentsView | null): void {
+    this.previewOverlayView = view
+  }
+
+  getPreviewIdForParent(parentTabId: string): string | null {
+    const previewId = this.previewByParent.get(parentTabId)
+    if (!previewId) {
+      return null
+    }
+    if (!this.getRecord(previewId)) {
+      this.previewByParent.delete(parentTabId)
+      return null
+    }
+    return previewId
+  }
+
+  getPreviewParentId(previewTabId: string): string | null {
+    const record = this.getRecord(previewTabId)
+    if (record && record.previewOf) {
+      return record.previewOf
+    }
+    for (const [parentTabId, previewId] of this.previewByParent) {
+      if (previewId === previewTabId) {
+        return parentTabId
+      }
+    }
+    return null
+  }
+
+  isPreviewTab(tabId: string): boolean {
+    return Boolean(this.getRecord(tabId)?.previewOf)
+  }
+
+  getActivePreviewId(): string | null {
+    if (!this.activeTabId) {
+      return null
+    }
+    return this.getPreviewIdForParent(this.activeTabId)
+  }
+
+  getActivePreviewParentId(): string | null {
+    return this.getActivePreviewId() ? this.activeTabId : null
+  }
+
+  refreshPreviewOrder(): void {
+    const baseView = this.activeTabId ? this.runtimes.get(this.activeTabId)?.view ?? null : null
+    this.restack(baseView)
+  }
+
   getRecord(tabId: string) {
     return this.tabsHandle.get().tabs[tabId]
   }
 
-  addRecord(tabId: string, profileId: string, url: string) {
+  addRecord(tabId: string, profileId: string, url: string, previewOf?: string) {
     const resolvedProfile = resolveProfileId(profileId)
     const record = createTabRecord(tabId, resolvedProfile, url)
+    if (previewOf) {
+      record.previewOf = previewOf
+    }
     this.tabsHandle.update((draft) => {
       draft.tabs[tabId] = record
     })
@@ -501,7 +800,7 @@ export class TabManager {
   }
 
   getActiveTabId(): string | null {
-    return this.activeTabId
+    return this.getActivePreviewId() ?? this.activeTabId
   }
 
   getDockedTabId(): string | null {
@@ -543,6 +842,8 @@ export class TabManager {
         }
       }
     }
+    this.syncPreviewViews()
+    this.restack(this.activeTabId ? this.runtimes.get(this.activeTabId)?.view ?? null : null)
     if (this.dockedTabId && this.dockedTabId !== this.activeTabId) {
       const dockedEntry = this.runtimes.get(this.dockedTabId)
       const view = dockedEntry?.view
@@ -694,6 +995,8 @@ export class TabManager {
     }
     this.activeTabId = tabId
     if (!tabId) {
+      this.syncPreviewViews()
+      this.ctx.events.emit('link-preview.changed', { previewTabId: null, parentTabId: null })
       this.ctx.ui.notify()
       this.ctx.events.emit('tab.activated', { tabId: null })
       return
@@ -714,23 +1017,35 @@ export class TabManager {
       return
     }
     const layout = this.ctx.layout.compute()
-    this.raiseTabView(view)
+    this.syncPreviewViews()
+    this.restack(view)
     this.setViewBounds(entry, layout.tab)
     if (!view.getVisible()) {
       view.setVisible(true)
     }
     this.ctx.ui.notify()
     this.ctx.events.emit('tab.activated', { tabId })
+    const activePreviewId = this.getActivePreviewId()
+    this.ctx.events.emit('link-preview.changed', {
+      previewTabId: activePreviewId,
+      parentTabId: activePreviewId ? tabId : null
+    })
     setImmediate(() => {
       if (this.runtimes.get(tabId) !== entry) {
         return
       }
-      try {
-        view.webContents.focus()
-      } catch {
-        // ignore
+      const focusContents = activePreviewId ? this.getWebContents(activePreviewId) : view.webContents
+      if (focusContents && !focusContents.isDestroyed()) {
+        try {
+          focusContents.focus()
+        } catch {
+          // ignore
+        }
       }
       this.hooks?.onTabSelected(tabId, view.webContents)
+      if (activePreviewId && focusContents) {
+        this.hooks?.onTabSelected(activePreviewId, focusContents)
+      }
       this.updateRecord(tabId, (draft) => {
         draft.lastActiveAt = Date.now()
       })
@@ -741,6 +1056,10 @@ export class TabManager {
     const layout = this.ctx.layout.compute()
     for (const [tabId, entry] of this.runtimes) {
       if (!entry.view) {
+        continue
+      }
+      const record = this.getRecord(tabId)
+      if (record && record.previewOf) {
         continue
       }
       if (tabId === this.dockedTabId) {
@@ -758,6 +1077,7 @@ export class TabManager {
         this.setViewBounds(entry, layout.tab)
       }
     }
+    this.syncPreviewViews()
   }
 
   private takeSpareView(profileId: string, profileSession: Electron.Session): WebContentsView | null {
@@ -1652,6 +1972,17 @@ export class TabManager {
     if (this.runtimes.get(tabId) !== entry) {
       return
     }
+    const record = this.getRecord(tabId)
+    if (record?.previewOf) {
+      if (this.previewByParent.get(record.previewOf) === tabId) {
+        this.previewByParent.delete(record.previewOf)
+      }
+    } else {
+      const childPreview = this.getPreviewIdForParent(tabId)
+      if (childPreview) {
+        this.closePreview(childPreview, { remember: false, focus: false })
+      }
+    }
     this.clearDocked(tabId)
     const view = entry.view
     const window = getMainWindow()
@@ -1687,6 +2018,15 @@ export class TabManager {
   }
 
   unloadTab(tabId: string, options?: { discardHistory?: boolean }): void {
+    const record = this.getRecord(tabId)
+    if (record?.previewOf) {
+      this.closePreview(tabId, { remember: false, focus: false })
+      return
+    }
+    const childPreview = this.getPreviewIdForParent(tabId)
+    if (childPreview) {
+      this.closePreview(childPreview, { remember: false, focus: false })
+    }
     this.clearDocked(tabId)
     const entry = this.runtimes.get(tabId)
     if (!entry || !entry.view) {
@@ -1790,7 +2130,7 @@ export class TabManager {
     }
   }
 
-  removeRecord(tabId: string): void {
+  private deleteTabRecord(tabId: string): void {
     this.destroyView(tabId)
     this.tabsHandle.update((draft) => {
       delete draft.tabs[tabId]
@@ -1798,6 +2138,19 @@ export class TabManager {
     if (Object.keys(this.tabsHandle.get().tabs).length <= 1) {
       this.releaseSpareViews()
     }
+  }
+
+  removeRecord(tabId: string): void {
+    const record = this.getRecord(tabId)
+    if (record?.previewOf) {
+      this.closePreview(tabId, { remember: false, focus: false })
+      return
+    }
+    const childPreview = this.getPreviewIdForParent(tabId)
+    if (childPreview) {
+      this.closePreview(childPreview, { remember: false, focus: false })
+    }
+    this.deleteTabRecord(tabId)
   }
 
   reload(tabId: string, ignoreCache: boolean): void {
@@ -1967,6 +2320,14 @@ export class TabManager {
     const sourceProfileId = this.getRecord(tabId)?.profileId ?? null
     const template: Electron.MenuItemConstructorOptions[] = []
     if (params.linkURL) {
+      if (!this.getRecord(tabId)?.previewOf && previewableUrl(params.linkURL)) {
+        template.push({
+          label: t('Open link in preview'),
+          click: () => {
+            this.openPreview(tabId, params.linkURL)
+          }
+        })
+      }
       template.push({
         label: t('Open link in new tab'),
         click: () => {

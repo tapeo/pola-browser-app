@@ -39,7 +39,8 @@ function kindOfInput(text: string): 'url' | 'search' {
 export function NewTabPanel({ view }: Props) {
   const activeSpace = view.spaces.find((space) => space.id === view.activeSpaceId)
   const defaultProfileId = activeSpace ? activeSpace.defaultProfileId : view.profiles[0]?.id ?? ''
-  const activeTab = view.activeTabId ? view.tabs[view.activeTabId] : null
+  const previewTabId = view.linkPreview?.previewTabId ?? null
+  const activeTab = previewTabId ? view.tabs[previewTabId] : view.activeTabId ? view.tabs[view.activeTabId] : null
   const activeRecord = activeTab ? activeTab.record : null
   const editing = view.newTab.mode === 'edit'
   const editingPrivate = Boolean(activeRecord && isPrivateProfileId(activeRecord.profileId))

@@ -58,7 +58,8 @@ function baseData(): RemoteSliceData {
       sidebarVisible: true,
       suggestionsEnabled: true,
       statisticsEnabled: true,
-      historyEnabled: true
+      historyEnabled: true,
+      linkPreviewAuto: true
     }
   }
 }

@@ -219,7 +219,8 @@ function makeCtx(dir: string): Handles {
       sidebarVisible: true,
       suggestionsEnabled: true,
       statisticsEnabled: true,
-      historyEnabled: true
+      historyEnabled: true,
+      linkPreviewAuto: true
     })
   })
   store.load()

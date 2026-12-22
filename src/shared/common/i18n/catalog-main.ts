@@ -1,6 +1,12 @@
 import type { Translation } from './types'
 
 export const mainMessages = {
+  'Open link in preview': { en: 'Open link in preview', it: 'Apri link in anteprima', fr: 'Ouvrir le lien en aperçu', de: 'Link in Vorschau öffnen', es: 'Abrir enlace en vista previa' },
+  'Close preview': { en: 'Close preview', it: 'Chiudi anteprima', fr: 'Fermer l’aperçu', de: 'Vorschau schließen', es: 'Cerrar vista previa' },
+  'Open preview as tab': { en: 'Open preview as tab', it: 'Apri anteprima come scheda', fr: 'Ouvrir l’aperçu comme onglet', de: 'Vorschau als Tab öffnen', es: 'Abrir vista previa como pestaña' },
+  'Open preview in side panel': { en: 'Open preview in side panel', it: 'Apri anteprima nel pannello laterale', fr: 'Ouvrir l’aperçu dans le panneau latéral', de: 'Vorschau in der Seitenleiste öffnen', es: 'Abrir vista previa en el panel lateral' },
+  'Preview links from pinned tabs': { en: 'Preview links from pinned tabs', it: 'Anteprima dei link dai tab fissati', fr: 'Aperçu des liens depuis les onglets épinglés', de: 'Links aus angehefteten Tabs in der Vorschau öffnen', es: 'Vista previa de enlaces desde pestañas fijadas' },
+  'Open links from pinned and essential tabs in a preview over the page instead of a new tab': { en: 'Open links from pinned and essential tabs in a preview over the page instead of a new tab', it: 'Apri i link dai tab fissati ed essenziali in un’anteprima sopra la pagina invece che in una nuova scheda', fr: 'Ouvre les liens des onglets épinglés et essentiels dans un aperçu sur la page au lieu d’un nouvel onglet', de: 'Links aus angehefteten und wichtigen Tabs in einer Vorschau über der Seite statt in einem neuen Tab öffnen', es: 'Abre los enlaces de las pestañas fijadas y esenciales en una vista previa sobre la página en lugar de una pestaña nueva' },
   'New tab': { en: 'New tab', it: 'Nuova scheda', fr: 'Nouvel onglet', de: 'Neuer Tab', es: 'Nueva pestaña' },
   'Switch to tab': { en: 'Switch to tab', it: 'Passa alla scheda', fr: "Basculer vers l'onglet", de: 'Zum Tab wechseln', es: 'Cambiar a la pestaña' },
   'Close or unload tab': { en: 'Close or unload tab', it: 'Chiudi o scarica scheda', fr: "Fermer ou décharger l'onglet", de: 'Tab schließen oder entladen', es: 'Cerrar o descargar pestaña' },

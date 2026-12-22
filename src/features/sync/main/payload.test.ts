@@ -39,7 +39,8 @@ function sliceData(): Record<string, unknown> {
       sidebarVisible: true,
       suggestionsEnabled: true,
       statisticsEnabled: true,
-      historyEnabled: true
+      historyEnabled: true,
+      linkPreviewAuto: true
     }
   }
 }

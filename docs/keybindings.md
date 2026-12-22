@@ -57,6 +57,7 @@ The full, current list is the one shown in Settings › Shortcuts (only commands
 | Next / previous tab | `tabs.next` / `tabs.prev` | ⌥⌘→ / ⌥⌘← |
 | Go to tab 1…8 / last | `tabs.activate1`…`tabs.activate9` | ⌘1…⌘9 |
 | Go to space 1…9 | `spaces.activate1`…`spaces.activate9` | ⌃1…⌃9 |
+| Open preview as tab | `linkPreview.openAsTab` | ⌘O |
 | Find in page | `find.open` | ⌘F |
 | Next / previous match | `find.next` / `find.prev` | ⌘G / ⇧⌘G |
 | Zoom in / zoom out / actual size | `tabs.zoomIn` / `tabs.zoomOut` / `tabs.zoomReset` | ⌘= and ⇧⌘= / ⌘- / ⌘0 |
@@ -76,7 +77,7 @@ New tab (⌘T) opens the New tab panel over the page and closes it when pressed 
 
 Switch to last tab (⌃⇥) goes back and forth between the current tab and the last tab you viewed. Its history is shared by all spaces, is not kept after a restart, and skips the docked side-panel tab. Closing or unloading a tab removes it from the history.
 
-Other assignable commands with no default key: `private.closeSession`, `tabs.unload`, `tabs.close`, `tabs.makeEssential`, `spaces.create`, `spaces.cleanRegular`, `spaces.unload`, `sidePanel.open`, `sidePanel.home`, `sidePanel.back`, `sidePanel.reload`, `sidePanel.close`, `media.playPause`, `media.next`, `media.prev`, `media.muteToggle`, `find.close`, `shell.chooseDownloadDir`, `downloads.openFolder`, `extensions.openStore`, `extensions.refresh`.
+Other assignable commands with no default key: `linkPreview.close`, `linkPreview.openInPanel`, `private.closeSession`, `tabs.unload`, `tabs.close`, `tabs.makeEssential`, `spaces.create`, `spaces.cleanRegular`, `spaces.unload`, `sidePanel.open`, `sidePanel.home`, `sidePanel.back`, `sidePanel.reload`, `sidePanel.close`, `media.playPause`, `media.next`, `media.prev`, `media.muteToggle`, `find.close`, `shell.chooseDownloadDir`, `downloads.openFolder`, `extensions.openStore`, `extensions.refresh`.
 
 ## Interface
 

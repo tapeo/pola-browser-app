@@ -12,6 +12,7 @@ export const tabRecordSchema = z.object({
   id: z.string(),
   profileId: z.string(),
   returnProfileId: z.string().optional(),
+  previewOf: z.string().optional(),
   url: z.string(),
   title: z.string(),
   favicon: z.string(),
@@ -51,7 +52,7 @@ export function createTabRecord(id: string, profileId: string, url: string): Tab
 export function projectTabsForPersistence(slice: TabsSlice): TabsSlice {
   const tabs: Record<string, TabRecord> = {}
   for (const [tabId, record] of Object.entries(slice.tabs)) {
-    if (isPrivateProfileId(record.profileId)) {
+    if (isPrivateProfileId(record.profileId) || record.previewOf) {
       continue
     }
     tabs[tabId] = record

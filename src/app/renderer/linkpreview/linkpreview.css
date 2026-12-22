@@ -1,0 +1,69 @@
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+
+body {
+  overflow: hidden;
+  color: var(--label);
+  font-family: var(--font-sans);
+}
+
+.link-preview-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.36);
+  animation: link-preview-backdrop-in var(--duration-fast) var(--ease-swift) both;
+}
+
+@keyframes link-preview-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.link-preview-frame {
+  position: absolute;
+  box-sizing: border-box;
+  border: var(--border-hairline) solid var(--separator);
+  border-radius: var(--radius-lg);
+  background: var(--window-bg);
+  box-shadow: var(--panel-shadow);
+  pointer-events: none;
+}
+
+.link-preview-actions {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  pointer-events: auto;
+}
+
+.link-preview-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--icon-button-size) + var(--space-2));
+  height: calc(var(--icon-button-size) + var(--space-2));
+  padding: 0;
+  border: var(--border-hairline) solid var(--button-border);
+  border-radius: 50%;
+  background: var(--window-bg);
+  color: var(--label);
+  box-shadow: var(--panel-shadow);
+  transition: background var(--duration-fast) var(--ease-swift), color var(--duration-fast) var(--ease-swift);
+}
+
+.link-preview-action:hover {
+  background: var(--accent);
+  color: var(--button-on-accent, var(--label));
+}

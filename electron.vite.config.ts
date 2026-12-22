@@ -57,6 +57,7 @@ export default defineConfig({
           settings: resolve(__dirname, 'src/app/renderer/settings/index.html'),
           downloads: resolve(__dirname, 'src/app/renderer/downloads/index.html'),
           newtab: resolve(__dirname, 'src/app/renderer/newtab/index.html'),
+          linkpreview: resolve(__dirname, 'src/app/renderer/linkpreview/index.html'),
           panelresizer: resolve(__dirname, 'src/app/renderer/panelresizer/index.html'),
           sidebaredge: resolve(__dirname, 'src/app/renderer/sidebaredge/index.html'),
           tabdrop: resolve(__dirname, 'src/app/renderer/tabdrop/index.html'),

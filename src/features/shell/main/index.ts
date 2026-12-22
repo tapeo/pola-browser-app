@@ -94,7 +94,8 @@ function readSettings(): Settings {
       sidebarVisible: true,
       suggestionsEnabled: true,
       statisticsEnabled: true,
-      historyEnabled: true
+      historyEnabled: true,
+      linkPreviewAuto: true
     }
   }
   const data = ctxRef.store.getEntry('settings')?.data as Settings
@@ -313,7 +314,7 @@ export function isSettingsSection(section: string): boolean {
 
 const SECTIONS_WITH_DEEP_LINK = ['general', 'profiles', 'appearance', 'panel', 'keybindings', 'extensions', 'downloads', 'search', 'history', 'sync', 'statistics', 'memory', 'import', 'license', 'about']
 
-export type RendererPage = 'sidebar' | 'settings' | 'downloads' | 'newtab' | 'panelresizer' | 'sidebaredge' | 'tabdrop' | 'welcome' | 'sitesettings'
+export type RendererPage = 'sidebar' | 'settings' | 'downloads' | 'newtab' | 'linkpreview' | 'panelresizer' | 'sidebaredge' | 'tabdrop' | 'welcome' | 'sitesettings'
 
 export function loadRendererContents(contents: Electron.WebContents, page: RendererPage): void {
   const devUrl = process.env['ELECTRON_RENDERER_URL']
@@ -344,10 +345,11 @@ export function registerShell(ctx: FeatureContext): void {
     sidebarVisible: true,
     suggestionsEnabled: true,
     statisticsEnabled: true,
-    historyEnabled: true
+    historyEnabled: true,
+    linkPreviewAuto: true
   }
   settingsHandle = ctx.store.register<Settings>('settings', {
-    version: 7,
+    version: 8,
     schema: settingsSchema,
     createDefault: () => ({ ...defaultSettings }),
     migrate: migrateSettingsSlice
@@ -441,7 +443,8 @@ export function registerShell(ctx: FeatureContext): void {
         sidebarVisible: z.boolean().optional(),
         suggestionsEnabled: z.boolean().optional(),
         statisticsEnabled: z.boolean().optional(),
-        historyEnabled: z.boolean().optional()
+        historyEnabled: z.boolean().optional(),
+        linkPreviewAuto: z.boolean().optional()
       })
     }),
     run: (args) => {

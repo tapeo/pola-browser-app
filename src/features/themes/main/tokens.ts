@@ -43,7 +43,7 @@ export const REGION_NAMES = [
 
 export type ThemeRegionName = (typeof REGION_NAMES)[number]
 
-export const WINDOW_NAMES = ['sidebar', 'settings', 'downloads', 'newtab', 'welcome', 'panel-resizer', 'tab-drop', 'drm', 'site-settings'] as const
+export const WINDOW_NAMES = ['sidebar', 'settings', 'downloads', 'newtab', 'link-preview', 'welcome', 'panel-resizer', 'tab-drop', 'drm', 'site-settings'] as const
 export type ThemeWindowName = (typeof WINDOW_NAMES)[number]
 
 export {

@@ -11,6 +11,7 @@ import { registerExtensions, startExtensions } from '@/features/extensions/main'
 import { registerTabs, startTabs } from '@/features/tabs/main'
 import { registerSpacesFeature, startSpacesFeature, stopSpacesFeature } from '@/features/spaces/main'
 import { registerNavigation, startNavigation } from '@/features/navigation/main'
+import { registerLinkPreview, startLinkPreview, stopLinkPreview } from '@/features/link-preview/main'
 import { registerFind } from '@/features/find/main'
 import { registerMedia, startMedia } from '@/features/media/main'
 import { registerSidePanel } from '@/features/side-panel/main'
@@ -220,6 +221,12 @@ export function buildFeatures(): Feature[] {
     { name: 'chrome-import', setup: (ctx: FeatureContext) => registerLazyChromeImport(ctx) },
     { name: 'safari-import', setup: (ctx: FeatureContext) => registerLazySafariImport(ctx) },
     { name: 'navigation', setup: (ctx: FeatureContext) => registerNavigation(ctx), start: (ctx: FeatureContext) => startNavigation(ctx) },
+    {
+      name: 'link-preview',
+      setup: (ctx: FeatureContext) => registerLinkPreview(ctx),
+      start: (ctx: FeatureContext) => startLinkPreview(ctx),
+      stop: () => stopLinkPreview()
+    },
     { name: 'find', setup: (ctx: FeatureContext) => registerFind(ctx) },
     { name: 'media', setup: (ctx: FeatureContext) => registerMedia(ctx), start: () => startMedia() },
     { name: 'drm', setup: (ctx: FeatureContext) => registerDrm(ctx) },

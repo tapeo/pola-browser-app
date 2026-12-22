@@ -117,7 +117,8 @@ describe('settings migration', () => {
       sidebarWidth: 268,
       suggestionsEnabled: true,
       statisticsEnabled: true,
-      historyEnabled: true
+      historyEnabled: true,
+      linkPreviewAuto: true
     }) as Record<string, unknown>
     expect(migrated.sidebarVisible).toBe(true)
   })
@@ -132,7 +133,8 @@ describe('settings migration', () => {
       sidebarVisible: false,
       suggestionsEnabled: true,
       statisticsEnabled: true,
-      historyEnabled: true
+      historyEnabled: true,
+      linkPreviewAuto: true
     }) as Record<string, unknown>
     expect(migrated.sidebarVisible).toBe(false)
   })
@@ -148,7 +150,8 @@ describe('settings migration', () => {
       sidebarVisible: true,
       suggestionsEnabled: true,
       statisticsEnabled: true,
-      historyEnabled: true
+      historyEnabled: true,
+      linkPreviewAuto: true
     }) as Record<string, unknown>
     expect(migrated.language).toBe('system')
   })
@@ -164,6 +167,7 @@ describe('settings migration', () => {
       suggestionsEnabled: true,
       statisticsEnabled: true,
       historyEnabled: true,
+      linkPreviewAuto: true,
       language: 'it'
     }) as Record<string, unknown>
     expect(migrated.language).toBe('it')
@@ -181,5 +185,22 @@ describe('settings migration', () => {
     expect(parsed.sidebarVisible).toBe(true)
     expect(parsed.historyEnabled).toBe(true)
     expect(parsed.language).toBe('system')
+    expect(parsed.linkPreviewAuto).toBe(true)
+  })
+
+  it('adds linkPreviewAuto to version 7 settings', () => {
+    const migrated = migrateSettingsSlice(7, {
+      searchEngine: 'google',
+      customSearchUrl: '',
+      downloadDir: '/tmp/Downloads',
+      downloadPrompt: 'confirm',
+      sidebarWidth: 268,
+      sidebarVisible: true,
+      suggestionsEnabled: true,
+      statisticsEnabled: true,
+      historyEnabled: true,
+      language: 'en'
+    }) as Record<string, unknown>
+    expect(migrated.linkPreviewAuto).toBe(true)
   })
 })

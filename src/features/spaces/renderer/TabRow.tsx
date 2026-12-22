@@ -45,6 +45,11 @@ function TabRowComponent({ view, tab, defaultProfileId, nextId, dropTarget, setD
   const draggingTab = useDraggingTab()
   const active = view.activeTabId === tab.record.id
   const inPanel = view.panelTabId === tab.record.id
+  const previewInfo = view.linkPreview
+  let previewTab: TabView | null = null
+  if (previewInfo && previewInfo.parentTabId === tab.record.id && previewInfo.previewTabId) {
+    previewTab = view.tabs[previewInfo.previewTabId] ?? null
+  }
   const placement = view.placements[tab.record.id]
   const privateTab = isPrivateProfileId(tab.record.profileId)
   const profile = tabProfile(view, tab)
@@ -176,6 +181,11 @@ function TabRowComponent({ view, tab, defaultProfileId, nextId, dropTarget, setD
       }}
     >
       <TabIcon tab={tab} />
+      {previewTab ? (
+        <span className="tab-preview-badge" title={previewTab.record.title || siteLabel(previewTab.record.url)}>
+          <TabIcon tab={previewTab} />
+        </span>
+      ) : null}
       <span className="tab-title">{title}</span>
       {runtime.crashed ? (
         <span className="tab-crash" title={t('This tab crashed')}>
@@ -252,6 +262,27 @@ function sameTabRow(left: Props, right: Props): boolean {
     Boolean(left.view.mutedTabs[leftRecord.id]) !== Boolean(right.view.mutedTabs[rightRecord.id])
   ) {
     return false
+  }
+  if (
+    left.view.linkPreview?.parentTabId !== right.view.linkPreview?.parentTabId ||
+    left.view.linkPreview?.previewTabId !== right.view.linkPreview?.previewTabId
+  ) {
+    return false
+  }
+  const leftPreviewId = left.view.linkPreview?.parentTabId === leftRecord.id ? left.view.linkPreview?.previewTabId : null
+  if (leftPreviewId) {
+    const leftPreview = left.view.tabs[leftPreviewId]
+    const rightPreview = right.view.tabs[leftPreviewId]
+    if (
+      !leftPreview ||
+      !rightPreview ||
+      leftPreview.record.favicon !== rightPreview.record.favicon ||
+      leftPreview.record.title !== rightPreview.record.title ||
+      leftPreview.runtime.liveFavicon !== rightPreview.runtime.liveFavicon ||
+      leftPreview.runtime.faviconPending !== rightPreview.runtime.faviconPending
+    ) {
+      return false
+    }
   }
   const leftPlacement = left.view.placements[leftRecord.id]
   const rightPlacement = right.view.placements[rightRecord.id]

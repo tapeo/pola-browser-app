@@ -811,6 +811,12 @@ function reopenClosed(): boolean {
 }
 
 function closeOrUnload(tabId?: string): boolean {
+  if (!tabId) {
+    const activePreview = getTabManager().getActivePreviewId()
+    if (activePreview) {
+      return getTabManager().closePreview(activePreview, { remember: true, focus: true })
+    }
+  }
   const target = tabId ?? getActiveTabId()
   if (!target) {
     return false
@@ -1369,6 +1375,12 @@ function registerSpaces(ctx: FeatureContext): void {
     scope: 'browser',
     schema: z.object({ tabId: z.string().optional() }).optional(),
     run: (args?: { tabId?: string }) => {
+      if (!args?.tabId) {
+        const activePreview = getTabManager().getActivePreviewId()
+        if (activePreview) {
+          return getTabManager().closePreview(activePreview, { remember: true, focus: true })
+        }
+      }
       const target = args?.tabId ?? getActiveTabId()
       if (!target) {
         return false
@@ -1803,6 +1815,49 @@ function registerSpaces(ctx: FeatureContext): void {
       data.uses.push(tabUses)
     }
   })
+}
+
+export function adoptTabRecord(tabId: string, options?: { activate?: boolean }): boolean {
+  const tabs = getTabsSlice().tabs
+  if (!tabs[tabId]) {
+    return false
+  }
+  const slice = getSpacesSlice()
+  if (!slice.placements[tabId]) {
+    const spaceId = slice.activeSpaceId
+    sliceMutate((draft) => {
+      if (!draft.placements[tabId]) {
+        insertPlacement(draft, tabId, 'regular', spaceId, null, null)
+      }
+      if (isPrivateProfileId(tabs[tabId].profileId) && draft.placements[tabId]) {
+        draft.placements[tabId].private = true
+      }
+    })
+  }
+  if (options?.activate !== false) {
+    activateTab(tabId)
+  } else {
+    ctxRef?.ui.notify()
+  }
+  return true
+}
+
+export function rememberClosedPreview(record: TabRecord): void {
+  const copy: TabRecord = { ...record }
+  delete copy.previewOf
+  const placement: Placement = {
+    kind: 'regular',
+    spaceId: currentSpaceId(),
+    folderId: null,
+    order: 0
+  }
+  if (isPrivateProfileId(copy.profileId)) {
+    placement.private = true
+  }
+  closedStack.push({ record: copy, placement, closedAt: Date.now() })
+  while (closedStack.length > MAX_CLOSED_TABS) {
+    closedStack.shift()
+  }
 }
 
 function startSpaces(): void {
