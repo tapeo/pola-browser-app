@@ -13,16 +13,36 @@ Pola is source-available under PolyForm Shield 1.0.0. You can clone the reposito
 ```bash
 pnpm install
 pnpm dev          # development, runs as Pola Dev
-pnpm typecheck
-pnpm lint
-pnpm test
 pnpm build        # build into out/
+pnpm typecheck    # two tsconfigs: main/preload and renderer
+pnpm lint         # ESLint with feature boundaries + license check
+pnpm test         # unit tests (vitest)
+pnpm e2e          # Playwright Electron tests, windows hidden (focus and PiP tests skipped)
+pnpm e2e:headed   # Playwright Electron tests with visible windows
 pnpm app install  # build the arm64 DMG and install it into /Applications
+pnpm app clean    # open an isolated app copy with a fresh profile
 ```
 
-`pnpm install` builds the native WebAuthn addon when possible and patches the Electron dev bundle. Without signing variables, `pnpm dev` runs as an unsigned `Pola Dev` (`com.polabrowser.pola.dev`) in `~/Library/Application Support/Pola Dev`.
+`pnpm install` builds the native WebAuthn addon when possible and patches the Electron dev bundle. Without signing variables, `pnpm dev` runs as an unsigned `Pola Dev` (`com.polabrowser.pola.dev`) in `~/Library/Application Support/Pola Dev`, with its own `Pola Dev Safe Storage` keychain item, so it can run alongside an installed `/Applications/Pola.app` without touching its cookies, logins or data. `POLA_USER_DATA` overrides the directory for tests and `pnpm app clean`.
 
 The local DMG from `pnpm app install` is ad-hoc signed and is not notarized. On first launch, right-click the app and choose Open, or run `xattr -dr com.apple.quarantine /Applications/Pola.app`. If you have a Developer ID Application certificate in your login keychain, set `POLA_SIGN_IDENTITY` (the full identity name shown by `security find-identity -v -p codesigning`) to sign the local DMG with it; this keeps a stable signature for the `Pola Safe Storage` keychain item. `scripts/dist.mjs` falls back to the ad-hoc signature when the variable is unset.
+
+### Testing in a clean environment
+
+`pnpm app clean` opens Pola from an isolated copy with a separate user data directory, so you can try onboarding, import from Safari or a fresh first launch without touching `/Applications/Pola.app`, the running app or `~/Library/Application Support/Pola`:
+
+```bash
+pnpm app clean               # copy the app and open it with a new profile
+pnpm app clean --keep        # reuse the clean profile from the previous run
+pnpm app clean --app <path>  # copy a specific Pola.app
+pnpm app clean --dmg <path>  # mount a DMG read-only and copy Pola.app from it
+```
+
+If no local build exists yet, run `pnpm app install` first or pass `--app` or `--dmg`.
+
+The script copies the app bundle to `~/Library/Application Support/Pola Clean/Pola.app`, launches it with `POLA_USER_DATA=~/Library/Application Support/Pola Clean/profile` and leaves the quarantine attribute untouched. Without `--keep` it deletes that profile before launching, so onboarding starts from scratch; it refuses to launch while the clean copy is already running. By default it takes the app from `release/mac-arm64/Pola.app`, then the latest `release/Pola-*-arm64.dmg`, then `/Applications/Pola.app`.
+
+This isolates app data only. Keychain entries, macOS permissions (camera, microphone, Full Disk Access for Safari import, Files & Folders for other browser data) and `NSUserDefaults` are still shared with your macOS user, and a local copy is not quarantined. To test a real first installation, including Gatekeeper and permission prompts, download the DMG from polabrowser.com and install it in a separate macOS standard user or on a clean Mac; do not run `pnpm app install` for that test because it removes the quarantine attribute.
 
 ### Windows packaging and code signing
 
@@ -121,8 +141,32 @@ With all of these set, `scripts/patch-dev-app.mjs` embeds the provisioning profi
 
 ## DRM
 
-DRM playback is not supported in this release. Pola does not load the Widevine component and ships no castLabs VMP signing hooks; pages that request Widevine or PlayReady show the in-tab warning page described in the README. Packaging still applies the Electron fuses in `scripts/after-pack.mjs` during `afterPack`, before signing on macOS and Windows.
+DRM playback is not supported in this release. Pola does not load the Widevine component and ships no castLabs VMP signing hooks; pages that request Widevine or PlayReady show the in-tab warning page described in [compatibility.md](compatibility.md#drm). Packaging still applies the Electron fuses in `scripts/after-pack.mjs` during `afterPack`, before signing on macOS and Windows.
 
 ## Official build differences
 
 Official builds from [polabrowser.com](https://polabrowser.com) are signed with the vendor's Developer ID and notarized, include native iCloud Passkeys and iCloud Passwords, the official Google Drive OAuth client and the update channel. They are sold through Dodo Payments: the first launch starts a 7-day free trial, then Settings › License activates the key from the purchase email and shows a notice when the trial ends. The same trial and license check are in every build for transparency; after the trial Pola only shows a notice and does not block browsing. Development builds use the Dodo test server (`POLA_LICENSE_SERVER=live` switches to production).
+
+## Benchmarks
+
+The repository includes a macOS benchmark suite comparing Pola, Ardia and Google Chrome, with a reproducible HTML report:
+
+```bash
+pnpm bench              # standard run
+pnpm bench -- --quick   # quick smoke run
+pnpm bench:report bench-results/<run>/results.json
+```
+
+See [bench/README.md](../bench/README.md) for requirements, suites and fairness rules.
+
+## Verified versions
+
+| Component | Version |
+|---|---|
+| Electron (castLabs ECS) | `v45.5.0+wvcus` (Electron 45.5.0) |
+| electron-chrome-extensions | 4.10.0 |
+| electron-chrome-web-store | 0.13.0 |
+| electron-vite / vite | 6.0.0 / 8.4.4 |
+| React | 19.3.x |
+| zod | 4.x |
+| TypeScript | 5.9.x |
