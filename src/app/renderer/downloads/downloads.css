@@ -148,6 +148,7 @@
 .download-row:hover,
 .download-row:focus-within {
   background: var(--fill-3);
+  transition-duration: 0s;
 }
 
 .download-icon {
@@ -270,6 +271,7 @@
 .download-row:hover .download-action-secondary,
 .download-row:focus-within .download-action-secondary {
   opacity: 1;
+  transition-duration: 0s;
 }
 
 .downloads-footer {

@@ -113,6 +113,7 @@
 
 .drm-row:hover:not(:disabled) {
   background: var(--fill-3);
+  transition-duration: 0s;
 }
 
 .drm-row:active:not(:disabled) {

@@ -110,6 +110,7 @@ function TabRowComponent({ view, tab, defaultProfileId, nextId, dropTarget, setD
       style={markStyle}
       data-testid="tab-row"
       data-part="tab-row"
+      data-flip-id={`tab:${tab.record.id}`}
       data-active={active ? 'true' : 'false'}
       data-line-kind="tab"
       data-line-id={tab.record.id}

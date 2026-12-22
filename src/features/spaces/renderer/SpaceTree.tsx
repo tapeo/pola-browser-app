@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import type { ViewState } from '@/shared/common/types'
 import { invoke, useUiEvents } from '@/shared/renderer/pola'
 import { t } from '@/shared/renderer/i18n'
 import { shortcutForCommand } from '@/shared/renderer/platform'
 import { Button } from '@/shared/renderer/ui/components'
+import { motionDurationMs, motionEasing, motionLengthPx, prefersReducedMotion } from '@/shared/renderer/ui/motion'
+import { useListMotion } from '@/shared/renderer/ui/useListMotion'
 import { rootItems } from '../shared/rootOrder'
 import type { DropMark } from '../shared/sidebarDrop'
 import { FolderItem, type FolderDnd, type NewFolderState } from './FolderItem'
@@ -26,6 +28,8 @@ export function SpaceTree({ view }: Props) {
   const [folderDraft, setFolderDraft] = useState('')
   const [newFolder, setNewFolder] = useState<NewFolderState | null>(null)
   const pinnedRef = useRef<HTMLDivElement | null>(null)
+  const treeRef = useRef<HTMLDivElement | null>(null)
+  const previousSpaceRef = useRef<{ id: string; index: number } | null>(null)
 
   useEffect(() => {
     return subscribeDragging((item) => {
@@ -68,6 +72,60 @@ export function SpaceTree({ view }: Props) {
     () => view.folders.filter((folder) => folder.spaceId === spaceId),
     [view.folders, spaceId]
   )
+  const folderResetKey = useMemo(() => {
+    const parts = [spaceId]
+    for (const folder of spaceFolders) {
+      parts.push(`${folder.id}:${folder.collapsed ? '1' : '0'}`)
+    }
+    parts.sort()
+    return parts.join('|')
+  }, [spaceFolders, spaceId])
+  const layoutSignature = useMemo(() => {
+    const parts: string[] = [spaceId, view.activeTabId ?? '']
+    for (const folder of spaceFolders) {
+      parts.push(`f:${folder.id}:${folder.parentId ?? ''}:${folder.order}:${folder.collapsed ? '1' : '0'}`)
+    }
+    for (const [tabId, placement] of Object.entries(view.placements)) {
+      if (placement.kind === 'essential' || placement.spaceId !== spaceId || !view.tabs[tabId]) {
+        continue
+      }
+      parts.push(`t:${tabId}:${placement.kind}:${placement.folderId ?? ''}:${placement.order}`)
+    }
+    parts.sort()
+    return parts.join('|')
+  }, [spaceId, spaceFolders, view.activeTabId, view.placements, view.tabs])
+  useListMotion(treeRef, { axis: 'y', signature: layoutSignature, resetKey: folderResetKey })
+  useLayoutEffect(() => {
+    const index = view.spaces.findIndex((item) => item.id === spaceId)
+    const previous = previousSpaceRef.current
+    previousSpaceRef.current = { id: spaceId, index }
+    if (!previous || previous.id === '' || previous.id === spaceId || index < 0) {
+      return undefined
+    }
+    const container = treeRef.current
+    if (!container || prefersReducedMotion()) {
+      return undefined
+    }
+    const duration = motionDurationMs('--duration-fast', container, 0)
+    if (duration <= 0) {
+      return undefined
+    }
+    const distance = motionLengthPx('--space-3', container, 0)
+    let direction = 1
+    if (previous.index >= 0 && index < previous.index) {
+      direction = -1
+    }
+    const animation = container.animate(
+      [
+        { opacity: 0, transform: `translateX(${direction * distance}px)` },
+        { opacity: 1, transform: 'translateX(0px)' }
+      ],
+      { duration, easing: motionEasing('--ease-swift', container, 'ease') }
+    )
+    return () => {
+      animation.cancel()
+    }
+  }, [spaceId, view.spaces])
   const dropTo = useCallback(
     (targetId: string, position: 'before' | 'after', nextId: string | null) => {
       const tabId = getDraggingTab()
@@ -150,7 +208,7 @@ export function SpaceTree({ view }: Props) {
   const dnd: FolderDnd = { dropMark, intoFolderId }
 
   return (
-    <div className="space-tree" data-part="tab-list">
+    <div className="space-tree" data-part="tab-list" ref={treeRef}>
       <div
         className="pinned-section"
         ref={pinnedRef}

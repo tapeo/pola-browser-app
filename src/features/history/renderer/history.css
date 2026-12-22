@@ -51,10 +51,12 @@
   color: inherit;
   font-size: var(--text-body);
   text-align: left;
+  transition: background-color var(--duration-fast) var(--ease-swift);
 }
 
 .history-row-main:hover {
   background: var(--fill-3);
+  transition-duration: 0s;
 }
 
 .history-row-main:focus-visible {

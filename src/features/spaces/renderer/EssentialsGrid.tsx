@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import type { TabView, ViewState } from '@/shared/common/types'
 import { siteLabel } from '@/shared/common/url'
@@ -6,6 +6,7 @@ import { invoke } from '@/shared/renderer/pola'
 import { t } from '@/shared/renderer/i18n'
 import { TabIcon } from './TabIcon'
 import { TabAudioBadge, TabProfileEmoji, tabProfile } from './TabBadges'
+import { useListMotion } from '@/shared/renderer/ui/useListMotion'
 import { essentialsOverflow } from './essentialsLayout'
 import { getDraggingTab, prepareTabDrag, setDraggingTab, subscribeDragging, useDraggingTab } from './drag'
 
@@ -33,6 +34,7 @@ export function EssentialsGrid({ view }: Props) {
   const [overflowRight, setOverflowRight] = useState(false)
   const [focusId, setFocusId] = useState<string | null>(null)
   const [container, setContainer] = useState<HTMLDivElement | null>(null)
+  const gridRef = useRef<HTMLDivElement | null>(null)
   const [tileRefs] = useState<Map<string, HTMLDivElement>>(() => new Map())
 
   const entries = Object.entries(view.placements)
@@ -48,6 +50,10 @@ export function EssentialsGrid({ view }: Props) {
   const tabCount = tabs.length
   const [emptyDropzoneReady, setEmptyDropzoneReady] = useState(false)
   const show = tabCount > 0 || (draggingTab !== null && emptyDropzoneReady)
+  const essentialsSignature = tabs
+    .map((tab) => `${tab.record.id}:${view.placements[tab.record.id]?.order ?? ''}`)
+    .join('|')
+  useListMotion(gridRef, { axis: 'x', signature: essentialsSignature })
 
   useEffect(() => {
     return subscribeDragging((item) => {
@@ -215,7 +221,10 @@ export function EssentialsGrid({ view }: Props) {
 
   return (
     <div
-      ref={setContainer}
+      ref={(node) => {
+        gridRef.current = node
+        setContainer(node)
+      }}
       className={containerClass}
       data-testid="essentials"
       data-part="essentials"
@@ -329,6 +338,7 @@ export function EssentialsGrid({ view }: Props) {
               className={className}
               data-testid="essential-tile"
               data-part="essential-tile"
+              data-flip-id={`essential:${id}`}
               data-active={active ? 'true' : 'false'}
               data-unloaded={runtime.loaded ? 'false' : 'true'}
               data-tab-id={id}

@@ -11,6 +11,7 @@
   padding: var(--space-2) 0;
   border-top: var(--border-hairline) solid var(--separator);
   background: var(--window-bg);
+  animation: ui-fade-in var(--duration-fast) var(--ease-swift);
 }
 
 .suggestion-section {
@@ -46,6 +47,7 @@
   background: var(--window-bg);
   box-shadow: var(--panel-shadow);
   overflow: hidden;
+  animation: ui-fade-in var(--duration-fast) var(--ease-swift);
 }
 
 .suggestion-row {
@@ -56,6 +58,7 @@
   color: var(--label);
   font-size: var(--text-body);
   cursor: default;
+  transition: background-color var(--duration-fast) var(--ease-swift);
 }
 
 .suggestion-list-panel .suggestion-row {
@@ -117,6 +120,7 @@
 
 .suggestion-row:hover {
   background: var(--fill-4);
+  transition-duration: 0s;
 }
 
 .suggestion-row[aria-selected='true'],

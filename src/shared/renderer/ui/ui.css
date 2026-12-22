@@ -10,15 +10,20 @@
   background: transparent;
   color: var(--label-2);
   flex-shrink: 0;
+  transition:
+    background-color var(--duration-fast) var(--ease-swift),
+    color var(--duration-fast) var(--ease-swift);
 }
 
 .ui-icon-button:hover:not(:disabled) {
   background: var(--fill-3);
   color: var(--label);
+  transition-duration: 0s;
 }
 
 .ui-icon-button:active:not(:disabled) {
   background: var(--fill-1);
+  transition-duration: 0s;
 }
 
 .ui-icon-button:disabled {
@@ -49,15 +54,20 @@
   font-size: var(--text-body);
   white-space: nowrap;
   box-shadow: var(--control-shadow);
-  transition: background var(--duration-fast) var(--ease-swift);
+  transition:
+    background-color var(--duration-fast) var(--ease-swift),
+    border-color var(--duration-fast) var(--ease-swift),
+    color var(--duration-fast) var(--ease-swift);
 }
 
 .ui-button:hover:not(:disabled) {
   background: color-mix(in srgb, var(--button-text) 6%, var(--button-bg));
+  transition-duration: 0s;
 }
 
 .ui-button:active:not(:disabled) {
   background: color-mix(in srgb, var(--button-text) 12%, var(--button-bg));
+  transition-duration: 0s;
 }
 
 .ui-button:disabled {
@@ -197,10 +207,14 @@
   font-size: var(--text-caption);
   font-weight: var(--font-weight-medium);
   white-space: nowrap;
+  transition:
+    background-color var(--duration-fast) var(--ease-swift),
+    color var(--duration-fast) var(--ease-swift);
 }
 
 .ui-chip:hover {
   background: var(--fill-1);
+  transition-duration: 0s;
 }
 
 .ui-section-header {
@@ -346,10 +360,12 @@
   background: transparent;
   font-size: var(--text-large);
   line-height: 1;
+  transition: background-color var(--duration-fast) var(--ease-swift);
 }
 
 .ui-emoji-button:hover {
   background: var(--fill-3);
+  transition-duration: 0s;
 }
 
 .ui-emoji-button[aria-expanded='true'] {
@@ -365,6 +381,7 @@
   background: var(--panel-bg);
   box-shadow: var(--popover-shadow);
   backdrop-filter: blur(var(--panel-blur));
+  animation: ui-rise-in var(--duration-fast) var(--ease-swift);
 }
 
 .ui-emoji-label {
@@ -393,10 +410,12 @@
   background: transparent;
   font-size: var(--text-xl);
   line-height: 1;
+  transition: background-color var(--duration-fast) var(--ease-swift);
 }
 
 .ui-emoji-cell:hover {
   background: var(--fill-2);
+  transition-duration: 0s;
 }
 
 .ui-emoji-cell.selected {
@@ -477,4 +496,24 @@
 ::-webkit-scrollbar-thumb:hover,
 ::-webkit-scrollbar-thumb:active {
   background-color: var(--scrollbar-thumb-hover);
+}
+
+@keyframes ui-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes ui-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--space-2) * -1));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }

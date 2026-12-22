@@ -77,8 +77,19 @@
   z-index: 20;
 }
 
-.sidebar-resizer:hover {
+.sidebar-resizer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
   background: linear-gradient(to right, transparent 66%, var(--accent) 83%, transparent 100%);
+  transition: opacity var(--duration-fast) var(--ease-swift);
+}
+
+.sidebar-resizer:hover::after {
+  opacity: 1;
+  transition-duration: 0s;
 }
 
 .titlebar-drag {
@@ -156,6 +167,7 @@
   box-shadow: var(--menu-shadow);
   backdrop-filter: blur(var(--panel-blur));
   overflow-y: auto;
+  animation: ui-rise-in var(--duration-fast) var(--ease-swift);
 }
 
 .extensions-menu-row {
@@ -183,6 +195,9 @@
   color: var(--label-2);
   flex-shrink: 0;
   cursor: default;
+  transition:
+    background-color var(--duration-fast) var(--ease-swift),
+    color var(--duration-fast) var(--ease-swift);
 }
 
 .extensions-menu-options:hover,
@@ -190,6 +205,7 @@
   background: var(--fill-3);
   color: var(--label);
   outline: none;
+  transition-duration: 0s;
 }
 
 .extensions-menu-options:active {
@@ -212,12 +228,16 @@
   text-align: left;
   cursor: default;
   flex-shrink: 0;
+  transition:
+    background-color var(--duration-fast) var(--ease-swift),
+    color var(--duration-fast) var(--ease-swift);
 }
 
 .extensions-menu-item:hover,
 .extensions-menu-item:focus-visible {
   background: var(--fill-3);
   outline: none;
+  transition-duration: 0s;
 }
 
 .extensions-menu-item:active {
@@ -285,12 +305,14 @@
   border: var(--border-hairline) solid transparent;
   flex-shrink: 0;
   -webkit-app-region: no-drag;
+  transition: background-color var(--duration-fast) var(--ease-swift);
 }
 
 .url-bar:focus-within {
   border-color: transparent;
   background: var(--text-bg);
   box-shadow: 0 0 0 var(--focus-ring-width) var(--focus-ring);
+  transition-duration: 0s;
 }
 
 .url-input {
@@ -713,12 +735,22 @@
 
 .folder-body-animating {
   overflow: hidden;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    black calc(100% - var(--space-5)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    black calc(100% - var(--space-5)),
+    transparent 100%
+  );
 }
 
 .folder-body-animating > .folder-body-inner {
   position: absolute;
+  top: 0;
   right: 0;
-  bottom: 0;
   left: 0;
 }
 
@@ -742,6 +774,9 @@
   border-radius: var(--radius-md);
   color: var(--label);
   font-size: var(--text-body);
+  transition:
+    background-color var(--duration-fast) var(--ease-swift),
+    color var(--duration-fast) var(--ease-swift);
 }
 
 .folder-header[draggable='true'] {
@@ -750,6 +785,12 @@
 
 .folder-header:hover {
   background: var(--fill-4);
+  transition-duration: 0s;
+}
+
+.folder-header:active {
+  background: var(--fill-2);
+  transition-duration: 0s;
 }
 
 .folder-header.inactive .folder-icon,
@@ -771,7 +812,9 @@
   width: var(--icon-size-sm);
   height: var(--icon-size-sm);
   color: var(--folder-icon);
-  transition: color 120ms ease;
+  transition:
+    color var(--duration-fast) var(--ease-swift),
+    opacity var(--duration-fast) var(--ease-swift);
 }
 
 .folder-icon svg {
@@ -807,6 +850,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: var(--font-weight-medium);
+  transition: opacity var(--duration-fast) var(--ease-swift);
 }
 
 .folder-count {
@@ -837,6 +881,9 @@
   border-radius: var(--radius-md);
   color: var(--label);
   flex-shrink: 0;
+  transition:
+    background-color var(--duration-fast) var(--ease-swift),
+    color var(--duration-fast) var(--ease-swift);
 }
 
 .tab-row-small {
@@ -845,6 +892,12 @@
 
 .tab-row:hover {
   background: var(--fill-4);
+  transition-duration: 0s;
+}
+
+.tab-row:active {
+  background: var(--fill-2);
+  transition-duration: 0s;
 }
 
 .tab-row.active {
@@ -924,6 +977,7 @@
   align-items: center;
   flex-shrink: 0;
   opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-swift);
 }
 
 .tab-audio .ui-icon-button,
@@ -945,6 +999,7 @@
 .tab-row.active .tab-action,
 .tab-row.active .tab-audio {
   opacity: 1;
+  transition-duration: 0s;
 }
 
 
@@ -1176,10 +1231,20 @@
   background: transparent;
   font-size: var(--text-large);
   flex-shrink: 0;
+  transition:
+    background-color var(--duration-fast) var(--ease-swift),
+    color var(--duration-fast) var(--ease-swift),
+    box-shadow var(--duration-fast) var(--ease-swift);
 }
 
 .space-button:hover {
   background: var(--fill-3);
+  transition-duration: 0s;
+}
+
+.space-button:active {
+  background: var(--fill-2);
+  transition-duration: 0s;
 }
 
 .space-button.active {
@@ -1208,7 +1273,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   pointer-events: none;
-  animation: space-tip-in 120ms ease;
+  animation: space-tip-in var(--duration-fast) var(--ease-swift);
 }
 
 .space-tooltip.instant {
@@ -1233,6 +1298,7 @@
   background: var(--panel-bg);
   box-shadow: var(--popover-shadow);
   backdrop-filter: blur(var(--panel-blur));
+  animation: ui-rise-in var(--duration-fast) var(--ease-swift);
 }
 
 .space-rename-input {
@@ -1250,6 +1316,7 @@
   padding: var(--space-5) var(--space-5) calc(var(--sidebar-footer-height) + var(--space-5) + var(--space-3));
   background: var(--fill-2);
   -webkit-app-region: no-drag;
+  animation: ui-fade-in var(--duration-fast) var(--ease-swift);
 }
 
 .space-create-modal {
@@ -1264,6 +1331,7 @@
   background: var(--panel-bg);
   box-shadow: var(--panel-shadow);
   backdrop-filter: blur(var(--panel-blur));
+  animation: ui-rise-in var(--duration-fast) var(--ease-swift);
 }
 
 .space-create-title {
@@ -1287,10 +1355,19 @@
   color: var(--label);
   font-size: var(--text-body);
   text-align: left;
+  transition:
+    background-color var(--duration-fast) var(--ease-swift),
+    color var(--duration-fast) var(--ease-swift);
 }
 
 .space-create-option:hover {
   background: var(--fill-3);
+  transition-duration: 0s;
+}
+
+.space-create-option:active {
+  background: var(--fill-2);
+  transition-duration: 0s;
 }
 
 .space-create-option:focus-visible {
@@ -1312,6 +1389,7 @@
   background: var(--window-bg);
   border-bottom: var(--border-width) solid var(--separator);
   -webkit-app-region: no-drag;
+  animation: ui-rise-in var(--duration-fast) var(--ease-swift);
 }
 
 .find-field {
@@ -1581,10 +1659,14 @@
   overflow: hidden;
   text-overflow: ellipsis;
   flex-shrink: 0;
+  transition:
+    background-color var(--duration-fast) var(--ease-swift),
+    color var(--duration-fast) var(--ease-swift);
 }
 
 .license-banner:hover {
   background: var(--fill-4);
+  transition-duration: 0s;
 }
 
 .license-card {

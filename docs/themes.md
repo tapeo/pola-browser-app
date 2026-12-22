@@ -225,7 +225,7 @@ Metric tokens:
 | `chip-height` | px | `20` | 14 to 28 | Chip height |
 | `duration-fast` | ms | `120` | 0 to 1000 ms | Fast animation duration |
 | `duration-medium` | ms | `200` | 0 to 1000 ms | Medium animation duration |
-| `duration-disclosure` | ms | `200` | 0 to 1000 ms | Disclosure animation duration |
+| `duration-disclosure` | ms | `150` | 0 to 1000 ms | Disclosure animation duration |
 | `ease-swift` | easing | `cubic-bezier(0.2, 0.8, 0.2, 1)` | linear, ease, ease-in, ease-out, ease-in-out, cubic-bezier(a, b, c, d) | Animation easing |
 | `press-scale` | number | `0.94` | 0.85 to 1 | Scale of a pressed control |
 | `tab-unloaded-opacity` | number | `0.55` | 0.4 to 1 | Opacity of favicon and title on unloaded tabs |

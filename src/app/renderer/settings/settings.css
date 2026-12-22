@@ -62,10 +62,19 @@
   color: var(--label);
   font-size: var(--text-body);
   text-align: left;
+  transition:
+    background-color var(--duration-fast) var(--ease-swift),
+    color var(--duration-fast) var(--ease-swift);
 }
 
 .settings-nav-item:hover {
   background: var(--fill-4);
+  transition-duration: 0s;
+}
+
+.settings-nav-item:active {
+  background: var(--fill-2);
+  transition-duration: 0s;
 }
 
 .settings-nav-item.active {
@@ -146,6 +155,7 @@
 
 .settings-toolbar {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-3);
   margin-bottom: var(--space-6);
 }
@@ -311,6 +321,7 @@
 .keybinding-row:focus-within .keybinding-field {
   border-color: var(--separator);
   background: var(--text-bg);
+  transition-duration: 0s;
 }
 
 .keybinding-field:focus-visible,
@@ -349,6 +360,7 @@
 .keybinding-row:hover .keybinding-field-placeholder,
 .keybinding-row:focus-within .keybinding-field-placeholder {
   opacity: 1;
+  transition-duration: 0s;
 }
 
 .keybinding-field.recording .keybinding-field-placeholder {
@@ -369,6 +381,7 @@
 .keybinding-reset,
 .keybinding-clear {
   opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-swift);
 }
 
 .keybinding-row:hover .keybinding-reset,
@@ -376,6 +389,7 @@
 .keybinding-row:hover .keybinding-clear,
 .keybinding-row:focus-within .keybinding-clear {
   opacity: 1;
+  transition-duration: 0s;
 }
 
 .keybinding-empty {
@@ -386,13 +400,6 @@
   color: var(--label-2);
   font-size: var(--text-body);
   text-align: center;
-}
-
-.theme-row-label {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-4);
-  min-width: 0;
 }
 
 .theme-badge {

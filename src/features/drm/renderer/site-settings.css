@@ -22,6 +22,7 @@ body {
   background: var(--fill-2);
   backdrop-filter: blur(var(--panel-blur));
   -webkit-app-region: no-drag;
+  animation: ui-fade-in var(--duration-fast) var(--ease-swift);
 }
 
 .site-settings-modal {
@@ -36,6 +37,18 @@ body {
   background: var(--panel-bg);
   box-shadow: var(--panel-shadow);
   backdrop-filter: blur(var(--panel-blur));
+  animation: site-settings-modal-in var(--duration-fast) var(--ease-swift);
+}
+
+@keyframes site-settings-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-3));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .site-settings-header {

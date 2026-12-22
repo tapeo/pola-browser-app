@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Dispatch, DragEvent, SetStateAction } from 'react'
 import type { Folder, TabView, ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
@@ -55,7 +55,26 @@ export function FolderItem(props: Props) {
     dnd
   } = props
   const [dragging, setDragging] = useState(false)
+  const [optimisticCollapsed, setOptimisticCollapsed] = useState<boolean | null>(null)
+  const previousCollapsedRef = useRef(folder.collapsed)
   const lineDepth = depth - 1
+  useEffect(() => {
+    if (previousCollapsedRef.current === folder.collapsed) {
+      return
+    }
+    previousCollapsedRef.current = folder.collapsed
+    setOptimisticCollapsed(null)
+  }, [folder.collapsed])
+  const collapsed = optimisticCollapsed === null ? folder.collapsed : optimisticCollapsed
+  const toggleFolder = () => {
+    const next = !collapsed
+    setOptimisticCollapsed(next)
+    void invoke('spaces.toggleFolder', { folderId: folder.id }).then((result) => {
+      if (!result.ok) {
+        setOptimisticCollapsed(null)
+      }
+    })
+  }
 
   const subtree = new Set(folderSubtreeIds(folders, folder.id))
   let totalTabs = 0
@@ -82,7 +101,7 @@ export function FolderItem(props: Props) {
 
   let activeInside: TabView | null = null
   let activeInsideDepth = lineDepth + 1
-  if (folder.collapsed && view.activeTabId) {
+  if (collapsed && view.activeTabId) {
     const placement = view.placements[view.activeTabId]
     if (placement && placement.kind === 'pinned' && placement.folderId && subtree.has(placement.folderId)) {
       const tab = view.tabs[view.activeTabId]
@@ -98,7 +117,7 @@ export function FolderItem(props: Props) {
     className += ' dragging'
   }
   const isRenaming = renamingFolder === folder.id
-  const showNewFolderInput = Boolean(newFolder && newFolder.parentId === folder.id && !folder.collapsed)
+  const showNewFolderInput = Boolean(newFolder && newFolder.parentId === folder.id && !collapsed)
   const isInactive = !hasLoadedTab && !isRenaming
   let headerClassName = 'folder-header'
   headerClassName += dropMarkClass(dnd.dropMark, folder.id)
@@ -135,7 +154,7 @@ export function FolderItem(props: Props) {
   }
 
   let collapsedRow = null
-  if (folder.collapsed && activeInside) {
+  if (collapsed && activeInside) {
     collapsedRow = (
       <TabRow
         view={view}
@@ -160,7 +179,8 @@ export function FolderItem(props: Props) {
         style={headerStyle}
         data-testid="folder-header"
         data-part="folder-header"
-        data-open={folder.collapsed ? 'false' : 'true'}
+        data-flip-id={`folder:${folder.id}`}
+        data-open={collapsed ? 'false' : 'true'}
         data-inactive={inactiveFlag}
         data-line-kind="folder"
         data-line-id={folder.id}
@@ -180,7 +200,7 @@ export function FolderItem(props: Props) {
           setDragging(false)
           setDraggingFolder(null)
         }}
-        onClick={() => void invoke('spaces.toggleFolder', { folderId: folder.id })}
+        onClick={toggleFolder}
         onContextMenu={(event) => {
           event.preventDefault()
           void invoke('spaces.contextMenu', { kind: 'folder', id: folder.id })
@@ -216,7 +236,7 @@ export function FolderItem(props: Props) {
         )}
         <span className="folder-count">{totalTabs}</span>
       </div>
-      <FolderBody open={!folder.collapsed} collapsed={collapsedRow}>
+      <FolderBody open={!collapsed} collapsed={collapsedRow}>
         <div className="folder-children">
           {children.map((child) => (
             <FolderItem

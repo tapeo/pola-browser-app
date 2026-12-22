@@ -111,11 +111,13 @@ body {
   min-height: 0;
   border-top: var(--border-hairline) solid var(--separator);
   background: var(--window-bg);
+  animation: ui-fade-in var(--duration-fast) var(--ease-swift);
 }
 
 .new-tab-open-tabs .suggestion-list-panel {
   border-top: none;
   padding-top: 0;
+  animation: none;
 }
 
 .new-tab-open-tabs-label {
