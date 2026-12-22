@@ -180,6 +180,7 @@ function TabRowComponent({ view, tab, defaultProfileId, nextId, dropTarget, setD
         void invoke('spaces.contextMenu', { kind: 'tab', id: tab.record.id })
       }}
     >
+      <div className="tab-row-content">
       <TabIcon tab={tab} />
       {previewTab ? (
         <span className="tab-preview-badge" title={previewTab.record.title || siteLabel(previewTab.record.url)}>
@@ -215,6 +216,7 @@ function TabRowComponent({ view, tab, defaultProfileId, nextId, dropTarget, setD
           />
         </span>
       )}
+      </div>
     </div>
   )
 }

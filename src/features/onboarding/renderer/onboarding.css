@@ -79,6 +79,10 @@
   overflow-y: auto;
 }
 
+.welcome-step-content {
+  animation: ui-fade-in var(--duration-medium) var(--ease-swift);
+}
+
 .welcome-note {
   flex-shrink: 0;
   margin: var(--space-5) 0 0;

@@ -873,11 +873,7 @@
 
 .tab-row {
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
   height: var(--row-height);
-  padding: 0 var(--space-4);
   border-radius: var(--radius-md);
   color: var(--label);
   flex-shrink: 0;
@@ -886,8 +882,29 @@
     color var(--duration-fast) var(--ease-swift);
 }
 
-.tab-row-small {
+.tab-row-content {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  width: 100%;
+  height: var(--row-height);
+  padding: 0 var(--space-4);
+  flex-shrink: 0;
+}
+
+.tab-row-small .tab-row-content {
   padding-left: var(--drop-indent);
+}
+
+.tab-row-animating {
+  overflow: hidden;
+}
+
+.tab-row-animating > .tab-row-content {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
 }
 
 .tab-row:hover {

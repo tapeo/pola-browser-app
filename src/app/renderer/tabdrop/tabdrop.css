@@ -29,9 +29,12 @@ body {
   position: absolute;
   inset: 0;
   border-radius: 0;
+  border: var(--selection-ring-width) solid transparent;
   background: transparent;
   pointer-events: none;
   transition:
+    inset var(--duration-fast) var(--ease-swift),
+    border-radius var(--duration-fast) var(--ease-swift),
     background-color var(--duration-fast) var(--ease-swift),
     border-color var(--duration-fast) var(--ease-swift);
 }
@@ -44,7 +47,7 @@ body {
 .tab-drop-zone.hovered .tab-drop-frame {
   inset: var(--space-4);
   border-radius: var(--radius-lg);
-  border: var(--selection-ring-width) solid var(--accent);
+  border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
@@ -61,4 +64,5 @@ body {
   box-shadow: var(--panel-shadow);
   backdrop-filter: blur(var(--panel-blur));
   pointer-events: none;
+  animation: ui-fade-in var(--duration-fast) var(--ease-swift);
 }

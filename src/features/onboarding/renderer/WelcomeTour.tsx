@@ -115,7 +115,9 @@ export function WelcomeTour({ view }: { view: ViewState }) {
       </div>
       <main className="welcome-panel" aria-labelledby={titleId}>
         <div className="welcome-content">
-          <StepContent id={step.id} view={view} />
+          <div key={step.id} className="welcome-step-content">
+            <StepContent id={step.id} view={view} />
+          </div>
         </div>
         {noteNode}
         <div className="welcome-footer">

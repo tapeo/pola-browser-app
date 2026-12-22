@@ -11,6 +11,7 @@ Le interazioni della sidebar e delle impostazioni danno un riscontro immediato: 
 - `useListMotion` misura gli offset di layout (non i transform) e parte dal residuo dell'animazione in corso, cosi' chiusure rapide di piu' tab non saltano. Chiavi di reset (cambio spazio, apertura/chiusura cartelle) fanno solo snapshot; l'apertura/chiusura cartelle continua a usare l'animazione di altezza del corpo. Le righe nuove compaiono in opacita', quelle rimosse spariscono subito e le altre scorrono. Tutto salta con `prefers-reduced-motion`.
 - Il pannello New tab non anima l'altezza nel main (bordo e ombra resterebbero tagliati): l'altezza resta immediata e le righe compaiono in dissolvenza. La modale delle impostazioni sito usa opacita' e un piccolo spostamento verticale, senza scale.
 - Le entrate gia' esistenti (`media-in`, `new-tab-in`, `welcome-step-in`) restano; menu estensioni e barra di ricerca usano `ui-rise-in`, le liste suggerimenti `ui-fade-in`.
+- Rifiniture successive: popover emoji e popover rinomina spazio entrano con `ui-rise-in`, scrim/modale «Crea nuovo» con fade/rise, tooltip spazio tokenizzato; linea del resizer pannello e gradiente del resizer sidebar in fade; cornice del tab-drop con transizione di inset/bordo e pill in dissolvenza; cambio sezione Impostazioni e contenuto step onboarding con una breve dissolvenza.
 
 ## Files
 
@@ -25,3 +26,9 @@ Le interazioni della sidebar e delle impostazioni danno un riscontro immediato: 
 
 - Sul client macOS: `pnpm typecheck`, `pnpm lint`, `pnpm test` (158 file, 1024 test), `pnpm build`.
 - E2E sul client: `smoke.spec` (1 passed), `tabs.spec` (14 passed), `essentials.spec` (3 passed), `features.spec -g folder` (6 passed).
+
+## Tab in ingresso e in chiusura
+
+- Ingresso e chiusura di una tab riprendono la disclosure delle cartelle come forma (altezza + contenuto top-anchored) ma con la durata rapida `--duration-fast` (120 ms di default) e la curva `cubic-bezier(0, 0, 0.58, 1)`; le cartelle restano a 200 ms fissi.
+- Una nuova `tab-row` si apre in altezza da 0 al proprio `--row-height` con contenuto ancorato in alto (`top: 0`) e clip semplice (`overflow: hidden`), senza mask fade; le righe sotto scorrono per layout, senza FLIP aggiuntivo.
+- Quando una `tab-row` scompare (bottone x, click centrale, scorciatoia, menu contestuale, chiusura multipla) e non ha un'animazione in corso, un clone inerte in un layer `data-region='sidebar'` si chiude in altezza da `--row-height` a 0 con la stessa durata rapida/easing e clip semplice, mentre le altre righe scorrono con la stessa durata/curva. Se la riga stava già animandosi si salta il clone; con `prefers-reduced-motion` o cambio spazio/cartella nessuna animazione. Il layer del clone resta in `data-region='sidebar'` per i token/regole dei temi ma è un contenitore 0x0 fisso con sfondo/ombra/bordo trasparenti, così lo sfondo della regione non copre la lista; il clone non ha `data-testid`/`data-flip-id`, non intercetta click/focus e viene rimosso a fine animazione.

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
-import { motionDurationMs, motionEasing, prefersReducedMotion } from './motion'
+import { DISCLOSURE_EASING } from './disclosure'
+import { motionDurationMs, motionEasing, motionLengthPx, prefersReducedMotion } from './motion'
 
 export interface ListMotionOptions {
   selector?: string
@@ -12,6 +13,76 @@ export interface ListMotionOptions {
 interface Offset {
   x: number
   y: number
+}
+
+interface Rect {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+interface Snapshot {
+  offset: Offset
+  rect: Rect
+  element: HTMLElement
+}
+
+const GHOST_STRIPPED_ATTRIBUTES = [
+  'data-testid',
+  'data-flip-id',
+  'data-line-id',
+  'data-line-kind',
+  'draggable',
+  'title'
+]
+
+function measureRect(element: HTMLElement): Rect {
+  const rect = element.getBoundingClientRect()
+  return { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+}
+
+function playRemovedTabGhost(element: HTMLElement, rect: Rect, duration: number): void {
+  if (typeof document === 'undefined' || rect.width <= 0 || rect.height <= 0) {
+    return
+  }
+  const layer = document.createElement('div')
+  layer.className = 'tab-exit-layer'
+  layer.dataset.region = 'sidebar'
+  layer.setAttribute('aria-hidden', 'true')
+  layer.style.cssText = 'position: fixed; left: 0; top: 0; width: 0; height: 0; min-width: 0; min-height: 0; padding: 0; margin: 0; z-index: 35; pointer-events: none; background: transparent; box-shadow: none; border: 0;'
+  const ghost = element.cloneNode(true) as HTMLElement
+  ghost.classList.add('tab-exit-ghost', 'tab-row-animating')
+  for (const attribute of GHOST_STRIPPED_ATTRIBUTES) {
+    ghost.removeAttribute(attribute)
+  }
+  for (const node of ghost.querySelectorAll<HTMLElement>('[tabindex]')) {
+    node.tabIndex = -1
+  }
+  ghost.style.position = 'absolute'
+  ghost.style.left = `${rect.left}px`
+  ghost.style.top = `${rect.top}px`
+  ghost.style.width = `${rect.width}px`
+  ghost.style.height = `${rect.height}px`
+  ghost.style.margin = '0'
+  ghost.style.pointerEvents = 'none'
+  layer.appendChild(ghost)
+  document.body.appendChild(layer)
+  let removed = false
+  const cleanup = (): void => {
+    if (removed) {
+      return
+    }
+    removed = true
+    layer.remove()
+  }
+  const animation = ghost.animate(
+    [{ height: `${rect.height}px` }, { height: '0px' }],
+    { duration, easing: DISCLOSURE_EASING, fill: 'forwards' }
+  )
+  animation.onfinish = cleanup
+  animation.oncancel = cleanup
+  window.setTimeout(cleanup, duration + 80)
 }
 
 function documentOffset(element: HTMLElement): Offset {
@@ -43,8 +114,9 @@ function visualTranslation(element: HTMLElement): Offset {
 /**
  * Layout shift animation for keyed lists. Elements mark themselves with
  * data-flip-id; when their layout order changes the remaining items slide from
- * their previous position, and newly mounted items fade in. Reduced motion and
- * reset keys (space change, folder disclosure) snap without animating.
+ * their previous position, newly mounted items fade and slide in from above,
+ * and removed tab rows leave a short-lived upward ghost clone. Reduced motion
+ * and reset keys (space change, folder disclosure) snap without animating.
  */
 export function useListMotion(ref: RefObject<HTMLElement | null>, options: ListMotionOptions): void {
   const selector = options.selector ?? '[data-flip-id]'
@@ -52,7 +124,7 @@ export function useListMotion(ref: RefObject<HTMLElement | null>, options: ListM
   const signature = options.signature
   const resetKey = options.resetKey ?? ''
   const enabled = options.enabled !== false
-  const positionsRef = useRef<Map<string, Offset>>(new Map())
+  const positionsRef = useRef<Map<string, Snapshot>>(new Map())
   const animationsRef = useRef<Map<HTMLElement, Animation>>(new Map())
   const resetRef = useRef<string | null>(null)
   const mountedRef = useRef(false)
@@ -66,10 +138,12 @@ export function useListMotion(ref: RefObject<HTMLElement | null>, options: ListM
     }
     const { selector: query, axis: moveAxis, resetKey: reset, enabled: active } = optionsRef.current
     const elements = Array.from(container.querySelectorAll<HTMLElement>(query))
-    const next = new Map<string, Offset>()
+    const next = new Map<string, Snapshot>()
+    const previous = positionsRef.current
     const canAnimate = active && mountedRef.current && resetRef.current === reset && !prefersReducedMotion()
     let duration = 0
     let easing = ''
+    let enterDistance = 0
     let tokensRead = false
 
     const ensureTokens = (): boolean => {
@@ -79,7 +153,46 @@ export function useListMotion(ref: RefObject<HTMLElement | null>, options: ListM
       tokensRead = true
       duration = motionDurationMs('--duration-fast', container, 0)
       easing = motionEasing('--ease-swift', container, 'ease')
+      enterDistance = motionLengthPx('--space-3', container, 0)
       return duration > 0
+    }
+
+    for (const element of elements) {
+      const id = element.dataset.flipId
+      if (!id) {
+        continue
+      }
+      const offset = documentOffset(element)
+      next.set(id, { offset, rect: measureRect(element), element })
+    }
+
+    const hasTabEnter =
+      canAnimate &&
+      moveAxis === 'y' &&
+      elements.some((element) => {
+        const id = element.dataset.flipId
+        return Boolean(id && !previous.has(id) && element.dataset.part === 'tab-row')
+      })
+    let disclosureShift = false
+
+    if (canAnimate) {
+      ensureTokens()
+    }
+    if (canAnimate && moveAxis === 'y' && duration > 0) {
+      for (const [id, snapshot] of previous) {
+        if (next.has(id)) {
+          continue
+        }
+        if (snapshot.element.dataset.part !== 'tab-row') {
+          continue
+        }
+        const prior = animationsRef.current.get(snapshot.element)
+        if (prior && prior.playState === 'running') {
+          continue
+        }
+        playRemovedTabGhost(snapshot.element, snapshot.rect, duration)
+        disclosureShift = true
+      }
     }
 
     if (!canAnimate) {
@@ -97,52 +210,121 @@ export function useListMotion(ref: RefObject<HTMLElement | null>, options: ListM
       }
     }
 
-    for (const element of elements) {
-      const id = element.dataset.flipId
-      if (!id) {
-        continue
-      }
-      const offset = documentOffset(element)
-      next.set(id, offset)
-      if (!canAnimate) {
-        continue
-      }
-      const previous = positionsRef.current.get(id)
-      if (!previous) {
+    if (canAnimate) {
+      for (const element of elements) {
+        const id = element.dataset.flipId
+        if (!id) {
+          continue
+        }
+        const snapshot = next.get(id)
+        if (!snapshot) {
+          continue
+        }
+        const previousSnapshot = previous.get(id)
+        if (!previousSnapshot) {
+          if (element.dataset.part === 'tab-row' && moveAxis === 'y') {
+            const targetHeight = snapshot.rect.height
+            if (targetHeight <= 0 || !ensureTokens()) {
+              continue
+            }
+            element.classList.add('tab-row-animating')
+            element.style.height = '0px'
+            element.getBoundingClientRect()
+            element.style.height = `${targetHeight}px`
+            const animation = element.animate(
+              [{ height: '0px' }, { height: `${targetHeight}px` }],
+              { duration, easing: DISCLOSURE_EASING }
+            )
+            animationsRef.current.set(element, animation)
+            animation.onfinish = () => {
+              if (animationsRef.current.get(element) !== animation) {
+                return
+              }
+              animationsRef.current.delete(element)
+              element.classList.remove('tab-row-animating')
+              element.style.height = ''
+              if (element.isConnected) {
+                const current = positionsRef.current.get(id)
+                if (current && current.element === element) {
+                  current.rect = measureRect(element)
+                }
+              }
+            }
+            continue
+          }
+          if (!ensureTokens()) {
+            continue
+          }
+          const enterTransform =
+            moveAxis === 'x'
+              ? `translateX(${enterDistance}px)`
+              : `translateY(${-enterDistance}px)`
+          const enterRest = moveAxis === 'x' ? 'translateX(0px)' : 'translateY(0px)'
+          const animation = element.animate(
+            [
+              { opacity: 0, transform: enterTransform },
+              { opacity: 1, transform: enterRest }
+            ],
+            { duration, easing }
+          )
+          animationsRef.current.set(element, animation)
+          animation.onfinish = () => {
+            if (animationsRef.current.get(element) === animation) {
+              animationsRef.current.delete(element)
+            }
+            if (element.isConnected) {
+              const current = positionsRef.current.get(id)
+              if (current && current.element === element) {
+                current.rect = measureRect(element)
+              }
+            }
+          }
+          continue
+        }
+        if (hasTabEnter) {
+          continue
+        }
+        const delta =
+          moveAxis === 'x' ? previousSnapshot.offset.x - snapshot.offset.x : previousSnapshot.offset.y - snapshot.offset.y
+        if (Math.abs(delta) < 0.5) {
+          continue
+        }
         if (!ensureTokens()) {
           continue
         }
-        const animation = element.animate([{ opacity: 0 }, { opacity: 1 }], { duration, easing })
+        const shiftDuration = duration
+        const shiftEasing = disclosureShift ? DISCLOSURE_EASING : easing
+        if (shiftDuration <= 0) {
+          continue
+        }
+        const prior = animationsRef.current.get(element)
+        const residual = visualTranslation(element)
+        if (prior) {
+          prior.cancel()
+          animationsRef.current.delete(element)
+        }
+        const residualAxis = moveAxis === 'x' ? residual.x : residual.y
+        const start = delta + residualAxis
+        if (Math.abs(start) < 0.5) {
+          continue
+        }
+        const from = moveAxis === 'x' ? `translateX(${start}px)` : `translateY(${start}px)`
+        const to = moveAxis === 'x' ? 'translateX(0px)' : 'translateY(0px)'
+        const animation = element.animate([{ transform: from }, { transform: to }], {
+          duration: shiftDuration,
+          easing: shiftEasing
+        })
         animationsRef.current.set(element, animation)
         animation.onfinish = () => {
           if (animationsRef.current.get(element) === animation) {
             animationsRef.current.delete(element)
           }
-        }
-        continue
-      }
-      const delta = moveAxis === 'x' ? previous.x - offset.x : previous.y - offset.y
-      if (Math.abs(delta) < 0.5) {
-        continue
-      }
-      const prior = animationsRef.current.get(element)
-      const residual = visualTranslation(element)
-      if (prior) {
-        prior.cancel()
-        animationsRef.current.delete(element)
-      }
-      const residualAxis = moveAxis === 'x' ? residual.x : residual.y
-      const start = delta + residualAxis
-      if (Math.abs(start) < 0.5 || !ensureTokens()) {
-        continue
-      }
-      const from = moveAxis === 'x' ? `translateX(${start}px)` : `translateY(${start}px)`
-      const to = moveAxis === 'x' ? 'translateX(0px)' : 'translateY(0px)'
-      const animation = element.animate([{ transform: from }, { transform: to }], { duration, easing })
-      animationsRef.current.set(element, animation)
-      animation.onfinish = () => {
-        if (animationsRef.current.get(element) === animation) {
-          animationsRef.current.delete(element)
+          if (element.isConnected) {
+            const current = positionsRef.current.get(id)
+            if (current && current.element === element) {
+              current.rect = measureRect(element)
+            }
+          }
         }
       }
     }
@@ -161,4 +343,63 @@ export function useListMotion(ref: RefObject<HTMLElement | null>, options: ListM
       animations.clear()
     }
   }, [])
+
+  useEffect(() => {
+    const container = ref.current
+    if (!container) {
+      return undefined
+    }
+    let frame = 0
+    let timer: number | null = null
+    const refresh = (): void => {
+      frame = 0
+      const node = ref.current
+      if (!node) {
+        return
+      }
+      const { selector: query } = optionsRef.current
+      const elements = Array.from(node.querySelectorAll<HTMLElement>(query))
+      const next = new Map<string, Snapshot>()
+      for (const element of elements) {
+        const id = element.dataset.flipId
+        if (!id) {
+          continue
+        }
+        next.set(id, { offset: documentOffset(element), rect: measureRect(element), element })
+      }
+      if (next.size > 0 || positionsRef.current.size === 0) {
+        positionsRef.current = next
+      }
+    }
+    const scheduleFrame = (): void => {
+      if (frame) {
+        return
+      }
+      frame = requestAnimationFrame(refresh)
+    }
+    const scheduleSoon = (): void => {
+      if (timer !== null) {
+        window.clearTimeout(timer)
+      }
+      timer = window.setTimeout(() => {
+        timer = null
+        scheduleFrame()
+      }, 80)
+    }
+    const observer = new ResizeObserver(scheduleFrame)
+    observer.observe(container)
+    window.addEventListener('scroll', scheduleSoon, true)
+    window.addEventListener('resize', scheduleSoon)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('scroll', scheduleSoon, true)
+      window.removeEventListener('resize', scheduleSoon)
+      if (frame) {
+        cancelAnimationFrame(frame)
+      }
+      if (timer !== null) {
+        window.clearTimeout(timer)
+      }
+    }
+  }, [ref, signature])
 }

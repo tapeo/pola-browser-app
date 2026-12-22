@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { DISCLOSURE_DURATION_MS, DISCLOSURE_EASING } from '@/shared/renderer/ui/disclosure'
 
-const FOLDER_TOGGLE_DURATION = 200
-const FOLDER_TOGGLE_EASING = 'cubic-bezier(0, 0, 0.58, 1)'
 const FALLBACK_ROW_HEIGHT = 28
 
 interface Props {
@@ -76,7 +75,7 @@ export function FolderBody({ open, collapsed, children }: Props) {
     wrapper.style.height = `${target}px`
     const animation = wrapper.animate(
       [{ height: `${from}px` }, { height: `${target}px` }],
-      { duration: FOLDER_TOGGLE_DURATION, easing: FOLDER_TOGGLE_EASING }
+      { duration: DISCLOSURE_DURATION_MS, easing: DISCLOSURE_EASING }
     )
     animationRef.current = animation
     animation.onfinish = () => {
@@ -115,7 +114,7 @@ export function FolderBody({ open, collapsed, children }: Props) {
     wrapper.style.height = `${target}px`
     const animation = wrapper.animate(
       [{ height: `${from}px` }, { height: `${target}px` }],
-      { duration: FOLDER_TOGGLE_DURATION, easing: FOLDER_TOGGLE_EASING }
+      { duration: DISCLOSURE_DURATION_MS, easing: DISCLOSURE_EASING }
     )
     animationRef.current = animation
     animation.onfinish = () => {

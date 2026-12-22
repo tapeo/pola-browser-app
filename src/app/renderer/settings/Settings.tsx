@@ -424,6 +424,7 @@ export function Settings() {
       </nav>
       <div className="settings-content" data-region="settings-content">
         <Suspense fallback={null}>
+        <div key={section} className="settings-section-swap">
         {section === 'general' ? (
           <div className="settings-section">
             <h2>{t('General')}</h2>
@@ -497,6 +498,7 @@ export function Settings() {
             <p className="settings-hint">{t('A minimal Chromium browser with spaces, profiles and pinned tabs.')}</p>
           </div>
         ) : null}
+        </div>
         </Suspense>
       </div>
     </div>
