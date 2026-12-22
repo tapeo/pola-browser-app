@@ -107,6 +107,38 @@ export function siteLabel(url: string): string {
   }
 }
 
+export function urlOrigin(raw: string): string {
+  let parsed: URL
+  try {
+    parsed = new URL(raw)
+  } catch {
+    return ''
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return ''
+  }
+  if (!parsed.hostname) {
+    return ''
+  }
+  return parsed.origin
+}
+
+export function urlHost(raw: string): string {
+  let parsed: URL
+  try {
+    parsed = new URL(raw)
+  } catch {
+    return ''
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return ''
+  }
+  if (!parsed.hostname) {
+    return ''
+  }
+  return parsed.host
+}
+
 export function isWebUrl(raw: string): boolean {
   let parsed: URL
   try {

@@ -8,6 +8,7 @@ import { CommandRegistry } from '@/shared/main/commands'
 import { EventBus } from '@/shared/main/events'
 import type { Feature, FeatureContext, UiChannel } from '@/shared/main/feature'
 import { LayoutRegistry } from '@/shared/main/layout'
+import { SiteSettingsRegistry } from '@/shared/main/site-settings'
 import { Store } from '@/shared/main/store'
 import { ViewRegistry } from '@/shared/main/view'
 import { buildFeatures } from '@/app/main/features'
@@ -73,6 +74,7 @@ async function bootstrap(): Promise<void> {
   const events = new EventBus()
   const layout = new LayoutRegistry()
   const view = new ViewRegistry()
+  const siteSettings = new SiteSettingsRegistry()
   let broadcastTimer: ReturnType<typeof setTimeout> | null = null
   let lastBroadcast = ''
 
@@ -174,6 +176,7 @@ async function bootstrap(): Promise<void> {
     layout,
     view,
     ui,
+    siteSettings,
     log: (message: string) => console.log(`[pola] ${message}`),
     version: app.getVersion()
   }

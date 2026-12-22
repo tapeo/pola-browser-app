@@ -192,7 +192,7 @@ function siteGroup(input: TabMenuInput): TabMenuItem[] {
       type: 'command',
       label: t('Site settings…'),
       enabled: input.canOpenSiteSettings,
-      commandId: 'drm.openSiteSettings',
+      commandId: 'siteSettings.open',
       args: { tabId: input.tabId }
     }
   ]

@@ -1,67 +1,82 @@
-import { dialog } from 'electron'
-import { z } from 'zod'
-import { isPrivateProfileId } from '@/shared/common/profiles'
-import { permissionsDriver } from './platform'
-import { t } from '@/shared/main/i18n'
 import type { Session } from 'electron'
+
+import { isPrivateProfileId } from '@/shared/common/profiles'
+import type {
+  SiteSettingChoice,
+  SiteSettingOptionView,
+  SiteSettingRowView,
+  SiteSettingSectionView,
+  SiteSettingValue
+} from '@/shared/common/types'
+import { showMessage } from '@/shared/main/dialogs'
 import type { FeatureContext } from '@/shared/main/feature'
+import { t } from '@/shared/main/i18n'
+import type { SiteSettingsTarget } from '@/shared/main/site-settings'
 
-export type PermissionDecision = 'allow' | 'deny'
+import { attachDisplayCapture } from './display-capture'
+import { resolvePermissionOrigin } from './origin'
+import { permissionsDriver } from './platform'
+import { keysForCheck, keysForRequest, mediaSystemDevices } from './requests'
+import {
+  createDefaultPermissionRules,
+  deleteDecision,
+  isPermissionKey,
+  migratePermissionRules,
+  permissionsSchema,
+  readDecision,
+  removeProfileRules,
+  writeDecision,
+  type OriginRules,
+  type PermissionDecision,
+  type PermissionKey,
+  type PermissionRules
+} from './rules'
 
-interface PermissionRules {
-  rules: Record<string, Record<string, Record<string, PermissionDecision>>>
+const ALWAYS_ALLOWED = ['fullscreen', 'pointerLock', 'clipboard-sanitized-write']
+const PERMISSION_ROWS: PermissionKey[] = ['camera', 'microphone', 'notifications', 'geolocation', 'clipboard-read', 'display-capture']
+const CHOICE_VALUES: SiteSettingChoice[] = ['ask', 'allow', 'block']
+
+const PERMISSION_LABELS: Record<PermissionKey, string> = {
+  camera: 'your camera',
+  microphone: 'your microphone',
+  notifications: 'notifications',
+  geolocation: 'your location',
+  'clipboard-read': 'your clipboard',
+  'display-capture': 'your screen'
 }
 
-const permissionsSchema = z.object({
-  rules: z.record(z.string(), z.record(z.string(), z.record(z.string(), z.enum(['allow', 'deny']))))
-})
+const PERMISSION_TITLES: Record<PermissionKey, string> = {
+  camera: 'Camera',
+  microphone: 'Microphone',
+  notifications: 'Notifications',
+  geolocation: 'Location',
+  'clipboard-read': 'Clipboard',
+  'display-capture': 'Screen sharing'
+}
 
-const ASK_PERMISSIONS = ['notifications', 'media', 'geolocation', 'clipboard-read']
-const ALWAYS_ALLOWED = ['fullscreen', 'pointerLock', 'clipboard-sanitized-write']
+const CHOICE_LABELS: Record<SiteSettingChoice, string> = {
+  ask: 'Ask',
+  allow: 'Allow',
+  block: 'Block'
+}
 
 let permissionsHandle: { get(): PermissionRules; update(fn: (draft: PermissionRules) => void): void } | null = null
-let privateRules: Record<string, Record<string, PermissionDecision>> = {}
+let privateRules: OriginRules = {}
+const pendingPrompts = new Map<string, Promise<boolean>>()
 
-const PERMISSION_LABELS: Record<string, string> = {
-  notifications: 'notifications',
-  media: 'your camera and microphone',
-  geolocation: 'your location',
-  'clipboard-read': 'your clipboard'
-}
-
-function originOf(url: string): string {
-  try {
-    return new URL(url).origin
-  } catch {
-    return url
-  }
-}
-
-function storedDecision(profileId: string, origin: string, permission: string): PermissionDecision | null {
+function storedDecision(profileId: string, origin: string, key: PermissionKey): PermissionDecision | null {
   if (isPrivateProfileId(profileId)) {
-    return privateRules[origin]?.[permission] ?? null
+    return readDecision(privateRules, origin, key)
   }
   if (!permissionsHandle) {
     return null
   }
-  const rules = permissionsHandle.get().rules
-  const byOrigin = rules[profileId]
-  if (!byOrigin) {
-    return null
-  }
-  const byPermission = byOrigin[origin]
-  if (!byPermission) {
-    return null
-  }
-  return byPermission[permission] ?? null
+  return readDecision(permissionsHandle.get().rules[profileId], origin, key)
 }
 
-function storeDecision(profileId: string, origin: string, permission: string, decision: PermissionDecision): void {
+function storeDecision(profileId: string, origin: string, key: PermissionKey, decision: PermissionDecision): void {
   if (isPrivateProfileId(profileId)) {
-    if (!privateRules[origin]) {
-      privateRules[origin] = {}
-    }
-    privateRules[origin][permission] = decision
+    writeDecision(privateRules, origin, key, decision)
     return
   }
   if (!permissionsHandle) {
@@ -71,27 +86,140 @@ function storeDecision(profileId: string, origin: string, permission: string, de
     if (!draft.rules[profileId]) {
       draft.rules[profileId] = {}
     }
-    if (!draft.rules[profileId][origin]) {
-      draft.rules[profileId][origin] = {}
-    }
-    draft.rules[profileId][origin][permission] = decision
+    writeDecision(draft.rules[profileId], origin, key, decision)
   })
 }
 
-function requestSystemMediaAccess(permission: string): Promise<boolean> {
-  return permissionsDriver.requestSystemMediaAccess(permission)
+function forgetDecision(profileId: string, origin: string, key: PermissionKey): void {
+  if (isPrivateProfileId(profileId)) {
+    deleteDecision(privateRules, origin, key)
+    return
+  }
+  if (!permissionsHandle) {
+    return
+  }
+  permissionsHandle.update((draft) => {
+    const originRules = draft.rules[profileId]
+    if (!originRules) {
+      return
+    }
+    deleteDecision(originRules, origin, key)
+    if (Object.keys(originRules).length === 0) {
+      delete draft.rules[profileId]
+    }
+  })
 }
 
-function attachToSession(profileId: string, profileSession: Session): void {
-  profileSession.setPermissionCheckHandler((_webContents, permission, requestingOrigin) => {
+function permissionLabel(keys: PermissionKey[]): string {
+  const hasCamera = keys.includes('camera')
+  const hasMicrophone = keys.includes('microphone')
+  if (hasCamera && hasMicrophone) {
+    return t('your camera and microphone')
+  }
+  if (keys.length === 1) {
+    return t(PERMISSION_LABELS[keys[0]])
+  }
+  const labels = keys.map((key) => t(PERMISSION_LABELS[key]))
+  return labels.join(` ${t('and')} `)
+}
+
+async function ensureSystemMediaAccess(keys: PermissionKey[]): Promise<boolean> {
+  const devices = mediaSystemDevices(keys)
+  if (devices.length === 0) {
+    return true
+  }
+  return await permissionsDriver.requestSystemMediaAccess(devices)
+}
+
+async function askForPermission(profileId: string, origin: string, keys: PermissionKey[]): Promise<boolean> {
+  let detail = t('Pola will remember this choice for this profile.')
+  if (isPrivateProfileId(profileId)) {
+    detail = t('Pola will remember this choice until you close private browsing.')
+  }
+  const result = await showMessage(null, {
+    type: 'question',
+    buttons: [t('Allow'), t('Block')],
+    defaultId: 1,
+    cancelId: 1,
+    message: t('{origin} wants to use {permission}', { origin, permission: permissionLabel(keys) }),
+    detail
+  })
+  const allowed = result.response === 0
+  let decision: PermissionDecision = 'deny'
+  if (allowed) {
+    decision = 'allow'
+  }
+  for (const key of keys) {
+    storeDecision(profileId, origin, key, decision)
+  }
+  return allowed
+}
+
+async function handlePermissionRequest(
+  profileId: string,
+  origin: string,
+  keys: PermissionKey[],
+  callback: (granted: boolean) => void
+): Promise<void> {
+  const denied = keys.some((key) => storedDecision(profileId, origin, key) === 'deny')
+  if (denied) {
+    callback(false)
+    return
+  }
+  const pending = keys.filter((key) => storedDecision(profileId, origin, key) === null)
+  if (pending.length === 0) {
+    const systemAllowed = await ensureSystemMediaAccess(keys)
+    callback(systemAllowed)
+    return
+  }
+  const promptKey = `${profileId}|${origin}|${keys.slice().sort().join('+')}`
+  const existing = pendingPrompts.get(promptKey)
+  if (existing) {
+    await existing.catch(() => false)
+    const blocked = keys.some((key) => storedDecision(profileId, origin, key) === 'deny')
+    const unresolved = keys.some((key) => storedDecision(profileId, origin, key) === null)
+    if (blocked || unresolved) {
+      callback(false)
+      return
+    }
+    const systemAllowed = await ensureSystemMediaAccess(keys)
+    callback(systemAllowed)
+    return
+  }
+  const prompt = askForPermission(profileId, origin, pending)
+  pendingPrompts.set(promptKey, prompt)
+  let allowed = false
+  try {
+    allowed = await prompt
+  } finally {
+    pendingPrompts.delete(promptKey)
+  }
+  if (!allowed) {
+    callback(false)
+    return
+  }
+  const systemAllowed = await ensureSystemMediaAccess(keys)
+  callback(systemAllowed)
+}
+
+function attachToSession(profileId: string, profileSession: Session, ctx: FeatureContext): void {
+  profileSession.setPermissionCheckHandler((webContents, permission, requestingOrigin, details) => {
     if (ALWAYS_ALLOWED.includes(permission)) {
       return true
     }
-    if (!ASK_PERMISSIONS.includes(permission)) {
+    const keys = keysForCheck(permission, details)
+    if (!keys || keys.length === 0) {
       return false
     }
-    const origin = originOf(requestingOrigin)
-    return storedDecision(profileId, origin, permission) === 'allow'
+    let fallbackUrl = ''
+    if (webContents && !webContents.isDestroyed()) {
+      fallbackUrl = webContents.getURL()
+    }
+    const origin = resolvePermissionOrigin(details, requestingOrigin, fallbackUrl)
+    if (!origin) {
+      return false
+    }
+    return keys.every((key) => storedDecision(profileId, origin, key) === 'allow')
   })
 
   profileSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
@@ -99,78 +227,104 @@ function attachToSession(profileId: string, profileSession: Session): void {
       callback(true)
       return
     }
-    if (!ASK_PERMISSIONS.includes(permission)) {
+    const keys = keysForRequest(permission, details)
+    if (!keys || keys.length === 0) {
       callback(false)
       return
     }
-    const origin = originOf(details.requestingUrl || webContents.getURL())
-    const saved = storedDecision(profileId, origin, permission)
-    if (saved) {
-      callback(saved === 'allow')
+    let fallbackUrl = ''
+    if (webContents && !webContents.isDestroyed()) {
+      fallbackUrl = webContents.getURL()
+    }
+    const origin = resolvePermissionOrigin(details, undefined, fallbackUrl)
+    if (!origin) {
+      callback(false)
       return
     }
-    let label = t(PERMISSION_LABELS[permission] ?? permission)
-    const mediaTypes: string[] = []
-    if ('mediaTypes' in details && Array.isArray(details.mediaTypes)) {
-      for (const item of details.mediaTypes) {
-        mediaTypes.push(String(item))
-      }
-    }
-    if (permission === 'media' && mediaTypes.length > 0) {
-      const names: string[] = []
-      if (mediaTypes.includes('video')) {
-        names.push(t('your camera'))
-      }
-      if (mediaTypes.includes('audio')) {
-        names.push(t('your microphone'))
-      }
-      if (names.length > 0) {
-        label = names.join(` ${t('and')} `)
-      }
-    }
-    void (async () => {
-      let detail = t('Pola will remember this choice for this profile.')
-      if (isPrivateProfileId(profileId)) {
-        detail = t('Pola will remember this choice until you close private browsing.')
-      }
-      const result = await dialog.showMessageBox({
-        type: 'question',
-        buttons: [t('Allow'), t('Block')],
-        defaultId: 1,
-        cancelId: 1,
-        message: t('{origin} wants to use {permission}', { origin, permission: label }),
-        detail
-      })
-      const allowed = result.response === 0
-      if (allowed && permission === 'media') {
-        const systemAllowed = await requestSystemMediaAccess(permission)
-        if (!systemAllowed) {
-          callback(false)
-          return
-        }
-      }
-      storeDecision(profileId, origin, permission, allowed ? 'allow' : 'deny')
-      callback(allowed)
-    })()
+    void handlePermissionRequest(profileId, origin, keys, callback)
   })
+
+  attachDisplayCapture(ctx, profileSession)
+}
+
+function choiceFor(decision: PermissionDecision | null): SiteSettingChoice {
+  if (decision === 'allow') {
+    return 'allow'
+  }
+  if (decision === 'deny') {
+    return 'block'
+  }
+  return 'ask'
+}
+
+function choiceOptions(): SiteSettingOptionView[] {
+  return CHOICE_VALUES.map((value) => ({
+    value,
+    label: t(CHOICE_LABELS[value])
+  }))
+}
+
+function buildSection(target: SiteSettingsTarget): SiteSettingSectionView | null {
+  if (!target.origin) {
+    return null
+  }
+  const options = choiceOptions()
+  const rows: SiteSettingRowView[] = PERMISSION_ROWS.map((key) => {
+    const value = choiceFor(storedDecision(target.profileId, target.origin, key))
+    return {
+      id: key,
+      title: t(PERMISSION_TITLES[key]),
+      kind: 'choice',
+      value,
+      options
+    }
+  })
+  const explanation = t('Pola asks every time unless you choose Allow or Block.')
+  let note = `${explanation} ${t('Applies to this site in this profile.')}`
+  if (target.privateProfile) {
+    note = `${explanation} ${t('Applies to this site until private browsing closes.')}`
+  }
+  return { id: 'permissions', title: t('Permissions'), note, rows }
+}
+
+function changePermission(target: SiteSettingsTarget, optionId: string, rawValue: SiteSettingValue): boolean {
+  if (!target.origin || !isPermissionKey(optionId)) {
+    return false
+  }
+  if (rawValue === 'ask') {
+    forgetDecision(target.profileId, target.origin, optionId)
+    return true
+  }
+  if (rawValue === 'allow') {
+    storeDecision(target.profileId, target.origin, optionId, 'allow')
+    return true
+  }
+  if (rawValue === 'block') {
+    storeDecision(target.profileId, target.origin, optionId, 'deny')
+    return true
+  }
+  return false
 }
 
 export function registerPermissions(ctx: FeatureContext): void {
   const handle = ctx.store.register<PermissionRules>('permissions', {
-    version: 1,
+    version: 2,
     schema: permissionsSchema,
-    createDefault: () => ({ rules: {} })
+    createDefault: createDefaultPermissionRules,
+    migrate: migratePermissionRules
   })
   permissionsHandle = handle
+  ctx.siteSettings.register('permissions', {
+    section: buildSection,
+    change: changePermission
+  })
   ctx.events.on('profile.session-created', (payload) => {
     const data = payload as { profileId: string; session: Session }
-    attachToSession(data.profileId, data.session)
+    attachToSession(data.profileId, data.session, ctx)
   })
   ctx.events.on('profile.deleted', (payload) => {
     const data = payload as { profileId: string }
-    permissionsHandle?.update((draft) => {
-      delete draft.rules[data.profileId]
-    })
+    permissionsHandle?.update((draft) => removeProfileRules(draft, data.profileId))
   })
   ctx.events.on('profile.session-ended', (payload) => {
     const data = payload as { profileId?: string }
@@ -179,4 +333,3 @@ export function registerPermissions(ctx: FeatureContext): void {
     }
   })
 }
-

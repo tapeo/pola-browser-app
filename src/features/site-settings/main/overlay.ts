@@ -8,11 +8,11 @@ import {
   registerRendererContents
 } from '@/features/shell/main'
 
-interface SiteSettingsOverlayHost {
+interface OverlayHost {
   onOverlayLost(): void
 }
 
-let hostRef: SiteSettingsOverlayHost | null = null
+let hostRef: OverlayHost | null = null
 let overlayView: WebContentsView | null = null
 let unregisterContents: (() => void) | null = null
 let attached = false
@@ -135,11 +135,11 @@ function ensureOverlay(): WebContentsView | null {
   return created
 }
 
-export function setupSiteSettingsOverlay(host: SiteSettingsOverlayHost): void {
+export function setupOverlay(host: OverlayHost): void {
   hostRef = host
 }
 
-export function openSiteSettingsOverlay(): boolean {
+export function openOverlay(): boolean {
   const window = activeWindow()
   if (!window) {
     return false
@@ -158,7 +158,7 @@ export function openSiteSettingsOverlay(): boolean {
   return true
 }
 
-export function closeSiteSettingsOverlay(restoreFocus = true): void {
+export function closeOverlay(restoreFocus = true): void {
   detachOverlay()
   if (restoreFocus) {
     focusMainContent()

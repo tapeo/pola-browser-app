@@ -9,6 +9,7 @@ import { registerWebAuthn } from '@/features/webauthn/main'
 import { registerDownloads, startDownloads } from '@/features/downloads/main'
 import { registerExtensions, startExtensions } from '@/features/extensions/main'
 import { registerTabs, startTabs } from '@/features/tabs/main'
+import { registerSiteSettings } from '@/features/site-settings/main'
 import { registerSpacesFeature, startSpacesFeature, stopSpacesFeature } from '@/features/spaces/main'
 import { registerNavigation, startNavigation } from '@/features/navigation/main'
 import { registerLinkPreview, startLinkPreview, stopLinkPreview } from '@/features/link-preview/main'
@@ -210,6 +211,7 @@ export function buildFeatures(): Feature[] {
     { name: 'downloads', setup: (ctx: FeatureContext) => registerDownloads(ctx), start: () => startDownloads() },
     { name: 'extensions', setup: (ctx: FeatureContext) => registerExtensions(ctx), start: () => startExtensions() },
     { name: 'tabs', setup: (ctx: FeatureContext) => registerTabs(ctx), start: () => startTabs() },
+    { name: 'site-settings', setup: (ctx: FeatureContext) => registerSiteSettings(ctx) },
     {
       name: 'spaces',
       setup: (ctx: FeatureContext) => registerSpacesFeature(ctx),

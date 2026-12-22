@@ -5,8 +5,8 @@ import type { Session, WebContents } from 'electron'
 import { z } from 'zod'
 
 import { isPrivateProfileId } from '@/shared/common/profiles'
-import type { SiteSettingsView } from '@/shared/common/types'
 import type { FeatureContext } from '@/shared/main/feature'
+import { t } from '@/shared/main/i18n'
 import type { SliceHandle } from '@/shared/main/store'
 import { getTabManager } from '@/features/tabs/main'
 
@@ -26,11 +26,6 @@ import { isKnownStreamingDomain } from './domains'
 import { drmBrowserDriver } from './platform'
 import { handleDrmProtocolRequest } from './protocol'
 import {
-  closeSiteSettingsOverlay,
-  openSiteSettingsOverlay,
-  setupSiteSettingsOverlay
-} from './site-settings-overlay'
-import {
   addSiteException,
   createDefaultDrmSitePreference,
   drmSiteKey,
@@ -48,7 +43,6 @@ interface WarningEntry {
 
 let schemeRegistered = false
 let sitePreferenceHandle: SliceHandle<DrmSitePreference> | null = null
-let siteSettingsState: SiteSettingsView | null = null
 const privateRememberedSites = new Set<string>()
 const warningByTab = new Map<string, WarningEntry>()
 const suppressedByTab = new Map<string, string>()
@@ -338,13 +332,48 @@ export function registerDrm(ctx: FeatureContext): void {
       privateRememberedSites.clear()
     }
   })
-  setupSiteSettingsOverlay({
-    onOverlayLost: () => {
-      if (!siteSettingsState) {
-        return
+  ctx.siteSettings.register('drm', {
+    section: (target) => {
+      const site = drmSiteKey(target.url)
+      if (!site) {
+        return null
       }
-      siteSettingsState = null
-      ctx.ui.notify()
+      let note = t('Skip the DRM warning for this site.')
+      if (target.privateProfile) {
+        note = t('Skip the DRM warning for this site until private browsing closes.')
+      }
+      return {
+        id: 'drm',
+        title: t('Protected content'),
+        rows: [
+          {
+            id: 'remember',
+            title: t('Continue without DRM'),
+            note,
+            kind: 'switch',
+            value: isSiteRemembered(target.profileId, site)
+          }
+        ]
+      }
+    },
+    change: (target, optionId, value) => {
+      if (optionId !== 'remember') {
+        return false
+      }
+      if (typeof value !== 'boolean') {
+        return false
+      }
+      const site = drmSiteKey(target.url)
+      if (!site) {
+        return false
+      }
+      if (value) {
+        rememberSite(target.profileId, site)
+      } else {
+        forgetSite(target.profileId, site)
+        clearSiteSuppression(target.profileId, site)
+      }
+      return true
     }
   })
   registerTabEvents(ctx)
@@ -369,8 +398,7 @@ export function registerDrm(ctx: FeatureContext): void {
     showWarningIfNeeded(tabId, currentUrl, 'key-system', request.keySystem)
   })
   ctx.view.register(() => ({
-    drm: { browsers: selectableBrowsers(drmBrowserDriver) },
-    siteSettings: siteSettingsState
+    drm: { browsers: selectableBrowsers(drmBrowserDriver) }
   }))
   ctx.commands.register({
     id: 'drm.openInBrowser',
@@ -448,71 +476,9 @@ export function registerDrm(ctx: FeatureContext): void {
     category: 'Navigation',
     scope: 'any',
     schema: z.object({ tabId: z.string() }),
-    run: (args) => {
-      const manager = getTabManager()
-      const record = manager.getRecord(args.tabId)
-      if (!record) {
-        return false
-      }
-      const site = drmSiteKey(record.url)
-      if (!site) {
-        return false
-      }
-      siteSettingsState = {
-        tabId: args.tabId,
-        site,
-        remembered: isSiteRemembered(record.profileId, site),
-        privateProfile: isPrivateProfileId(record.profileId)
-      }
-      ctx.ui.notify()
-      if (!openSiteSettingsOverlay()) {
-        siteSettingsState = null
-        ctx.ui.notify()
-        return false
-      }
-      return true
-    }
-  })
-  ctx.commands.register({
-    id: 'drm.setSiteRemembered',
-    title: 'Remember DRM warning choice for site',
-    category: 'Navigation',
-    scope: 'any',
-    schema: z.object({ tabId: z.string(), remembered: z.boolean() }),
-    run: (args) => {
-      const manager = getTabManager()
-      const record = manager.getRecord(args.tabId)
-      if (!record) {
-        return false
-      }
-      const site = drmSiteKey(record.url)
-      if (!site) {
-        return false
-      }
-      if (args.remembered) {
-        rememberSite(record.profileId, site)
-      } else {
-        forgetSite(record.profileId, site)
-        clearSiteSuppression(record.profileId, site)
-      }
-      if (siteSettingsState && siteSettingsState.tabId === args.tabId) {
-        siteSettingsState = { ...siteSettingsState, remembered: args.remembered }
-        ctx.ui.notify()
-      }
-      return true
-    }
-  })
-  ctx.commands.register({
-    id: 'drm.closeSiteSettings',
-    title: 'Close site settings',
-    category: 'Navigation',
-    scope: 'any',
-    schema: z.undefined(),
-    run: () => {
-      siteSettingsState = null
-      ctx.ui.notify()
-      closeSiteSettingsOverlay()
-      return true
+    run: async (args) => {
+      const result = await ctx.commands.execute('siteSettings.open', { tabId: args.tabId }, { source: 'ui' })
+      return result.ok && result.result === true
     }
   })
 }

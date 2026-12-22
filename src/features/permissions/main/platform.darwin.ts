@@ -1,17 +1,22 @@
 import { systemPreferences } from 'electron'
-import type { PermissionsPlatformDriver } from './platform'
+import type { PermissionsPlatformDriver, SystemMediaDevice } from './platform'
 
 export const darwinPermissionsDriver: PermissionsPlatformDriver = {
-  async requestSystemMediaAccess(permission) {
-    try {
-      if (permission === 'media') {
-        const camera = await systemPreferences.askForMediaAccess('camera')
-        const microphone = await systemPreferences.askForMediaAccess('microphone')
-        return camera || microphone
+  async requestSystemMediaAccess(devices: SystemMediaDevice[]) {
+    let granted = true
+    for (const device of devices) {
+      try {
+        const allowed = await systemPreferences.askForMediaAccess(device)
+        if (!allowed) {
+          granted = false
+        }
+      } catch {
+        granted = false
       }
-    } catch {
-      return false
     }
-    return true
+    return granted
+  },
+  supportsDisplayAudio() {
+    return false
   }
 }

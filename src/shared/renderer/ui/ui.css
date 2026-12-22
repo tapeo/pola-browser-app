@@ -186,6 +186,11 @@
   font-size: var(--text-body);
 }
 
+.ui-popup-select:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 var(--focus-ring-width) var(--focus-ring);
+}
+
 .ui-popup-icon {
   position: absolute;
   right: var(--select-icon-inset);

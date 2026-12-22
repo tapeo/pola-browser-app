@@ -383,11 +383,42 @@ export interface DrmView {
   browsers: DrmBrowserOption[]
 }
 
+export type SiteSettingChoice = 'ask' | 'allow' | 'block'
+
+export type SiteSettingValue = boolean | SiteSettingChoice
+
+export interface SiteSettingOptionView {
+  value: SiteSettingChoice
+  label: string
+}
+
+export interface SiteSettingRowView {
+  id: string
+  title: string
+  note?: string
+  kind: 'switch' | 'choice'
+  value: SiteSettingValue
+  options?: SiteSettingOptionView[]
+}
+
+export interface SiteSettingSectionView {
+  id: string
+  title: string
+  note?: string
+  rows: SiteSettingRowView[]
+}
+
 export interface SiteSettingsView {
   tabId: string
   site: string
-  remembered: boolean
+  origin: string
+  profileId: string
   privateProfile: boolean
+  sections: SiteSettingSectionView[]
+}
+
+export interface ScreenSharePickerView {
+  audioRequested: boolean
 }
 
 export interface KeybindingError {
@@ -544,6 +575,7 @@ export interface ViewState {
   webauthn: WebAuthnView
   drm?: DrmView
   siteSettings?: SiteSettingsView | null
+  screenSharePicker?: ScreenSharePickerView | null
   newTab: NewTabState
   linkPreview: LinkPreviewView
   settingsSection?: string

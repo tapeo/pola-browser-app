@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { displayUrl, isWebUrl, resolveInput, searchHomeUrl, siteLabel } from '@/shared/common/url'
+import { displayUrl, isWebUrl, resolveInput, searchHomeUrl, siteLabel, urlHost, urlOrigin } from '@/shared/common/url'
 
 describe('resolveInput', () => {
   it('keeps urls with scheme', () => {
@@ -64,5 +64,29 @@ describe('isWebUrl', () => {
     expect(isWebUrl('file:///tmp/page.html')).toBe(false)
     expect(isWebUrl('about:blank')).toBe(false)
     expect(isWebUrl('not a url')).toBe(false)
+  })
+})
+
+describe('urlOrigin', () => {
+  it('returns the http origin with port', () => {
+    expect(urlOrigin('https://meet.google.com/abc?x=1#y')).toBe('https://meet.google.com')
+    expect(urlOrigin('http://localhost:3000/page')).toBe('http://localhost:3000')
+  })
+  it('rejects non-web and malformed urls', () => {
+    expect(urlOrigin('about:blank')).toBe('')
+    expect(urlOrigin('file:///tmp/page.html')).toBe('')
+    expect(urlOrigin('not a url')).toBe('')
+    expect(urlOrigin('')).toBe('')
+  })
+})
+
+describe('urlHost', () => {
+  it('keeps www and the port of web urls', () => {
+    expect(urlHost('https://www.google.com/search?q=eee')).toBe('www.google.com')
+    expect(urlHost('http://127.0.0.1:3000/page')).toBe('127.0.0.1:3000')
+  })
+  it('rejects non-web and malformed urls', () => {
+    expect(urlHost('about:blank')).toBe('')
+    expect(urlHost('not a url')).toBe('')
   })
 })

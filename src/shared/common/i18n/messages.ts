@@ -8,6 +8,7 @@ import { themesMessages } from './catalog-themes'
 import { servicesMessages } from './catalog-services'
 import { mainMessages } from './catalog-main'
 import { drmMessages } from './catalog-drm'
+import { permissionsMessages } from './catalog-permissions'
 
 export const MESSAGES = {
   ...commonMessages,
@@ -19,5 +20,6 @@ export const MESSAGES = {
   ...themesMessages,
   ...servicesMessages,
   ...mainMessages,
-  ...drmMessages
+  ...drmMessages,
+  ...permissionsMessages
 }
