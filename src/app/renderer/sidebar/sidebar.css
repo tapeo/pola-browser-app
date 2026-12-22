@@ -163,9 +163,8 @@
   padding: var(--space-2);
   border: var(--border-hairline) solid var(--separator);
   border-radius: var(--radius-lg);
-  background: var(--panel-bg);
+  background: var(--text-bg);
   box-shadow: var(--menu-shadow);
-  backdrop-filter: blur(var(--panel-blur));
   overflow-y: auto;
   animation: ui-rise-in var(--duration-fast) var(--ease-swift);
 }
@@ -1280,9 +1279,8 @@
   padding: var(--space-2) var(--space-4);
   border: var(--border-hairline) solid var(--separator);
   border-radius: var(--radius-sm);
-  background: var(--panel-bg);
+  background: var(--text-bg);
   box-shadow: var(--popover-shadow);
-  backdrop-filter: blur(var(--panel-blur));
   color: var(--label);
   font-size: var(--text-secondary);
   font-weight: var(--font-weight-medium);
@@ -1312,9 +1310,8 @@
   padding: var(--space-2);
   border: var(--border-hairline) solid var(--separator);
   border-radius: var(--radius-sm);
-  background: var(--panel-bg);
+  background: var(--text-bg);
   box-shadow: var(--popover-shadow);
-  backdrop-filter: blur(var(--panel-blur));
   animation: ui-rise-in var(--duration-fast) var(--ease-swift);
 }
 
@@ -1345,9 +1342,8 @@
   padding: var(--space-3);
   border: var(--border-hairline) solid var(--separator);
   border-radius: var(--radius-lg);
-  background: var(--panel-bg);
+  background: var(--text-bg);
   box-shadow: var(--panel-shadow);
-  backdrop-filter: blur(var(--panel-blur));
   animation: ui-rise-in var(--duration-fast) var(--ease-swift);
 }
 
@@ -1521,9 +1517,8 @@
   padding: var(--space-6);
   border: var(--border-hairline) solid var(--separator);
   border-radius: var(--radius-lg);
-  background: var(--panel-bg);
+  background: var(--text-bg);
   box-shadow: var(--panel-shadow);
-  backdrop-filter: blur(var(--panel-blur));
   pointer-events: auto;
 }
 

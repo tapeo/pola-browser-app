@@ -378,9 +378,8 @@
   padding: var(--space-4);
   border: var(--border-hairline) solid var(--separator);
   border-radius: var(--radius-lg);
-  background: var(--panel-bg);
+  background: var(--text-bg);
   box-shadow: var(--popover-shadow);
-  backdrop-filter: blur(var(--panel-blur));
   animation: ui-rise-in var(--duration-fast) var(--ease-swift);
 }
 

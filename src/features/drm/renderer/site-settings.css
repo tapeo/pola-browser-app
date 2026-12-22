@@ -19,8 +19,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: var(--space-12);
-  background: var(--fill-2);
-  backdrop-filter: blur(var(--panel-blur));
+  background: color-mix(in srgb, var(--window-bg) 72%, transparent);
   -webkit-app-region: no-drag;
   animation: ui-fade-in var(--duration-fast) var(--ease-swift);
 }
@@ -34,9 +33,8 @@ body {
   padding: var(--space-8);
   border: var(--border-hairline) solid var(--separator);
   border-radius: var(--radius-lg);
-  background: var(--panel-bg);
+  background: var(--text-bg);
   box-shadow: var(--panel-shadow);
-  backdrop-filter: blur(var(--panel-blur));
   animation: site-settings-modal-in var(--duration-fast) var(--ease-swift);
 }
 
