@@ -4,12 +4,7 @@ A minimal Chromium-based browser for Mac, Windows and Linux. It keeps your tabs 
 
 **[Download Pola](https://polabrowser.com/download)** · [Website](https://polabrowser.com) · [Changelog](https://polabrowser.com/changelog) · [Pricing](https://polabrowser.com/#pricing) · [FAQ](https://polabrowser.com/#faq)
 
-<a href="https://polabrowser.com">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://polabrowser.com/images/app/hero-dark.png">
-    <img alt="Pola Browser window with the sidebar, a web page and the side panel" src="https://polabrowser.com/images/app/hero-light.png">
-  </picture>
-</a>
+https://github.com/user-attachments/assets/c4ce4556-a2e8-49e7-b485-5859f19996e7
 
 ## What you get
 
