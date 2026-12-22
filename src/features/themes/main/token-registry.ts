@@ -24,6 +24,7 @@ export const TOKEN_DEFINITIONS: TokenDefinition[] = [
   { name: 'fill-2', kind: 'color', group: 'Fills', description: 'Second translucent fill', default: 'rgba(0, 0, 0, 0.08)', darkDefault: 'rgba(255, 255, 255, 0.09)' },
   { name: 'fill-3', kind: 'color', group: 'Fills', description: 'Third translucent fill', default: 'rgba(0, 0, 0, 0.05)', darkDefault: 'rgba(255, 255, 255, 0.06)' },
   { name: 'fill-4', kind: 'color', group: 'Fills', description: 'Lightest translucent fill', default: 'rgba(0, 0, 0, 0.03)', darkDefault: 'rgba(255, 255, 255, 0.04)' },
+  { name: 'scrim', kind: 'color', group: 'Effects', description: 'Dimmed backdrop behind previews and overlays', default: 'rgba(0, 0, 0, 0.36)', darkDefault: 'rgba(0, 0, 0, 0.5)' },
   { name: 'content-shadow', kind: 'shadow', group: 'Effects', description: 'Shadow below raised content', default: '0 1px 2px rgba(0, 0, 0, 0.12)', darkDefault: 'none' },
   { name: 'panel-shadow', kind: 'shadow', group: 'Effects', description: 'Shadow below floating panels', default: '0 12px 26px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.08)', darkDefault: '0 14px 32px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.28)' },
   { name: 'menu-shadow', kind: 'shadow', group: 'Effects', description: 'Shadow below menus', default: 'var(--panel-shadow)', darkDefault: 'var(--panel-shadow)' },

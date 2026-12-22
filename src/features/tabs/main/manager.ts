@@ -6,7 +6,7 @@ import { MAX_HISTORY_ENTRIES } from '@/shared/common/constants'
 import { newId } from '@/shared/common/ids'
 import { isPrivateProfileId } from '@/shared/common/profiles'
 import type { TabRuntime, TabView } from '@/shared/common/types'
-import { hasAllowedScheme, sameOrigin } from '@/shared/common/url'
+import { hasAllowedScheme, isWebUrl, sameOrigin } from '@/shared/common/url'
 import { backgroundWindowOptions, isBackgroundWindows, presentWindow } from '@/shared/main/background-windows'
 import type { FeatureContext } from '@/shared/main/feature'
 import { getWebAuthnMode } from '@/shared/main/web-authn-mode'
@@ -26,8 +26,7 @@ import { declaredIconsFromHtml } from './favicon-html'
 import { faviconTarget } from './favicon-policy'
 import { ensureDevToolsDocked } from './devtools'
 import { isPopupFeatures } from './popupFeatures'
-import { previewCardRect } from '@/features/link-preview/shared/bounds'
-import { previewableUrl } from '@/features/link-preview/shared/domain'
+import { PREVIEW_CORNER_RADIUS, previewCardRect } from '@/features/link-preview/shared/bounds'
 
 const FAVICON_FETCH_TIMEOUT_MS = 8000
 const FAVICON_PAGE_MAX_CHARS = 1_000_000
@@ -114,19 +113,6 @@ export type PopupTabHandler = (request: PopupTabRequest) => PopupTabResult | nul
 export type OpenUrlHandler = (url: string, background: boolean, profileId?: string | null) => void
 export type FaviconCacheProvider = (profileId: string, url: string) => string
 
-export interface LinkPreviewPolicy {
-  autoEnabled(): boolean
-  isAutoSource(tabId: string): boolean
-  allowNavigate(sourceUrl: string, targetUrl: string): boolean
-  allowNewTab(sourceUrl: string, targetUrl: string): boolean
-}
-
-export interface LinkClickPayload {
-  url: string
-  shift?: boolean
-  newTab?: boolean
-}
-
 interface RuntimeEntry {
   view: WebContentsView | null
   webContentsId: number | null
@@ -203,7 +189,7 @@ export class TabManager {
   private dockedTabId: string | null = null
   private previewByParent = new Map<string, string>()
   private previewOverlayView: WebContentsView | null = null
-  private previewPolicy: LinkPreviewPolicy | null = null
+  private heldModifiers = new Map<number, Set<string>>()
   private startedAt = Date.now()
   private warmOrder: string[] = []
   private warmTimers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -237,6 +223,13 @@ export class TabManager {
       const overlay = this.previewOverlayView
       const activePreviewId = this.getActivePreviewId()
       const previewView = activePreviewId ? this.runtimes.get(activePreviewId)?.view ?? null : null
+      const overlayVisible = Boolean(overlay && !this.isWebContentsDestroyed(overlay.webContents) && overlay.getVisible())
+      const previewVisible = Boolean(
+        previewView &&
+          previewView !== baseView &&
+          !this.isWebContentsDestroyed(previewView.webContents) &&
+          previewView.getVisible()
+      )
       const others: Electron.View[] = []
       for (const child of children) {
         if (tabViews.has(child as WebContentsView) || child === overlay) {
@@ -250,37 +243,52 @@ export class TabManager {
           // ignore
         }
       }
+      const order: Electron.View[] = []
       if (baseView && !this.isWebContentsDestroyed(baseView.webContents)) {
-        contentView.addChildView(baseView)
+        order.push(baseView)
       }
-      if (overlay && !this.isWebContentsDestroyed(overlay.webContents)) {
-        let visible = false
-        try {
-          visible = overlay.getVisible()
-        } catch {
-          visible = false
-        }
-        if (visible) {
-          contentView.addChildView(overlay)
-        }
+      if (overlayVisible && overlay) {
+        order.push(overlay)
       }
-      if (
-        previewView &&
-        previewView !== baseView &&
-        !this.isWebContentsDestroyed(previewView.webContents)
-      ) {
-        let visible = false
-        try {
-          visible = previewView.getVisible()
-        } catch {
-          visible = false
-        }
-        if (visible) {
-          contentView.addChildView(previewView)
+      if (previewVisible && previewView) {
+        order.push(previewView)
+      }
+      order.push(...others)
+      const indices = order.map((view) => children.indexOf(view))
+      let stacked = indices.every((index) => index >= 0)
+      if (stacked) {
+        for (let index = 1; index < indices.length; index += 1) {
+          if (indices[index] <= indices[index - 1]) {
+            stacked = false
+            break
+          }
         }
       }
-      for (const other of others) {
-        contentView.addChildView(other)
+      if (stacked && baseView) {
+        const baseIndex = children.indexOf(baseView)
+        for (let index = baseIndex + 1; index < children.length; index += 1) {
+          const child = children[index]
+          if (child === previewView || child === overlay) {
+            continue
+          }
+          if (!tabViews.has(child as WebContentsView)) {
+            continue
+          }
+          try {
+            if (child.getVisible()) {
+              stacked = false
+              break
+            }
+          } catch {
+            // ignore
+          }
+        }
+      }
+      if (stacked) {
+        return
+      }
+      for (const view of order) {
+        contentView.addChildView(view)
       }
     } catch {
       // z-order is an optimization
@@ -351,13 +359,45 @@ export class TabManager {
     if (!parent || parent.previewOf) {
       return null
     }
-    if (!previewableUrl(url)) {
+    if (!isWebUrl(url)) {
       return null
     }
     const previewId = newId('tb')
     this.addRecord(previewId, parent.profileId, url, parentTabId)
     this.previewByParent.set(parentTabId, previewId)
     return previewId
+  }
+
+  private watchPreviewWebContents(previewId: string, webContents: WebContents): void {
+    const session = webContents.session
+    const onDownload = (_event: Electron.Event, _item: Electron.DownloadItem, source: WebContents): void => {
+      if (source !== webContents) {
+        return
+      }
+      const record = this.getRecord(previewId)
+      if (!record || !record.previewOf) {
+        return
+      }
+      const currentUrl = webContents.getURL()
+      if (!currentUrl || currentUrl === 'about:blank') {
+        this.closePreview(previewId, { remember: false, focus: true })
+      }
+    }
+    session.on('will-download', onDownload)
+    webContents.once('destroyed', () => {
+      session.removeListener('will-download', onDownload)
+    })
+  }
+
+  private stylePreviewView(tabId: string, view: WebContentsView): void {
+    if (!this.isPreviewTab(tabId)) {
+      return
+    }
+    try {
+      view.setBorderRadius(PREVIEW_CORNER_RADIUS)
+    } catch {
+      // border radius is visual only
+    }
   }
 
   private finishOpenPreview(previewId: string, parentTabId: string): void {
@@ -378,7 +418,7 @@ export class TabManager {
     }
   ): string | null {
     const parent = this.getRecord(parentTabId)
-    if (!parent || parent.previewOf || !previewableUrl(url) || parentTabId === this.dockedTabId) {
+    if (!parent || parent.previewOf || !isWebUrl(url) || parentTabId === this.dockedTabId) {
       return null
     }
     const existing = this.getPreviewIdForParent(parentTabId)
@@ -397,6 +437,7 @@ export class TabManager {
     const details = options?.details
     if (options?.view) {
       this.adoptView(previewId, options.view, !options.guest)
+      this.stylePreviewView(previewId, options.view)
       if (!options.guest) {
         const loadOptions: Electron.LoadURLOptions = {}
         if (details?.referrer) {
@@ -408,8 +449,20 @@ export class TabManager {
         }
         void options.view.webContents.loadURL(url, loadOptions).catch(() => undefined)
       }
+      const previewContents = options.view.webContents
+      this.watchPreviewWebContents(previewId, previewContents)
+      if (options.guest) {
+        const guest = options.guest
+        setImmediate(() => {
+          this.recoverPopupGuest(previewId, guest, details as Electron.HandlerDetails)
+        })
+      }
     } else {
-      this.ensureView(previewId)
+      const entry = this.ensureView(previewId)
+      if (entry?.view) {
+        this.stylePreviewView(previewId, entry.view)
+        this.watchPreviewWebContents(previewId, entry.view.webContents)
+      }
     }
     this.finishOpenPreview(previewId, parentTabId)
     return previewId
@@ -419,6 +472,9 @@ export class TabManager {
     const record = this.getRecord(previewId)
     if (!record || !record.previewOf) {
       return false
+    }
+    if (isHtmlFullScreen()) {
+      setHtmlFullScreen(false)
     }
     const parentTabId = record.previewOf
     const snapshot = { ...record }
@@ -453,6 +509,14 @@ export class TabManager {
     this.updateRecord(previewId, (draft) => {
       delete draft.previewOf
     })
+    const entry = this.runtimes.get(previewId)
+    if (entry?.view) {
+      try {
+        entry.view.setBorderRadius(0)
+      } catch {
+        // border radius is visual only
+      }
+    }
     this.ctx.events.emit('link-preview.changed', { previewTabId: previewId, parentTabId, promoted: true })
     this.syncPreviewViews()
     this.restack(this.activeTabId ? this.runtimes.get(this.activeTabId)?.view ?? null : null)
@@ -460,35 +524,98 @@ export class TabManager {
     return previewId
   }
 
-  handlePreviewLinkClick(webContentsId: number, payload: LinkClickPayload): boolean {
-    if (!payload || typeof payload.url !== 'string' || !previewableUrl(payload.url)) {
-      return false
-    }
-    const tabId = this.findTabIdByWebContentsId(webContentsId)
-    if (!tabId) {
-      return false
-    }
+  reopenPreviewView(tabId: string): void {
     const record = this.getRecord(tabId)
-    if (!record || record.previewOf || tabId === this.dockedTabId) {
+    if (!record || !record.previewOf) {
+      return
+    }
+    this.ensureView(tabId)
+    const entry = this.runtimes.get(tabId)
+    if (entry?.view) {
+      this.stylePreviewView(tabId, entry.view)
+      this.watchPreviewWebContents(tabId, entry.view.webContents)
+    }
+    this.syncPreviewViews()
+    this.restack(this.activeTabId ? this.runtimes.get(this.activeTabId)?.view ?? null : null)
+    this.ctx.events.emit('link-preview.changed', { previewTabId: tabId, parentTabId: record.previewOf })
+    this.ctx.ui.notify()
+    if (this.getActivePreviewId() === tabId) {
+      this.focusPreview(tabId)
+    }
+  }
+
+  private trackModifiers(webContents: WebContents, webContentsId: number): void {
+    const modifiers = new Set<string>()
+    this.heldModifiers.set(webContentsId, modifiers)
+    const modifierNames: Record<string, string> = {
+      Meta: 'meta',
+      Control: 'control',
+      Alt: 'alt',
+      Shift: 'shift'
+    }
+    webContents.on('before-input-event', (_event, input) => {
+      if (input.type !== 'keyDown' && input.type !== 'keyUp') {
+        return
+      }
+      const name = modifierNames[input.key]
+      if (name) {
+        if (input.type === 'keyDown') {
+          modifiers.add(name)
+        } else {
+          modifiers.delete(name)
+        }
+        return
+      }
+      if (input.type === 'keyDown') {
+        if (input.meta) {
+          modifiers.add('meta')
+        }
+        if (input.control) {
+          modifiers.add('control')
+        }
+        if (input.alt) {
+          modifiers.add('alt')
+        }
+        if (input.shift) {
+          modifiers.add('shift')
+        }
+      }
+    })
+    webContents.on('blur', () => {
+      modifiers.clear()
+    })
+    webContents.once('destroyed', () => {
+      this.heldModifiers.delete(webContentsId)
+    })
+  }
+
+  private hasBlockingModifier(tabId: string): boolean {
+    const webContentsId = this.runtimes.get(tabId)?.webContentsId
+    if (webContentsId === null || webContentsId === undefined) {
       return false
     }
-    const policy = this.previewPolicy
-    if (!policy) {
+    const modifiers = this.heldModifiers.get(webContentsId)
+    if (!modifiers) {
       return false
     }
-    if (payload.shift === true) {
-      return this.openPreview(tabId, payload.url) !== null
-    }
-    if (!policy.autoEnabled() || !policy.isAutoSource(tabId)) {
+    return modifiers.has('meta') || modifiers.has('control') || modifiers.has('alt')
+  }
+
+  private shouldPreviewWindowOpen(
+    tabId: string,
+    record: TabsSlice['tabs'][string],
+    details: Electron.HandlerDetails
+  ): boolean {
+    if (record.previewOf || tabId === this.dockedTabId || details.postBody || !isWebUrl(details.url)) {
       return false
     }
-    const allowed = payload.newTab === true
-      ? policy.allowNewTab(record.url, payload.url)
-      : policy.allowNavigate(record.url, payload.url)
-    if (!allowed) {
+    if (details.disposition !== 'new-window' && details.disposition !== 'foreground-tab') {
       return false
     }
-    return this.openPreview(tabId, payload.url) !== null
+    if (this.hasBlockingModifier(tabId)) {
+      return false
+    }
+    return true
   }
 
   private setViewBounds(entry: RuntimeEntry, rect: { x: number; y: number; width: number; height: number }): void {
@@ -630,10 +757,6 @@ export class TabManager {
 
   setFaviconCacheProvider(provider: FaviconCacheProvider): void {
     this.faviconCacheProvider = provider
-  }
-
-  setPreviewPolicy(policy: LinkPreviewPolicy | null): void {
-    this.previewPolicy = policy
   }
 
   setPreviewOverlayView(view: WebContentsView | null): void {
@@ -921,10 +1044,11 @@ export class TabManager {
   }
 
   getActiveWebContents(): WebContents | null {
-    if (!this.activeTabId) {
+    const tabId = this.getActiveTabId()
+    if (!tabId) {
       return null
     }
-    return this.getWebContents(this.activeTabId)
+    return this.getWebContents(tabId)
   }
 
   getTabView(tabId: string): TabView | null {
@@ -1210,6 +1334,7 @@ export class TabManager {
     entry.bounds = null
     entry.crashed = false
     this.attachWebContents(tabId, view)
+    this.stylePreviewView(tabId, view)
     if (!spare) {
       window.contentView.addChildView(view)
     }
@@ -1267,6 +1392,7 @@ export class TabManager {
     window.contentView.addChildView(view)
     view.setVisible(false)
     this.attachWebContents(tabId, view)
+    this.stylePreviewView(tabId, view)
     if (this.activeTabId === tabId && this.runtimes.get(tabId) === entry) {
       const layout = this.ctx.layout.compute()
       this.setViewBounds(entry, layout.tab)
@@ -1283,6 +1409,7 @@ export class TabManager {
     }
     entry.webContentsId = webContentsId
     this.tabByWebContentsId.set(webContentsId, tabId)
+    this.trackModifiers(webContents, webContentsId)
     webContents.once('destroyed', () => {
       this.handleWebContentsDestroyed(tabId, entry, webContentsId)
     })
@@ -1977,6 +2104,9 @@ export class TabManager {
       if (this.previewByParent.get(record.previewOf) === tabId) {
         this.previewByParent.delete(record.previewOf)
       }
+      if (isHtmlFullScreen()) {
+        setHtmlFullScreen(false)
+      }
     } else {
       const childPreview = this.getPreviewIdForParent(tabId)
       if (childPreview) {
@@ -2058,6 +2188,7 @@ export class TabManager {
     this.runtimes.delete(tabId)
     if (webContentsId !== null) {
       this.tabByWebContentsId.delete(webContentsId)
+      this.heldModifiers.delete(webContentsId)
       this.ctx.events.emit('tab.view-destroyed', { tabId, webContentsId })
     }
     entry.view = null
@@ -2112,6 +2243,7 @@ export class TabManager {
     this.runtimes.delete(tabId)
     if (webContentsId !== null) {
       this.tabByWebContentsId.delete(webContentsId)
+      this.heldModifiers.delete(webContentsId)
       this.ctx.events.emit('tab.view-destroyed', { tabId, webContentsId })
     }
     entry.view = null
@@ -2209,6 +2341,40 @@ export class TabManager {
         }
       }
       return { action: 'allow', overrideBrowserWindowOptions: options }
+    }
+    if (this.shouldPreviewWindowOpen(tabId, record, details)) {
+      const profileSession = getSession(record.profileId)
+      return {
+        action: 'allow',
+        createWindow: (options: Electron.BrowserWindowConstructorOptions) => {
+          const guest = (options as unknown as { webContents?: WebContents }).webContents ?? null
+          const webPreferences: Electron.WebPreferences = {
+            ...(options.webPreferences ?? {}),
+            session: profileSession,
+            preload: tabPreloadPath(),
+            additionalArguments: tabArguments(),
+            contextIsolation: true,
+            sandbox: true,
+            nodeIntegration: false,
+            nodeIntegrationInSubFrames: true
+          }
+          let view: WebContentsView
+          if (guest) {
+            view = new WebContentsView({ webContents: guest, webPreferences })
+          } else {
+            view = new WebContentsView({ webPreferences })
+          }
+          const createdContents = view.webContents
+          const previewId = this.openPreview(tabId, details.url, { view, guest, details })
+          if (!previewId) {
+            if (!guest && !this.isWebContentsDestroyed(createdContents)) {
+              createdContents.close()
+            }
+            return createdContents
+          }
+          return createdContents
+        }
+      }
     }
     if (!this.popupHandler) {
       return { action: 'deny' }
@@ -2320,7 +2486,7 @@ export class TabManager {
     const sourceProfileId = this.getRecord(tabId)?.profileId ?? null
     const template: Electron.MenuItemConstructorOptions[] = []
     if (params.linkURL) {
-      if (!this.getRecord(tabId)?.previewOf && previewableUrl(params.linkURL)) {
+      if (!this.getRecord(tabId)?.previewOf && isWebUrl(params.linkURL)) {
         template.push({
           label: t('Open link in preview'),
           click: () => {

@@ -63,7 +63,7 @@ export function LinkPreviewOverlay() {
           title={openAsTabTitle}
           onClick={() => void invoke('linkPreview.openAsTab')}
         >
-          <Icon name="plus" size={16} />
+          <Icon name="expand" size={16} />
         </button>
         <button
           type="button"

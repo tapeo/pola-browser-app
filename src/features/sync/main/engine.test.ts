@@ -220,7 +220,6 @@ function makeCtx(dir: string): Handles {
       suggestionsEnabled: true,
       statisticsEnabled: true,
       historyEnabled: true,
-      linkPreviewAuto: true
     })
   })
   store.load()

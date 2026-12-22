@@ -316,6 +316,11 @@ export function EssentialsGrid({ view }: Props) {
           if (pageTitle && site) {
             tooltip = `${pageTitle}\n${site}`
           }
+          const previewInfo = view.linkPreview
+          let previewTab: TabView | null = null
+          if (previewInfo && previewInfo.parentTabId === id && previewInfo.previewTabId) {
+            previewTab = view.tabs[previewInfo.previewTabId] ?? null
+          }
           const profile = tabProfile(view, tab)
           const showProfile = tab.record.profileId !== defaultProfileId
           if (showProfile && profile) {
@@ -421,6 +426,14 @@ export function EssentialsGrid({ view }: Props) {
               <span className="essential-avatar">
                 <TabIcon tab={tab} />
               </span>
+              {previewTab ? (
+                <span
+                  className="essential-preview-badge"
+                  title={previewTab.record.title || siteLabel(previewTab.record.url)}
+                >
+                  <TabIcon tab={previewTab} />
+                </span>
+              ) : null}
               <TabAudioBadge view={view} tab={tab} variant="tile" />
               <TabProfileEmoji profile={profile} show={showProfile} />
             </div>

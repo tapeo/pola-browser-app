@@ -23,6 +23,7 @@
   --fill-2: rgba(0, 0, 0, 0.08);
   --fill-3: rgba(0, 0, 0, 0.05);
   --fill-4: rgba(0, 0, 0, 0.03);
+  --scrim: rgba(0, 0, 0, 0.36);
   --content-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
   --panel-shadow: 0 12px 26px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.08);
   --menu-shadow: var(--panel-shadow);
@@ -223,6 +224,7 @@
     --fill-2: rgba(255, 255, 255, 0.09);
     --fill-3: rgba(255, 255, 255, 0.06);
     --fill-4: rgba(255, 255, 255, 0.04);
+    --scrim: rgba(0, 0, 0, 0.5);
     --content-shadow: none;
     --panel-shadow: 0 14px 32px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.28);
     --menu-shadow: var(--panel-shadow);
@@ -282,6 +284,7 @@
   --fill-2: rgba(255, 255, 255, 0.09);
   --fill-3: rgba(255, 255, 255, 0.06);
   --fill-4: rgba(255, 255, 255, 0.04);
+  --scrim: rgba(0, 0, 0, 0.5);
   --content-shadow: none;
   --panel-shadow: 0 14px 32px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.28);
   --menu-shadow: var(--panel-shadow);
@@ -340,6 +343,7 @@
   --fill-2: rgba(0, 0, 0, 0.08);
   --fill-3: rgba(0, 0, 0, 0.05);
   --fill-4: rgba(0, 0, 0, 0.03);
+  --scrim: rgba(0, 0, 0, 0.36);
   --content-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
   --panel-shadow: 0 12px 26px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.08);
   --menu-shadow: var(--panel-shadow);

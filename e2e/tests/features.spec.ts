@@ -143,7 +143,7 @@ test('video: HTML5 full screen', async () => {
   }
 })
 
-test('popup: target blank becomes a tab with opener, sized window stays a window', async () => {
+test('popup: window.open without size becomes a preview with opener, sized window stays a window', async () => {
   const server = await startServer()
   const launched = await launchApp()
   try {
@@ -155,18 +155,21 @@ test('popup: target blank becomes a tab with opener, sized window stays a window
       return Boolean(id && current.tabs[id].runtime.loaded)
     })
     const firstTab = (await view()).activeTabId as string
+    await waitFor(async () => (await execInTab(app, firstTab, 'document.title')) === 'Page one')
     await execInTab(app, firstTab, "(document.getElementById('blank').click(), 1)", true)
     await waitFor(async () => {
       const current = await view()
-      return Object.keys(current.tabs).length === 2 && current.activeTabId !== firstTab
+      const previewId = current.linkPreview?.previewTabId
+      return Boolean(previewId && current.tabs[previewId]?.record.previewOf === firstTab && current.tabs[previewId].runtime.loaded)
     }, 10000)
-    const popupTab = (await view()).activeTabId as string
-    await waitFor(async () => (await execInTab(app, popupTab, 'document.title')) === 'Page two', 10000)
-    const opener = await execInTab(app, popupTab, 'window.opener !== null')
-    expect(opener).toBe(true)
+    const previewId = (await view()).linkPreview.previewTabId as string
+    expect((await view()).tabs[previewId].record.url.endsWith('/page2')).toBe(true)
+    expect((await view()).activeTabId).toBe(firstTab)
+    await waitFor(async () => (await execInTab(app, previewId, 'document.title')) === 'Page two', 10000)
+    expect(await execInTab(app, previewId, 'window.opener !== null')).toBe(true)
 
     const windowsBefore = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)
-    await execInTab(app, popupTab, "(window.open('/page2','','width=420,height=320'), 1)", true)
+    await execInTab(app, previewId, "(window.open('/page2','','width=420,height=320'), 1)", true)
     await waitFor(async () => {
       const windows = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)
       return windows === windowsBefore + 1
@@ -195,7 +198,7 @@ test('popup: target blank becomes a tab with opener, sized window stays a window
   }
 })
 
-test('popup: anchor link and modifier click open loading tabs, noopener stays a tab', async () => {
+test('popup: anchor link opens a preview, modifier click opens a loading background tab, links inside a preview open a tab, noopener preview has no opener', async () => {
   const server = await startServer()
   const launched = await launchApp()
   try {
@@ -208,26 +211,24 @@ test('popup: anchor link and modifier click open loading tabs, noopener stays a 
     })
     const firstTab = (await view()).activeTabId as string
     await waitFor(async () => (await execInTab(app, firstTab, 'document.title')) === 'Page one')
-    const contentsBefore = await app.evaluate(({ webContents }) => webContents.getAllWebContents().length)
-
     await execInTab(app, firstTab, "(document.getElementById('popup').click(), 1)", true)
     await waitFor(async () => {
       const current = await view()
-      return Object.keys(current.tabs).length === 2 && current.activeTabId !== firstTab
+      const previewId = current.linkPreview?.previewTabId
+      return Boolean(previewId && current.tabs[previewId]?.record.previewOf === firstTab && current.tabs[previewId].runtime.loaded)
     }, 10000)
-    const anchorTab = (await view()).activeTabId as string
-    await waitFor(async () => (await execInTab(app, anchorTab, 'location.pathname')) === '/popup', 10000)
-    const anchorVisible = await app.evaluate((_electron, tabId) => {
+    const previewId = (await view()).linkPreview.previewTabId as string
+    await waitFor(async () => (await execInTab(app, previewId, 'location.pathname')) === '/popup', 10000)
+    expect((await view()).activeTabId).toBe(firstTab)
+    const previewVisible = await app.evaluate((_electron, tabId) => {
       const hook = (globalThis as Record<string, unknown>).__polaE2E as {
         getTabManager: () => { runtimes: Map<string, { view: Electron.WebContentsView | null }> }
       }
       const entry = hook.getTabManager().runtimes.get(tabId)
       return Boolean(entry?.view?.getVisible())
-    }, anchorTab)
-    expect(anchorVisible).toBe(true)
+    }, previewId)
+    expect(previewVisible).toBe(true)
 
-    await invokeFromPage(page, 'tabs.activate', { tabId: firstTab })
-    await waitFor(async () => (await view()).activeTabId === firstTab)
     const rect = (await execInTab(
       app,
       firstTab,
@@ -266,7 +267,7 @@ test('popup: anchor link and modifier click open loading tabs, noopener stays a 
       const current = await view()
       return Object.keys(current.tabs).length === 3 && current.activeTabId === firstTab
     }, 10000)
-    const backgroundTab = Object.keys((await view()).tabs).find((id) => id !== firstTab && id !== anchorTab) as string
+    const backgroundTab = Object.keys((await view()).tabs).find((id) => id !== firstTab && id !== previewId) as string
     await waitFor(async () => {
       const state = (await app.evaluate((_electron, tabId) => {
         const hook = (globalThis as Record<string, unknown>).__polaE2E as {
@@ -281,27 +282,36 @@ test('popup: anchor link and modifier click open loading tabs, noopener stays a 
       return Boolean(state && state.url.includes('/popup') && state.loading === false)
     }, 10000)
 
-    const windowsBefore = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)
+    await execInTab(app, previewId, "(window.open('/page2'), 1)", true)
+    await waitFor(async () => {
+      const current = await view()
+      const active = current.activeTabId
+      return Boolean(active && active !== firstTab && active !== previewId && current.tabs[active]?.record.url.endsWith('/page2') && current.tabs[active].runtime.loaded)
+    }, 10000)
+    const insideTab = (await view()).activeTabId as string
+    expect((await view()).tabs[insideTab].record.previewOf).toBeUndefined()
+
+    await invokeFromPage(page, 'tabs.activate', { tabId: firstTab })
+    await waitFor(async () => (await view()).activeTabId === firstTab)
+    await invokeFromPage(page, 'linkPreview.close')
+    await waitFor(async () => (await view()).linkPreview.previewTabId === null && !(await view()).tabs[previewId])
+
     await execInTab(app, firstTab, "(window.open('/page2', '_blank', 'noopener,noreferrer'), 1)", true)
     await waitFor(async () => {
       const current = await view()
-      return Object.keys(current.tabs).length === 4
+      const nextPreview = current.linkPreview?.previewTabId
+      return Boolean(nextPreview && current.tabs[nextPreview]?.record.url.endsWith('/page2') && current.tabs[nextPreview].runtime.loaded)
     }, 10000)
-    const noopenerTab = Object.keys((await view()).tabs).find(
-      (id) => id !== firstTab && id !== anchorTab && id !== backgroundTab
-    ) as string
-    await waitFor(async () => (await execInTab(app, noopenerTab, 'document.title')) === 'Page two', 10000)
+    const noopenerPreview = (await view()).linkPreview.previewTabId as string
+    expect(await execInTab(app, noopenerPreview, 'window.opener === null')).toBe(true)
     const windowsAfter = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)
-    expect(windowsAfter).toBe(windowsBefore)
+    expect(windowsAfter).toBe(1)
 
-    for (const tabId of [anchorTab, backgroundTab, noopenerTab]) {
+    for (const tabId of [backgroundTab, insideTab]) {
       await invokeFromPage(page, 'tabs.close', { tabId })
     }
+    await invokeFromPage(page, 'linkPreview.close')
     await waitFor(async () => Object.keys((await view()).tabs).length === 1, 10000)
-    await waitFor(async () => {
-      const count = await app.evaluate(({ webContents }) => webContents.getAllWebContents().length)
-      return count === contentsBefore
-    }, 10000)
   } finally {
     await launched.app.close()
     await cleanupUserData(launched.userDataDir)
@@ -1282,7 +1292,7 @@ test('sidebar: hide and show, persisted, full-width tab', async () => {
   try {
     const statePath = path.join(userDataDir, 'state.json')
     const stored = JSON.parse(fs.readFileSync(statePath, 'utf8')) as { slices: { settings: { v: number; data: { sidebarVisible: boolean } } } }
-    expect(stored.slices.settings.v).toBe(8)
+    expect(stored.slices.settings.v).toBe(7)
     expect(stored.slices.settings.data.sidebarVisible).toBe(false)
 
     const second = await launchApp({ userDataDir })

@@ -111,6 +111,7 @@ Color tokens:
 | `fill-2` | Second translucent fill |
 | `fill-3` | Third translucent fill |
 | `fill-4` | Lightest translucent fill |
+| `scrim` | Dimmed backdrop behind previews and overlays |
 | `content-shadow` | Shadow below raised content |
 | `panel-shadow` | Shadow below floating panels |
 | `menu-shadow` | Shadow below menus |

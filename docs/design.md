@@ -143,6 +143,7 @@ When a theme, region or part sets `accent` or `selection-text`, Pola derives the
 | `fill-2` | Fills | color | `rgba(0, 0, 0, 0.08)` | `rgba(255, 255, 255, 0.09)` | Second translucent fill |
 | `fill-3` | Fills | color | `rgba(0, 0, 0, 0.05)` | `rgba(255, 255, 255, 0.06)` | Third translucent fill |
 | `fill-4` | Fills | color | `rgba(0, 0, 0, 0.03)` | `rgba(255, 255, 255, 0.04)` | Lightest translucent fill |
+| `scrim` | Effects | color | `rgba(0, 0, 0, 0.36)` | `rgba(0, 0, 0, 0.5)` | Dimmed backdrop behind previews and overlays |
 | `content-shadow` | Effects | box-shadow | `0 1px 2px rgba(0, 0, 0, 0.12)` | `none` | Shadow below raised content |
 | `panel-shadow` | Effects | box-shadow | `0 12px 26px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.08)` | `0 14px 32px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.28)` | Shadow below floating panels |
 | `menu-shadow` | Effects | box-shadow | `var(--panel-shadow)` | `var(--panel-shadow)` | Shadow below menus |
@@ -519,6 +520,7 @@ States usable inside `parts.<name>.states`: `unloaded`, `open`, `hover`, `active
 | `warning` | `triangle-alert` |
 | `file` | `file` |
 | `reveal` | `folder-search` |
+| `expand` | `maximize-2` |
 | `plus` | `plus` |
 | `minus` | `minus` |
 | `check` | `check` |

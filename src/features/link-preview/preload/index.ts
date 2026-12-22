@@ -1,5 +1,13 @@
 import { ipcRenderer } from 'electron'
-import { LINK_CLICK_CHANNEL, LINK_ESCAPE_CHANNEL } from '../shared/channels'
+import {
+  LINK_ESCAPE_CHANNEL,
+  LINK_PREVIEW_OPEN_CHANNEL,
+  LINK_PREVIEW_STATE_CHANNEL,
+  LINK_PREVIEW_STATE_QUERY
+} from '../shared/channels'
+import { appLinkHostsMatch } from '../shared/host'
+
+let interceptExternalLinks = false
 
 function isTopFrame(): boolean {
   try {
@@ -29,10 +37,22 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return false
 }
 
-function linkUrlFromEvent(event: MouseEvent): string | null {
-  if (event.button !== 0) {
-    return null
+function handleKeyDown(event: KeyboardEvent): void {
+  if (event.key !== 'Escape' || event.isComposing) {
+    return
   }
+  if (isEditableTarget(event.target)) {
+    return
+  }
+  window.setTimeout(() => {
+    if (event.defaultPrevented) {
+      return
+    }
+    ipcRenderer.send(LINK_ESCAPE_CHANNEL)
+  }, 0)
+}
+
+function linkOpenTarget(event: MouseEvent): { url: string; target: string } | null {
   let anchor: HTMLAnchorElement | null = null
   for (const item of event.composedPath()) {
     if (item instanceof HTMLAnchorElement && item.href) {
@@ -54,55 +74,42 @@ function linkUrlFromEvent(event: MouseEvent): string | null {
   if (!/^https?:\/\//i.test(href)) {
     return null
   }
-  return href
-}
-
-function targetOpensNewTab(event: MouseEvent): boolean {
-  for (const item of event.composedPath()) {
-    if (item instanceof HTMLAnchorElement) {
-      return Boolean(item.target && item.target.toLowerCase() === '_blank')
-    }
-  }
-  return false
+  return { url: href, target: (anchor.target || '').toLowerCase() }
 }
 
 function handleClick(event: MouseEvent): void {
-  if (event.button !== 0 || event.defaultPrevented) {
+  if (!interceptExternalLinks || event.defaultPrevented) {
     return
   }
-  if (event.metaKey || event.ctrlKey || event.altKey) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) {
     return
   }
-  const url = linkUrlFromEvent(event)
-  if (!url) {
+  const link = linkOpenTarget(event)
+  if (!link) {
     return
   }
-  const handled = ipcRenderer.sendSync(LINK_CLICK_CHANNEL, {
-    url,
-    shift: event.shiftKey,
-    newTab: targetOpensNewTab(event)
-  }) as boolean
-  if (handled) {
-    event.preventDefault()
-  }
-}
-
-function handleKeyDown(event: KeyboardEvent): void {
-  if (event.key !== 'Escape' || event.isComposing) {
+  if (link.target && link.target !== '_self') {
     return
   }
-  if (isEditableTarget(event.target)) {
+  let targetHost = ''
+  try {
+    targetHost = new URL(link.url).hostname.toLowerCase()
+  } catch {
     return
   }
-  window.setTimeout(() => {
-    if (event.defaultPrevented) {
-      return
-    }
-    ipcRenderer.send(LINK_ESCAPE_CHANNEL)
-  }, 0)
+  const sourceHost = window.location.hostname.toLowerCase()
+  if (appLinkHostsMatch(sourceHost, targetHost)) {
+    return
+  }
+  event.preventDefault()
+  ipcRenderer.send(LINK_PREVIEW_OPEN_CHANNEL, { url: link.url })
 }
 
 if (isTopFrame()) {
+  interceptExternalLinks = ipcRenderer.sendSync(LINK_PREVIEW_STATE_QUERY) === true
+  ipcRenderer.on(LINK_PREVIEW_STATE_CHANNEL, (_event, enabled: unknown) => {
+    interceptExternalLinks = enabled === true
+  })
   window.addEventListener('click', handleClick, false)
   window.addEventListener('keydown', handleKeyDown, false)
 }

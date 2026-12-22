@@ -94,8 +94,7 @@ function readSettings(): Settings {
       sidebarVisible: true,
       suggestionsEnabled: true,
       statisticsEnabled: true,
-      historyEnabled: true,
-      linkPreviewAuto: true
+      historyEnabled: true
     }
   }
   const data = ctxRef.store.getEntry('settings')?.data as Settings
@@ -345,11 +344,10 @@ export function registerShell(ctx: FeatureContext): void {
     sidebarVisible: true,
     suggestionsEnabled: true,
     statisticsEnabled: true,
-    historyEnabled: true,
-    linkPreviewAuto: true
+    historyEnabled: true
   }
   settingsHandle = ctx.store.register<Settings>('settings', {
-    version: 8,
+    version: 7,
     schema: settingsSchema,
     createDefault: () => ({ ...defaultSettings }),
     migrate: migrateSettingsSlice
@@ -443,8 +441,7 @@ export function registerShell(ctx: FeatureContext): void {
         sidebarVisible: z.boolean().optional(),
         suggestionsEnabled: z.boolean().optional(),
         statisticsEnabled: z.boolean().optional(),
-        historyEnabled: z.boolean().optional(),
-        linkPreviewAuto: z.boolean().optional()
+        historyEnabled: z.boolean().optional()
       })
     }),
     run: (args) => {

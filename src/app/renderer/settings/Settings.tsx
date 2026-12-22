@@ -446,16 +446,6 @@ export function Settings() {
               </FormRow>
               <DefaultBrowserRow />
               <WelcomeTourRow />
-              <FormRow
-                label={t('Preview links from pinned tabs')}
-                sub={t('Open links from pinned and essential tabs in a preview over the page instead of a new tab')}
-              >
-                <Switch
-                  label={t('Preview links from pinned tabs')}
-                  checked={view.settings.linkPreviewAuto !== false}
-                  onChange={(next) => void invokeOrThrow('shell.updateSettings', { patch: { linkPreviewAuto: next } })}
-                />
-              </FormRow>
             </FormGroup>
           </div>
         ) : null}

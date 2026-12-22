@@ -1762,3 +1762,23 @@
   width: var(--icon-size-sm);
   height: var(--icon-size-sm);
 }
+
+.essential-tile .essential-preview-badge {
+  position: absolute;
+  left: var(--essential-badge-offset);
+  bottom: var(--essential-badge-offset);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  border-radius: var(--radius-xs);
+  background: var(--window-bg);
+  pointer-events: none;
+}
+
+.essential-tile .essential-preview-badge .tab-favicon {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}

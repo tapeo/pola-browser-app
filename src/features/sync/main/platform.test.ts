@@ -69,7 +69,6 @@ describe('cross-OS cloud sync', () => {
         suggestionsEnabled: true,
         statisticsEnabled: true,
         historyEnabled: true,
-      linkPreviewAuto: true
       }
     } as unknown as RemoteSliceData
 

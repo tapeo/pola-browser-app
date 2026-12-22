@@ -40,7 +40,6 @@ function repairedData(): RemoteSliceData {
       suggestionsEnabled: true,
       statisticsEnabled: true,
       historyEnabled: true,
-      linkPreviewAuto: true
     }
   }
 }

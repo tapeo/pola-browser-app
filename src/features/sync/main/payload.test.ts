@@ -40,7 +40,6 @@ function sliceData(): Record<string, unknown> {
       suggestionsEnabled: true,
       statisticsEnabled: true,
       historyEnabled: true,
-      linkPreviewAuto: true
     }
   }
 }

@@ -17,7 +17,7 @@ body {
 .link-preview-overlay {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.36);
+  background: var(--scrim);
   animation: link-preview-backdrop-in var(--duration-fast) var(--ease-swift) both;
 }
 
@@ -33,7 +33,6 @@ body {
 .link-preview-frame {
   position: absolute;
   box-sizing: border-box;
-  border: var(--border-hairline) solid var(--separator);
   border-radius: var(--radius-lg);
   background: var(--window-bg);
   box-shadow: var(--panel-shadow);
@@ -65,5 +64,5 @@ body {
 
 .link-preview-action:hover {
   background: var(--accent);
-  color: var(--button-on-accent, var(--label));
+  color: var(--selection-text);
 }

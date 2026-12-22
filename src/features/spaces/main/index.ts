@@ -672,6 +672,7 @@ function reopenTabWithProfile(
   mutate?: (draft: TabRecord) => void
 ): void {
   const manager = getTabManager()
+  const preview = manager.isPreviewTab(tabId)
   const placement = getSpacesSlice().placements[tabId]
   const wasActive = getActiveTabId() === tabId
   const isLoaded = manager.getRuntime(tabId).loaded
@@ -681,6 +682,11 @@ function reopenTabWithProfile(
     draft.history = null
     mutate?.(draft)
   })
+  if (preview) {
+    manager.reopenPreviewView(tabId)
+    ctxRef?.ui.notify()
+    return
+  }
   if (wasActive || (placement && placement.kind === 'essential')) {
     lastEmittedActive = undefined
     emitActive()
@@ -1843,6 +1849,9 @@ export function adoptTabRecord(tabId: string, options?: { activate?: boolean }):
 }
 
 export function rememberClosedPreview(record: TabRecord): void {
+  if (isPrivateProfileId(record.profileId)) {
+    return
+  }
   const copy: TabRecord = { ...record }
   delete copy.previewOf
   const placement: Placement = {
@@ -1850,9 +1859,6 @@ export function rememberClosedPreview(record: TabRecord): void {
     spaceId: currentSpaceId(),
     folderId: null,
     order: 0
-  }
-  if (isPrivateProfileId(copy.profileId)) {
-    placement.private = true
   }
   closedStack.push({ record: copy, placement, closedAt: Date.now() })
   while (closedStack.length > MAX_CLOSED_TABS) {
