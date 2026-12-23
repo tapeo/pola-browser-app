@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { FeatureContext } from '@/shared/main/feature'
 import { getMainWindow } from '@/features/shell/main'
 import type { DefaultBrowserStatus } from '../shared/types'
+import { parseThemeLink } from '@/shared/common/theme-links'
 import { LaunchUrlQueue, toFileUrl, toLaunchUrl } from './launch-urls'
 import { defaultBrowserDriver } from './platform'
 
@@ -96,8 +97,21 @@ export function captureOpenUrls(): void {
   }
 }
 
+function openThemeLink(id: string): void {
+  void ctxRef?.commands.execute('themes.openLink', { id }, { source: 'system' }).then((result) => {
+    if (!result.ok) {
+      ctxRef?.log(`Could not open theme link: ${result.error}`)
+    }
+  })
+}
+
 function openIncomingUrl(url: string): void {
   if (!ctxRef) {
+    return
+  }
+  const themeId = parseThemeLink(url)
+  if (themeId) {
+    openThemeLink(themeId)
     return
   }
   const window = getMainWindow()

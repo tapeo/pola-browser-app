@@ -6,6 +6,7 @@ import { invokeOrThrow } from '@/shared/renderer/pola'
 import { t } from '@/shared/renderer/i18n'
 import { Button, TextArea } from '@/shared/renderer/ui/components'
 import { pastedThemeHasCss } from './importCss'
+import { themeNotes } from './themeNotes'
 
 interface ThemeImportPanelProps {
   customCss: boolean
@@ -13,26 +14,8 @@ interface ThemeImportPanelProps {
   onAdded: (message: string) => void
 }
 
-function warningsText(count: number): string {
-  if (count === 1) {
-    return t('1 warning, see the list above.')
-  }
-  return t('{count} warnings, see the list above.', { count })
-}
-
 function addedMessage(name: string, warnings: string[], hasCss: boolean, customCss: boolean): string {
-  let message = t('Added "{name}" and selected it.', { name })
-  if (hasCss) {
-    if (customCss) {
-      message += t(' It uses custom CSS.')
-    } else {
-      message += t(' Its CSS is not applied while Custom theme CSS is off.')
-    }
-  }
-  if (warnings.length > 0) {
-    message += ` ${warningsText(warnings.length)}`
-  }
-  return message
+  return t('Added "{name}" and selected it.', { name }) + themeNotes(warnings, hasCss, customCss)
 }
 
 export function ThemeImportPanel({ customCss, onClose, onAdded }: ThemeImportPanelProps): ReactNode {

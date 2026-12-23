@@ -4,6 +4,7 @@ import path from 'node:path'
 import { app, clipboard, nativeTheme, shell } from 'electron'
 import { z } from 'zod'
 
+import { THEME_GALLERY_ORIGIN } from '@/shared/common/theme-links'
 import { createDefaultThemeLayoutValues } from '@/shared/common/themeLayout'
 import type {
   ThemeCssRecipe,
@@ -23,6 +24,8 @@ import { createThemeFile, duplicateThemeFile, openCreatedFile, openUserThemeFile
 import { SYSTEM_THEME, getBuiltinThemes } from './builtins'
 import { registerThemeCommands } from './commands'
 import { prepareThemeImport, writeImportedTheme } from './import'
+import type { PreparedThemeImport } from './import'
+import { ThemeLinkRequests } from './link-request'
 import { splitCssLines } from './css'
 import { GUIDE_FILE_NAME, SCHEMA_FILE_NAME, ensureThemesDir, scanThemes, uniqueUserThemeId, watchThemesDir, writeFileIfChanged } from './files'
 import { buildThemeGuide, extractCssRecipes } from './guide'
@@ -46,6 +49,7 @@ const themesSchema = z.object({
 })
 
 let ctxRef: FeatureContext | null = null
+let linkRequests: ThemeLinkRequests | null = null
 let sliceHandle: SliceHandle<ThemesSlice> | null = null
 let themesDir = ''
 let mode: ThemeMode = 'system'
@@ -252,7 +256,12 @@ function buildView(): ThemesViewState {
     }
     cloned.push(copy)
   }
+  let link = null
+  if (linkRequests) {
+    link = linkRequests.view()
+  }
   return {
+    link,
     mode,
     modeForced: restoreMode !== undefined,
     slot,
@@ -382,7 +391,18 @@ function openThemesFolderCommand(): boolean {
 }
 
 function openThemeGalleryCommand(): boolean {
-  void shell.openExternal('https://polabrowser.com/themes')
+  if (!ctxRef) {
+    return false
+  }
+  const ctx = ctxRef
+  // The gallery opens in a Pola tab: the default browser may be another one, and a link there could not reach this app.
+  void ctx.commands.execute('tabs.create', { url: `${themesOrigin()}/themes` }, { source: 'system' }).then((result) => {
+    if (!result.ok) {
+      void shell.openExternal(`${THEME_GALLERY_ORIGIN}/themes`)
+      return
+    }
+    void ctx.commands.execute('shell.focusMainWindow', undefined, { source: 'system' })
+  })
   return true
 }
 
@@ -432,8 +452,78 @@ function importTheme(text: string, onConflict: ThemeImportConflictMode): ThemeIm
   return result
 }
 
+function themesOrigin(): string {
+  const override = process.env.POLA_THEMES_ORIGIN
+  if (override && (!app.isPackaged || process.env.POLA_E2E === '1')) {
+    return override
+  }
+  return THEME_GALLERY_ORIGIN
+}
+
+function writeLinkTheme(prepared: PreparedThemeImport, onConflict: ThemeImportConflictMode): ThemeImportResult {
+  const result = writeImportedTheme(themesDir, prepared, onConflict, reservedThemeIds())
+  if (result.status === 'added') {
+    rescan()
+    selectTheme(result.id)
+  }
+  return result
+}
+
+function createLinkRequests(ctx: FeatureContext): ThemeLinkRequests {
+  return new ThemeLinkRequests({
+    themesDir: () => themesDir,
+    reservedIds: reservedThemeIds,
+    builtinSummary: (id) => {
+      if (!builtinThemes.some((theme) => theme.id === id)) {
+        return null
+      }
+      return findSummary(id)
+    },
+    userThemeFiles: () => [...userFileNames.values()],
+    summarize: (theme) => buildSummaries([theme], new Set(), new Map())[0],
+    openSettings: () => {
+      void ctx.commands.execute('shell.openSettings', { section: 'appearance' }, { source: 'system' })
+    },
+    notify: () => ctx.ui.notify(),
+    selectTheme: (id) => {
+      selectTheme(id)
+    },
+    writeTheme: writeLinkTheme,
+    origin: themesOrigin
+  })
+}
+
+function openThemeLink(id: string): boolean {
+  if (!linkRequests) {
+    return false
+  }
+  void linkRequests.open(id)
+  return true
+}
+
+function applyThemeLink(onConflict: ThemeImportConflictMode | undefined): ThemeImportResult {
+  if (!linkRequests) {
+    return { status: 'invalid', issues: ['No theme is waiting to be added'] }
+  }
+  return linkRequests.apply(onConflict)
+}
+
+function cancelThemeLink(): boolean {
+  linkRequests?.cancel()
+  return true
+}
+
 export function registerThemes(ctx: FeatureContext): void {
   ctxRef = ctx
+  linkRequests = createLinkRequests(ctx)
+  ctx.events.on('settings.closed', () => {
+    linkRequests?.cancel()
+  })
+  ctx.events.on('onboarding.shown', () => {
+    if (linkRequests?.isOpen()) {
+      void ctx.commands.execute('shell.openSettings', { section: 'appearance' }, { source: 'system' })
+    }
+  })
   sliceHandle = ctx.store.register<ThemesSlice>('themes', {
     version: 2,
     schema: themesSchema,
@@ -449,6 +539,9 @@ export function registerThemes(ctx: FeatureContext): void {
     openThemeFile: openThemeFileCommand,
     openThemesFolder: openThemesFolderCommand,
     openGallery: openThemeGalleryCommand,
+    openLink: openThemeLink,
+    applyLink: applyThemeLink,
+    cancelLink: cancelThemeLink,
     themeGuide,
     copyThemeGuide,
     themeRecipes,

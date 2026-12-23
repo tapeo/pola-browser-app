@@ -16,7 +16,7 @@ import type { SiteSettingsTarget } from '@/shared/main/site-settings'
 import { attachDisplayCapture } from './display-capture'
 import { resolvePermissionOrigin } from './origin'
 import { permissionsDriver } from './platform'
-import { keysForCheck, keysForRequest, mediaSystemDevices } from './requests'
+import { keysForCheck, keysForRequest, mediaSystemDevices, themeLinkFromExternalRequest } from './requests'
 import {
   createDefaultPermissionRules,
   deleteDecision,
@@ -246,6 +246,14 @@ function attachToSession(profileId: string, profileSession: Session, ctx: Featur
   })
 
   profileSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    if (permission === 'openExternal') {
+      const themeId = themeLinkFromExternalRequest(details)
+      if (themeId) {
+        void ctx.commands.execute('themes.openLink', { id: themeId }, { source: 'system' })
+      }
+      callback(false)
+      return
+    }
     if (ALWAYS_ALLOWED.includes(permission)) {
       callback(true)
       return

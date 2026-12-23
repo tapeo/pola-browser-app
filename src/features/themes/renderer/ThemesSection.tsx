@@ -7,6 +7,7 @@ import { Button } from '@/shared/renderer/ui/components'
 
 import { ThemeGuidePanel } from './ThemeGuidePanel'
 import { ThemeImportPanel } from './ThemeImportPanel'
+import { ThemeLinkPanel } from './ThemeLinkPanel'
 import { ThemeModeRow } from './ThemeModeRow'
 import { ThemePicker } from './ThemePicker'
 
@@ -14,6 +15,7 @@ export function ThemesSection({ view }: { view: ViewState }): ReactNode {
   const [importOpen, setImportOpen] = useState(false)
   const [guideOpen, setGuideOpen] = useState(false)
   const [notice, setNotice] = useState('')
+  const [linkNotice, setLinkNotice] = useState('')
   const themesView = view.themes
   if (!themesView) {
     return null
@@ -32,6 +34,16 @@ export function ThemesSection({ view }: { view: ViewState }): ReactNode {
   if (notice) {
     noticeRow = <p className="settings-hint settings-notice">{notice}</p>
   }
+  let linkPanel: ReactNode = null
+  if (themesView.link) {
+    linkPanel = <ThemeLinkPanel themesView={themesView} link={themesView.link} onApplied={setLinkNotice} />
+  } else if (linkNotice) {
+    linkPanel = (
+      <p className="settings-hint settings-notice" role="status">
+        {linkNotice}
+      </p>
+    )
+  }
   let importPanel: ReactNode = null
   if (importOpen) {
     importPanel = <ThemeImportPanel customCss={themesView.customCss} onClose={closeImport} onAdded={themeAdded} />
@@ -41,8 +53,12 @@ export function ThemesSection({ view }: { view: ViewState }): ReactNode {
     guidePanel = <ThemeGuidePanel onClose={closeGuide} />
   }
   return (
-    <div className="settings-section" onClickCapture={() => setNotice('')}>
+    <div className="settings-section" onClickCapture={() => {
+        setNotice('')
+        setLinkNotice('')
+      }}>
       <h2>{t('Theme')}</h2>
+      {linkPanel}
       <ThemePicker themesView={themesView} />
       <ThemeModeRow view={view} />
       <h3 className="theme-heading">{t('Create your own')}</h3>

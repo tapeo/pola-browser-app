@@ -1,3 +1,4 @@
+import { isThemeGalleryUrl, parseThemeLink } from '@/shared/common/theme-links'
 import type { PermissionKey } from './rules'
 
 interface RequestHints {
@@ -81,4 +82,20 @@ export function mediaSystemDevices(keys: PermissionKey[]): ('camera' | 'micropho
     devices.push('microphone')
   }
   return devices
+}
+
+// A page asking to open an external app (permission 'openExternal'). Returns the theme id only for a pola://themes/<id>
+// link requested by the main frame of the gallery site: any other page could otherwise push Settings in front of the user.
+export function themeLinkFromExternalRequest(details: unknown): string | null {
+  if (!details || typeof details !== 'object') {
+    return null
+  }
+  const { externalURL, requestingUrl, isMainFrame } = details as { externalURL?: unknown; requestingUrl?: unknown; isMainFrame?: unknown }
+  if (isMainFrame !== true || typeof externalURL !== 'string' || typeof requestingUrl !== 'string') {
+    return null
+  }
+  if (!isThemeGalleryUrl(requestingUrl)) {
+    return null
+  }
+  return parseThemeLink(externalURL)
 }

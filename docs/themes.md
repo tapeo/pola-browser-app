@@ -26,6 +26,25 @@ The file id comes from `name`, lowercased and reduced to lowercase letters, digi
 
 The pasted object is written as it is, formatted with two-space indentation, so unknown keys and warnings stay visible in the file, and a `css` array stays an array while a `css` string stays a string. A new theme is assigned to both slots it supports and applied right away, without opening the editor.
 
+### Adding a theme from the gallery
+
+The gallery at polabrowser.com/themes has a **Use in Pola** button on every theme. It opens `pola://themes/<id>`, where `<id>` follows the theme id pattern and nothing else is accepted: no query, hash, port or other path. The link carries only the id, never a URL or JSON.
+
+Pola opens Settings › Appearance with a panel at the top: a preview, the name and author (or "Built into Pola"), **Use theme** and **Cancel**. Nothing is saved or changed before **Use theme**, because any web page can try to open a `pola://` link. The panel is kept in memory only; closing Settings, a new link or **Cancel** drops it.
+
+- A theme built into this version is selected without using the network.
+- Any other theme is read from `https://polabrowser.com/themes/<id>/install.json` (`{ version: 1, id, name, author, source, theme? }`): no redirects, 10 seconds, 512 KiB, and the id must match. The `theme` object then goes through the same validation as Paste JSON (256 KiB).
+- The file is named after the gallery id, not the theme name: `fjord.json`. A saved theme with the same content, under any file name, is selected instead of written again. A different file with that name shows **Replace** and **Keep both** in the panel right away. Replacing also selects the theme.
+- A built-in theme this version does not have, a newer `install.json` version, or a theme that fails validation shows "Update Pola to use this theme." with **Check for updates**. A missing id shows "This theme is not in the gallery."; a network or server error shows **Try again**.
+- A theme with `css` shows the same warning as Paste JSON.
+- Links open from the system (macOS `open-url`, Windows and Linux command line, second instance), including a cold start. If the welcome window opens afterwards, Settings comes back in front.
+- A `pola://themes/<id>` link clicked inside Pola is honored only when it is requested by the main frame of `https://polabrowser.com`: the `openExternal` permission is always answered `false`, and the link runs `themes.openLink` instead. A link opened in a new tab or window is denied the same way.
+- **More themes** opens the gallery in a Pola tab and brings the main window forward.
+
+Commands: `themes.openLink { id }`, `themes.applyLink { onConflict? }` (uses only the theme held by the main process, never JSON sent by a window; it always selects the theme) and `themes.cancelLink`. The panel state is `ThemesViewState.link` (`loading`, `error` with `offline`, `not-found` or `unsupported`, or `ready`). For tests, `POLA_THEMES_ORIGIN` replaces the gallery origin in unpackaged builds and in E2E runs only.
+
+The `pola` scheme is declared in `electron-builder.yml` (`protocols`, which also covers the macOS Info.plist and the Linux `.desktop` MIME type) and in `resources/installer.nsh` for Windows, where the registry keys are removed on uninstall but kept on update. The address and shape of `install.json` is a contract with `pola-web` and does not change.
+
 ## File format
 
 ```json
@@ -550,7 +569,7 @@ Settings › Appearance has **Custom theme CSS**, on by default. When it is off,
 
 Pola's tests check the built-in themes and System's fallback colors against WCAG contrast ratios on `window-bg`, `text-bg`, `chrome-bg`, gradient stops on the sidebar, the active sidebar row and the panel header, at three levels: `standard` for themes with partial palettes, `full` for complete palettes and System, and `strict` for High contrast. The shared targets are `label` 7:1, `label-2` 4.5:1, `link` 4.5:1, `accent` 3:1 and `selection-text` 4.5:1 on `selection`; unloaded tab text at `tab-unloaded-opacity` must reach 3:1, or 4.5:1 for `strict`; the full level also requires every token and all 8 `profile-*` colors to be defined, `label-3` and `placeholder` at least 3:1, `focus-ring` at least 3:1 and `selection-text` 4.5:1 on `accent`. Button text must reach 4.5:1 on its background in every state (7:1 for `strict`), and disabled button text 3:1 (4.5:1 for `strict`). Keeping `label-3` at least 3:1 also keeps the Essentials tile borders readable. The same targets are a good starting point for your own themes.
 
-Settings › Appearance has **New theme** (writes and opens a starter file and assigns it to both slots), **Paste JSON** (adds a theme from pasted JSON), **Theme guide** (opens the generated `design.md` with **Copy design.md** for the clipboard and the CSS recipes with **Copy CSS** and **Copy as JSON array**), **Duplicate** (copies a built-in or user theme into the same slots it occupies), **Open themes folder** and **More themes** (opens the gallery at polabrowser.com/themes). Selecting a theme applies it immediately.
+Settings › Appearance has **New theme** (writes and opens a starter file and assigns it to both slots), **Paste JSON** (adds a theme from pasted JSON), **Theme guide** (opens the generated `design.md` with **Copy design.md** for the clipboard and the CSS recipes with **Copy CSS** and **Copy as JSON array**), **Duplicate** (copies a built-in or user theme into the same slots it occupies), **Open themes folder** and **More themes** (opens the gallery at polabrowser.com/themes in a Pola tab). Selecting a theme applies it immediately.
 
 A theme that follows the system and keeps vibrancy:
 

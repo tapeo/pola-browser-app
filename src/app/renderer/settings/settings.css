@@ -236,6 +236,27 @@
   margin-top: var(--space-4);
 }
 
+.theme-link {
+  outline: none;
+}
+
+.theme-link-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  margin-bottom: var(--space-4);
+}
+
+.theme-link-preview {
+  flex-shrink: 0;
+  width: var(--theme-card-width);
+}
+
+.theme-link-name {
+  font-size: var(--text-body);
+  font-weight: var(--font-weight-semibold);
+}
+
 .theme-import-conflict {
   margin-top: var(--space-4);
 }

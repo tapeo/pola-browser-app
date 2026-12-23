@@ -18,6 +18,9 @@ export interface ThemeCommandHandlers {
   toggleCustomCss: () => boolean
   importTheme: (text: string, onConflict: ThemeImportConflictMode) => ThemeImportResult
   openGallery: () => boolean
+  openLink: (id: string) => boolean
+  applyLink: (onConflict: ThemeImportConflictMode | undefined) => ThemeImportResult
+  cancelLink: () => boolean
 }
 
 export function registerThemeCommands(ctx: FeatureContext, handlers: ThemeCommandHandlers): void {
@@ -138,5 +141,29 @@ export function registerThemeCommands(ctx: FeatureContext, handlers: ThemeComman
       }
       return handlers.importTheme(args.text, mode)
     }
+  })
+  ctx.commands.register({
+    id: 'themes.openLink',
+    title: 'Open theme link',
+    category: 'Themes',
+    scope: 'any',
+    schema: z.object({ id: z.string() }),
+    run: (args) => handlers.openLink(args.id)
+  })
+  ctx.commands.register({
+    id: 'themes.applyLink',
+    title: 'Add the theme from a link',
+    category: 'Themes',
+    scope: 'any',
+    schema: z.object({ onConflict: z.enum(['ask', 'replace', 'keepBoth']).optional() }).optional(),
+    run: (args) => handlers.applyLink(args?.onConflict)
+  })
+  ctx.commands.register({
+    id: 'themes.cancelLink',
+    title: 'Dismiss the theme from a link',
+    category: 'Themes',
+    scope: 'any',
+    schema: z.undefined(),
+    run: () => handlers.cancelLink()
   })
 }

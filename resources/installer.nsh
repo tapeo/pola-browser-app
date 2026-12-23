@@ -15,6 +15,11 @@
   WriteRegStr SHCTX "Software\Clients\StartMenuInternet\Pola\Capabilities\FileAssociations" ".html" "PolaHTML"
 
   WriteRegStr SHCTX "Software\RegisteredApplications" "Pola" "Software\Clients\StartMenuInternet\Pola\Capabilities"
+
+  WriteRegStr SHCTX "Software\Classes\pola" "" "URL:Pola link"
+  WriteRegStr SHCTX "Software\Classes\pola" "URL Protocol" ""
+  WriteRegStr SHCTX "Software\Classes\pola\DefaultIcon" "" "$INSTDIR\${APP_EXECUTABLE_FILENAME},0"
+  WriteRegStr SHCTX "Software\Classes\pola\shell\open\command" "" '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" "%1"'
 !macroend
 
 !macro customUnInstall
@@ -22,5 +27,6 @@
     DeleteRegValue SHCTX "Software\RegisteredApplications" "Pola"
     DeleteRegKey SHCTX "Software\Clients\StartMenuInternet\Pola"
     DeleteRegKey SHCTX "Software\Classes\PolaHTML"
+    DeleteRegKey SHCTX "Software\Classes\pola"
   ${endIf}
 !macroend

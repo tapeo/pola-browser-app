@@ -5,6 +5,7 @@ import type { WebContents } from 'electron'
 import { MAX_HISTORY_ENTRIES } from '@/shared/common/constants'
 import { newId } from '@/shared/common/ids'
 import { isPrivateProfileId } from '@/shared/common/profiles'
+import { isThemeGalleryUrl, parseThemeLink } from '@/shared/common/theme-links'
 import type { TabRuntime, TabView } from '@/shared/common/types'
 import { hasAllowedScheme, isWebUrl, sameOrigin } from '@/shared/common/url'
 import { backgroundWindowOptions, isBackgroundWindows, presentWindow } from '@/shared/main/background-windows'
@@ -2526,6 +2527,15 @@ export class TabManager {
   private handleWindowOpen(tabId: string, details: Electron.HandlerDetails): Electron.WindowOpenHandlerResponse {
     const record = this.getRecord(tabId)
     if (!record) {
+      return { action: 'deny' }
+    }
+    const themeId = parseThemeLink(details.url)
+    if (themeId) {
+      // A pola:// link opened in a new tab or window: honored from the gallery, never left as an empty tab.
+      const pageUrl = this.getWebContents(tabId)?.getURL() ?? ''
+      if (isThemeGalleryUrl(pageUrl)) {
+        void this.ctx.commands.execute('themes.openLink', { id: themeId }, { source: 'system' })
+      }
       return { action: 'deny' }
     }
     if (isPopupFeatures(details.features ?? '')) {

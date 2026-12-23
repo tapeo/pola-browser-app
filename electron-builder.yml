@@ -20,6 +20,10 @@ protocols:
       - http
       - https
     role: Viewer
+  - name: Pola link
+    schemes:
+      - pola
+    role: Viewer
 fileAssociations:
   - ext:
       - html

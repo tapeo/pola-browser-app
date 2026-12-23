@@ -6,6 +6,7 @@ import type { ThemeImportConflictMode, ThemeImportResult } from '@/shared/common
 
 import { countThemeFiles, ensureThemesDir, uniqueFileName } from './files'
 import { parseThemeObject } from './parse'
+import type { ParsedTheme } from './parse'
 import { MAX_FILE_BYTES, MAX_THEME_FILES } from './tokens'
 
 export interface PreparedThemeImport {
@@ -14,6 +15,7 @@ export interface PreparedThemeImport {
   baseId: string
   warnings: string[]
   hasCss: boolean
+  theme: ParsedTheme
 }
 
 export type ThemeImportPreparation = { ok: false; issues: string[] } | ({ ok: true } & PreparedThemeImport)
@@ -48,7 +50,8 @@ function parsePastedJson(text: string): { ok: true; value: unknown } | { ok: fal
   }
 }
 
-export function prepareThemeImport(text: string): ThemeImportPreparation {
+// fileId names the file instead of the theme name: the gallery passes its own id, so the same theme always lands in the same file.
+export function prepareThemeImport(text: string, fileId?: string): ThemeImportPreparation {
   if (!text.trim()) {
     return { ok: false, issues: [t('Paste a theme JSON first')] }
   }
@@ -67,7 +70,9 @@ export function prepareThemeImport(text: string): ThemeImportPreparation {
     raw = { version: 1, ...raw }
   }
   let baseId = 'my-theme'
-  if (typeof raw.name === 'string') {
+  if (fileId !== undefined) {
+    baseId = fileId
+  } else if (typeof raw.name === 'string') {
     baseId = slugifyThemeName(raw.name)
   }
   const theme = parseThemeObject(baseId, raw, 'builtin')
@@ -80,7 +85,8 @@ export function prepareThemeImport(text: string): ThemeImportPreparation {
     name: theme.name,
     baseId,
     warnings: [...theme.issues],
-    hasCss: theme.css.trim() !== ''
+    hasCss: theme.css.trim() !== '',
+    theme
   }
 }
 

@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isWindowsDrivePath } from '@/shared/common/platform'
+import { parseThemeLink, themeLinkFor } from '@/shared/common/theme-links'
 
 const ACCEPTED_PROTOCOLS = new Set(['http:', 'https:', 'file:'])
 const URL_SCHEME_PREFIX = /^[a-zA-Z][a-zA-Z0-9+.-]*:/
@@ -18,6 +19,13 @@ export function toIncomingUrl(raw: string): string | null {
   try {
     parsed = new URL(raw)
   } catch {
+    return null
+  }
+  if (parsed.protocol === 'pola:') {
+    const themeId = parseThemeLink(raw)
+    if (themeId) {
+      return themeLinkFor(themeId)
+    }
     return null
   }
   if (!ACCEPTED_PROTOCOLS.has(parsed.protocol)) {

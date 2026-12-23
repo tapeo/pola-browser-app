@@ -547,7 +547,27 @@ export interface ThemeImportAdded {
 
 export type ThemeImportResult = ThemeImportInvalid | ThemeImportConflict | ThemeImportAdded
 
+export type ThemeLinkErrorKind = 'offline' | 'not-found' | 'unsupported'
+
+// A theme chosen from the gallery with a pola://themes/<id> link, waiting for the user's confirmation.
+export type ThemeLinkView =
+  | { status: 'loading'; id: string }
+  | { status: 'error'; id: string; kind: ThemeLinkErrorKind }
+  | {
+      status: 'ready'
+      id: string
+      name: string
+      author: string | null
+      builtin: boolean
+      installed: boolean
+      conflictFile: string | null
+      hasCss: boolean
+      warnings: string[]
+      summary: ThemeSummary
+    }
+
 export interface ThemesViewState {
+  link: ThemeLinkView | null
   mode: ThemeMode
   modeForced: boolean
   slot: ThemeSlot

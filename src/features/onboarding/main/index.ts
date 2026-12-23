@@ -94,6 +94,7 @@ function openWelcome(): void {
   })
   welcomeWindow = created
   created.on('closed', handleWelcomeClosed)
+  ctxRef?.events.emit('onboarding.shown')
 }
 
 function closeFromCommand(outcome: OnboardingOutcome): void {

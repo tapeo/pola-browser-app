@@ -530,6 +530,7 @@ export function openSettings(section?: string): void {
   })
   settingsWindow.on('closed', () => {
     settingsWindow = null
+    ctxRef?.events.emit('settings.closed')
   })
 }
 
@@ -673,6 +674,21 @@ export function registerShell(ctx: FeatureContext): void {
         section = args.section
       }
       openSettings(section)
+      return true
+    }
+  })
+  ctx.commands.register({
+    id: 'shell.focusMainWindow',
+    title: 'Show the main window',
+    category: 'Pola',
+    scope: 'any',
+    schema: z.undefined(),
+    run: () => {
+      const window = getMainWindow()
+      if (!window || window.isDestroyed()) {
+        return false
+      }
+      presentWindow(window)
       return true
     }
   })

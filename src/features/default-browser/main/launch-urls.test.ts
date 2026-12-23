@@ -28,6 +28,15 @@ describe('toIncomingUrl', () => {
     expect(toIncomingUrl('file:///tmp/page.html')).toBe('file:///tmp/page.html')
   })
 
+  it('accepts only pola links that add a gallery theme', () => {
+    expect(toIncomingUrl('pola://themes/fjord')).toBe('pola://themes/fjord')
+    expect(toIncomingUrl('pola://themes/fjord/')).toBe('pola://themes/fjord')
+    expect(toIncomingUrl('pola://themes/fjord?x=1')).toBeNull()
+    expect(toIncomingUrl('pola://themes/Fjord')).toBeNull()
+    expect(toIncomingUrl('pola://settings')).toBeNull()
+    expect(toIncomingUrl('pola:fjord')).toBeNull()
+  })
+
   it('rejects other schemes and invalid input', () => {
     expect(toIncomingUrl('mailto:person@example.com')).toBeNull()
     expect(toIncomingUrl('file:///')).toBeNull()
