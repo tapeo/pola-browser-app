@@ -29,6 +29,20 @@ function SlotProblem({ themesView, slot }: { themesView: ThemesViewState; slot: 
   return <div className="settings-error">{message}</div>
 }
 
+function forcedModeNotice(themesView: ThemesViewState): string | null {
+  if (!themesView.modeForced) {
+    return null
+  }
+  const applied = themesView.themes.find((theme) => theme.id === themesView.resolvedId)
+  if (!applied) {
+    return null
+  }
+  if (themesView.mode === 'dark') {
+    return t('"{name}" is dark only. Appearance is set to Always dark until you choose a theme with both modes.', { name: applied.name })
+  }
+  return t('"{name}" is light only. Appearance is set to Always light until you choose a theme with both modes.', { name: applied.name })
+}
+
 export function ThemePicker({ themesView }: { themesView: ThemesViewState }): ReactNode {
   const themes = orderThemes(themesView.themes)
   const theme = shownTheme(themes, themesView, themesView.slot) ?? themes[0]
@@ -38,14 +52,21 @@ export function ThemePicker({ themesView }: { themesView: ThemesViewState }): Re
   const apply = (id: string): void => {
     void invoke('themes.select', { id })
   }
+  const notice = forcedModeNotice(themesView)
   return (
     <div className="theme-picker">
-      <p className="settings-hint">
-        {t('In light mode: {light}. In dark mode: {dark}.', {
-          light: themeName(themesView, 'light'),
-          dark: themeName(themesView, 'dark')
-        })}
-      </p>
+      {notice ? (
+        <p className="settings-hint" role="status">
+          {notice}
+        </p>
+      ) : (
+        <p className="settings-hint">
+          {t('In light mode: {light}. In dark mode: {dark}.', {
+            light: themeName(themesView, 'light'),
+            dark: themeName(themesView, 'dark')
+          })}
+        </p>
+      )}
       <SlotProblem themesView={themesView} slot="light" />
       <SlotProblem themesView={themesView} slot="dark" />
       <ThemeSlider themes={themes} themesView={themesView} selectedId={theme.id} onSelect={apply} />

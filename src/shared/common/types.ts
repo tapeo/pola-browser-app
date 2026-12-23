@@ -549,6 +549,7 @@ export type ThemeImportResult = ThemeImportInvalid | ThemeImportConflict | Theme
 
 export interface ThemesViewState {
   mode: ThemeMode
+  modeForced: boolean
   slot: ThemeSlot
   lightId: string
   darkId: string

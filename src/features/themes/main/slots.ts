@@ -16,6 +16,25 @@ export interface ThemesSlice {
   darkId: string
   legacyId?: string
   customCss?: boolean
+  restoreMode?: ThemeMode
+}
+
+export interface ModeSelection {
+  mode: ThemeMode
+  restoreMode?: ThemeMode
+}
+
+// Picks the appearance mode after a theme is chosen without an explicit slot.
+// A theme that covers both modes restores the mode the user had before a forced switch.
+// A theme that covers only the other mode forces that mode, remembering the previous one.
+export function modeAfterSelection(current: ModeSelection, slot: ThemeSlot, supports: ThemeSlot[]): ModeSelection {
+  if (supports.includes('light') && supports.includes('dark')) {
+    return { mode: current.restoreMode ?? current.mode }
+  }
+  if (supports.length === 0 || supports.includes(slot)) {
+    return current
+  }
+  return { mode: supports[0], restoreMode: current.restoreMode ?? current.mode }
 }
 
 export const DEFAULT_THEME_ID = SYSTEM_THEME_ID

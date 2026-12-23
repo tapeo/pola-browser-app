@@ -566,6 +566,8 @@ The app has an appearance mode, saved with the theme selection:
 - **Always light** uses the light slot all the time.
 - **Always dark** uses the dark slot all the time.
 
+Choosing a theme that supports only the other mode switches the appearance to that mode, so the theme is visible at once. Settings › Appearance then says so and shows the theme name. Choosing a theme that supports both modes restores the mode that was set before the switch; choosing a mode by hand cancels the restore.
+
 The mode sets the native appearance source. Native menus, dialogs and `<select>` elements follow the mode. The web pages in tabs see the same `prefers-color-scheme`, and the macOS system colors used as a base layer follow the mode.
 
 Settings › Appearance shows every theme in one slider. Clicking a theme applies it right away to every slot it supports. A theme supports a slot when:

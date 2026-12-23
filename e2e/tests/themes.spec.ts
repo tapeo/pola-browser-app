@@ -359,3 +359,43 @@ test('themes: slider applies a theme as soon as it is chosen', async () => {
     await cleanupUserData(userDataDir)
   }
 })
+
+test('themes: a single-mode theme switches the appearance and a both-mode theme restores it', async () => {
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pola-themes-forced-'))
+  const themesDir = path.join(userDataDir, 'themes')
+  fs.mkdirSync(themesDir, { recursive: true })
+  fs.writeFileSync(
+    path.join(themesDir, 'night-only.json'),
+    JSON.stringify({ version: 1, name: 'Night Only', appearance: 'dark', base: { accent: '#ff8800' } }),
+    'utf8'
+  )
+  const launched = await launchApp({ userDataDir })
+  try {
+    const { page, view, app } = launched
+    await invokeFromPage(page, 'themes.setMode', { mode: 'light' })
+    await invokeFromPage(page, 'shell.openSettings')
+    const settings = await waitForWindow(app, '/settings/index.html')
+    await settings.getByRole('button', { name: 'Appearance' }).click()
+    const slider = settings.getByRole('radiogroup', { name: 'Theme' })
+    await expect(slider.getByRole('radio', { name: 'Night Only' })).toHaveCount(1)
+
+    await slider.locator('input[name="theme"][value="night-only"]').click({ force: true })
+    await expect.poll(async () => (await view()).themes?.darkId).toBe('night-only')
+    await expect.poll(async () => (await view()).themes?.mode).toBe('dark')
+    expect((await view()).themes?.modeForced).toBe(true)
+    await expect.poll(async () => app.evaluate(({ nativeTheme }) => nativeTheme.themeSource)).toBe('dark')
+    await expect.poll(async () => page.evaluate(() => document.documentElement.dataset.themeId)).toBe('night-only')
+    await expect(settings.getByRole('status')).toContainText('"Night Only" is dark only.')
+    await expect(slider.getByRole('radio', { name: 'Night Only, In use' })).toBeChecked()
+
+    await settings.getByRole('button', { name: 'Next theme' }).click()
+    await expect.poll(async () => (await view()).themes?.lightId).toBe('haze')
+    await expect.poll(async () => (await view()).themes?.mode).toBe('light')
+    expect((await view()).themes?.modeForced).toBe(false)
+    await expect.poll(async () => app.evaluate(({ nativeTheme }) => nativeTheme.themeSource)).toBe('light')
+    await expect(settings.getByText('In light mode: Haze. In dark mode: Haze.')).toBeVisible()
+  } finally {
+    await launched.app.close()
+    await cleanupUserData(userDataDir)
+  }
+})

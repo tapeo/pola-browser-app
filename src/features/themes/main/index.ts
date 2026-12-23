@@ -32,7 +32,7 @@ import type { ParsedTheme } from './parse'
 import type { ThemesSlice } from './slots'
 import { resolveTheme } from './resolve'
 import { buildThemeJsonSchema } from './schema'
-import { DEFAULT_THEME_ID, DEFAULT_THEMES_SLICE, currentThemeId, legacySelection, migrateThemesSlice, pickSlotTheme } from './slots'
+import { DEFAULT_THEME_ID, DEFAULT_THEMES_SLICE, currentThemeId, legacySelection, migrateThemesSlice, modeAfterSelection, pickSlotTheme } from './slots'
 import { buildSummaries } from './summaries'
 import { RETIRED_THEME_IDS, SYSTEM_THEME_ID } from './tokens'
 
@@ -41,13 +41,15 @@ const themesSchema = z.object({
   lightId: z.string(),
   darkId: z.string(),
   legacyId: z.string().optional(),
-  customCss: z.boolean().optional()
+  customCss: z.boolean().optional(),
+  restoreMode: z.enum(['system', 'light', 'dark']).optional()
 })
 
 let ctxRef: FeatureContext | null = null
 let sliceHandle: SliceHandle<ThemesSlice> | null = null
 let themesDir = ''
 let mode: ThemeMode = 'system'
+let restoreMode: ThemeMode | undefined
 let customCssEnabled = true
 let cachedRecipes: CssRecipe[] | null = null
 let lightId = DEFAULT_THEME_ID
@@ -107,6 +109,11 @@ function persistSelection(): void {
     draft.mode = mode
     draft.lightId = lightId
     draft.darkId = darkId
+    if (restoreMode === undefined) {
+      delete draft.restoreMode
+    } else {
+      draft.restoreMode = restoreMode
+    }
     if (draft.legacyId !== undefined) {
       delete draft.legacyId
     }
@@ -142,6 +149,7 @@ function recompute(): void {
   const nextKey = JSON.stringify({
     revision,
     mode,
+    restoreMode,
     customCss: customCssEnabled,
     lightId,
     darkId,
@@ -246,6 +254,7 @@ function buildView(): ThemesViewState {
   }
   return {
     mode,
+    modeForced: restoreMode !== undefined,
     slot,
     lightId,
     darkId,
@@ -287,6 +296,9 @@ function selectTheme(id: string, targetSlot?: ThemeSlot): string {
     if (summary.supports.includes('dark')) {
       darkId = id
     }
+    const next = modeAfterSelection({ mode, restoreMode }, slot, summary.supports)
+    mode = next.mode
+    restoreMode = next.restoreMode
   }
   persistSelection()
   recompute()
@@ -295,6 +307,7 @@ function selectTheme(id: string, targetSlot?: ThemeSlot): string {
 
 function setThemeMode(next: ThemeMode): ThemeMode {
   mode = next
+  restoreMode = undefined
   persistSelection()
   recompute()
   return next
@@ -470,6 +483,7 @@ export function startThemes(): void {
   if (sliceHandle) {
     const stored = sliceHandle.get()
     mode = stored.mode
+    restoreMode = stored.restoreMode
     customCssEnabled = stored.customCss !== false
     lightId = stored.lightId
     darkId = stored.darkId

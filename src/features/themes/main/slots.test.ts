@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { SYSTEM_THEME, getBuiltinThemes } from './builtins'
 import { createErrorTheme, parseThemeObject } from './parse'
 import type { ParsedTheme } from './parse'
-import { DEFAULT_THEMES_SLICE, currentThemeId, legacySelection, migrateThemesSlice, pickSlotTheme } from './slots'
+import { DEFAULT_THEMES_SLICE, currentThemeId, legacySelection, migrateThemesSlice, modeAfterSelection, pickSlotTheme } from './slots'
 
 function findBuiltin(id: string): ParsedTheme {
   const theme = getBuiltinThemes().find((item) => item.id === id)
@@ -140,5 +140,33 @@ describe('migrateThemesSlice', () => {
   it('leaves newer data untouched', () => {
     const data = { mode: 'dark', lightId: 'paper', darkId: 'dusk' }
     expect(migrateThemesSlice(2, data)).toBe(data)
+  })
+})
+
+describe('modeAfterSelection', () => {
+  it('forces the mode of a single-mode theme chosen in the other mode', () => {
+    expect(modeAfterSelection({ mode: 'light' }, 'light', ['dark'])).toEqual({ mode: 'dark', restoreMode: 'light' })
+    expect(modeAfterSelection({ mode: 'system' }, 'light', ['dark'])).toEqual({ mode: 'dark', restoreMode: 'system' })
+  })
+
+  it('keeps the mode when the theme supports the shown slot', () => {
+    const current = { mode: 'dark' as const }
+    expect(modeAfterSelection(current, 'dark', ['dark'])).toBe(current)
+    expect(modeAfterSelection({ mode: 'system' }, 'light', ['light', 'dark'])).toEqual({ mode: 'system' })
+  })
+
+  it('does not overwrite the remembered mode when a second single-mode theme is chosen', () => {
+    const forced = { mode: 'dark' as const, restoreMode: 'light' as const }
+    expect(modeAfterSelection(forced, 'light', ['dark'])).toEqual({ mode: 'dark', restoreMode: 'light' })
+  })
+
+  it('restores the remembered mode when a theme with both modes is chosen', () => {
+    const forced = { mode: 'dark' as const, restoreMode: 'light' as const }
+    expect(modeAfterSelection(forced, 'dark', ['light', 'dark'])).toEqual({ mode: 'light' })
+  })
+
+  it('leaves the mode alone when the theme supports no mode', () => {
+    const current = { mode: 'light' as const }
+    expect(modeAfterSelection(current, 'light', [])).toBe(current)
   })
 })
