@@ -139,6 +139,12 @@ export POLA_RELEASE_ENTITLEMENTS="/path/outside/repo/entitlements.mac.release.pl
 
 With all of these set, `scripts/patch-dev-app.mjs` embeds the provisioning profile and signs the dev bundle with Hardened Runtime. Missing variables or `POLA_DEV_SIGN=0` keep the unsigned `com.polabrowser.pola.dev` fallback.
 
+## Web Push test bench
+
+`node scripts/push-demo.mjs` serves a page on `http://127.0.0.1:8765/` that subscribes to Web Push and a server that sends real pushes (VAPID, aes128gcm) through the push service the browser chose. Open the page in Pola, press Subscribe, then Send now, Send in 15 s (to test with the tab out of view or closed), Send without data, or Send 3 (same tag). `PORT` changes the port; the VAPID key is kept in the system temp directory so a subscription survives a restart of the script.
+
+A packaged build has no push server unless one is given: run it with `POLA_PUSH_SERVER_URL=wss://push.services.mozilla.com/` (an empty value turns Web Push off), or build with the same variable set. `POLA_PUSH_DEBUG=1` prints each step of a push without its content. An unsigned dev app is refused by macOS notifications; sign it with `POLA_SIGN_IDENTITY` to see the banners.
+
 ## DRM
 
 DRM playback is not supported in this release. Pola does not load the Widevine component and ships no castLabs VMP signing hooks; pages that request Widevine or PlayReady show the in-tab warning page described in [compatibility.md](compatibility.md#drm). Packaging still applies the Electron fuses in `scripts/after-pack.mjs` during `afterPack`, before signing on macOS and Windows.

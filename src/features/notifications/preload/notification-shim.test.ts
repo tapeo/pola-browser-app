@@ -50,11 +50,6 @@ function setup(ask: boolean, refuse = false): Harness {
   FakeNotification.requests = []
   const shown: FakeNotification[] = []
   const active = { isActive: true }
-  class Registration {
-    showNotification(): Promise<void> {
-      return Promise.resolve()
-    }
-  }
   const permissions = {
     query(descriptor: { name: string }): Promise<{ state: string }> {
       if (descriptor.name === 'notifications') {
@@ -65,7 +60,6 @@ function setup(ask: boolean, refuse = false): Harness {
   }
   const scope = globalThis as unknown as Record<string, unknown>
   scope.Notification = FakeNotification
-  scope.ServiceWorkerRegistration = Registration
   Object.defineProperty(globalThis, 'navigator', {
     value: { userActivation: active, permissions },
     configurable: true,
@@ -143,16 +137,5 @@ describe('installNotificationShim', () => {
   it('requires the new operator', () => {
     const wrapped = harness.Notification as unknown as (title: string) => unknown
     expect(() => wrapped('Hi')).toThrow(TypeError)
-  })
-
-  it('turns showNotification into a notification without actions', async () => {
-    FakeNotification.realPermission = 'granted'
-    const registration = new (harness.scope.ServiceWorkerRegistration as new () => {
-      showNotification(title: string, options?: unknown): Promise<void>
-      getNotifications(): Promise<unknown[]>
-    })()
-    await expect(registration.showNotification('Hi', { tag: 'a', actions: [{ action: 'x' }], body: 'b' })).resolves.toBeUndefined()
-    expect(harness.events).toEqual([{ kind: 'shown', tag: 'a' }])
-    await expect(registration.getNotifications()).resolves.toEqual([])
   })
 })

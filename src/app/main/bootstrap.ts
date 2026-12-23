@@ -48,6 +48,8 @@ const runtimeIdentity = resolveRuntimeIdentity({
 })
 
 app.setName(runtimeIdentity.appName)
+// Windows groups and shows notifications under this id; it is a no-op elsewhere.
+app.setAppUserModelId(app.isPackaged ? 'com.polabrowser.pola' : 'com.polabrowser.pola.dev')
 if (runtimeIdentity.userDataDir) {
   fs.mkdirSync(runtimeIdentity.userDataDir, { recursive: true })
   app.setPath('userData', runtimeIdentity.userDataDir)

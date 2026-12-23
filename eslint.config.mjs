@@ -32,7 +32,8 @@ const FEATURES = [
   'updater',
   'drm',
   'passwords',
-  'notifications'
+  'notifications',
+  'web-push'
 ]
 
 const FEATURE_DEPS = {
@@ -67,7 +68,8 @@ const FEATURE_DEPS = {
   updater: [],
   drm: ['tabs', 'shell'],
   passwords: ['tabs', 'profiles', 'shell', 'link-preview'],
-  notifications: ['tabs', 'shell', 'permissions']
+  notifications: ['tabs', 'shell', 'permissions'],
+  'web-push': ['notifications', 'permissions', 'profiles', 'tabs', 'shell']
 }
 
 const LEGACY_PLATFORM_FILES = [

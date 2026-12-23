@@ -159,42 +159,4 @@ export function installNotificationShim(options: ShimOptions, report: (event: No
       })
     } catch {}
   }
-
-  const registration = scope.ServiceWorkerRegistration
-  if (registration && registration.prototype) {
-    // Electron accepts showNotification() and shows nothing, so a page-initiated one is turned into
-    // a regular notification. Actions are not supported there. Notifications raised inside a
-    // service worker are out of reach.
-    try {
-      Object.defineProperty(registration.prototype, 'showNotification', {
-        configurable: true,
-        writable: true,
-        enumerable: true,
-        value: function showNotification(title: unknown, init?: unknown): Promise<void> {
-          try {
-            const copy: Record<string, unknown> = {}
-            if (init && typeof init === 'object') {
-              for (const key of Object.keys(init as Record<string, unknown>)) {
-                if (key !== 'actions') {
-                  copy[key] = (init as Record<string, unknown>)[key]
-                }
-              }
-            }
-            new Wrapped(title, copy)
-          } catch (error) {
-            return Promise.reject(error)
-          }
-          return Promise.resolve()
-        }
-      })
-      Object.defineProperty(registration.prototype, 'getNotifications', {
-        configurable: true,
-        writable: true,
-        enumerable: true,
-        value: function getNotifications(): Promise<unknown[]> {
-          return Promise.resolve([])
-        }
-      })
-    } catch {}
-  }
 }

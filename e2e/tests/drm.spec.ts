@@ -254,14 +254,14 @@ test('drm: key-system warning continues with optional remember and resets from c
     expect(overlay?.bounds.height).toBe(overlay?.height)
     const checkedBefore = await siteSettingsEval(
       app,
-      "document.querySelector('.ui-switch')?.getAttribute('aria-checked') ?? ''"
+      "([...document.querySelectorAll('.site-settings-section')].find((section) => section.textContent.includes('Protected content')).querySelector('.ui-switch'))?.getAttribute('aria-checked') ?? ''"
     )
     expect(checkedBefore).toBe('true')
-    await siteSettingsEval(app, "document.querySelector('.ui-switch').click()")
+    await siteSettingsEval(app, "([...document.querySelectorAll('.site-settings-section')].find((section) => section.textContent.includes('Protected content')).querySelector('.ui-switch')).click()")
     await waitFor(async () => {
       const checked = await siteSettingsEval(
         app,
-        "document.querySelector('.ui-switch')?.getAttribute('aria-checked') ?? ''"
+        "([...document.querySelectorAll('.site-settings-section')].find((section) => section.textContent.includes('Protected content')).querySelector('.ui-switch'))?.getAttribute('aria-checked') ?? ''"
       )
       return checked === 'false'
     })

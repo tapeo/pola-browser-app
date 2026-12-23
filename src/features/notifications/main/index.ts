@@ -27,6 +27,7 @@ import {
   NOTIFICATION_CHANNEL,
   PERMISSION_STATE_CHANNEL,
   badgeMessageSchema,
+  type BadgeMessage,
   notificationEventSchema,
   type NotificationPermissionState
 } from '../shared/contract'
@@ -242,11 +243,7 @@ function notificationState(webContentsId: number, frameUrl: string): Notificatio
   return 'ask'
 }
 
-function showTab(ctx: FeatureContext, webContentsId: number, tabId: string): void {
-  const owner = withOwnerTab(webContentsId, (manager) => manager.windowId)
-  if (owner === null) {
-    return
-  }
+function bringTabForward(ctx: FeatureContext, owner: number, tabId: string): void {
   // A tab already shown in a window only needs that window in front; otherwise it is activated
   // (which also switches to its space) in the window that owns it.
   const showing = windowShowingTab(tabId)
@@ -257,6 +254,74 @@ function showTab(ctx: FeatureContext, webContentsId: number, tabId: string): voi
   void runWithWindowContext(owner, () => ctx.commands.execute('tabs.activate', { tabId }, { source: 'ui' })).then(() => {
     focusWindowById(owner)
   })
+}
+
+function showTab(ctx: FeatureContext, webContentsId: number, tabId: string): void {
+  const owner = withOwnerTab(webContentsId, (manager) => manager.windowId)
+  if (owner === null) {
+    return
+  }
+  bringTabForward(ctx, owner, tabId)
+}
+
+function ownerWindowOf(tabId: string): number | null {
+  for (const manager of getTabManagers()) {
+    const found = runWithWindowContext(manager.windowId, () => (manager.getRecord(tabId) ? manager.windowId : null))
+    if (found !== null) {
+      return found
+    }
+  }
+  return null
+}
+
+// Brings forward a tab of the site, preferring one already in view. Used when a notification of
+// the site is clicked and the site did not ask for anything else.
+export function focusSiteTab(profileId: string, origin: string): boolean {
+  if (!ctxRef) {
+    return false
+  }
+  let candidate: string | null = null
+  for (const [tabId, site] of sites) {
+    if (site.profileId !== profileId || site.origin !== origin) {
+      continue
+    }
+    if (windowShowingTab(tabId)) {
+      candidate = tabId
+      break
+    }
+    if (candidate === null) {
+      candidate = tabId
+    }
+  }
+  if (candidate === null) {
+    return false
+  }
+  const owner = ownerWindowOf(candidate)
+  if (owner === null) {
+    return false
+  }
+  bringTabForward(ctxRef, owner, candidate)
+  return true
+}
+
+// A notification raised for a site by a service worker counts on the tabs of that site that are
+// out of view, like one the page raised itself.
+export function countSiteNotification(profileId: string, origin: string, tag: string): void {
+  for (const [tabId, site] of sites) {
+    if (site.profileId !== profileId || site.origin !== origin || tabInActiveWindow(tabId)) {
+      continue
+    }
+    setState(tabId, addNotification(readState(tabId), tag))
+  }
+}
+
+// navigator.setAppBadge() called by a service worker badges the tabs of its site.
+export function setSiteBadge(profileId: string, origin: string, message: BadgeMessage): void {
+  for (const [tabId, site] of sites) {
+    if (site.profileId === profileId && site.origin === origin) {
+      setState(tabId, applyApiBadge(readState(tabId), message))
+    }
+  }
 }
 
 export function registerNotifications(ctx: FeatureContext): void {

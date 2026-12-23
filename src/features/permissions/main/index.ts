@@ -62,6 +62,7 @@ const CHOICE_LABELS: Record<SiteSettingChoice, string> = {
 
 let permissionsHandle: { get(): PermissionRules; update(fn: (draft: PermissionRules) => void): void } | null = null
 let privateRules: OriginRules = {}
+let eventsRef: FeatureContext['events'] | null = null
 const pendingPrompts = new Map<string, Promise<boolean>>()
 
 function storedDecision(profileId: string, origin: string, key: PermissionKey): PermissionDecision | null {
@@ -80,7 +81,18 @@ export function storedNotificationDecision(profileId: string, origin: string): '
   return storedDecision(profileId, origin, 'notifications')
 }
 
+// Tells other features that a stored decision changed, e.g. to drop a push subscription when the
+// notification permission is taken back. `decision` is null when the choice went back to asking.
+function announce(profileId: string, origin: string, key: PermissionKey, decision: PermissionDecision | null): void {
+  eventsRef?.emit('permission.changed', { profileId, origin, key, decision })
+}
+
 function storeDecision(profileId: string, origin: string, key: PermissionKey, decision: PermissionDecision): void {
+  writeStoredDecision(profileId, origin, key, decision)
+  announce(profileId, origin, key, decision)
+}
+
+function writeStoredDecision(profileId: string, origin: string, key: PermissionKey, decision: PermissionDecision): void {
   if (isPrivateProfileId(profileId)) {
     writeDecision(privateRules, origin, key, decision)
     return
@@ -97,6 +109,11 @@ function storeDecision(profileId: string, origin: string, key: PermissionKey, de
 }
 
 function forgetDecision(profileId: string, origin: string, key: PermissionKey): void {
+  deleteStoredDecision(profileId, origin, key)
+  announce(profileId, origin, key, null)
+}
+
+function deleteStoredDecision(profileId: string, origin: string, key: PermissionKey): void {
   if (isPrivateProfileId(profileId)) {
     deleteDecision(privateRules, origin, key)
     return
@@ -320,6 +337,7 @@ export function registerPermissions(ctx: FeatureContext): void {
     migrate: migratePermissionRules
   })
   permissionsHandle = handle
+  eventsRef = ctx.events
   ctx.siteSettings.register('permissions', {
     section: buildSection,
     change: changePermission

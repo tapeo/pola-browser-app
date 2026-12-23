@@ -340,6 +340,66 @@ export async function startServer(): Promise<TestServer> {
       </body></html>`)
       return
     }
+    if (parsed.pathname === '/push-page') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(`<!doctype html><html><head><title>Push Test</title></head><body>
+        <script>
+          window.messages = [];
+          navigator.serviceWorker.addEventListener('message', function (event) { window.messages.push(event.data); });
+          window.ready = navigator.serviceWorker.register('/push-sw.js').then(function () { return navigator.serviceWorker.ready; });
+          window.readLog = function () {
+            return caches.open('push-log').then(function (cache) {
+              return cache.keys().then(function (keys) {
+                return Promise.all(keys.map(function (key) { return cache.match(key).then(function (r) { return r.json(); }); }));
+              });
+            });
+          };
+        </script>
+      </body></html>`)
+      return
+    }
+    if (parsed.pathname === '/push-sw.js') {
+      res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8' })
+      res.end(`
+        let counter = 0;
+        self.addEventListener('install', function () { self.skipWaiting(); });
+        self.addEventListener('activate', function (event) { event.waitUntil(self.clients.claim()); });
+        async function tell(message) {
+          const cache = await caches.open('push-log');
+          counter += 1;
+          await cache.put('/log/' + Date.now() + '-' + counter + '-' + Math.random(), new Response(JSON.stringify(message)));
+          const all = await self.clients.matchAll({ includeUncontrolled: true });
+          for (const client of all) { client.postMessage(message); }
+        }
+        self.addEventListener('push', function (event) {
+          event.waitUntil((async function () {
+            let text = null;
+            let bytes = null;
+            if (event.data) {
+              bytes = Array.from(new Uint8Array(await event.data.arrayBuffer()));
+              text = event.data.text();
+            }
+            let title = 'Push';
+            let body = text || '';
+            try { const json = JSON.parse(text); title = json.title || title; body = json.body || ''; } catch (e) {}
+            await self.registration.showNotification(title, { body: body, tag: 'push-' + (title), data: { from: 'push' }, actions: [{ action: 'open', title: 'Open' }] });
+            const shown = await self.registration.getNotifications();
+            await tell({ type: 'push', text: text, bytes: bytes, shown: shown.map(function (n) { return n.title; }) });
+          })());
+        });
+        self.addEventListener('notificationclick', function (event) {
+          event.notification.close();
+          event.waitUntil((async function () {
+            await tell({ type: 'click', title: event.notification.title, action: event.action, data: event.notification.data });
+            if (event.action === 'open') { await self.clients.openWindow('/another'); }
+          })());
+        });
+        self.addEventListener('notificationclose', function (event) {
+          event.waitUntil(tell({ type: 'close', title: event.notification.title }));
+        });
+      `)
+      return
+    }
     if (parsed.pathname === '/another') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
       res.end('<!doctype html><html><head><title>Another page</title></head><body><h1>Another</h1></body></html>')

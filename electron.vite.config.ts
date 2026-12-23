@@ -8,6 +8,7 @@ const googleClientId = (process.env.POLA_GOOGLE_CLIENT_ID ?? '').trim()
 const googleClientSecret = (process.env.POLA_GOOGLE_CLIENT_SECRET ?? '').trim()
 const updaterFeedUrl = (process.env.POLA_UPDATE_FEED_URL ?? '').trim()
 const updaterPublicKey = (process.env.POLA_UPDATE_PUBLIC_KEY ?? '').trim()
+const pushServerUrl = (process.env.POLA_PUSH_SERVER_URL ?? '').trim()
 const buildVersion = (process.env.POLA_BUILD_VERSION ?? '').trim()
 
 export default defineConfig({
@@ -18,6 +19,7 @@ export default defineConfig({
       __POLA_GOOGLE_CLIENT_SECRET__: JSON.stringify(googleClientSecret),
       __POLA_UPDATE_FEED_URL__: JSON.stringify(updaterFeedUrl),
       __POLA_UPDATE_PUBLIC_KEY__: JSON.stringify(updaterPublicKey),
+      __POLA_PUSH_SERVER_URL__: JSON.stringify(pushServerUrl),
       __POLA_BUILD_VERSION__: JSON.stringify(buildVersion)
     },
     build: {
@@ -39,7 +41,8 @@ export default defineConfig({
           tab: resolve(__dirname, 'src/app/preload/tab.ts'),
           bare: resolve(__dirname, 'src/app/preload/bare.ts'),
           identity: resolve(__dirname, 'src/features/profiles/preload/identity.ts'),
-          extensionsCompat: resolve(__dirname, 'src/features/extensions/preload/compat.ts')
+          extensionsCompat: resolve(__dirname, 'src/features/extensions/preload/compat.ts'),
+          webPushWorker: resolve(__dirname, 'src/features/web-push/preload/worker.ts')
         },
         output: { format: 'cjs', entryFileNames: '[name].js' }
       }
