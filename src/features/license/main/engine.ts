@@ -3,12 +3,20 @@ import { app, shell } from 'electron'
 import { platformCopy } from '@/shared/common/platform'
 import type { FeatureContext } from '@/shared/main/feature'
 import type { LicenseStatus, LicenseView } from '@/shared/common/types'
-import { INITIAL_CHECK_DELAY_MS, OFFLINE_DAYS, PURCHASE_URL, RECHECK_INTERVAL_MS } from '../shared/constants'
+import {
+  INITIAL_CHECK_DELAY_MS,
+  LIVE_BUSINESS_ID,
+  LIVE_PRODUCT_IDS,
+  OFFLINE_DAYS,
+  PURCHASE_URL,
+  RECHECK_INTERVAL_MS
+} from '../shared/constants'
 import {
   activateLicense,
   deactivateLicense,
   LicenseError,
   validateLicense,
+  type LicenseActivation,
   type FetchLike,
   type LicenseServer
 } from './dodo'
@@ -34,6 +42,9 @@ function currentFetch(): FetchLike {
 }
 
 function serverForBuild(): LicenseServer {
+  if (app.isPackaged) {
+    return 'live'
+  }
   const override = (process.env.POLA_LICENSE_SERVER ?? '').trim().toLowerCase()
   if (override === 'live' || override === 'test') {
     return override
@@ -41,7 +52,15 @@ function serverForBuild(): LicenseServer {
   if (process.env.POLA_E2E === '1') {
     return 'test'
   }
-  return app.isPackaged ? 'live' : 'test'
+  return 'test'
+}
+
+function isPolaActivation(activation: LicenseActivation): boolean {
+  return (
+    activation.businessId === LIVE_BUSINESS_ID &&
+    activation.productId !== null &&
+    LIVE_PRODUCT_IDS.includes(activation.productId)
+  )
 }
 
 function deviceLabel(version: string): string {
@@ -222,12 +241,22 @@ export async function activate(key: string): Promise<LicenseView> {
       notify()
       return buildLicenseView()
     }
+    const server = serverForBuild()
     const activation = await activateLicense({
-      server: serverForBuild(),
+      server,
       key: trimmed,
       deviceName: deviceLabel(ctx?.version ?? ''),
       fetchImpl: currentFetch()
     })
+    if (server === 'live' && !isPolaActivation(activation)) {
+      await deactivateLicense({
+        server,
+        key: trimmed,
+        instanceId: activation.instanceId,
+        fetchImpl: currentFetch()
+      }).catch(() => undefined)
+      throw new LicenseError('wrong_product')
+    }
     const now = Date.now()
     const record: LicenseRecord = {
       key: trimmed,

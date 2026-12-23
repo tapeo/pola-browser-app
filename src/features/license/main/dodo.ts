@@ -9,6 +9,7 @@ export type LicenseErrorCode =
   | 'not_found'
   | 'inactive'
   | 'activation_limit'
+  | 'wrong_product'
   | 'server'
   | 'unreadable'
   | 'network'
@@ -42,6 +43,8 @@ export function messageForError(code: LicenseErrorCode, status?: number, locale:
       return translate(locale, 'This license key is not active. It may have been refunded or disabled.')
     case 'activation_limit':
       return translate(locale, 'This key is already active on another computer or an earlier installation. Deactivate it there in Settings › License, then try again. If you no longer have access to it, write to info@matteoricupero.it.')
+    case 'wrong_product':
+      return translate(locale, 'This key belongs to another product, not Pola. Check the key in your Pola purchase email.')
     case 'server':
       return translate(locale, 'The license server answered {status}. Try again in a moment.', { status: status ?? translate(locale, 'an error') })
     case 'unreadable':
@@ -83,6 +86,7 @@ export interface LicenseActivation {
   instanceId: string
   email: string | null
   productId: string | null
+  businessId: string | null
 }
 
 function stringValue(value: unknown): string | null {
@@ -127,12 +131,11 @@ export async function activateLicense(options: {
       ? stringValue((customer as Record<string, unknown>).email)
       : stringValue(payload?.email)
   const product = payload?.product
+  const productRecord = product && typeof product === 'object' && !Array.isArray(product) ? (product as Record<string, unknown>) : null
   const productId =
-    stringValue(payload?.product_id) ??
-    (product && typeof product === 'object' && !Array.isArray(product)
-      ? stringValue((product as Record<string, unknown>).id)
-      : null)
-  return { instanceId, email, productId }
+    stringValue(productRecord?.product_id) ?? stringValue(payload?.product_id) ?? stringValue(productRecord?.id)
+  const businessId = stringValue(payload?.business_id)
+  return { instanceId, email, productId, businessId }
 }
 
 export async function validateLicense(options: {

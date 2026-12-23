@@ -132,6 +132,61 @@ describe('license feature', () => {
     expect(saved).toContain('lki_new')
   })
 
+  it('accepts only Pola products on the live server and frees the foreign instance', async () => {
+    electronState.packaged = true
+    const foreign = makeTransport(() => json({ id: 'lki_foreign', business_id: 'bus_other', product: { product_id: 'pdt_other' } }, 201))
+    setLicenseTransport(foreign.fetchImpl)
+    const rejected = await ctx.commands.execute('license.activate', { key: 'KEY-OTHER' }, { source: 'ui' })
+    expect(rejected.ok).toBe(false)
+    expect(JSON.stringify(rejected)).toContain('another product')
+    expect(foreign.calls.map((call) => call.url)).toEqual([
+      'https://live.dodopayments.com/licenses/activate',
+      'https://live.dodopayments.com/licenses/deactivate'
+    ])
+    expect(foreign.calls[1]?.body).toEqual({ license_key: 'KEY-OTHER', license_key_instance_id: 'lki_foreign' })
+    expect(buildLicenseView().status).not.toBe('active')
+    expect(fs.readFileSync(path.join(dir, 'license.json'), 'utf8')).not.toContain('lki_foreign')
+
+    const wrongBusiness = makeTransport(() =>
+      json({ id: 'lki_x', business_id: 'bus_other', product: { product_id: 'pdt_0NuVU1Tw0cp9BjzZXAmY6' } }, 201)
+    )
+    setLicenseTransport(wrongBusiness.fetchImpl)
+    expect((await ctx.commands.execute('license.activate', { key: 'KEY-X' }, { source: 'ui' })).ok).toBe(false)
+
+    for (const productId of ['pdt_0NuVU1Tw0cp9BjzZXAmY6', 'pdt_0NuVThyC6mctwrg13yKOh']) {
+      setLicenseTransport(
+        makeTransport(() => json({ id: 'lki_ok', business_id: 'bus_0NVlAZwqwuvL0k7DgjiD2', product: { product_id: productId } }, 201))
+          .fetchImpl
+      )
+      const accepted = await ctx.commands.execute('license.activate', { key: 'KEY-POLA' }, { source: 'ui' })
+      expect(accepted.ok).toBe(true)
+      expect(buildLicenseView().productId).toBe(productId)
+      setLicenseTransport(makeTransport(() => json({}, 200)).fetchImpl)
+      await ctx.commands.execute('license.deactivate', undefined, { source: 'ui' })
+    }
+  })
+
+  it('ignores POLA_LICENSE_SERVER=test in a packaged build', async () => {
+    electronState.packaged = true
+    vi.stubEnv('POLA_LICENSE_SERVER', 'test')
+    try {
+      const { fetchImpl, calls } = makeTransport(() =>
+        json({ id: 'lki_t', business_id: 'bus_0NVlAZwqwuvL0k7DgjiD2', product: { product_id: 'pdt_0NuVThyC6mctwrg13yKOh' } }, 201)
+      )
+      setLicenseTransport(fetchImpl)
+      await ctx.commands.execute('license.activate', { key: 'KEY-1' }, { source: 'ui' })
+      expect(calls[0]?.url).toBe('https://live.dodopayments.com/licenses/activate')
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('does not check ids on the test server', async () => {
+    setLicenseTransport(makeTransport(() => json({ id: 'lki_t', business_id: 'bus_test', product: { product_id: 'pdt_test' } }, 201)).fetchImpl)
+    const result = await ctx.commands.execute('license.activate', { key: 'KEY-T' }, { source: 'ui' })
+    expect(result.ok).toBe(true)
+  })
+
   it('rejects activation statuses with readable errors and stays not activated', async () => {
     for (const [status, expected] of [
       [404, 'does not exist'],

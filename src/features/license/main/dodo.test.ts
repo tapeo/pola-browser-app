@@ -41,7 +41,7 @@ describe('Dodo license client', () => {
 
   it('activates without an Authorization header and trims the key', async () => {
     const { fetchImpl, calls } = capture(
-      json({ id: 'lki_new', customer: { email: 'buyer@example.com' }, product_id: 'prod-1' }, 201)
+      json({ id: 'lki_new', business_id: 'bus_1', customer: { email: 'buyer@example.com' }, product: { product_id: 'prod-1' } }, 201)
     )
     const activation = await activateLicense({
       server: 'live',
@@ -49,7 +49,12 @@ describe('Dodo license client', () => {
       deviceName: 'Studio',
       fetchImpl
     })
-    expect(activation).toEqual({ instanceId: 'lki_new', email: 'buyer@example.com', productId: 'prod-1' })
+    expect(activation).toEqual({
+      instanceId: 'lki_new',
+      email: 'buyer@example.com',
+      productId: 'prod-1',
+      businessId: 'bus_1'
+    })
     expect(calls[0]).toEqual({
       url: 'https://live.dodopayments.com/licenses/activate',
       method: 'POST',
@@ -61,7 +66,7 @@ describe('Dodo license client', () => {
   it('accepts the alternate product and email shapes', async () => {
     const { fetchImpl } = capture(json({ id: 'lki_new', email: 'a@example.com', product: { id: 'prod-2' } }))
     const activation = await activateLicense({ server: 'test', key: 'K', deviceName: 'Mac', fetchImpl })
-    expect(activation).toEqual({ instanceId: 'lki_new', email: 'a@example.com', productId: 'prod-2' })
+    expect(activation).toEqual({ instanceId: 'lki_new', email: 'a@example.com', productId: 'prod-2', businessId: null })
   })
 
   it('refuses an empty key before sending a request', async () => {
