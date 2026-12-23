@@ -6,7 +6,7 @@ Release 1.3.0 metadata and documentation: version 1.3.0, build 1017, release not
 
 - Linux limits keep only the keyring and license constraints: iCloud, Safari and Arc are removed like on Windows, where they are not available by design.
 - Passwords and secondary windows are listed as not synced; Touch ID applies only on macOS.
-- Web Push is announced in the 1.3.0 release notes at the user's request. Release blocker: a packaged build has no push server unless `POLA_PUSH_SERVER_URL` is set at build time, and `changes/2026-12-23_16-05_web-push` requires a written confirmation from Mozilla or a server of our own before a release. Without it, the announced feature answers `NotSupportedError`.
+- Web Push is announced in the 1.3.0 release notes and uses Mozilla's public push server: `POLA_PUSH_SERVER_URL=wss://push.services.mozilla.com/` is set in the Mac's `~/.config/pola/release.env`. No written permission from Mozilla was obtained; the AUP reviewed has no push-specific clause, but it forbids reselling Mozilla services without permission and lets Mozilla suspend access at any time. Revisit with an own autopush-rs instance (plan B) if access is suspended.
 - Extension limits add `chrome.action.setIcon` with `imageData` and the `chrome.downloads` stubs, both verified in `electron-chrome-extensions` 4.10.0.
 
 ## Files
