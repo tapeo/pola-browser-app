@@ -1,7 +1,8 @@
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { test, expect, type ElectronApplication } from '@playwright/test'
-import { cleanupUserData, invokeFromPage, launchApp, waitFor } from '../harness/app'
+import { cleanupUserData, invokeFromPage, launchApp, waitFor, waitForWindow } from '../harness/app'
 
 async function welcomeEval<T>(app: ElectronApplication, code: string): Promise<T | null> {
   return app.evaluate(async (electronModule, script: string) => {
@@ -135,20 +136,20 @@ test('onboarding: first launch steps through four screens and completes', async 
     expect((await view()).onboarding?.status).toBe('pending')
     await waitFor(async () => (await welcomeTitle(app)) === 'Welcome to Pola')
     expect(await welcomeCounter(app)).toBe('Step 1 of 4')
-    expect(await welcomeText(app, '.welcome-import .ui-form-row-label span')).toBe('Zen Browser')
+    expect(await welcomeText(app, '.import-row .ui-form-row-label span')).toBe('Zen Browser')
     const arcLabel = await welcomeEval<boolean>(
       app,
-      `[...document.querySelectorAll('.welcome-import .ui-form-row-label span')].some((span) => span.textContent === 'Arc')`
+      `[...document.querySelectorAll('.import-row .ui-form-row-label span')].some((span) => span.textContent === 'Arc')`
     )
     expect(arcLabel).toBe(true)
     const chromeLabel = await welcomeEval<boolean>(
       app,
-      `[...document.querySelectorAll('.welcome-import .ui-form-row-label span')].some((span) => span.textContent === 'Chrome')`
+      `[...document.querySelectorAll('.import-row .ui-form-row-label span')].some((span) => span.textContent === 'Chrome')`
     )
     expect(chromeLabel).toBe(true)
     const safariLabel = await welcomeEval<boolean>(
       app,
-      `[...document.querySelectorAll('.welcome-import .ui-form-row-label span')].some((span) => span.textContent === 'Safari')`
+      `[...document.querySelectorAll('.import-row .ui-form-row-label span')].some((span) => span.textContent === 'Safari')`
     )
     expect(safariLabel).toBe(true)
 
@@ -368,5 +369,50 @@ test('onboarding: a fresh launch without the flag keeps the setup closed', async
   } finally {
     await launched.app.close()
     await cleanupUserData(launched.userDataDir)
+  }
+})
+
+test('onboarding: missing browsers and pending Safari access are not shown as errors in the setup or Settings', async () => {
+  const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pola-e2e-home-'))
+  const safariDir = path.join(homeDir, 'Library', 'Safari')
+  fs.mkdirSync(safariDir, { recursive: true })
+  fs.writeFileSync(path.join(safariDir, 'Bookmarks.plist'), '', { mode: 0o000 })
+  const launched = await launchApp()
+  try {
+    const { app, page, view } = launched
+    await waitFor(async () => (await view()).ready === true)
+    await app.evaluate((electronModule, home: string) => {
+      electronModule.app.setPath('appData', home)
+      process.getBuiltinModule('node:os').homedir = () => home
+    }, homeDir)
+    await invokeFromPage(page, 'onboarding.open')
+    const readStates = async (): Promise<string> => {
+      const states = await welcomeEval<string>(
+        app,
+        `[...document.querySelectorAll('.import-row')].map((row) => row.dataset.importState).join(',')`
+      )
+      return states ?? ''
+    }
+    await waitFor(async () => (await readStates()) === 'missing,missing,missing,needs-access')
+    expect(await welcomeEval<number>(app, `document.querySelectorAll('.import-row.has-error').length`)).toBe(0)
+    expect(await welcomeText(app, '.import-row .ui-form-row-sub')).toBe('Not found on this Mac.')
+    expect(await welcomeEval<number>(app, `document.querySelectorAll('.import-row button').length`)).toBe(1)
+    expect(await welcomeText(app, '.import-row button')).toBe('Open System Settings')
+
+    await invokeFromPage(page, 'shell.openSettings', { section: 'import' })
+    const settings = await waitForWindow(app, '/settings/index.html')
+    await expect(settings.locator('.import-row[data-import-state="missing"]')).toHaveCount(3)
+    await expect(settings.locator('.import-row[data-import-state="needs-access"]')).toHaveCount(1)
+    await expect(settings.locator('.import-row.has-error, .settings-error')).toHaveCount(0)
+    await expect(settings.locator('.import-row button')).toHaveText([
+      'Check again',
+      'Check again',
+      'Check again',
+      'Open System Settings'
+    ])
+  } finally {
+    await launched.app.close()
+    await cleanupUserData(launched.userDataDir)
+    fs.rmSync(homeDir, { recursive: true, force: true })
   }
 })

@@ -21,7 +21,7 @@ src/
 │  ├─ common/                  types, ids, url (input parsing, search engines), constants, i18n catalogs
 │  ├─ main/                    slice store, command registry, event bus, layout, views, dialogs
 │  ├─ preload/                 (reserved)
-│  └─ renderer/                typed window.pola, usePolaView / useUiEvents hooks, t() and locale helpers
+│  └─ renderer/                typed window.pola, usePolaView / useUiEvents hooks, t() and locale helpers, ImportRow (one row for every browser import)
 └─ features/
    ├─ appearance/              macOS system colors → CSS variables (unsaved runtime slice)
    ├─ themes/                  JSON theme files: parsing, validation, live reload, resolution

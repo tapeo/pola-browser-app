@@ -108,14 +108,6 @@
   color: var(--label-2);
 }
 
-.welcome-import .ui-form-row-sub {
-  white-space: normal;
-}
-
-.welcome-import.has-error .ui-form-row-sub {
-  color: var(--profile-red);
-}
-
 .welcome-theme-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

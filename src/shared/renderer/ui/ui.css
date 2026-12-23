@@ -269,6 +269,19 @@
   white-space: nowrap;
 }
 
+.import-row .ui-form-row-sub {
+  white-space: normal;
+}
+
+.import-row.has-error .ui-form-row-sub {
+  color: var(--profile-red);
+}
+
+.import-row-value {
+  font-size: var(--text-body);
+  color: var(--label-2);
+}
+
 .ui-form-row-control {
   display: flex;
   align-items: center;
