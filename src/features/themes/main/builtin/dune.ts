@@ -17,7 +17,6 @@ const DUNE_CSS = [
   '  background-image: var(--dune-land), var(--dune-disc);',
   '  background-repeat: no-repeat; background-position: 0 100%, 74% calc(100% - 8.5rem); background-size: 100% 16.25rem, 7rem 7rem;',
   '}',
-  "[data-part='sidebar-footer'] { border-top-color: transparent; }",
   "[data-part='essential-tile'] { --dune-tone: var(--dune-1); --essential-avatar-bg: var(--dune-tone); --fill-2: var(--dune-tone); --fill-4: color-mix(in srgb, var(--dune-tone) 55%, transparent); --essential-avatar-radius: var(--essential-radius); }",
   "[data-part='essential-tile']:nth-child(5n + 2) { --dune-tone: var(--dune-2); --essential-radius: 44% 56% 60% 40% / 56% 44% 58% 42%; }",
   "[data-part='essential-tile']:nth-child(5n + 3) { --dune-tone: var(--dune-3); --essential-radius: 52% 48% 38% 62% / 42% 60% 40% 58%; }",

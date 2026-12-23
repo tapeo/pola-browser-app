@@ -1270,7 +1270,7 @@
   height: var(--sidebar-footer-height);
   margin-top: var(--space-4);
   padding-top: var(--space-3);
-  border-top: var(--border-hairline) solid var(--separator);
+  border-top: var(--border-hairline) solid transparent;
   flex-shrink: 0;
 }
 
