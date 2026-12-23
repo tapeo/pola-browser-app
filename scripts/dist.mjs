@@ -10,18 +10,59 @@ function fail(message) {
   process.exit(1)
 }
 
-function hasMacSigningIdentity(identity) {
+const DEVELOPER_ID_PATTERN = /"(Developer ID Application: [^"]+)"/g
+
+// Returns the codesigning identities listed by `security`, or null when the keychain cannot be read.
+export function readCodesigningIdentities() {
   const result = spawnSync('security', ['find-identity', '-v', '-p', 'codesigning'], { encoding: 'utf8' })
   if (result.error || result.status !== 0) {
+    return null
+  }
+  return `${result.stdout ?? ''}${result.stderr ?? ''}`
+}
+
+// electron-builder rejects the "Developer ID Application:" prefix and picks the certificate itself.
+export function toBuilderIdentity(name) {
+  return name.replace(/^Developer ID Application:\s*/, '')
+}
+
+// Distinct "Developer ID Application" names; the same certificate can be listed more than once.
+export function listDeveloperIdNames(output) {
+  return [...new Set([...output.matchAll(DEVELOPER_ID_PATTERN)].map((match) => match[1]))]
+}
+
+// POLA_SIGN_IDENTITY wins when set ('-' forces ad-hoc). Otherwise the single Developer ID
+// Application certificate in the keychain is used, so a plain `pnpm app install` keeps a
+// stable signature for the "Pola Safe Storage" keychain item.
+function resolveMacIdentity(env, readOutput) {
+  const requested = (env.POLA_SIGN_IDENTITY ?? '').trim()
+  if (requested === '-') {
+    return null
+  }
+  const output = readOutput()
+  if (output === null) {
     console.warn('dist: keychain identities not readable, building ad-hoc signed')
-    return false
+    return null
   }
-  const output = `${result.stdout ?? ''}${result.stderr ?? ''}`
-  if (!output.includes(identity)) {
-    console.warn(`dist: ${identity} not in the keychain, building ad-hoc signed`)
-    return false
+  if (requested) {
+    if (output.includes(requested)) {
+      return requested
+    }
+    console.warn(`dist: ${requested} not in the keychain, building ad-hoc signed`)
+    return null
   }
-  return true
+  const names = listDeveloperIdNames(output)
+  if (names.length === 1) {
+    return names[0]
+  }
+  if (names.length > 1) {
+    console.warn(
+      `dist: several Developer ID Application identities found (${names.join('; ')}), set POLA_SIGN_IDENTITY to pick one; building ad-hoc signed`
+    )
+    return null
+  }
+  console.warn('dist: no Developer ID Application identity in the keychain, building ad-hoc signed')
+  return null
 }
 
 function parseDistCli(argv, hostPlatform) {
@@ -63,7 +104,7 @@ export function buildDistArgs(options = {}) {
   const hostPlatform = options.hostPlatform ?? process.platform
   const env = options.env ?? process.env
   const argv = options.argv ?? process.argv.slice(2)
-  const checkMacIdentity = options.hasMacIdentity ?? hasMacSigningIdentity
+  const readIdentities = options.readIdentities ?? readCodesigningIdentities
   const { target, arch } = parseDistCli(argv, hostPlatform)
 
   if (target === 'win32') {
@@ -99,9 +140,9 @@ export function buildDistArgs(options = {}) {
   }
 
   const args = ['exec', 'electron-builder', '--mac', `--${arch}`]
-  const identity = (env.POLA_SIGN_IDENTITY ?? '').trim()
-  if (identity && hostPlatform === 'darwin' && checkMacIdentity(identity)) {
-    args.push(`-c.mac.identity=${identity}`)
+  const identity = hostPlatform === 'darwin' ? resolveMacIdentity(env, readIdentities) : null
+  if (identity) {
+    args.push(`-c.mac.identity=${toBuilderIdentity(identity)}`)
     return { target, arch, args, signingMode: 'developer-id', identity }
   }
   return { target, arch, args, signingMode: 'adhoc' }

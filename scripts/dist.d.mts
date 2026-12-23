@@ -10,7 +10,11 @@ export declare function buildDistArgs(options?: {
   hostPlatform?: string
   env?: Record<string, string | undefined>
   argv?: string[]
-  hasMacIdentity?: (identity: string) => boolean
+  readIdentities?: () => string | null
 }): DistPlan
+
+export declare function readCodesigningIdentities(): string | null
+export declare function listDeveloperIdNames(output: string): string[]
+export declare function toBuilderIdentity(name: string): string
 
 export declare function main(): void

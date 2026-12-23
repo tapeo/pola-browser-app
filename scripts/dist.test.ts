@@ -1,24 +1,88 @@
 import { describe, expect, it } from 'vitest'
-import { buildDistArgs } from './dist.mjs'
+import { buildDistArgs, listDeveloperIdNames, toBuilderIdentity } from './dist.mjs'
+
+const KEYCHAIN_OUTPUT = [
+  '  1) 1111111111111111111111111111111111111111 "Apple Development: Example Dev (EXAMPLE001)"',
+  '  2) 2222222222222222222222222222222222222222 "Developer ID Application: Example Org (EXAMPLE002)"',
+  '  3) 2222222222222222222222222222222222222222 "Developer ID Application: Example Org (EXAMPLE002)"',
+  '     3 valid identities found'
+].join('\n')
 
 describe('dist script argument builder', () => {
-  it('defaults to macOS arm64 ad-hoc on darwin and uses Developer ID when available', () => {
-    const adhoc = buildDistArgs({ hostPlatform: 'darwin', env: {}, argv: [] })
+  it('defaults to macOS arm64 ad-hoc on darwin when no keychain identity exists', () => {
+    const adhoc = buildDistArgs({ hostPlatform: 'darwin', env: {}, argv: [], readIdentities: () => '0 valid identities found' })
     expect(adhoc).toEqual({
       target: 'darwin',
       arch: 'arm64',
       args: ['exec', 'electron-builder', '--mac', '--arm64'],
       signingMode: 'adhoc'
     })
+  })
 
+  it('uses the single Developer ID identity from the keychain when POLA_SIGN_IDENTITY is unset', () => {
+    const detected = buildDistArgs({
+      hostPlatform: 'darwin',
+      env: {},
+      argv: [],
+      readIdentities: () => KEYCHAIN_OUTPUT
+    })
+    expect(detected.signingMode).toBe('developer-id')
+    expect(detected.identity).toBe('Developer ID Application: Example Org (EXAMPLE002)')
+    expect(detected.args).toContain('-c.mac.identity=Example Org (EXAMPLE002)')
+  })
+
+  it('stays ad-hoc when several Developer ID identities exist and none is chosen', () => {
+    const ambiguous = buildDistArgs({
+      hostPlatform: 'darwin',
+      env: {},
+      argv: [],
+      readIdentities: () =>
+        `${KEYCHAIN_OUTPUT}\n  4) 3333333333333333333333333333333333333333 "Developer ID Application: Other Org (EXAMPLE003)"`
+    })
+    expect(ambiguous.signingMode).toBe('adhoc')
+  })
+
+  it('uses POLA_SIGN_IDENTITY when it is in the keychain, and ad-hoc when it is not', () => {
     const signed = buildDistArgs({
       hostPlatform: 'darwin',
-      env: { POLA_SIGN_IDENTITY: 'Developer ID Application: Pola (TEAM)' },
+      env: { POLA_SIGN_IDENTITY: 'Developer ID Application: Example Org (EXAMPLE002)' },
       argv: [],
-      hasMacIdentity: () => true
+      readIdentities: () => KEYCHAIN_OUTPUT
     })
     expect(signed.signingMode).toBe('developer-id')
-    expect(signed.args).toContain('-c.mac.identity=Developer ID Application: Pola (TEAM)')
+    expect(signed.args).toContain('-c.mac.identity=Example Org (EXAMPLE002)')
+
+    const missing = buildDistArgs({
+      hostPlatform: 'darwin',
+      env: { POLA_SIGN_IDENTITY: 'Developer ID Application: Someone Else (NOPE)' },
+      argv: [],
+      readIdentities: () => KEYCHAIN_OUTPUT
+    })
+    expect(missing.signingMode).toBe('adhoc')
+  })
+
+  it('forces ad-hoc with POLA_SIGN_IDENTITY=-, even when an identity exists', () => {
+    const forced = buildDistArgs({
+      hostPlatform: 'darwin',
+      env: { POLA_SIGN_IDENTITY: '-' },
+      argv: [],
+      readIdentities: () => KEYCHAIN_OUTPUT
+    })
+    expect(forced.signingMode).toBe('adhoc')
+  })
+
+  it('stays ad-hoc when the keychain cannot be read', () => {
+    const unreadable = buildDistArgs({ hostPlatform: 'darwin', env: {}, argv: [], readIdentities: () => null })
+    expect(unreadable.signingMode).toBe('adhoc')
+  })
+
+  it('lists each Developer ID name once', () => {
+    expect(listDeveloperIdNames(KEYCHAIN_OUTPUT)).toEqual(['Developer ID Application: Example Org (EXAMPLE002)'])
+  })
+
+  it('strips the Developer ID prefix for electron-builder', () => {
+    expect(toBuilderIdentity('Developer ID Application: Example Org (EXAMPLE002)')).toBe('Example Org (EXAMPLE002)')
+    expect(toBuilderIdentity('Example Org (EXAMPLE002)')).toBe('Example Org (EXAMPLE002)')
   })
 
   it('builds Linux deb and rpm arguments for x64', () => {
