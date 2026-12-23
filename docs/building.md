@@ -147,7 +147,7 @@ A packaged build has no push server unless one is given: run it with `POLA_PUSH_
 
 ## DRM
 
-DRM playback is not supported in this release. Pola does not load the Widevine component and ships no castLabs VMP signing hooks; pages that request Widevine or PlayReady show the in-tab warning page described in [compatibility.md](compatibility.md#drm). Packaging still applies the Electron fuses in `scripts/after-pack.mjs` during `afterPack`, before signing on macOS and Windows.
+DRM playback is not supported in this release. Pola uses the standard Electron build, which has no Widevine component and no VMP signing; pages that request Widevine or PlayReady show the in-tab warning page described in [compatibility.md](compatibility.md#drm). Packaging still applies the Electron fuses in `scripts/after-pack.mjs` during `afterPack`, before signing on macOS and Windows.
 
 ## Official build differences
 
@@ -169,7 +169,7 @@ See [bench/README.md](../bench/README.md) for requirements, suites and fairness 
 
 | Component | Version |
 |---|---|
-| Electron (castLabs ECS) | `v45.5.0+wvcus` (Electron 45.5.0) |
+| Electron | 45.8.2 |
 | electron-chrome-extensions | 4.10.0 |
 | electron-chrome-web-store | 0.13.0 |
 | electron-vite / vite | 6.0.0 / 8.4.4 |

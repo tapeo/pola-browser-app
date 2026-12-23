@@ -12,7 +12,7 @@ How each Pola feature behaves, with its limits and where it stores data. For ext
 
 ## Features
 
-- **Chromium**: Electron 45 (castLabs ECS build `v45.5.0+wvcus`).
+- **Chromium**: Electron 45.8.2.
 - **Sidebar** on the left, resizable, with the address field (⌘L or a click opens the New tab panel with the current URL selected), back/forward/reload and extension icons.
 - **Multiple windows**: New window (⌘N / Ctrl+N) opens an independent browser window with the same spaces, folders, pinned and essential tabs and a copy of the open tabs (their pages, loading and navigation state are separate; profiles, theme, settings, extensions, history, passwords and downloads stay common). A tab belongs to its window: clicks, navigation, unloading, audio, new-tab panel, side panel, find and closed/recent tabs never affect another window. Every window starts with only its active tab loaded, like the first launch of Pola. The main window keeps the synced data; secondary windows live in `windows.json` and reopen at restart if they were open when quitting. Open in new window (from the tab context menu) opens an independent copy and leaves the source window unchanged. Closing a secondary window discards its own tabs; the main window can be reopened with ⌘N. Dock/jump-list/Linux desktop actions open a new window. Window titles follow the active tab (private tabs keep the app name).
 - **Touchpad navigation**: swipe left or right with two fingers on the trackpad to go back or forward in the tab's history. A horizontal scroll inside the page is left to the page; past the left or right edge the swipe becomes history navigation.

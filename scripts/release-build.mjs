@@ -9,7 +9,6 @@ import { buildDistArgs } from './dist.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const FEED_URL = 'https://polabrowser.com/updates/v1'
-const ELECTRON_MIRROR = 'https://github.com/castlabs/electron-releases/releases/download/'
 
 export function run(command, args, options = {}) {
   const result = spawnSync(command, args, { cwd: ROOT, stdio: 'inherit', ...options })
@@ -70,7 +69,6 @@ async function downloadElectronFor(platform) {
     artifactName: 'electron',
     platform,
     arch: 'x64',
-    mirrorOptions: { mirror: ELECTRON_MIRROR },
     checksums: electronRequire('./checksums.json')
   })
 }
