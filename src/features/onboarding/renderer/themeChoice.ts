@@ -21,7 +21,8 @@ const THEME_DESCRIPTIONS: Record<string, string> = {
   'terminal-paper': 'Paper and ink tones, monospaced type, square corners and a green accent.',
   'high-contrast': 'Strong borders, larger text and a solid focus ring.',
   dusk: 'Warm clay and rose surfaces with a burnt orange accent.',
-  dune: 'Clay hills on ivory, pebble-shaped Essentials and serif titles.'
+  dune: 'Clay hills on ivory, pebble-shaped Essentials and serif titles.',
+  glass: 'Neutral gray surfaces with refracting liquid glass on the address field and bottom bar.'
 }
 
 export function themeCaption(theme: ThemeSummary, locale: Locale = 'en'): string {

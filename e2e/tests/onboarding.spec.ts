@@ -247,6 +247,11 @@ test('onboarding: picking a theme applies it right away', async () => {
       const themes = (await view()).themes
       return Boolean(themes && themes.lightId === 'dune' && themes.darkId === 'dune' && themes.mode === 'system')
     })
+    await welcomeClick(app, 'input[name="welcome-theme"][value="glass"]')
+    await waitFor(async () => {
+      const themes = (await view()).themes
+      return Boolean(themes && themes.lightId === 'glass' && themes.darkId === 'glass' && themes.mode === 'system')
+    })
   } finally {
     await launched.app.close()
     await cleanupUserData(launched.userDataDir)

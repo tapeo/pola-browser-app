@@ -33,7 +33,8 @@ const THEME_TIERS: Record<string, ContrastTier> = {
   'terminal-paper': 'full',
   'high-contrast': 'strict',
   dusk: 'full',
-  dune: 'full'
+  dune: 'full',
+  glass: 'full'
 }
 
 const TIER_RULES: Record<ContrastTier, ContrastRule[]> = {

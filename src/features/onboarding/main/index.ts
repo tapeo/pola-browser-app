@@ -9,7 +9,7 @@ import type { OnboardingOutcome, OnboardingState, OnboardingStatus } from '../sh
 import { welcomeBounds } from './bounds'
 import { applyOutcomeStatus, resolveStartStatus, shouldAutoOpen } from './status'
 
-const WELCOME_SIZE = { width: 560, height: 600 }
+const WELCOME_SIZE = { width: 560, height: 720 }
 
 const onboardingSchema: z.ZodType<OnboardingState> = z.object({
   status: z.enum(['pending', 'completed', 'skipped', 'preexisting']),

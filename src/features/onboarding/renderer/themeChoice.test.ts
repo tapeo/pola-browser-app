@@ -38,6 +38,7 @@ describe('theme choice', () => {
     expect(themeCaption(makeTheme({ id: 'high-contrast' }))).toBe('Strong borders, larger text and a solid focus ring.')
     expect(themeCaption(makeTheme({ id: 'dusk' }))).toBe('Warm clay and rose surfaces with a burnt orange accent.')
     expect(themeCaption(makeTheme({ id: 'dune' }))).toBe('Clay hills on ivory, pebble-shaped Essentials and serif titles.')
+    expect(themeCaption(makeTheme({ id: 'glass' }))).toBe('Neutral gray surfaces with refracting liquid glass on the address field and bottom bar.')
     expect(themeCaption(makeTheme({ id: 'custom', source: 'user' }))).toBe('Light and dark')
     expect(themeCaption(makeTheme({ id: 'custom', source: 'user', supports: ['light'] }))).toBe('Light only')
     expect(themeCaption(makeTheme({ id: 'custom', source: 'user', supports: ['dark'] }))).toBe('Dark only')

@@ -18,7 +18,7 @@ describe('built-in themes', () => {
   it('loads every built-in without issues and in both slots', () => {
     const themes = getBuiltinThemes()
     const ids = themes.map((theme) => theme.id)
-    expect(ids).toEqual(['haze', 'terminal-paper', 'high-contrast', 'dusk', 'dune'])
+    expect(ids).toEqual(['haze', 'terminal-paper', 'high-contrast', 'dusk', 'dune', 'glass'])
     expect(ids).toEqual(BUILTIN_THEME_IDS)
     for (const theme of themes) {
       expect(theme.status).toBe('ok')

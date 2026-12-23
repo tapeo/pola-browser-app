@@ -7,7 +7,7 @@ import { _electron as electron } from '@playwright/test'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const outDir = process.env.POLA_CAPTURE_DIR || '/tmp/pola-theme-captures'
-const THEMES = ['system', 'haze', 'terminal-paper', 'high-contrast', 'dusk', 'dune']
+const THEMES = ['system', 'haze', 'terminal-paper', 'high-contrast', 'dusk', 'dune', 'glass']
 const MODES = ['light', 'dark']
 fs.rmSync(outDir, { recursive: true, force: true })
 fs.mkdirSync(outDir, { recursive: true })
