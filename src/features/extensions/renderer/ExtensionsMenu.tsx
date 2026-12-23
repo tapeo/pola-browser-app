@@ -216,8 +216,16 @@ function ExtensionsPopover({
   )
 }
 
+function visibleProfileId(view: ViewState): string {
+  const previewTabId = view.linkPreview?.previewTabId
+  if (!previewTabId) {
+    return view.activeProfileId
+  }
+  return view.tabs[previewTabId]?.record.profileId ?? view.activeProfileId
+}
+
 export function ExtensionsMenu({ view }: Props) {
-  const activeProfileId = view.activeProfileId
+  const activeProfileId = visibleProfileId(view)
   let partition: string | null = null
   if (activeProfileId) {
     partition = `persist:profile-${activeProfileId}`

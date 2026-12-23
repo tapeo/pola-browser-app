@@ -271,9 +271,11 @@ async function createChromeExtensions(profileId: string, profileSession: Session
         if (suppressSelectTabDepth > 0) {
           return
         }
+        const manager = getTabManager()
         const tabId = findTabIdByWebContents(tab.id)
-        if (tabId && !getTabManager().isBackgroundAdoption(tabId)) {
-          void ctxRef?.commands.execute('tabs.activate', { tabId }, { source: 'extension' })
+        if (tabId && !manager.isBackgroundAdoption(tabId)) {
+          const targetTabId = manager.getPreviewParentId(tabId) ?? tabId
+          void ctxRef?.commands.execute('tabs.activate', { tabId: targetTabId }, { source: 'extension' })
         }
       },
       removeTab: (tab) => {
@@ -435,13 +437,17 @@ export function startExtensionRuntime(): void {
           try {
             withSuppressedTabSelection(() => {
               const activeId = manager.getActiveTabId()
+              let activeContents: Electron.WebContents | null = null
               if (activeId && activeId !== tabId && manager.getProfileOfTab(activeId) === record.profileId) {
-                const activeContents = manager.getWebContents(activeId)
-                if (activeContents && manager.getWebContents(activeId) === activeContents) {
-                  instance.addTab(activeContents, window)
-                }
+                activeContents = manager.getWebContents(activeId)
+              }
+              if (activeContents) {
+                instance.addTab(activeContents, window)
               }
               instance.addTab(webContents, window)
+              if (activeContents) {
+                instance.selectTab(activeContents)
+              }
             })
           } catch {
             // The tab may be closing.

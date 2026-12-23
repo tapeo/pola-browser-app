@@ -453,6 +453,17 @@ export class TabManager {
     })
   }
 
+  private announceActiveTab(): void {
+    setImmediate(() => {
+      const tabId = this.getActiveTabId()
+      const webContents = this.getActiveWebContents()
+      if (!tabId || !webContents || this.isWebContentsDestroyed(webContents)) {
+        return
+      }
+      this.hooks?.onTabSelected(tabId, webContents)
+    })
+  }
+
   private focusBaseContent(): void {
     const wc = this.activeTabId ? this.getWebContents(this.activeTabId) : null
     if (wc && !this.isWebContentsDestroyed(wc)) {
@@ -606,6 +617,7 @@ export class TabManager {
     }
     this.syncPreviewViews()
     this.restack(this.activeTabId ? this.runtimes.get(this.activeTabId)?.view ?? null : null)
+    this.announceActiveTab()
     this.ctx.ui.notify()
     return true
   }
@@ -633,6 +645,7 @@ export class TabManager {
     this.ctx.events.emit('link-preview.changed', { previewTabId: previewId, parentTabId, promoted: true })
     this.syncPreviewViews()
     this.restack(this.activeTabId ? this.runtimes.get(this.activeTabId)?.view ?? null : null)
+    this.announceActiveTab()
     this.ctx.ui.notify()
     return previewId
   }
