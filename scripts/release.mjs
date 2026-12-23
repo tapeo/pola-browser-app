@@ -5,6 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { buildLinux, buildMac, buildWindows, capture, notaryArgs, run } from './release-build.mjs'
+import { CI_PLATFORMS, downloadCiBuilds } from './release-ci.mjs'
 import { PLATFORMS, USAGE, loadConfiguration, parseCommand, requiredVariables, resolvePublicKey } from './release-config.mjs'
 import { createGitHubClient } from './release-github.mjs'
 import { parseReleaseNotes } from './release-manifest.mjs'
@@ -85,6 +86,13 @@ function assertCanBuildMac() {
   capture('xcrun', ['notarytool', 'history', ...notaryArgs()])
 }
 
+function assertSameSource(source, message) {
+  const current = readSource()
+  if (current.commit !== source.commit || current.isClean !== source.isClean) {
+    throw new Error(message)
+  }
+}
+
 async function buildPlatform(platform, { release, source, publicKey }) {
   const { label, build } = BUILDERS[platform]
   removeBuildRecord(OUTPUT_DIR, release.version, platform)
@@ -94,10 +102,7 @@ async function buildPlatform(platform, { release, source, publicKey }) {
     console.warn('release: the Windows installer is not signed, SmartScreen will warn users')
   }
 
-  const current = readSource()
-  if (current.commit !== source.commit || current.isClean !== source.isClean) {
-    throw new Error('the source changed during the build: build again')
-  }
+  assertSameSource(source, 'the source changed during the build: build again')
   let commit = null
   if (source.isClean) {
     commit = source.commit
@@ -123,20 +128,30 @@ async function buildAllPlatforms(context, { skipChecks }) {
   return artifacts
 }
 
-function readFinishedBuilds({ release, source, publicKey }) {
+function readFinishedBuilds({ release, source, publicKey }, platforms) {
   const artifacts = {}
-  for (const platform of PLATFORMS) {
+  for (const platform of platforms) {
     const build = { outputDir: OUTPUT_DIR, version: release.version, platform, commit: source.commit, publicKey }
     Object.assign(artifacts, readBuild(build))
   }
   return artifacts
 }
 
+async function buildWithGitHub(context, github) {
+  const { release, source } = context
+  assertCanBuildMac()
+  await downloadCiBuilds({ github, commit: source.commit, version: release.version, outputDir: OUTPUT_DIR })
+  assertSameSource(source, 'the source changed while waiting for GitHub: run the release again')
+  const downloaded = readFinishedBuilds(context, CI_PLATFORMS)
+  return { ...downloaded, ...(await buildPlatform('mac', context)) }
+}
+
 async function verify({ release, token }) {
   readNotes(release.version)
   const source = readSource()
   assertCleanSource(source)
-  await createGitHubClient({ repository: REPOSITORY, token }).assertCanPublish(release.tag, source.commit)
+  const github = createGitHubClient({ repository: REPOSITORY, token })
+  await github.assertCanPublish(release.tag, source.commit, { allowsNewerMain: true, requiresWrite: false })
   await assertNewerThanPublished(release, resolvePublicKey())
   step(`Pola ${release.version} is ready to build`)
 }
@@ -157,12 +172,13 @@ async function build({ release }, platform) {
 async function releaseBuilds({ release, token }, { command, options }) {
   const reusesBuilds = command === 'publish'
   const needsGitHub = !options['build-only']
+  const buildsHere = Boolean(options.local || options['build-only'])
   const notes = readNotes(release.version)
   const source = readSource()
   const github = createGitHubClient({ repository: REPOSITORY, token })
   if (needsGitHub) {
     assertCleanSource(source)
-    await github.assertCanPublish(release.tag, source.commit)
+    await github.assertCanPublish(release.tag, source.commit, { allowsNewerMain: reusesBuilds || !buildsHere })
   }
   const publicKey = resolvePublicKey()
   await assertNewerThanPublished(release, publicKey)
@@ -170,9 +186,11 @@ async function releaseBuilds({ release, token }, { command, options }) {
   const context = { release, source, publicKey }
   let artifacts
   if (reusesBuilds) {
-    artifacts = readFinishedBuilds(context)
-  } else {
+    artifacts = readFinishedBuilds(context, PLATFORMS)
+  } else if (buildsHere) {
     artifacts = await buildAllPlatforms(context, { skipChecks: options['skip-checks'] })
+  } else {
+    artifacts = await buildWithGitHub(context, github)
   }
   const manifest = signManifest({ release, notes, artifacts, publicKey, outputDir: OUTPUT_DIR })
 
@@ -205,7 +223,7 @@ async function main() {
     return
   }
   if (request.command === 'all' && process.platform !== 'darwin') {
-    throw new Error('the whole release is built on the Mac')
+    throw new Error('the release is built and signed on the Mac')
   }
   const release = readRelease()
   step(`Pola ${release.version} (build ${release.buildVersion})`)

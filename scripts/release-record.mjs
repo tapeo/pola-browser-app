@@ -4,8 +4,12 @@ import path from 'node:path'
 import { platformArtifactNames } from './release-build.mjs'
 import { describeFile } from './release-manifest.mjs'
 
+export function buildRecordName(version, platform) {
+  return `Pola-${version}-build-${platform}.json`
+}
+
 function buildRecordPath(outputDir, version, platform) {
-  return path.join(outputDir, `Pola-${version}-build-${platform}.json`)
+  return path.join(outputDir, buildRecordName(version, platform))
 }
 
 export function describeArtifacts(outputDir, version, platform) {

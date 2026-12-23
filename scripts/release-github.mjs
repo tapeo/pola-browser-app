@@ -1,5 +1,26 @@
 import { spawn } from 'node:child_process'
 
+import { describeFile } from './release-manifest.mjs'
+
+const RUN_POLL_MS = 30_000
+const RUN_TIMEOUT_MS = 45 * 60_000
+
+function downloadWithCurl({ url, filePath, token }) {
+  const args = ['--fail', '--location', '--progress-bar', '--config', '-', '--output', filePath, url]
+  return new Promise((resolve, reject) => {
+    const curl = spawn('curl', args, { stdio: ['pipe', 'inherit', 'inherit'] })
+    curl.on('error', reject)
+    curl.on('close', (status) => {
+      if (status !== 0) {
+        reject(new Error(`download of ${filePath} failed (curl ${status})`))
+        return
+      }
+      resolve()
+    })
+    curl.stdin.end(`header = "Authorization: Bearer ${token}"\n`)
+  })
+}
+
 function uploadWithCurl({ url, filePath, token }) {
   const args = [
     '--fail-with-body',
@@ -61,17 +82,32 @@ export function createGitHubClient({ repository, token, apiUrl = 'https://api.gi
     return response.json()
   }
 
-  async function assertCanPublish(tag, commit) {
-    const repositoryInfo = await request('GET', '')
-    const isReadOnly = repositoryInfo?.permissions && !repositoryInfo.permissions.push
-    if (!repositoryInfo || isReadOnly) {
-      throw new Error(`GITHUB_TOKEN cannot write to ${repository}`)
-    }
+  async function assertMainAt(commit) {
     const main = await request('GET', '/commits/main')
     if (main?.sha !== commit) {
       throw new Error(
         `this copy is at ${commit.slice(0, 7)} but main on GitHub is at ${main?.sha.slice(0, 7)}: push the release commit, then run "git fetch origin && git reset --mixed origin/main" here`
       )
+    }
+  }
+
+  async function assertPartOfMain(commit) {
+    const comparison = await request('GET', `/compare/${commit}...main?per_page=1`)
+    if (!['ahead', 'identical'].includes(comparison?.status)) {
+      throw new Error(`commit ${commit.slice(0, 7)} is not part of main on GitHub: build again from main`)
+    }
+  }
+
+  async function assertCanPublish(tag, commit, { allowsNewerMain = false, requiresWrite = true } = {}) {
+    const repositoryInfo = await request('GET', '')
+    const isReadOnly = requiresWrite && repositoryInfo?.permissions && !repositoryInfo.permissions.push
+    if (!repositoryInfo || isReadOnly) {
+      throw new Error(`GITHUB_TOKEN cannot write to ${repository}`)
+    }
+    if (allowsNewerMain) {
+      await assertPartOfMain(commit)
+    } else {
+      await assertMainAt(commit)
     }
     if (await request('GET', `/git/ref/tags/${tag}`)) {
       const tagged = await request('GET', `/commits/${tag}`)
@@ -121,5 +157,58 @@ export function createGitHubClient({ repository, token, apiUrl = 'https://api.gi
     return request('PATCH', `/releases/${release.id}`, fields)
   }
 
-  return { assertCanPublish, prepareDraft, uploadAsset, publishDraft }
+  async function findLatestRun(workflow, commit, branch) {
+    const query = `head_sha=${commit}&branch=${branch}&per_page=20`
+    const listing = await request('GET', `/actions/workflows/${workflow}/runs?${query}`)
+    return listing?.workflow_runs.find((candidate) => candidate.head_sha === commit && candidate.head_branch === branch)
+  }
+
+  async function waitForWorkflowRun({
+    workflow,
+    commit,
+    branch = 'main',
+    pollMs = RUN_POLL_MS,
+    timeoutMs = RUN_TIMEOUT_MS,
+    onWait
+  }) {
+    const deadline = Date.now() + timeoutMs
+    let isAnnounced = false
+    for (;;) {
+      const run = await findLatestRun(workflow, commit, branch)
+      if (!run) {
+        throw new Error(
+          `there is no ${workflow} run for ${commit.slice(0, 7)} on ${branch}: while ${branch} is at this commit, start it with "Run workflow" at https://github.com/${repository}/actions/workflows/${workflow}`
+        )
+      }
+      if (run.status === 'completed') {
+        if (run.conclusion !== 'success') {
+          throw new Error(`the ${workflow} run ended with ${run.conclusion}: ${run.html_url}`)
+        }
+        return run
+      }
+      if (Date.now() >= deadline) {
+        throw new Error(`the ${workflow} run is still ${run.status}: ${run.html_url}`)
+      }
+      if (!isAnnounced) {
+        onWait?.(run)
+        isAnnounced = true
+      }
+      await new Promise((resolve) => setTimeout(resolve, pollMs))
+    }
+  }
+
+  async function downloadRunArtifact(run, name, filePath) {
+    const listing = await request('GET', `/actions/runs/${run.id}/artifacts?per_page=100`)
+    const [artifact] = listing.artifacts.filter((candidate) => candidate.name === name).sort((left, right) => right.id - left.id)
+    if (!artifact || artifact.expired) {
+      throw new Error(`the ${name} files of ${run.html_url} are gone: run the workflow again`)
+    }
+    const url = `${apiUrl}/repos/${repository}/actions/artifacts/${artifact.id}/zip`
+    await downloadWithCurl({ url, filePath, token })
+    if (artifact.digest !== `sha256:${describeFile(filePath).sha256}`) {
+      throw new Error(`the download of ${name} is damaged: run the release again`)
+    }
+  }
+
+  return { assertCanPublish, prepareDraft, uploadAsset, publishDraft, waitForWorkflowRun, downloadRunArtifact }
 }

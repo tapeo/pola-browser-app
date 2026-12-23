@@ -4,6 +4,7 @@ export interface ReleaseCommand {
   options: {
     'build-only'?: boolean
     draft?: boolean
+    local?: boolean
     prerelease?: boolean
     'reuse-build'?: boolean
     'skip-checks'?: boolean

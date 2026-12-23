@@ -10,6 +10,7 @@ describe('release command line', () => {
   it('runs the whole release without a command', () => {
     expect(parseCommand([]).command).toBe('all')
     expect(parseCommand(['--draft']).command).toBe('all')
+    expect(parseCommand(['--local', '--skip-checks']).options.local).toBe(true)
   })
 
   it('reads the single steps', () => {
@@ -26,6 +27,9 @@ describe('release command line', () => {
     expect(() => parseCommand(['build', 'mac', '--draft'])).toThrow('does not accept --draft')
     expect(() => parseCommand(['verify', 'mac'])).toThrow('unexpected argument')
     expect(() => parseCommand(['--build-only', '--draft'])).toThrow('--build-only')
+    expect(() => parseCommand(['--local', '--reuse-build'])).toThrow('--local')
+    expect(() => parseCommand(['--skip-checks'])).toThrow('GitHub runs the checks')
+    expect(() => parseCommand(['publish', '--local'])).toThrow('does not accept --local')
   })
 
   it('asks each step only for the secrets it uses', () => {
@@ -34,11 +38,13 @@ describe('release command line', () => {
     for (const platform of ['win', 'linux']) {
       expect(requiredVariables(parseCommand(['build', platform]))).toEqual([
         'POLA_GOOGLE_CLIENT_ID',
-        'POLA_GOOGLE_CLIENT_SECRET'
+        'POLA_GOOGLE_CLIENT_SECRET',
+        'POLA_PUSH_SERVER_URL'
       ])
     }
     const mac = requiredVariables(parseCommand(['build', 'mac']))
     expect(mac).toContain('APPLE_API_KEY')
+    expect(mac).toContain('POLA_PUSH_SERVER_URL')
     expect(mac).not.toContain('POLA_UPDATE_SIGNING_KEY')
     expect(mac).not.toContain('GITHUB_TOKEN')
     expect(requiredVariables(parseCommand(['--build-only']))).not.toContain('GITHUB_TOKEN')

@@ -57,7 +57,7 @@ Without signing credentials, `scripts/dist.mjs` builds an unsigned local NSIS in
 
 ### Linux packaging
 
-On Linux x64, run `pnpm build && node scripts/dist.mjs --linux` to produce `release/Pola-<version>-x64.deb` and `release/Pola-<version>-x64.rpm`. The packages install under `/opt/Pola`, add the `pola` launcher in `/usr/bin`, a desktop entry named `com.polabrowser.pola.desktop`, icons, `http`/`https` and `text/html` handlers, and on Ubuntu 24+ an AppArmor profile that allows user namespaces so Chromium keeps its sandbox. Building the `.rpm` target needs `rpmbuild` (`rpm` on Debian/Ubuntu, `rpm-build` on Fedora); on the Mac install it with `brew install rpm`. Building from source on the Mac for Linux is done by `pnpm release`, which downloads the Linux Electron build for the selected feed.
+On Linux x64, run `pnpm build && node scripts/dist.mjs --linux` to produce `release/Pola-<version>-x64.deb` and `release/Pola-<version>-x64.rpm`. The packages install under `/opt/Pola`, add the `pola` launcher in `/usr/bin`, a desktop entry named `com.polabrowser.pola.desktop`, icons, `http`/`https` and `text/html` handlers, and on Ubuntu 24+ an AppArmor profile that allows user namespaces so Chromium keeps its sandbox. Building the `.rpm` target needs `rpmbuild` (`rpm` on Debian/Ubuntu, `rpm-build` on Fedora); on the Mac install it with `brew install rpm`. Building from source on the Mac for Linux is done by `pnpm release --local`, which downloads the Linux Electron build for the selected feed.
 
 ## Cloud Sync (Google Drive)
 
@@ -88,30 +88,37 @@ export POLA_BUILD_VERSION="1010"                                 # must match el
 
 ## Publishing a release
 
-`pnpm release` runs on the vendor's Mac (Apple Silicon) and makes one GitHub Release for macOS, Windows and Linux:
+GitHub builds Windows and Linux, the vendor's Mac (Apple Silicon) builds and signs macOS and publishes one GitHub Release for all three. The Developer ID certificate, the Apple API key and the update signing key stay on the Mac.
 
 1. Bump `version` in `package.json` and `buildVersion` in `electron-builder.yml`.
 2. Write `release-notes/<version>.md`. The whole file becomes the GitHub release text; its `- ` lines are the notes shown in the app.
-3. Commit and push to `main`. The Mac copy must be clean and on the same commit as `main` on GitHub.
-4. Run `pnpm release` in Terminal, with the login keychain unlocked. It does not work over SSH while the keychain is locked.
+3. Commit and push to `main`. The new notes start `.github/workflows/release.yml`, which runs typecheck, lint, unit tests and `verify`, then builds Windows and Linux.
+4. On the Mac, with a clean copy on the release commit, run `pnpm release` in Terminal with the login keychain unlocked. It does not work over SSH while the keychain is locked.
 
-The script stops before building if the configuration, the signing identity, the Apple credentials, the version or the commit is wrong. The version is compared with the latest published release in the GitHub releases Atom feed, including pre-releases, using that release's `latest.json`. Then it runs typecheck, lint and unit tests, builds the Windows installer, builds, signs and notarizes the macOS app and DMG, builds the Linux `.deb` and `.rpm` from the downloaded Linux Electron build, signs `latest.json`, uploads everything to a draft and publishes it. A stable release waits until GitHub and polabrowser.com serve the new manifest; a pre-release waits until its `latest.json` asset is downloadable from its tag. E2E tests are not included: run `pnpm e2e` before a release.
+`pnpm release` stops before building if the configuration, the signing identity, the Apple credentials, the version or the commit is wrong. The version is compared with the latest published release in the GitHub releases Atom feed, including pre-releases, using that release's `latest.json`. Then it waits for the workflow run of this commit, downloads and checks its Windows and Linux files, builds, signs and notarizes the macOS app and DMG, signs `latest.json`, uploads everything to a draft and publishes it. A stable release waits until GitHub and polabrowser.com serve the new manifest; a pre-release waits until its `latest.json` asset is downloadable from its tag. A later push to `main` does not stop it, as long as `main` still contains the commit. E2E tests are not included: run `pnpm e2e` before a release.
+
+If the workflow failed or its files are older than 7 days, run it again from the Actions page. If a commit after the notes must be released, start it there with Run workflow.
+
+The workflow needs two repository secrets (Settings, Secrets and variables, Actions): `POLA_GOOGLE_CLIENT_ID` and `POLA_GOOGLE_CLIENT_SECRET`, with the values of `google.env`. Both end up inside the distributed app. The update public key and the push server address are public and written in the workflow: changing the update key means changing them there too.
+
+Do not start a release by creating a GitHub release or a tag: the site and the app read the newest entry of the releases feed, which would have no `latest.json`.
 
 | Option | Effect |
 | --- | --- |
-| `--build-only` | Build into `release/` without touching GitHub; uncommitted changes are allowed |
-| `--draft` | Upload, but leave the release as a draft |
+| `--draft` | Upload, but leave the release as a draft; `pnpm release publish` then publishes it without building |
 | `--prerelease` | Publish as a pre-release, like the alpha releases, without making it the latest stable release |
-| `--reuse-build` | Upload the artifacts already built from the same commit, for example after a failed upload or a draft; same as `publish` |
-| `--skip-checks` | Skip typecheck, lint and unit tests |
+| `--local` | Build all three platforms on the Mac, without the workflow |
+| `--build-only` | Build all three platforms into `release/` without touching GitHub; uncommitted changes are allowed |
+| `--reuse-build` | Same as `publish` |
+| `--skip-checks` | With `--local` or `--build-only`, skip typecheck, lint and unit tests |
 
-The release can also run one step at a time, so that each platform is built on its own system. Each step asks only for the variables it uses:
+The release can also run one step at a time. Each step asks only for the variables it uses:
 
 | Command | What it does | Variables |
 | --- | --- | --- |
 | `pnpm release verify` | Checks version, build number, notes and commit | `GITHUB_TOKEN`, update public key |
-| `pnpm release build mac` | Builds, signs and notarizes the macOS app, on a Mac only | Apple signing and notary, Google client, update public key |
-| `pnpm release build win` / `build linux` | Builds one platform | Google client, update public key |
+| `pnpm release build mac` | Builds, signs and notarizes the macOS app, on a Mac only | Apple signing and notary, Google client, push server, update public key |
+| `pnpm release build win` / `build linux` | Builds one platform | Google client, push server, update public key |
 | `node scripts/release.mjs publish` | Checks the three builds, signs `latest.json`, uploads and publishes; needs no `node_modules` | `GITHUB_TOKEN`, `POLA_UPDATE_SIGNING_KEY` |
 
 `build` does not run typecheck, lint or tests. It writes `release/Pola-<version>-build-<platform>.json` with the commit, the update public key and the file hashes. `publish` refuses a build made from another commit, with another key or changed afterwards, so copy the artifacts and these records into `release/` before running it. It accepts `--draft` and `--prerelease`. The update public key is `POLA_UPDATE_PUBLIC_KEY` (not a secret); where `POLA_UPDATE_SIGNING_KEY` is set it is derived from it, and the two must match.
@@ -132,13 +139,14 @@ The feeds on polabrowser.com serve the `latest.json` of the newest GitHub releas
 
 Configuration is read from the environment and from `~/.config/pola/release.env` and `~/.config/pola/google.env`, as plain `NAME=value` lines with absolute paths:
 
-- `GITHUB_TOKEN`: fine-grained token for this repository with Contents read and write
+- `GITHUB_TOKEN`: fine-grained token for this repository with Contents read and write and Actions read-only
 - `POLA_SIGN_IDENTITY`, `POLA_PROVISIONING_PROFILE`, `POLA_RELEASE_ENTITLEMENTS`
 - `APPLE_API_KEY` (path to the `.p8` file), `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`
 - `POLA_UPDATE_SIGNING_KEY`: path to the private key made by `node scripts/update-manifest.mjs keygen --out <dir>`. It must be the key that signed the published manifest, otherwise installed copies reject the update
 - `POLA_GOOGLE_CLIENT_ID`, `POLA_GOOGLE_CLIENT_SECRET`
+- `POLA_PUSH_SERVER_URL`: `wss://push.services.mozilla.com/`
 
-The Windows installer is unsigned unless the PFX variables above are set. Azure Trusted Signing needs Windows and does not work from the Mac. Linux packages are unsigned; building the `.rpm` needs `rpmbuild` (`brew install rpm` on the Mac).
+The Windows installer built by the workflow is not signed. With `--local`, it is unsigned unless the PFX variables above are set. Azure Trusted Signing needs Windows and does not work from the Mac. Linux packages are unsigned; building the `.rpm` needs `rpmbuild` (`brew install rpm` on the Mac).
 
 ## Native passkeys and iCloud Passwords in development
 

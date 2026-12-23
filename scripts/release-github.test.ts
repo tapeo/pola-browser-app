@@ -29,6 +29,7 @@ describe('GitHub release client', () => {
   let taggedCommit: string | null
   let receivedDigest: string | null
   let repository: { permissions?: { push: boolean } }
+  let comparison: string
   let baseUrl: string
 
   function respond(method: string, route: string, body: Buffer): { status: number; json?: unknown } {
@@ -37,6 +38,9 @@ describe('GitHub release client', () => {
     }
     if (method === 'GET' && route === '/commits/main') {
       return { status: 200, json: { sha: COMMIT } }
+    }
+    if (method === 'GET' && route.startsWith('/compare/')) {
+      return { status: 200, json: { status: comparison } }
     }
     if (method === 'GET' && route === '/commits/v1.2.0') {
       return { status: 200, json: { sha: taggedCommit } }
@@ -81,6 +85,7 @@ describe('GitHub release client', () => {
     taggedCommit = null
     receivedDigest = null
     repository = { permissions: { push: true } }
+    comparison = 'identical'
     server = http.createServer(async (request, response) => {
       const chunks: Buffer[] = []
       for await (const chunk of request) {
@@ -151,6 +156,31 @@ describe('GitHub release client', () => {
     await expect(client.assertCanPublish('v1.2.0', COMMIT)).rejects.toThrow('cannot write')
     repository = {}
     await expect(client.assertCanPublish('v1.2.0', COMMIT)).resolves.toBeUndefined()
+    repository = { permissions: { push: false } }
+    await expect(client.assertCanPublish('v1.2.0', COMMIT, { requiresWrite: false })).resolves.toBeUndefined()
+  })
+
+  it('publishes builds of a commit that main has moved past', async () => {
+    comparison = 'ahead'
+    await client.assertCanPublish('v1.2.0', 'b'.repeat(40), { allowsNewerMain: true })
+    expect(requests).toContain(`GET /compare/${'b'.repeat(40)}...main?per_page=1`)
+  })
+
+  it('refuses to publish builds of a commit that main does not contain', async () => {
+    for (const status of ['behind', 'diverged']) {
+      comparison = status
+      await expect(client.assertCanPublish('v1.2.0', 'b'.repeat(40), { allowsNewerMain: true })).rejects.toThrow(
+        'not part of main'
+      )
+    }
+  })
+
+  it('verifies with a read-only token a commit that main has moved past', async () => {
+    repository = { permissions: { push: false } }
+    comparison = 'ahead'
+    await expect(
+      client.assertCanPublish('v1.2.0', 'b'.repeat(40), { allowsNewerMain: true, requiresWrite: false })
+    ).resolves.toBeUndefined()
   })
 
   it('refuses a commit that is not main or a tag on another commit', async () => {

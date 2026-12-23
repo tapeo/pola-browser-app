@@ -12,7 +12,7 @@ const FILE_VARIABLES = [
   'POLA_UPDATE_SIGNING_KEY',
   'APPLE_API_KEY'
 ]
-const GOOGLE_VARIABLES = ['POLA_GOOGLE_CLIENT_ID', 'POLA_GOOGLE_CLIENT_SECRET']
+const BUNDLE_VARIABLES = ['POLA_GOOGLE_CLIENT_ID', 'POLA_GOOGLE_CLIENT_SECRET', 'POLA_PUSH_SERVER_URL']
 const BUILD_VARIABLES = {
   mac: [
     'POLA_PROVISIONING_PROFILE',
@@ -21,13 +21,13 @@ const BUILD_VARIABLES = {
     'POLA_SIGN_IDENTITY',
     'APPLE_API_KEY_ID',
     'APPLE_API_ISSUER',
-    ...GOOGLE_VARIABLES
+    ...BUNDLE_VARIABLES
   ],
-  win: GOOGLE_VARIABLES,
-  linux: GOOGLE_VARIABLES
+  win: BUNDLE_VARIABLES,
+  linux: BUNDLE_VARIABLES
 }
 const COMMAND_OPTIONS = {
-  all: ['build-only', 'draft', 'prerelease', 'reuse-build', 'skip-checks'],
+  all: ['build-only', 'draft', 'local', 'prerelease', 'reuse-build', 'skip-checks'],
   verify: [],
   build: [],
   publish: ['draft', 'prerelease']
@@ -37,10 +37,10 @@ export const PLATFORMS = ['win', 'mac', 'linux']
 
 export const USAGE = `Usage: pnpm release [command] [options]
 
-Without a command, builds Pola for macOS, Windows and Linux on this Mac, signs
-and notarizes the macOS build, uploads everything to a GitHub draft and
-publishes it. The version comes from package.json, the notes from
-release-notes/<version>.md.
+Without a command, on the Mac: waits for GitHub to build Windows and Linux,
+downloads them, builds, signs and notarizes the macOS app, then uploads
+everything to a GitHub draft and publishes it. The version comes from
+package.json, the notes from release-notes/<version>.md.
 
 Commands (the same steps, one at a time):
   verify                     check version, notes and commit, build nothing
@@ -48,11 +48,12 @@ Commands (the same steps, one at a time):
   publish                    sign the manifest and upload the builds in release/
 
 Options:
-  --build-only    build into release/ without touching GitHub
+  --build-only    build all three platforms here, without touching GitHub
   --draft         upload to GitHub but leave the release as a draft
+  --local         build all three platforms here instead of using GitHub's
   --prerelease    publish as a pre-release instead of the latest stable release
   --reuse-build   same as the publish command
-  --skip-checks   skip typecheck, lint and unit tests
+  --skip-checks   with --local or --build-only, skip typecheck, lint and tests
   --help          show this message`
 
 export function parseCommand(argv) {
@@ -62,6 +63,7 @@ export function parseCommand(argv) {
     options: {
       'build-only': { type: 'boolean' },
       draft: { type: 'boolean' },
+      local: { type: 'boolean' },
       prerelease: { type: 'boolean' },
       'reuse-build': { type: 'boolean' },
       'skip-checks': { type: 'boolean' },
@@ -81,6 +83,12 @@ export function parseCommand(argv) {
   }
   if (values['build-only'] && (values.draft || values['reuse-build'])) {
     throw new Error('--build-only cannot be combined with --draft or --reuse-build')
+  }
+  if (values.local && values['reuse-build']) {
+    throw new Error('--local cannot be combined with --reuse-build')
+  }
+  if (values['skip-checks'] && !values.local && !values['build-only'] && !values['reuse-build']) {
+    throw new Error('--skip-checks needs --local or --build-only: GitHub runs the checks')
   }
   if (command === 'build') {
     if (parameters.length !== 1 || !PLATFORMS.includes(parameters[0])) {
