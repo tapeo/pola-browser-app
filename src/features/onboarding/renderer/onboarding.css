@@ -110,7 +110,7 @@
 
 .welcome-theme-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-3);
 }
 
@@ -124,23 +124,6 @@
   border: var(--border-hairline) solid var(--separator);
   border-radius: var(--radius-md);
   background: var(--fill-4);
-}
-
-.welcome-theme-card.system {
-  flex-direction: row;
-  grid-column: 1 / -1;
-  align-items: center;
-  gap: var(--space-4);
-}
-
-.welcome-theme-card.system .theme-preview {
-  flex: 0 0 42%;
-  height: calc(var(--welcome-preview-height) * 0.72);
-}
-
-.welcome-theme-card.system .welcome-theme-text {
-  flex: 1;
-  min-width: 0;
 }
 
 .welcome-theme-text {

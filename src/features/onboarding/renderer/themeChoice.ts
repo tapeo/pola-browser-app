@@ -20,7 +20,8 @@ const THEME_DESCRIPTIONS: Record<string, string> = {
   haze: 'Soft lavender-gray surfaces with grainy texture and blue accents.',
   'terminal-paper': 'Paper and ink tones, monospaced type, square corners and a green accent.',
   'high-contrast': 'Strong borders, larger text and a solid focus ring.',
-  dusk: 'Warm clay and rose surfaces with a burnt orange accent.'
+  dusk: 'Warm clay and rose surfaces with a burnt orange accent.',
+  dune: 'Clay hills on ivory, pebble-shaped Essentials and serif titles.'
 }
 
 export function themeCaption(theme: ThemeSummary, locale: Locale = 'en'): string {

@@ -311,9 +311,9 @@ test('themes: custom css switch, badge and css recipes', async () => {
       .poll(async () => {
         const themes = (await view()).themes?.themes ?? []
         const checked = themes.filter(
-          (theme) => theme.id === 'terminal-paper' || theme.id === 'high-contrast' || theme.id === 'haze' || theme.id === 'dusk'
+          (theme) => theme.id === 'terminal-paper' || theme.id === 'high-contrast' || theme.id === 'haze' || theme.id === 'dusk' || theme.id === 'dune'
         )
-        return checked.length === 4 && checked.every((theme) => theme.status === 'ok' && theme.issues.length === 0)
+        return checked.length === 5 && checked.every((theme) => theme.status === 'ok' && theme.issues.length === 0)
       })
       .toBe(true)
   } finally {
@@ -332,10 +332,10 @@ test('themes: slider applies a theme as soon as it is chosen', async () => {
     const settings = await waitForWindow(app, '/settings/index.html')
     await settings.getByRole('button', { name: 'Appearance' }).click()
     const slider = settings.getByRole('radiogroup', { name: 'Theme' })
-    await expect(slider.getByRole('radio')).toHaveCount(5)
+    await expect(slider.getByRole('radio')).toHaveCount(6)
     await expect(slider.getByRole('radio', { name: 'System, In use' })).toBeChecked()
     await expect(settings.getByRole('button', { name: 'Use theme' })).toHaveCount(0)
-    await expect(settings.locator('.theme-preview')).toHaveCount(5)
+    await expect(settings.locator('.theme-preview')).toHaveCount(6)
 
     await settings.getByRole('button', { name: 'Next theme' }).click()
     await expect.poll(async () => (await view()).themes?.lightId).toBe('haze')

@@ -28,9 +28,6 @@ export function ThemeStep({ view }: { view: ViewState }): ReactNode {
         if (active) {
           cardClass += ' active'
         }
-        if (theme.source === 'system') {
-          cardClass += ' system'
-        }
         return (
           <label key={`${theme.source}:${theme.id}`} className={cardClass}>
             <input

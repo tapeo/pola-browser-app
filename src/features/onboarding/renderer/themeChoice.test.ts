@@ -37,6 +37,7 @@ describe('theme choice', () => {
     expect(themeCaption(makeTheme({ id: 'terminal-paper' }))).toBe('Paper and ink tones, monospaced type, square corners and a green accent.')
     expect(themeCaption(makeTheme({ id: 'high-contrast' }))).toBe('Strong borders, larger text and a solid focus ring.')
     expect(themeCaption(makeTheme({ id: 'dusk' }))).toBe('Warm clay and rose surfaces with a burnt orange accent.')
+    expect(themeCaption(makeTheme({ id: 'dune' }))).toBe('Clay hills on ivory, pebble-shaped Essentials and serif titles.')
     expect(themeCaption(makeTheme({ id: 'custom', source: 'user' }))).toBe('Light and dark')
     expect(themeCaption(makeTheme({ id: 'custom', source: 'user', supports: ['light'] }))).toBe('Light only')
     expect(themeCaption(makeTheme({ id: 'custom', source: 'user', supports: ['dark'] }))).toBe('Dark only')

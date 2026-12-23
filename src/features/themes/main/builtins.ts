@@ -1,5 +1,6 @@
 import { HAZE_RAW } from './builtin/haze'
 import { HIGH_CONTRAST_RAW } from './builtin/high-contrast'
+import { DUNE_RAW } from './builtin/dune'
 import { DUSK_RAW } from './builtin/dusk'
 import { TERMINAL_PAPER_RAW } from './builtin/terminal-paper'
 import { DEFAULT_SIDEBAR_ORDER, createDefaultThemeLayoutValues } from '@/shared/common/themeLayout'
@@ -14,7 +15,8 @@ const BUILTIN_SOURCES: [string, Record<string, unknown>][] = [
   ['haze', HAZE_RAW],
   ['terminal-paper', TERMINAL_PAPER_RAW],
   ['high-contrast', HIGH_CONTRAST_RAW],
-  ['dusk', DUSK_RAW]
+  ['dusk', DUSK_RAW],
+  ['dune', DUNE_RAW]
 ]
 
 const BUILTIN_THEMES: ParsedTheme[] = BUILTIN_SOURCES.map(([id, raw]) => parseThemeObject(id, raw, 'builtin'))
