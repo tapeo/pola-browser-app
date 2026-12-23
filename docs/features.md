@@ -51,4 +51,4 @@ How each Pola feature behaves, with its limits and where it stores data. For ext
 
 ## Known limits
 
-No DRM playback on any platform. Downloads still running when Pola quits show as interrupted after a restart. Passwords and secondary windows are not synced. Touch ID for showing, copying and exporting passwords exists only on Mac. Web Push and notifications from sites reach Pola only while Pola is open.
+No DRM playback on any platform. Downloads still running when Pola quits show as interrupted after a restart. Passwords are not synced. Touch ID for showing, copying and exporting passwords exists only on Mac. Web Push and notifications from sites reach Pola only while Pola is open.
