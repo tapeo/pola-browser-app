@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import type { ElectronApplication, Page } from '@playwright/test'
-import { cleanupUserData, invokeFromPage, launchApp, waitFor, waitForWindow } from '../harness/app'
+import { cleanupUserData, invokeFromPage, launchApp, submitNewTabPanel, waitFor, waitForWindow } from '../harness/app'
 import { startServer } from '../harness/server'
 import type { ViewState } from '../../src/shared/common/types'
 
@@ -46,6 +46,16 @@ async function execInTabForWindow(app: ElectronApplication, windowId: number, ta
     },
     { windowId, tabId, code }
   )
+}
+
+async function sidebarPageOf(app: ElectronApplication, windowId: number): Promise<Page> {
+  for (const candidate of await sidebarPages(app)) {
+    const handle = await app.browserWindow(candidate)
+    if ((await handle.evaluate((window) => window.id)) === windowId) {
+      return candidate
+    }
+  }
+  throw new Error('sidebar page not found')
 }
 
 async function openSecondWindow(app: ElectronApplication, firstPage: Page): Promise<Page> {
@@ -208,5 +218,125 @@ test('windows: an open Settings window never breaks the view broadcast', async (
   } finally {
     await launched.app.close()
     await cleanupUserData(launched.userDataDir)
+  }
+})
+
+// Presses the "New tab" shortcut on the sidebar of one window, whichever window the system has focused.
+async function pressNewTabIn(app: ElectronApplication, windowId: number): Promise<void> {
+  await app.evaluate((electronModule, id: number) => {
+    const contents = electronModule.BrowserWindow.fromId(id)?.webContents
+    if (!contents) {
+      throw new Error('window not found')
+    }
+    contents.sendInputEvent({ type: 'keyDown', keyCode: 'T', modifiers: ['meta'] })
+    contents.sendInputEvent({ type: 'keyUp', keyCode: 'T', modifiers: ['meta'] })
+  }, windowId)
+}
+
+// The window that really shows the panel: the view is attached, visible, and its page renders the open state.
+async function newTabPanelWindow(app: ElectronApplication): Promise<number | null> {
+  return app.evaluate(async (electronModule) => {
+    for (const window of electronModule.BrowserWindow.getAllWindows()) {
+      const panel = (window.contentView.children as Electron.WebContentsView[]).find((child) =>
+        child.webContents?.getURL().includes('/newtab/index.html')
+      )
+      if (!panel || !panel.getVisible()) {
+        continue
+      }
+      const rendered = await panel.webContents.executeJavaScript("Boolean(document.querySelector('.new-tab-panel.is-open'))")
+      return rendered ? window.id : null
+    }
+    return null
+  })
+}
+
+async function launchWithTwoWindows(url: string) {
+  const launched = await launchApp()
+  const { app, page } = launched
+  await invokeFromPage(page, 'tabs.create', { url })
+  await waitFor(async () => {
+    const state = (await windows(app))[0]?.view
+    return Boolean(state?.activeTabId && state.tabs[state.activeTabId].runtime.loaded)
+  })
+  const firstId = (await windows(app))[0].id
+  // The panel is created in the first window, shortly after launch.
+  await waitForWindow(app, '/newtab/index.html')
+  await openSecondWindow(app, page)
+  const secondId = (await windows(app)).find((item) => item.id !== firstId)!.id
+  return { launched, app, firstId, secondId }
+}
+
+const tabCount = async (app: ElectronApplication, windowId: number): Promise<number> =>
+  Object.keys((await windows(app)).find((item) => item.id === windowId)!.view.tabs).length
+
+test('windows: the new tab shortcut opens a working panel in the window where it is pressed', async () => {
+  const server = await startServer()
+  const { launched, app, firstId, secondId } = await launchWithTwoWindows(`${server.url}/page1`)
+  try {
+    await pressNewTabIn(app, secondId)
+    await waitFor(async () => (await newTabPanelWindow(app)) === secondId)
+
+    const firstTabs = await tabCount(app, firstId)
+    const secondTabs = await tabCount(app, secondId)
+    await submitNewTabPanel(app, `${server.url}/page2`)
+    await waitFor(async () => (await tabCount(app, secondId)) === secondTabs + 1)
+    expect(await tabCount(app, firstId)).toBe(firstTabs)
+    await waitFor(async () => (await newTabPanelWindow(app)) === null)
+
+    // With the panel open in one window, the shortcut in the other one moves it there at the first press.
+    await pressNewTabIn(app, firstId)
+    await waitFor(async () => (await newTabPanelWindow(app)) === firstId)
+    await pressNewTabIn(app, secondId)
+    await waitFor(async () => (await newTabPanelWindow(app)) === secondId)
+    await pressNewTabIn(app, secondId)
+    await waitFor(async () => (await newTabPanelWindow(app)) === null)
+  } finally {
+    await launched.app.close()
+    await cleanupUserData(launched.userDataDir)
+    await server.close()
+  }
+})
+
+test('windows: a layout or tab change in another window leaves the new tab panel open', async () => {
+  const server = await startServer()
+  const { launched, app, firstId, secondId } = await launchWithTwoWindows(`${server.url}/page1`)
+  try {
+    await pressNewTabIn(app, firstId)
+    await waitFor(async () => (await newTabPanelWindow(app)) === firstId)
+
+    // A resize recomputes the layout of every window.
+    await app.evaluate((electronModule, id: number) => {
+      const window = electronModule.BrowserWindow.fromId(id)
+      const [width, height] = window?.getSize() ?? [900, 700]
+      window?.setSize(width - 60, height - 40)
+    }, secondId)
+    await launched.page.waitForTimeout(400)
+    expect(await newTabPanelWindow(app)).toBe(firstId)
+
+    const secondTabs = await tabCount(app, secondId)
+    const secondPage = await sidebarPageOf(app, secondId)
+    await invokeFromPage(secondPage, 'tabs.create', { url: `${server.url}/page2` })
+    await waitFor(async () => (await tabCount(app, secondId)) === secondTabs + 1)
+    await launched.page.waitForTimeout(400)
+    expect(await newTabPanelWindow(app)).toBe(firstId)
+  } finally {
+    await launched.app.close()
+    await cleanupUserData(launched.userDataDir)
+    await server.close()
+  }
+})
+
+test('windows: the new tab shortcut still works after the window that created the panel is closed', async () => {
+  const server = await startServer()
+  const { launched, app, firstId, secondId } = await launchWithTwoWindows(`${server.url}/page1`)
+  try {
+    await app.evaluate((electronModule, id: number) => electronModule.BrowserWindow.fromId(id)?.close(), firstId)
+    await waitFor(async () => (await windows(app)).length === 1)
+    await pressNewTabIn(app, secondId)
+    await waitFor(async () => (await newTabPanelWindow(app)) === secondId)
+  } finally {
+    await launched.app.close()
+    await cleanupUserData(launched.userDataDir)
+    await server.close()
   }
 })

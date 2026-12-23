@@ -9,14 +9,15 @@ import { getProfile, getProfiles } from '@/features/profiles/main'
 import {
   attachView,
   barePreloadPath,
+  detachView,
   focusMainContent,
   getCurrentWindowId,
   getMainWindow,
-  getViewWindow,
   getWindowById,
   isMainContent,
   loadRendererContents,
-  registerRendererContents
+  registerRendererContents,
+  withWindow
 } from '@/features/shell/main'
 import { newTabPanelBounds, newTabRegion } from './panelBounds'
 import { SWIPE_CHANNEL } from '../shared/swipe'
@@ -45,6 +46,11 @@ function newTabOwnerWindow(): Electron.BrowserWindow | null {
     }
   }
   return getMainWindow()
+}
+
+// The panel is one view shared by all windows: "open" only counts in the window that shows it.
+function isNewTabOpenHere(): boolean {
+  return newTabOpen && newTabWindowId === getCurrentWindowId()
 }
 
 function focusNewTabInput(view: WebContentsView): void {
@@ -99,26 +105,29 @@ function applyNewTabLayout(): void {
   if (!window || window.isDestroyed()) {
     return
   }
-  if (!newTabOpen || (newTabWindowId !== null && newTabWindowId !== getCurrentWindowId()) || getCurrentWindowId() !== window.id) {
-    if (getViewWindow(newTabView)?.id === window.id) {
-      newTabView.setVisible(false)
-    }
-    return
-  }
+  const view = newTabView
   const current = ctxRef
-  if (!current) {
-    newTabView.setVisible(false)
+  if (!newTabOpen || !current) {
+    view.setVisible(false)
     return
   }
-  const layout = current.layout.compute()
-  if (layout.htmlFullScreen) {
-    newTabView.setVisible(false)
-    return
+  withWindow(window, () => {
+    const layout = current.layout.compute()
+    if (layout.htmlFullScreen) {
+      view.setVisible(false)
+      return
+    }
+    const region = newTabRegion(layout, current.layout.getSidebarPosition())
+    attachView(view, window)
+    view.setBounds(newTabPanelBounds(layout.tab, region, layout.windowWidth, newTabCardHeight))
+    view.setVisible(true)
+  })
+}
+
+function onLayoutChange(): void {
+  if (newTabWindowId === getCurrentWindowId()) {
+    applyNewTabLayout()
   }
-  const region = newTabRegion(layout, current.layout.getSidebarPosition())
-  attachView(newTabView, window)
-  newTabView.setBounds(newTabPanelBounds(layout.tab, region, layout.windowWidth, newTabCardHeight))
-  newTabView.setVisible(true)
 }
 
 function tabIsLoading(contents: Electron.WebContents): boolean {
@@ -139,8 +148,7 @@ function openNewTabPanel(mode: 'new' | 'edit' = 'new', privateMode = false): voi
   if (!currentWindow || currentWindow.isDestroyed()) {
     return
   }
-  const ownerChanged = newTabWindowId !== null && newTabWindowId !== currentWindow.id
-  if (ownerChanged) {
+  if (newTabWindowId !== currentWindow.id) {
     newTabWindowId = currentWindow.id
     newTabOpen = false
   }
@@ -204,16 +212,7 @@ function closeNewTabPanel(returnFocus = true): void {
   newTabUrl = ''
   newTabPrivate = false
   newTabCardHeight = NEW_TAB_PANEL_HEIGHT
-  const owner = newTabOwnerWindow()
-  if (owner && !owner.isDestroyed() && newTabWindowId === getCurrentWindowId()) {
-    applyNewTabLayout()
-  } else if (newTabView && !newTabView.webContents.isDestroyed()) {
-    try {
-      newTabView.setVisible(false)
-    } catch {
-      // ignore
-    }
-  }
+  applyNewTabLayout()
   ctxRef?.ui.notify()
   if (returnFocus) {
     focusActiveContent()
@@ -223,9 +222,8 @@ function closeNewTabPanel(returnFocus = true): void {
 export function registerNavigation(ctx: FeatureContext): void {
   ctxRef = ctx
   ctx.view.register(() => {
-    const visible = newTabOpen && newTabWindowId === getCurrentWindowId()
     return {
-      newTab: { open: visible, mode: newTabMode, url: newTabUrl, requestId: newTabRequestId, private: newTabPrivate }
+      newTab: { open: isNewTabOpenHere(), mode: newTabMode, url: newTabUrl, requestId: newTabRequestId, private: newTabPrivate }
     }
   })
 
@@ -263,7 +261,7 @@ export function registerNavigation(ctx: FeatureContext): void {
     scope: 'browser',
     schema: z.undefined(),
     run: () => {
-      if (newTabOpen) {
+      if (isNewTabOpenHere()) {
         closeNewTabPanel()
         return true
       }
@@ -279,7 +277,7 @@ export function registerNavigation(ctx: FeatureContext): void {
     scope: 'browser',
     schema: z.undefined(),
     run: () => {
-      if (newTabOpen && newTabMode === 'new') {
+      if (isNewTabOpenHere() && newTabMode === 'new') {
         newTabPrivate = !newTabPrivate
         ctxRef?.ui.notify()
         if (newTabView) {
@@ -552,8 +550,8 @@ export function startNavigation(ctx: FeatureContext): void {
     ensureNewTabView()
   }, 1500)
   ctx.layout.onChange(() => {
-    applyNewTabLayout()
-    queueMicrotask(applyNewTabLayout)
+    onLayoutChange()
+    queueMicrotask(onLayoutChange)
   })
   ctx.events.on('tab.dropped', () => {
     if (newTabOpen) {
@@ -561,21 +559,16 @@ export function startNavigation(ctx: FeatureContext): void {
     }
   })
   ctx.events.on('window.before-close', (payload) => {
-    const data = payload as { windowId: number; nextWindow: Electron.BrowserWindow | null }
+    const data = payload as { windowId: number }
     if (newTabWindowId !== data.windowId) {
       return
     }
     newTabOpen = false
+    newTabWindowId = null
     if (newTabView && !newTabView.webContents.isDestroyed()) {
-      try {
-        newTabView.setVisible(false)
-        if (data.nextWindow && !data.nextWindow.isDestroyed()) {
-          attachView(newTabView, data.nextWindow)
-          newTabWindowId = data.nextWindow.id
-        }
-      } catch {
-        // ignore
-      }
+      // Detached so it outlives the window; the next open attaches it where it is needed.
+      newTabView.setVisible(false)
+      detachView(newTabView)
     }
   })
   ctx.events.on('active-tab-changed', (payload) => {
@@ -584,7 +577,7 @@ export function startNavigation(ctx: FeatureContext): void {
       openNewTabPanel('new')
       return
     }
-    if (newTabOpen) {
+    if (isNewTabOpenHere()) {
       closeNewTabPanel(false)
     }
   })

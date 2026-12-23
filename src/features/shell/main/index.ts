@@ -205,6 +205,11 @@ export function attachView(view: Electron.View, window: BrowserWindow | null = g
     // ignore
   }
   viewOwners.set(view, window)
+  // Shared overlays move between windows: their page must follow, or it keeps the state and events of the old one.
+  const contents = (view as Partial<Electron.WebContentsView>).webContents
+  if (contents && rendererOwners.has(contents)) {
+    rendererOwners.set(contents, window.id)
+  }
   return window
 }
 

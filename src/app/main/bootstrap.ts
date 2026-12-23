@@ -82,8 +82,9 @@ async function bootstrap(): Promise<void> {
   const view = new ViewRegistry()
   const siteSettings = new SiteSettingsRegistry()
   let broadcastTimer: ReturnType<typeof setTimeout> | null = null
-  const lastBroadcastByWindow = new Map<number, string>()
+  const lastSentByContents = new WeakMap<Electron.WebContents, string>()
 
+  // The number is only a fallback: the window is resolved at every broadcast, because overlays move between windows.
   const viewSubscribers = new Map<Electron.WebContents, number>()
   // Timers inherit the window context of whoever scheduled them, so the window is always resolved here.
   // Auxiliary windows (Settings and similar) are not in the main window map, so liveness is checked on the BrowserWindow itself.
@@ -101,11 +102,12 @@ async function bootstrap(): Promise<void> {
       return
     }
     const byWindow = new Map<number, Electron.WebContents[]>()
-    for (const [contents, windowId] of [...viewSubscribers]) {
+    for (const [contents, fallbackWindowId] of [...viewSubscribers]) {
       if (contents.isDestroyed()) {
         viewSubscribers.delete(contents)
         continue
       }
+      const windowId = windowForContents(contents)?.id ?? fallbackWindowId
       const list = byWindow.get(windowId)
       if (list) {
         list.push(contents)
@@ -119,15 +121,15 @@ async function bootstrap(): Promise<void> {
         continue
       }
       const serialized = JSON.stringify(state)
-      if (serialized === lastBroadcastByWindow.get(windowId)) {
-        continue
-      }
-      lastBroadcastByWindow.set(windowId, serialized)
       for (const contents of subscribers) {
         if (contents.isDestroyed()) {
           viewSubscribers.delete(contents)
           continue
         }
+        if (lastSentByContents.get(contents) === serialized) {
+          continue
+        }
+        lastSentByContents.set(contents, serialized)
         contents.send('pola:view', state)
       }
     }
@@ -272,7 +274,7 @@ async function bootstrap(): Promise<void> {
     if (!state) {
       return
     }
-    lastBroadcastByWindow.set(windowId, JSON.stringify(state))
+    lastSentByContents.set(sender, JSON.stringify(state))
     sender.send('pola:view', state)
   })
   ipcMain.on('pola:view-unready', (event) => {
