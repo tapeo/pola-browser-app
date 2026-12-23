@@ -7,7 +7,7 @@ How each Pola feature behaves, with its limits and where it stores data. For ext
 - **macOS**: Apple Silicon, macOS 13 or later.
 - **Windows**: x64, Windows 10 (build 19041) or later.
 - **Linux**: x64, Ubuntu 22.04 or later, Debian 12 or later and current Fedora, with GNOME or KDE on Wayland or X11. Packages are `.deb` and `.rpm`; there is no AppImage.
-- **Linux limits**: no iCloud Passkeys, iCloud Passwords or Safari import, and no Arc import. Without a keyring available to Electron (`basic_text` safeStorage backend) Cloud sync does not save the Google sign-in or passphrase and the license key is stored in `license.key` with `0600` permissions. Pola never loads Widevine or PlayReady components on any platform; Linux packages also carry no VMP signing, which some DRM services require.
+- **Linux limits**: without a keyring available to Electron (`basic_text` safeStorage backend) Pola does not store passwords, Cloud sync does not save the Google sign-in or passphrase and the license key is stored in `license.key` with `0600` permissions. Pola never loads Widevine or PlayReady components on any platform; Linux packages also carry no VMP signing, which some DRM services require.
 - **Window chrome**: macOS uses traffic lights and sidebar vibrancy; Windows and Linux use a hidden title bar with native window controls that follow the desktop layout (left or right side). Themes with `vibrancy: false`, opaque window materials and `--backdrop: opaque` apply the opaque background.
 
 ## Features
@@ -51,4 +51,4 @@ How each Pola feature behaves, with its limits and where it stores data. For ext
 
 ## Known limits
 
-No bookmarks and no DRM playback on any platform. Downloads still running when Pola quits show as interrupted after a restart.
+No bookmarks and no DRM playback on any platform. Downloads still running when Pola quits show as interrupted after a restart. Passwords and secondary windows are not synced. Touch ID for showing, copying and exporting passwords exists only on Mac. Web Push and notifications from sites reach Pola only while Pola is open.
