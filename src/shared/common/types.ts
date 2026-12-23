@@ -630,6 +630,7 @@ export interface ViewState {
   appearance?: AppearanceState
   themes?: ThemesViewState
   profiles: Profile[]
+  siteProfiles: Record<string, string>
   spaces: Space[]
   folders: Folder[]
   tabs: Record<string, TabView>

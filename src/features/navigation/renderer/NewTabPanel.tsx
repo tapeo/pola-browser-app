@@ -1,7 +1,7 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 import { MAX_NEW_TAB_PANEL_HEIGHT, NEW_TAB_PANEL_HEIGHT, NEW_TAB_SHADOW_INSET } from '@/shared/common/constants'
 import { isPrivateProfileId, PRIVATE_PROFILE_ID } from '@/shared/common/profiles'
-import { hasAllowedScheme, looksLikeHost, looksLikeLocalhost, resolveInput, toSearchUrl } from '@/shared/common/url'
+import { hasAllowedScheme, looksLikeHost, looksLikeLocalhost, resolveInput, siteKey, toSearchUrl } from '@/shared/common/url'
 import type { UiEvent, ViewState } from '@/shared/common/types'
 import { invoke, useUiEvents } from '@/shared/renderer/pola'
 import { t } from '@/shared/renderer/i18n'
@@ -49,6 +49,7 @@ export function NewTabPanel({ view }: Props) {
   const [dirty, setDirty] = useState(false)
   const [profileId, setProfileId] = useState(defaultProfileId)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [chosenByUser, setChosenByUser] = useState(false)
   const inputRef = useRef<HTMLInputElement | null>(null)
   const panelRef = useRef<HTMLDivElement | null>(null)
   const lastOpenKeyRef = useRef('')
@@ -84,6 +85,7 @@ export function NewTabPanel({ view }: Props) {
     }
     if (event.type === 'new-tab-profile' && typeof event.profileId === 'string') {
       setProfileId(event.profileId)
+      setChosenByUser(true)
       focusInput()
       return
     }
@@ -122,6 +124,7 @@ export function NewTabPanel({ view }: Props) {
       pendingSelectRef.current = 0
       setValue('')
       setDirty(false)
+      setChosenByUser(false)
       return
     }
     const openKey = `${view.newTab.requestId}:${view.newTab.mode}:${view.newTab.url}`
@@ -140,6 +143,7 @@ export function NewTabPanel({ view }: Props) {
     setValue(nextValue)
     setDirty(false)
     setProfileId(nextProfileId)
+    setChosenByUser(false)
     if (view.newTab.mode === 'edit') {
       pendingSelectRef.current = view.newTab.requestId
       const requestId = view.newTab.requestId
@@ -238,9 +242,16 @@ export function NewTabPanel({ view }: Props) {
     }
   }, [view.newTab.open])
 
+  let shownProfileId = profileId
+  if (!editing && !chosenByUser && !privateMode && !isPrivateProfileId(profileId)) {
+    const typedUrl = resolveInput(value, view.settings.searchEngine, view.settings.customSearchUrl)
+    if (typedUrl) {
+      shownProfileId = view.siteProfiles[siteKey(typedUrl)] ?? profileId
+    }
+  }
   const profile = useMemo(() => {
-    return view.profiles.find((item) => item.id === profileId) ?? null
-  }, [profileId, view.profiles])
+    return view.profiles.find((item) => item.id === shownProfileId) ?? null
+  }, [shownProfileId, view.profiles])
   const privateSelected = privateMode || isPrivateProfileId(profileId)
   let emoji = '🏠'
   let name = t('Profile')
@@ -266,7 +277,7 @@ export function NewTabPanel({ view }: Props) {
     setMenuOpen(true)
     void invoke('navigation.profileMenu', {
       mode: 'new',
-      profileId,
+      profileId: shownProfileId,
       tabId: null
     })
   }
@@ -284,9 +295,14 @@ export function NewTabPanel({ view }: Props) {
       await invoke('navigation.navigate', { url, rawInput, inputKind })
       return
     }
+    let targetProfileId = profileId
+    if (privateSelected) {
+      targetProfileId = PRIVATE_PROFILE_ID
+    }
     await invoke('navigation.openInSpace', {
       url,
-      profileId: privateSelected ? PRIVATE_PROFILE_ID : profileId,
+      profileId: targetProfileId,
+      keepProfile: chosenByUser,
       background: false,
       rawInput,
       inputKind

@@ -201,13 +201,16 @@ export function registerLinkPreview(ctx: FeatureContext): void {
     }
     withOwnerTab(event.sender.id, (manager, tabId) => {
       const record = manager.getRecord(tabId)
-      if (!record || !tabAllowsPreview(manager, tabId) || !isExternalAppLink(record.url, url)) {
-        manager.openUrl(tabId, url)
+      const profileId = manager.routeFor(tabId, url)
+      const previews = Boolean(record && tabAllowsPreview(manager, tabId) && isExternalAppLink(record.url, url))
+      if (previews && manager.openPreview(tabId, url, { profileId })) {
         return
       }
-      if (!manager.openPreview(tabId, url)) {
-        manager.openUrl(tabId, url)
+      if (profileId) {
+        manager.routeToProfile(tabId, url, profileId)
+        return
       }
+      manager.openUrl(tabId, url)
     })
   })
 

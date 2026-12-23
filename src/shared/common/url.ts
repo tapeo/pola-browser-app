@@ -139,6 +139,10 @@ export function urlHost(raw: string): string {
   return parsed.host
 }
 
+export function siteKey(url: string): string {
+  return urlHost(url).replace(/^www\./i, '')
+}
+
 export function isWebUrl(raw: string): boolean {
   let parsed: URL
   try {

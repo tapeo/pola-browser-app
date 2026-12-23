@@ -26,6 +26,7 @@ export {
   type PopupTabResult,
   type PopupTabHandler,
   type OpenUrlHandler,
+  type ProfileRoute,
   type FaviconCacheProvider
 } from './manager'
 

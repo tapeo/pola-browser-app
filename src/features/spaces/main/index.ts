@@ -2,15 +2,23 @@ import { Menu, type MenuItemConstructorOptions } from 'electron'
 import { t } from '@/shared/main/i18n'
 import { z } from 'zod'
 import { MAX_CLOSED_TABS } from '@/shared/common/constants'
-import { isWebUrl } from '@/shared/common/url'
+import { isWebUrl, siteKey } from '@/shared/common/url'
 import { newId } from '@/shared/common/ids'
 import { isPrivateProfileId, PRIVATE_PROFILE_ID } from '@/shared/common/profiles'
 import type { Placement, Space, SpacesImport, TabKind, TabRecord } from '@/shared/common/types'
 import type { FeatureContext } from '@/shared/main/feature'
 import { showMessage } from '@/shared/main/dialogs'
-import { endPrivateSession, getProfiles, getDefaultProfileId, getProfile } from '@/features/profiles/main'
+import {
+  endPrivateSession,
+  getProfiles,
+  getDefaultProfileId,
+  getProfile,
+  getSiteProfiles,
+  setSiteProfile,
+  siteProfileFor
+} from '@/features/profiles/main'
 import { getCurrentWindowId, getMainWindow, withWindow } from '@/features/shell/main'
-import { getCloneTabIdMap, getTabManager, getTabManagerForWindow, getTabsSlice } from '@/features/tabs/main'
+import { getCloneTabIdMap, getTabManager, getTabManagerForWindow, getTabsSlice, type ProfileRoute } from '@/features/tabs/main'
 import {
   createDefaultSpaces,
   electActiveTab,
@@ -271,6 +279,8 @@ export function createTab(options: {
   folderId?: string | null
   background?: boolean
   beforeId?: string | null
+  keepProfile?: boolean
+  holdRedirects?: boolean
 }): string {
   if (!ctxRef || !currentSpacesHandle()) {
     throw new Error(t('Spaces not ready'))
@@ -290,12 +300,18 @@ export function createTab(options: {
   if (!profileId || !getProfile(profileId)) {
     profileId = space.defaultProfileId
   }
+  if (!options.keepProfile && !isPrivateProfileId(profileId)) {
+    profileId = siteProfileFor(options.url) ?? profileId
+  }
   if (isPrivateProfileId(profileId)) {
     kind = 'regular'
   }
   const tabId = newId('tb')
   const manager = getTabManager()
   manager.addRecord(tabId, profileId, options.url)
+  if (options.holdRedirects) {
+    manager.holdSiteRedirects(tabId)
+  }
   sliceMutate((draft) => {
     if (kind === 'essential') {
       insertPlacement(draft, tabId, 'essential', null, null, options.beforeId ?? null)
@@ -771,8 +787,58 @@ function openInProfile(tabId: string, profileId: string): boolean {
   if (!record || !getProfile(profileId) || isPrivateProfileId(record.profileId) || isPrivateProfileId(profileId)) {
     return false
   }
+  getTabManager().holdSiteRedirects(tabId)
   reopenTabWithProfile(tabId, profileId)
   return true
+}
+
+function openSiteInProfile(tabId: string, profileId: string): boolean {
+  const record = getTabsSlice().tabs[tabId]
+  if (!record || isPrivateProfileId(record.profileId)) {
+    return false
+  }
+  const host = siteKey(record.url)
+  if (!host) {
+    return false
+  }
+  setSiteProfile(host, profileId)
+  getTabManager().clearSiteExemptions(tabId)
+  if (record.profileId !== profileId) {
+    reopenTabWithProfile(tabId, profileId)
+  }
+  return true
+}
+
+function openRoutedSite(route: ProfileRoute): void {
+  const manager = getTabManager()
+  const record = getTabsSlice().tabs[route.tabId]
+  if (!record) {
+    return
+  }
+  if (route.existingTabId) {
+    activateTab(route.existingTabId)
+    return
+  }
+  if (route.reuse) {
+    manager.inheritSiteRoute(route.tabId, route.tabId)
+    reopenTabWithProfile(route.tabId, route.profileId, (draft) => {
+      draft.url = route.url
+      draft.title = ''
+      draft.favicon = ''
+    })
+    return
+  }
+  const tabId = createTab({
+    url: route.url,
+    profileId: route.profileId,
+    spaceId: getSpacesSlice().placements[route.tabId]?.spaceId,
+    background: route.background,
+    keepProfile: true
+  })
+  manager.inheritSiteRoute(route.tabId, tabId)
+  if (route.background) {
+    manager.ensureView(tabId)
+  }
 }
 
 function setTabPrivate(tabId: string, makePrivate: boolean): boolean {
@@ -1143,6 +1209,8 @@ function showTabContextMenu(tabId: string): void {
     canOpenSiteSettings: Boolean(record && isWebUrl(record.url)),
     inOtherWindow: manager.isActiveInOtherWindow(tabId),
     profiles: getProfiles().map((profile) => ({ id: profile.id, name: profile.name })),
+    siteName: siteKey(record?.url ?? ''),
+    siteProfileId: getSiteProfiles()[siteKey(record?.url ?? '')] ?? null,
     currentProfileId: record?.profileId ?? null,
     privateTabCount: Object.values(getTabsSlice().tabs).filter((item) => isPrivateProfileId(item.profileId)).length,
     otherSpaces: slice.spaces
@@ -1375,12 +1443,13 @@ function registerSpaces(ctx: FeatureContext): void {
       const tabId = createTab({
         url: request.url,
         profileId: request.profileId,
-        background: true
+        background: true,
+        keepProfile: true
       })
       return { tabId }
     })
     manager.setOpenUrlHandler((url, background, profileId) => {
-      createTab({ url, background, profileId: profileId ?? null })
+      createTab({ url, background, profileId: profileId ?? null, keepProfile: true })
     })
   }
   ctx.events.on('window.created', (payload) => {
@@ -1461,7 +1530,12 @@ function registerSpaces(ctx: FeatureContext): void {
     id: 'tabs.create',
     title: 'New tab',
     category: 'Tabs',
-    schema: z.object({ url: z.string(), profileId: z.string().nullable().optional(), background: z.boolean().optional() }),
+    schema: z.object({
+      url: z.string(),
+      profileId: z.string().nullable().optional(),
+      background: z.boolean().optional(),
+      keepProfile: z.boolean().optional()
+    }),
     parseArgs: (raw) => {
       if (!raw || typeof raw !== 'object') {
         return null
@@ -1476,14 +1550,24 @@ function registerSpaces(ctx: FeatureContext): void {
       if (value.background !== undefined && typeof value.background !== 'boolean') {
         return null
       }
+      if (value.keepProfile !== undefined && typeof value.keepProfile !== 'boolean') {
+        return null
+      }
       return {
         url: value.url,
         profileId: value.profileId as string | null | undefined,
-        background: value.background as boolean | undefined
+        background: value.background as boolean | undefined,
+        keepProfile: value.keepProfile as boolean | undefined
       }
     },
-    run: (args: { url: string; profileId?: string | null; background?: boolean }) => {
-      const tabId = createTab({ url: args.url, profileId: args.profileId ?? null, background: args.background ?? false })
+    run: (args: { url: string; profileId?: string | null; background?: boolean; keepProfile?: boolean }) => {
+      const tabId = createTab({
+        url: args.url,
+        profileId: args.profileId ?? null,
+        background: args.background ?? false,
+        keepProfile: args.keepProfile,
+        holdRedirects: args.keepProfile
+      })
       return tabId
     }
   })
@@ -1664,6 +1748,13 @@ function registerSpaces(ctx: FeatureContext): void {
     category: 'Tabs',
     schema: z.object({ tabId: z.string(), profileId: z.string() }),
     run: (args: { tabId: string; profileId: string }) => openInProfile(args.tabId, args.profileId)
+  })
+  registerCommand({
+    id: 'tabs.openSiteInProfile',
+    title: 'Always open site in profile',
+    category: 'Tabs',
+    schema: z.object({ tabId: z.string(), profileId: z.string() }),
+    run: (args: { tabId: string; profileId: string }) => openSiteInProfile(args.tabId, args.profileId)
   })
   registerCommand({
     id: 'tabs.setPrivate',
@@ -2069,12 +2160,17 @@ function startSpaces(): void {
     const tabId = createTab({
       url: request.url,
       profileId: request.profileId,
-      background: true
+      background: true,
+      keepProfile: true
     })
     return { tabId }
   })
   manager.setOpenUrlHandler((url, background, profileId) => {
-    createTab({ url, background, profileId: profileId ?? null })
+    createTab({ url, background, profileId: profileId ?? null, keepProfile: true })
+  })
+  ctxRef?.events.on('tab.profile-route', (payload) => {
+    const route = payload as ProfileRoute
+    withWindow(route.windowId, () => openRoutedSite(route))
   })
   ctxRef?.events.on('popup.tab-created', (payload) => {
     const data = payload as { tabId: string; activate: boolean }

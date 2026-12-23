@@ -52,6 +52,24 @@ export async function startServer(): Promise<TestServer> {
     if (serveReaderPage(parsed.pathname, res)) {
       return
     }
+    if (parsed.pathname === '/redirect') {
+      res.writeHead(302, { location: parsed.searchParams.get('to') ?? '/page1' })
+      res.end()
+      return
+    }
+    if (parsed.pathname === '/pingpong') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(`<!doctype html><html><head><title>Ping pong</title></head><body><script>
+        const query = new URLSearchParams(location.search)
+        const left = Number(query.get('left'))
+        const other = query.get('other')
+        if (left > 0) {
+          const next = new URLSearchParams({ other: location.origin, left: String(left - 1) })
+          setTimeout(function () { location.href = other + '/pingpong?' + next }, 100)
+        }
+      </script></body></html>`)
+      return
+    }
     if (parsed.pathname === '/page1') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
       res.end(`<!doctype html><html><head><title>Page one</title></head><body>

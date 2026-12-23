@@ -15,7 +15,8 @@ import {
   getProfile,
   getSession,
   profileIdentityArguments,
-  resolveProfileId
+  resolveProfileId,
+  siteProfileFor
 } from '@/features/profiles/main'
 import { mainOutPath } from '@/shared/main/app-paths'
 import { getCurrentWindowId, getMainWindow, getWindowById, isHtmlFullScreen, isAppQuitting, runWithWindowContext, setHtmlFullScreen, setWindowTitle } from '@/features/shell/main'
@@ -27,6 +28,7 @@ import { declaredIconsFromHtml } from './favicon-html'
 import { faviconTarget } from './favicon-policy'
 import { ensureDevToolsDocked } from './devtools'
 import { isPopupFeatures } from './popupFeatures'
+import { SiteRouting } from './site-routing'
 import { PREVIEW_CORNER_RADIUS, previewCardRect } from '@/features/link-preview/shared/bounds'
 
 const FAVICON_FETCH_TIMEOUT_MS = 8000
@@ -113,6 +115,15 @@ export interface PopupTabResult {
 
 export type PopupTabHandler = (request: PopupTabRequest) => PopupTabResult | null
 export type OpenUrlHandler = (url: string, background: boolean, profileId?: string | null) => void
+export interface ProfileRoute {
+  windowId: number
+  tabId: string
+  url: string
+  profileId: string
+  reuse: boolean
+  background: boolean
+  existingTabId?: string
+}
 export type FaviconCacheProvider = (profileId: string, url: string) => string
 export type PageContextMenuHook = (
   webContents: WebContents,
@@ -139,6 +150,7 @@ interface RuntimeEntry {
   liveFavicon: string
   pendingNav: 'reload' | 'history' | null
   restoring: boolean
+  beforeNavigation: { favicon: string; liveFavicon: string; faviconUrls: string[] } | null
   lastNavIndex: number | null
   lastNavUrl: string | null
   bounds: { x: number; y: number; width: number; height: number } | null
@@ -205,6 +217,7 @@ export class TabManager {
   private readonly warmGraceMs = 10000
   private spareViews = new Map<string, WebContentsView>()
   private spareTimers = new Map<string, ReturnType<typeof setTimeout>>()
+  private siteRouting = new SiteRouting()
 
   private get activeTabId(): string | null {
     return this.activeTabByWindow.get(getCurrentWindowId()) ?? null
@@ -488,7 +501,7 @@ export class TabManager {
     this.restack(baseView)
   }
 
-  private createPreviewRecord(parentTabId: string, url: string): string | null {
+  private createPreviewRecord(parentTabId: string, url: string, profileId: string): string | null {
     const parent = this.getRecord(parentTabId)
     if (!parent || parent.previewOf) {
       return null
@@ -497,7 +510,7 @@ export class TabManager {
       return null
     }
     const previewId = newId('tb')
-    this.addRecord(previewId, parent.profileId, url, parentTabId)
+    this.addRecord(previewId, profileId, url, parentTabId)
     this.previewByParent.set(parentTabId, previewId)
     return previewId
   }
@@ -552,27 +565,34 @@ export class TabManager {
       view?: WebContentsView
       guest?: WebContents | null
       details?: Electron.HandlerDetails
+      profileId?: string | null
     }
   ): string | null {
     const parent = this.getRecord(parentTabId)
     if (!parent || parent.previewOf || !isWebUrl(url) || parentTabId === this.dockedTabId) {
       return null
     }
+    const profileId = options?.profileId ?? parent.profileId
     const existing = this.getPreviewIdForParent(parentTabId)
     if (existing) {
       const existingRecord = this.getRecord(existing)
-      if (existingRecord && existingRecord.url !== url) {
-        this.openUrl(existing, url)
+      if (existingRecord?.profileId === profileId) {
+        if (existingRecord.url !== url) {
+          this.openUrl(existing, url)
+        }
+        this.finishOpenPreview(existing, parentTabId)
+        return existing
       }
-      this.finishOpenPreview(existing, parentTabId)
-      return existing
+      this.closePreview(existing, { remember: false, focus: false })
     }
-    const previewId = this.createPreviewRecord(parentTabId, url)
+    const previewId = this.createPreviewRecord(parentTabId, url, profileId)
     if (!previewId) {
       return null
     }
     const details = options?.details
     if (options?.view) {
+      this.inheritSiteExemptions(parentTabId, previewId)
+      this.exemptSite(previewId, url)
       this.adoptView(previewId, options.view, !options.guest)
       this.stylePreviewView(previewId, options.view)
       if (!options.guest) {
@@ -1063,6 +1083,7 @@ export class TabManager {
       liveFavicon: '',
       pendingNav: null,
       restoring: false,
+      beforeNavigation: null,
       lastNavIndex: null,
       lastNavUrl: null,
       bounds: null,
@@ -1245,6 +1266,7 @@ export class TabManager {
     if (!record) {
       return
     }
+    this.exemptSite(tabId, url)
     const entry = this.runtime(tabId)
     entry.faviconGeneration += 1
     entry.faviconPending = true
@@ -1265,7 +1287,7 @@ export class TabManager {
     this.ctx.ui.notify()
     if (entry.view) {
       entry.crashed = false
-      void entry.view.webContents.loadURL(url)
+      void entry.view.webContents.loadURL(url).catch(() => undefined)
       return
     }
     this.ensureView(tabId)
@@ -1577,15 +1599,15 @@ export class TabManager {
     restoring: boolean
   ): void {
     this.runtime(tabId).restoring = restoring
+    this.exemptSite(tabId, history?.entries[history.index]?.url ?? url)
+    const loadRecordUrl = (): void => {
+      void webContents.loadURL(url || 'about:blank').catch(() => undefined)
+    }
     if (history && history.entries.length > 0) {
-      void webContents.navigationHistory
-        .restore({ entries: history.entries, index: history.index })
-        .catch(() => {
-          void webContents.loadURL(url || 'about:blank')
-        })
+      void webContents.navigationHistory.restore({ entries: history.entries, index: history.index }).catch(loadRecordUrl)
       return
     }
-    void webContents.loadURL(url || 'about:blank')
+    loadRecordUrl()
   }
 
   adoptView(tabId: string, view: WebContentsView, closeOnMissingWindow = true): void {
@@ -1664,14 +1686,20 @@ export class TabManager {
       if (!event.isMainFrame || event.isSameDocument) {
         return
       }
+      this.exemptSite(tabId, webContents.getURL())
       const entry = this.runtime(tabId)
+      const record = this.getRecord(tabId)
+      entry.beforeNavigation = {
+        favicon: record?.favicon ?? '',
+        liveFavicon: entry.liveFavicon,
+        faviconUrls: entry.faviconUrls
+      }
       entry.faviconGeneration += 1
       entry.faviconUrls = []
       entry.faviconPreviousUrls = []
       entry.faviconBaseUntil = Date.now() + FAVICON_BASE_WINDOW_MS
       const hadLiveFavicon = entry.liveFavicon !== ''
       entry.liveFavicon = ''
-      const record = this.getRecord(tabId)
       if (!record) {
         return
       }
@@ -1697,7 +1725,18 @@ export class TabManager {
       }
     })
 
+    on('will-navigate', (event) => {
+      this.routePageNavigation(tabId, webContents, event)
+    })
+
+    on('will-redirect', (event) => {
+      if (!this.runtime(tabId).restoring) {
+        this.routePageNavigation(tabId, webContents, event)
+      }
+    })
+
     on('did-navigate', (_event, url) => {
+      this.siteRouting.release(tabId)
       this.onNavigated(tabId, webContents, url)
     })
 
@@ -1893,6 +1932,7 @@ export class TabManager {
     this.updateRecord(tabId, (draft) => {
       draft.url = url
     })
+    this.exemptSite(tabId, url)
     const hashOnly = isInPage && previousUrl !== '' && stripHash(previousUrl) === stripHash(url)
     if (profileId && !hashOnly) {
       const visitTitle = isInPage || previousUrl === url ? title : ''
@@ -2473,6 +2513,7 @@ export class TabManager {
 
   private deleteTabRecord(tabId: string): void {
     this.destroyView(tabId)
+    this.siteRouting.forget(tabId)
     this.tabsHandle.update((draft) => {
       delete draft.tabs[tabId]
     })
@@ -2560,6 +2601,13 @@ export class TabManager {
       }
       return { action: 'allow', overrideBrowserWindowOptions: options }
     }
+    if (!details.postBody) {
+      const routedProfileId = this.routeFor(tabId, details.url)
+      if (routedProfileId) {
+        this.routeWindowOpen(tabId, record, details, routedProfileId)
+        return { action: 'deny' }
+      }
+    }
     if (this.shouldPreviewWindowOpen(tabId, record, details)) {
       const profileSession = getSession(record.profileId)
       return {
@@ -2640,6 +2688,8 @@ export class TabManager {
           return createdContents
         }
         const newTabId = result.tabId
+        this.inheritSiteExemptions(tabId, newTabId)
+        this.exemptSite(newTabId, details.url)
         const activate = details.disposition !== 'background-tab'
         if (!activate) {
           this.backgroundAdoptions.add(newTabId)
@@ -2696,6 +2746,153 @@ export class TabManager {
     this.ctx.ui.notify()
   }
 
+  routeFor(tabId: string, url: string): string | null {
+    const record = this.getRecord(tabId)
+    if (!record) {
+      return null
+    }
+    const contents = this.getWebContents(tabId)
+    return this.siteRouting.target({
+      tabId,
+      url,
+      currentUrl: contents?.getURL() ?? record.url,
+      profileId: record.profileId,
+      ruleProfileId: siteProfileFor(url)
+    })
+  }
+
+  holdSiteRedirects(tabId: string): void {
+    this.siteRouting.hold(tabId)
+  }
+
+  releaseSiteHold(tabId: string): void {
+    this.siteRouting.release(tabId)
+  }
+
+  clearSiteExemptions(tabId: string): void {
+    this.siteRouting.clearExemptions(tabId)
+  }
+
+  inheritSiteRoute(fromTabId: string, toTabId: string): void {
+    this.siteRouting.advance(fromTabId, toTabId)
+  }
+
+  routeToProfile(tabId: string, url: string, profileId: string, options?: { reuse?: boolean; background?: boolean }): void {
+    const route: ProfileRoute = {
+      windowId: this.windowId,
+      tabId,
+      url,
+      profileId,
+      reuse: options?.reuse === true,
+      background: options?.background === true || !this.isInFront(tabId)
+    }
+    this.emitProfileRoute(route)
+  }
+
+  private isInFront(tabId: string): boolean {
+    return this.getActiveTabId() === tabId || this.dockedTabId === tabId
+  }
+
+  private emitProfileRoute(route: ProfileRoute): void {
+    setImmediate(
+      this.bound(() => {
+        if (this.getRecord(route.tabId)) {
+          this.ctx.events.emit('tab.profile-route', route)
+        }
+      })
+    )
+  }
+
+  private inheritSiteExemptions(fromTabId: string, toTabId: string): void {
+    const source = this.getRecord(fromTabId)
+    if (source) {
+      this.exemptSite(fromTabId, this.getWebContents(fromTabId)?.getURL() ?? source.url)
+    }
+    this.siteRouting.inherit(fromTabId, toTabId)
+  }
+
+  private exemptSite(tabId: string, url: string): void {
+    const record = this.getRecord(tabId)
+    if (record) {
+      this.siteRouting.exempt(tabId, url, record.profileId, siteProfileFor(url))
+    }
+  }
+
+  private routePageNavigation(
+    tabId: string,
+    webContents: WebContents,
+    event: Electron.Event<{ url: string; isMainFrame: boolean }>
+  ): void {
+    if (!event.isMainFrame) {
+      return
+    }
+    const profileId = this.routeFor(tabId, event.url)
+    if (!profileId) {
+      return
+    }
+    event.preventDefault()
+    const reuse = webContents.navigationHistory.getAllEntries().every((item) => item.url === '' || item.url === 'about:blank')
+    this.restoreCancelledNavigation(tabId, webContents)
+    if (reuse) {
+      this.routeToProfile(tabId, event.url, profileId, { reuse })
+      return
+    }
+    const sent = this.siteRouting.repeated(tabId, event.url)
+    if (sent && (!sent.toTabId || this.getRecord(sent.toTabId))) {
+      this.showRoutedTab(tabId, event.url, profileId, sent.toTabId)
+      return
+    }
+    this.siteRouting.send(tabId, event.url)
+    this.routeToProfile(tabId, event.url, profileId)
+  }
+
+  private showRoutedTab(tabId: string, url: string, profileId: string, existingTabId: string | null): void {
+    if (!existingTabId || !this.isInFront(tabId)) {
+      return
+    }
+    this.emitProfileRoute({ windowId: this.windowId, tabId, url, profileId, reuse: false, background: false, existingTabId })
+  }
+
+  private restoreCancelledNavigation(tabId: string, webContents: WebContents): void {
+    const entry = this.runtime(tabId)
+    const previous = entry.beforeNavigation
+    const url = webContents.getURL()
+    entry.beforeNavigation = null
+    entry.faviconPending = false
+    entry.pendingNav = null
+    if (!previous || !url) {
+      return
+    }
+    entry.liveFavicon = previous.liveFavicon
+    entry.faviconUrls = previous.faviconUrls
+    this.updateRecord(tabId, (draft) => {
+      draft.url = url
+      draft.title = webContents.getTitle()
+      draft.favicon = previous.favicon
+    })
+    if (!previous.favicon) {
+      void this.refreshFavicon(tabId, { finalCall: true })
+    }
+    this.ctx.ui.notify()
+  }
+
+  private routeWindowOpen(
+    tabId: string,
+    record: TabsSlice['tabs'][string],
+    details: Electron.HandlerDetails,
+    profileId: string
+  ): void {
+    if (this.shouldPreviewWindowOpen(tabId, record, details)) {
+      setImmediate(
+        this.bound(() => {
+          this.openPreview(tabId, details.url, { profileId })
+        })
+      )
+      return
+    }
+    this.routeToProfile(tabId, details.url, profileId, { background: details.disposition === 'background-tab' })
+  }
+
   private showPageContextMenu(tabId: string, webContents: WebContents, params: ContextMenuParams): void {
     const window = this.getWindowOfTab(tabId) ?? getMainWindow()
     if (!window || window.isDestroyed()) {
@@ -2708,14 +2905,14 @@ export class TabManager {
         template.push({
           label: t('Open link in preview'),
           click: () => {
-            this.openPreview(tabId, params.linkURL)
+            this.openPreview(tabId, params.linkURL, { profileId: this.routeFor(tabId, params.linkURL) })
           }
         })
       }
       template.push({
         label: t('Open link in new tab'),
         click: () => {
-          this.openUrlHandler?.(params.linkURL, false, sourceProfileId)
+          this.openUrlHandler?.(params.linkURL, false, this.routeFor(tabId, params.linkURL) ?? sourceProfileId)
         }
       })
       template.push({
@@ -2736,7 +2933,7 @@ export class TabManager {
       template.push({
         label: t('Open image in new tab'),
         click: () => {
-          this.openUrlHandler?.(params.srcURL, false, sourceProfileId)
+          this.openUrlHandler?.(params.srcURL, false, this.routeFor(tabId, params.srcURL) ?? sourceProfileId)
         }
       })
       template.push({
@@ -2773,7 +2970,7 @@ export class TabManager {
       template.push({
         label: t('Open frame in new tab'),
         click: () => {
-          this.openUrlHandler?.(frameUrl, false, sourceProfileId)
+          this.openUrlHandler?.(frameUrl, false, this.routeFor(tabId, frameUrl) ?? sourceProfileId)
         }
       })
       template.push({

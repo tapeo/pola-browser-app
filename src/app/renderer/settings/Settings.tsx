@@ -16,6 +16,7 @@ import { WelcomeTourRow } from '@/features/onboarding/renderer'
 import { ExtensionsSection } from './ExtensionsSection'
 import { ImportSection } from './ImportSection'
 import { StatisticsSection } from './StatisticsSection'
+import { SiteProfilesGroup } from './SiteProfilesGroup'
 
 const AppearanceSection = lazy(() =>
   import('./AppearanceSection').then((mod) => ({ default: mod.AppearanceSection }))
@@ -208,6 +209,7 @@ function ProfilesSection({ view }: { view: ViewState }) {
           </Button>
         </FormRow>
       </FormGroup>
+      <SiteProfilesGroup view={view} run={run} />
     </div>
   )
 }

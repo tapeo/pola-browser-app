@@ -138,6 +138,58 @@ export async function execInTab(app: ElectronApplication, tabId: string, code: s
   )
 }
 
+export async function elementCenter(app: ElectronApplication, tabId: string, selector: string): Promise<{ x: number; y: number }> {
+  const rect = (await execInTab(
+    app,
+    tabId,
+    `(() => {
+      const element = document.querySelector(${JSON.stringify(selector)})
+      if (!element) return null
+      const rect = element.getBoundingClientRect()
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+    })()`
+  )) as { x: number; y: number } | null
+  if (!rect) {
+    throw new Error(`element not found: ${selector}`)
+  }
+  return rect
+}
+
+export async function clickInTab(app: ElectronApplication, tabId: string, selector: string, modifiers = 0): Promise<void> {
+  const point = await elementCenter(app, tabId, selector)
+  await app.evaluate(
+    async (_electron, payload: { tabId: string; x: number; y: number; modifiers: number }) => {
+      const hook = (globalThis as Record<string, unknown>).__polaE2E as {
+        getTabManager: () => { getWebContents: (tabId: string) => Electron.WebContents | null }
+      }
+      const webContents = hook.getTabManager().getWebContents(payload.tabId)
+      if (!webContents) {
+        return
+      }
+      webContents.focus()
+      const x = Math.round(payload.x)
+      const y = Math.round(payload.y)
+      webContents.debugger.attach('1.3')
+      try {
+        await webContents.debugger.sendCommand('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
+        for (const type of ['mousePressed', 'mouseReleased']) {
+          await webContents.debugger.sendCommand('Input.dispatchMouseEvent', {
+            type,
+            x,
+            y,
+            button: 'left',
+            clickCount: 1,
+            modifiers: payload.modifiers
+          })
+        }
+      } finally {
+        webContents.debugger.detach()
+      }
+    },
+    { tabId, x: point.x, y: point.y, modifiers }
+  )
+}
+
 export async function invokeFromPage(page: Page, command: string, args?: unknown): Promise<unknown> {
   return page.evaluate(
     async (payload: { command: string; args?: unknown }) => {

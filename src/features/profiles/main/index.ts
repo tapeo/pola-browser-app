@@ -14,6 +14,9 @@ import type { FeatureContext } from '@/shared/main/feature'
 import { mainOutPath } from '@/shared/main/app-paths'
 import { buildChromeIdentity, lowEntropyClientHintHeaders, type ChromeIdentity } from './identity'
 import { loadIdentityExtension } from './identity-extension'
+import { getSiteProfiles, pruneSiteProfiles, registerSiteProfiles } from './site-profiles'
+
+export { getSiteProfiles, removeSiteProfile, setSiteProfile, siteProfileFor } from './site-profiles'
 
 const profileEmojiSchema = z.string().min(1).max(32).refine(isProfileEmoji, { message: t('Choose a single emoji.') })
 
@@ -356,6 +359,7 @@ export function deleteProfile(profileId: string): void {
     draft.profiles = draft.profiles.filter((profile) => profile.id !== profileId)
   })
   removePartitionFolder(profileId)
+  pruneSiteProfiles()
   ctxRef?.events.emit('profile.deleted', { profileId })
 }
 
@@ -368,7 +372,8 @@ export function registerProfiles(ctx: FeatureContext): void {
     migrate: migrateProfilesSlice
   })
   profilesHandle = handle
-  ctx.view.register(() => ({ profiles: getProfiles() }))
+  registerSiteProfiles(ctx, (profileId) => getProfiles().some((profile) => profile.id === profileId))
+  ctx.view.register(() => ({ profiles: getProfiles(), siteProfiles: getSiteProfiles() }))
   ctx.commands.register({
     id: 'profiles.create',
     title: 'Create profile',
@@ -444,6 +449,7 @@ export async function startProfiles(): Promise<void> {
       draft.profiles.push(profile)
     })
   }
+  pruneSiteProfiles()
   const profiles = getProfiles()
   for (const profile of profiles) {
     getSession(profile.id)

@@ -27,6 +27,9 @@ export const settingsMessages = {
   'New profile': { en: 'New profile', it: 'Nuovo profilo', fr: 'Nouveau profil', de: 'Neues Profil', es: 'Nuevo perfil' },
   'New profile emoji': { en: 'New profile emoji', it: 'Emoji del nuovo profilo', fr: 'Emoji du nouveau profil', de: 'Emoji für neues Profil', es: 'Emoji del nuevo perfil' },
   'Profile name': { en: 'Profile name', it: 'Nome profilo', fr: 'Nom du profil', de: 'Profilname', es: 'Nombre del perfil' },
+  'Assigned sites': { en: 'Assigned sites', it: 'Siti assegnati', fr: 'Sites attribués', de: 'Zugewiesene Websites', es: 'Sitios asignados' },
+  'These sites always open in the chosen profile.': { en: 'These sites always open in the chosen profile.', it: 'Questi siti si aprono sempre nel profilo scelto.', fr: 'Ces sites s’ouvrent toujours dans le profil choisi.', de: 'Diese Websites werden immer im gewählten Profil geöffnet.', es: 'Estos sitios se abren siempre en el perfil elegido.' },
+  'Profile for {site}': { en: 'Profile for {site}', it: 'Profilo per {site}', fr: 'Profil pour {site}', de: 'Profil für {site}', es: 'Perfil para {site}' },
   Create: { en: 'Create', it: 'Crea', fr: 'Créer', de: 'Erstellen', es: 'Crear' },
   'A page of your choice, shown to the right of the content.': {
     en: 'A page of your choice, shown to the right of the content.',

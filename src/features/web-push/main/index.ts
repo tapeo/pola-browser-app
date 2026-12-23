@@ -269,7 +269,7 @@ async function openWindow(profileId: string, scope: string, url: string): Promis
     return false
   }
   state.opened = true
-  await runWithWindowContext(window.id, () => ctxRef?.commands.execute('tabs.create', { url, profileId }, { source: 'ui' }))
+  await runWithWindowContext(window.id, () => ctxRef?.commands.execute('tabs.create', { url, profileId, keepProfile: true }, { source: 'ui' }))
   focusWindowById(window.id)
   return true
 }

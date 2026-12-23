@@ -381,23 +381,35 @@ export function registerNavigation(ctx: FeatureContext): void {
       if (!activeTabId) {
         return false
       }
-      const profileId = manager.getRecord(activeTabId)?.profileId ?? null
-      manager.openUrl(activeTabId, args.url)
-      if (args.rawInput && profileId) {
-        ctx.events.emit('navigation.submitted', {
-          profileId,
-          tabId: activeTabId,
-          url: args.url,
-          rawInput: args.rawInput,
-          inputKind: args.inputKind ?? 'url',
-          isPrivate: isPrivateProfileId(profileId)
+      const submit = (tabId: string): void => {
+        const profileId = manager.getRecord(tabId)?.profileId
+        if (args.rawInput && profileId) {
+          ctx.events.emit('navigation.submitted', {
+            profileId,
+            tabId,
+            url: args.url,
+            rawInput: args.rawInput,
+            inputKind: args.inputKind ?? 'url',
+            isPrivate: isPrivateProfileId(profileId)
+          })
+        }
+        closeNewTabPanel()
+        const wc = manager.getWebContents(tabId)
+        if (wc && !wc.isDestroyed()) {
+          wc.focus()
+        }
+      }
+      manager.releaseSiteHold(activeTabId)
+      if (manager.routeFor(activeTabId, args.url)) {
+        return ctx.commands.execute('tabs.create', { url: args.url }, { source: 'ui' }).then((result) => {
+          if (result.ok && typeof result.result === 'string') {
+            submit(result.result)
+          }
+          return result.ok
         })
       }
-      closeNewTabPanel()
-      const wc = manager.getWebContents(activeTabId)
-      if (wc && !wc.isDestroyed()) {
-        wc.focus()
-      }
+      manager.openUrl(activeTabId, args.url)
+      submit(activeTabId)
       return true
     }
   })
@@ -467,6 +479,7 @@ export function registerNavigation(ctx: FeatureContext): void {
       url: z.string(),
       profileId: z.string().nullable().optional(),
       background: z.boolean().optional(),
+      keepProfile: z.boolean().optional(),
       rawInput: z.string().optional(),
       inputKind: z.enum(['url', 'search', 'suggestion']).optional()
     }),
@@ -480,11 +493,15 @@ export function registerNavigation(ctx: FeatureContext): void {
       }
       const result = await ctx.commands.execute(
         'tabs.create',
-        { url: args.url, profileId, background: args.background ?? false },
+        { url: args.url, profileId, background: args.background ?? false, keepProfile: args.keepProfile },
         { source: 'ui' }
       )
       if (args.rawInput) {
-        const tabId = result.ok && typeof result.result === 'string' ? result.result : undefined
+        let tabId: string | undefined
+        if (result.ok && typeof result.result === 'string') {
+          tabId = result.result
+          profileId = getTabManager().getRecord(tabId)?.profileId ?? profileId
+        }
         ctx.events.emit('navigation.submitted', {
           profileId,
           tabId,

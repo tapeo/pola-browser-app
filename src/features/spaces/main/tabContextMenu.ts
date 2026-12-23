@@ -28,6 +28,8 @@ export interface TabMenuInput {
   inOtherWindow?: boolean
   profiles: TabMenuProfile[]
   currentProfileId: string | null
+  siteName?: string
+  siteProfileId?: string | null
   otherSpaces: TabMenuSpace[]
 }
 
@@ -119,6 +121,28 @@ function profileSubmenu(input: TabMenuInput): TabMenuSubmenu {
   return { type: 'submenu', label: t('Change profile'), enabled: true, items }
 }
 
+function siteProfileSubmenu(input: TabMenuInput): TabMenuSubmenu | null {
+  const host = input.siteName
+  if (!host || (input.profiles.length < 2 && !input.siteProfileId)) {
+    return null
+  }
+  const none: TabMenuRadio = {
+    type: 'radio',
+    label: t('No rule'),
+    checked: !input.siteProfileId,
+    commandId: 'profiles.removeSiteProfile',
+    args: { host }
+  }
+  const choices = input.profiles.map((profile): TabMenuRadio => ({
+    type: 'radio',
+    label: profile.name,
+    checked: profile.id === input.siteProfileId,
+    commandId: 'tabs.openSiteInProfile',
+    args: { tabId: input.tabId, profileId: profile.id }
+  }))
+  return { type: 'submenu', label: t('Always open {site} in', { site: host }), enabled: true, items: [none, ...choices] }
+}
+
 function privateItem(input: TabMenuInput): TabMenuItem | null {
   if (input.privateTab) {
     if (input.kind !== 'regular') {
@@ -172,6 +196,10 @@ function tabGroup(input: TabMenuInput): TabMenuItem[] {
   }
   if (!input.privateTab) {
     items.push(profileSubmenu(input))
+    const siteSubmenu = siteProfileSubmenu(input)
+    if (siteSubmenu) {
+      items.push(siteSubmenu)
+    }
   }
   const privateEntry = privateItem(input)
   if (privateEntry) {

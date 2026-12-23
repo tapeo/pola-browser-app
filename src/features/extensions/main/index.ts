@@ -177,7 +177,11 @@ export function registerExtensions(ctx: FeatureContext): void {
       const profiles = getProfiles()
       const fallback = profiles[0]?.id ?? null
       const profileId = args?.profileId ?? fallback
-      return ctx.commands.execute('tabs.create', { url: 'https://chromewebstore.google.com/', profileId }, { source: 'ui' })
+      return ctx.commands.execute(
+        'tabs.create',
+        { url: 'https://chromewebstore.google.com/', profileId, keepProfile: true },
+        { source: 'ui' }
+      )
     }
   })
   ctx.commands.register({
@@ -232,7 +236,7 @@ export function registerExtensions(ctx: FeatureContext): void {
       if (!isLoaded(profileId, item.id)) {
         await loadExtensionInSession(profileId, item)
       }
-      return ctx.commands.execute('tabs.create', { url, profileId }, { source: 'ui' })
+      return ctx.commands.execute('tabs.create', { url, profileId, keepProfile: true }, { source: 'ui' })
     }
   })
   ctx.commands.register({

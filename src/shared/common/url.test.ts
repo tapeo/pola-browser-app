@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { displayUrl, isWebUrl, resolveInput, searchHomeUrl, siteLabel, urlHost, urlOrigin } from '@/shared/common/url'
+import { displayUrl, isWebUrl, resolveInput, searchHomeUrl, siteKey, siteLabel, urlHost, urlOrigin } from '@/shared/common/url'
 
 describe('resolveInput', () => {
   it('keeps urls with scheme', () => {
@@ -88,5 +88,15 @@ describe('urlHost', () => {
   it('rejects non-web and malformed urls', () => {
     expect(urlHost('about:blank')).toBe('')
     expect(urlHost('not a url')).toBe('')
+  })
+})
+
+describe('siteKey', () => {
+  it('is the exact host without www, with the port', () => {
+    expect(siteKey('https://www.Example.com/a?b=1')).toBe('example.com')
+    expect(siteKey('https://mail.example.com/')).toBe('mail.example.com')
+    expect(siteKey('http://localhost:3000/x')).toBe('localhost:3000')
+    expect(siteKey('file:///tmp/a.html')).toBe('')
+    expect(siteKey('not a url')).toBe('')
   })
 })

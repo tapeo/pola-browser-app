@@ -77,6 +77,32 @@ function enabledOf(items: TabMenuItem[], label: string): boolean | undefined {
 }
 
 describe('tab context menu', () => {
+  it('offers to assign the site of a web tab to a profile', () => {
+    const item = findItem(buildTabMenuItems(baseInput({ siteName: 'example.com', siteProfileId: 'p2' })), 'Always open example.com in')
+    expect(item?.type).toBe('submenu')
+    if (item?.type !== 'submenu') {
+      return
+    }
+    expect(labels(item.items)).toEqual(['No rule', 'Default', 'Work'])
+    expect(item.items.map((child) => child.type === 'radio' && child.checked)).toEqual([false, false, true])
+    expect(item.items[0]).toMatchObject({ commandId: 'profiles.removeSiteProfile', args: { host: 'example.com' } })
+    expect(item.items[1]).toMatchObject({ commandId: 'tabs.openSiteInProfile', args: { tabId: 't1', profileId: 'p1' } })
+  })
+
+  it('hides the site rule where it cannot apply', () => {
+    const single = [{ id: 'p1', name: 'Default' }]
+    const hidden = [
+      baseInput(),
+      baseInput({ siteName: 'example.com', privateTab: true }),
+      baseInput({ siteName: 'example.com', profiles: single })
+    ]
+    for (const input of hidden) {
+      expect(findItem(buildTabMenuItems(input), 'Always open example.com in')).toBeUndefined()
+    }
+    const kept = buildTabMenuItems(baseInput({ siteName: 'example.com', profiles: single, siteProfileId: 'p1' }))
+    expect(findItem(kept, 'Always open example.com in')).toBeDefined()
+  })
+
   it('orders items for a regular tab without audio or Picture-in-Picture', () => {
     const items = buildTabMenuItems(baseInput({ kind: 'regular' }))
     expect(labels(items)).toEqual([
