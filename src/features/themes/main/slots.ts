@@ -3,7 +3,7 @@ import type { ThemeMode, ThemeSlot, ThemeSlotStatus } from '@/shared/common/type
 import { SYSTEM_THEME } from './builtins'
 import type { ParsedTheme } from './parse'
 import { supportsSlot } from './resolve'
-import { RETIRED_THEME_IDS, SYSTEM_THEME_ID } from './tokens'
+import { REMOVED_BUILTIN_THEME_IDS, RETIRED_THEME_IDS, SYSTEM_THEME_ID } from './tokens'
 
 export interface SlotPick {
   theme: ParsedTheme
@@ -26,9 +26,12 @@ export const DEFAULT_THEMES_SLICE: ThemesSlice = {
   darkId: DEFAULT_THEME_ID
 }
 
-export function currentThemeId(id: string): string {
+export function currentThemeId(id: string, userThemeIds: ReadonlySet<string> = new Set()): string {
   if (Object.hasOwn(RETIRED_THEME_IDS, id)) {
     return RETIRED_THEME_IDS[id]
+  }
+  if (Object.hasOwn(REMOVED_BUILTIN_THEME_IDS, id) && !userThemeIds.has(id)) {
+    return REMOVED_BUILTIN_THEME_IDS[id]
   }
   return id
 }

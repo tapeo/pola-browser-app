@@ -18,6 +18,7 @@ function makeTheme(
     status,
     issues: [],
     swatches: { light: [], dark: [] },
+    preview: {},
     hasCss: false
   }
 }

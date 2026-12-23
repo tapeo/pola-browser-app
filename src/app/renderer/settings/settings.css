@@ -449,6 +449,10 @@
   margin-bottom: var(--space-5);
 }
 
+.theme-gallery-row {
+  margin-top: var(--space-4);
+}
+
 .theme-slider {
   display: flex;
   align-items: center;
@@ -462,7 +466,7 @@
   flex: 1;
   gap: var(--space-3);
   min-width: 0;
-  padding: var(--space-2);
+  padding: var(--space-2) var(--space-1);
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -504,47 +508,8 @@
   pointer-events: none;
 }
 
-.theme-card-art {
-  display: flex;
-  aspect-ratio: 8 / 5;
-  overflow: hidden;
-  border: var(--border-hairline) solid var(--separator);
-  border-radius: var(--radius-sm);
-}
-
-.theme-card-art.broken {
-  align-items: center;
-  justify-content: center;
-  background: var(--fill-3);
-  color: var(--profile-red);
-}
-
-.theme-card-side {
-  display: flex;
-  flex: 0 0 38%;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-2);
-}
-
-.theme-card-line {
-  height: var(--space-1);
-  border-radius: var(--radius-capsule);
-  opacity: 0.45;
-}
-
-.theme-card-page {
-  display: flex;
-  flex: 1;
-  align-items: flex-end;
-  justify-content: flex-end;
-  padding: var(--space-2);
-}
-
-.theme-card-accent {
-  width: var(--theme-swatch-size);
-  height: var(--theme-swatch-size);
-  border-radius: var(--radius-capsule);
+.theme-card .theme-preview {
+  margin-bottom: var(--space-1);
 }
 
 .theme-card-name {

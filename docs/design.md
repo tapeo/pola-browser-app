@@ -32,8 +32,9 @@ A theme that follows the system and keeps the window vibrancy:
 ## Files, ids and limits
 
 - One theme is one file named `<id>.json`. The file name is the theme id: lowercase letters, digits and hyphens, up to 48 characters. The `name` key inside the file is the name shown in Settings.
-- These ids are reserved for the built-in themes: `system`, `haze`, `dusk`, `fjord`, `gallery`, `paper`, `terminal-paper`, `high-contrast`, `graphite`, `plum`, `dossier`, `blueprint`, `risograph`, `slack`, `snapshot`, `nier-automata`, `classic-blue`. A user file with a reserved id is shown as an error: rename the file to load it again.
-- The ids `slack`, `snapshot`, `nier-automata` and `classic-blue` are retired ids of Plum, Gallery, Dossier and Haze: they stay reserved, and a saved selection that still uses one switches to the new id at startup.
+- These ids are reserved for the built-in themes: `system`, `haze`, `terminal-paper`, `high-contrast`, `dusk`, `slack`, `snapshot`, `nier-automata`, `classic-blue`. A user file with a reserved id is shown as an error: rename the file to load it again.
+- The ids `slack`, `snapshot`, `nier-automata` and `classic-blue` are retired ids: they stay reserved, and a saved selection that still uses one switches to Haze, System, Terminal Paper and Haze at startup.
+- Fjord, Gallery, Graphite, Paper, Plum, Dossier, Blueprint and Risograph are former built-in themes, now in the theme gallery at polabrowser.com/themes. Their ids are free for user files: a saved selection switches to Terminal Paper, Haze or System at startup, unless a user file with that id exists.
 - At most 100 theme files are read, each at most 256 KiB. The CSS string is limited to 64 KiB. Theme ids match `^[a-z0-9][a-z0-9-]{0,47}$`.
 - Unknown keys and unknown tokens are warnings, not errors: the theme still loads and the rest of the file stays active. The schema stays closed so editors flag typos while Pola keeps reading themes written by a newer version.
 - An invalid file is shown in Settings as an error and cannot be selected. A valid file with warnings works; only the invalid keys are ignored and listed in Settings.
@@ -43,7 +44,7 @@ A theme that follows the system and keeps the window vibrancy:
 
 Validation runs before anything is written. Invalid JSON or a theme with blocking errors is listed in Settings and no file is created. A missing `version` is filled with `1`.
 
-The file id comes from `name`, lowercased and reduced to lowercase letters, digits and hyphens, at most 40 characters, with `my-theme` as fallback. A name whose id matches a reserved id gets a suffix, for example `Paper` becomes `paper-2.json`. If a user theme already has that id, Pola asks: **Replace** overwrites the same file and id, **Keep both** writes the next free name such as `ocean-2.json`. The themes folder limit still applies to new files.
+The file id comes from `name`, lowercased and reduced to lowercase letters, digits and hyphens, at most 40 characters, with `my-theme` as fallback. A name whose id matches a reserved id gets a suffix, for example `Haze` becomes `haze-2.json`. If a user theme already has that id, Pola asks: **Replace** overwrites the same file and id, **Keep both** writes the next free name such as `ocean-2.json`. The themes folder limit still applies to new files.
 
 The pasted object is written as it is, formatted with two-space indentation, so unknown keys and warnings stay visible in the file. A new theme is assigned to both slots it supports and applied right away, without opening the editor.
 
@@ -121,25 +122,25 @@ When a theme, region or part sets `accent` or `selection-text`, Pola derives the
 | Token | Group | Accepts | Light default | Dark default | Meaning |
 | --- | --- | --- | --- | --- | --- |
 | `label` | Text | color | `rgba(0, 0, 0, 0.85)` | `rgba(255, 255, 255, 0.85)` | Primary text |
-| `label-2` | Text | color | `rgba(0, 0, 0, 0.5)` | `rgba(255, 255, 255, 0.55)` | Secondary text |
-| `label-3` | Text | color | `rgba(0, 0, 0, 0.26)` | `rgba(255, 255, 255, 0.25)` | Tertiary text |
+| `label-2` | Text | color | `rgba(0, 0, 0, 0.56)` | `rgba(255, 255, 255, 0.6)` | Secondary text |
+| `label-3` | Text | color | `rgba(0, 0, 0, 0.46)` | `rgba(255, 255, 255, 0.38)` | Tertiary text |
 | `separator` | Borders | color | `rgba(0, 0, 0, 0.1)` | `rgba(255, 255, 255, 0.1)` | Dividers and borders |
 | `scrollbar-thumb` | Controls | color | `var(--label-3)` | `var(--label-3)` | Scrollbar thumb |
 | `scrollbar-thumb-hover` | Controls | color | `var(--label-2)` | `var(--label-2)` | Scrollbar thumb on hover or drag |
-| `accent` | Controls | color | `#007aff` | `#0a84ff` | Accent and active controls |
+| `accent` | Controls | color | `#0064e1` | `#0a84ff` | Accent and active controls |
 | `folder-icon` | Text | color | `var(--label-2)` | `var(--label-2)` | Folder icon in the sidebar |
-| `selection` | Controls | color | `#0064e1` | `#0058d0` | Selected row background |
-| `selection-text` | Controls | color | `#ffffff` | `#ffffff` | Text on accent and selection |
-| `focus-ring` | Controls | color | `rgba(0, 122, 255, 0.5)` | `rgba(10, 132, 255, 0.5)` | Keyboard focus ring |
+| `selection` | Controls | color | `#0064e1` | `#4da3ff` | Selected row background |
+| `selection-text` | Controls | color | `#ffffff` | `#000000` | Text on accent and selection |
+| `focus-ring` | Controls | color | `#0064e1` | `#0a84ff` | Keyboard focus ring |
 | `private` | Controls | color | `#af52de` | `#da8fff` | Private browsing accent |
 | `window-bg` | Surfaces | color | `#ececec` | `#323232` | Content area background |
 | `text-bg` | Surfaces | color | `#ffffff` | `#1e1e1e` | Raised surfaces and inputs |
 | `chrome-bg` | Surfaces | color, gradient or data:image | `transparent` | `transparent` | Window chrome behind sidebar and settings navigation |
 | `sidebar-bg` | Surfaces | color, gradient or data:image | `transparent` | `transparent` | Paint over the sidebar and settings navigation |
 | `panel-bg` | Surfaces | color, gradient or data:image | `var(--text-bg)` | `var(--text-bg)` | Background of menus and popovers inside app windows |
-| `placeholder` | Text | color | `rgba(0, 0, 0, 0.25)` | `rgba(255, 255, 255, 0.25)` | Placeholder text |
-| `link` | Text | color | `#0068da` | `#419cff` | Links |
-| `fill-1` | Fills | color | `rgba(0, 0, 0, 0.1)` | `rgba(255, 255, 255, 0.12)` | Strongest translucent fill |
+| `placeholder` | Text | color | `rgba(0, 0, 0, 0.46)` | `rgba(255, 255, 255, 0.38)` | Placeholder text |
+| `link` | Text | color | `#005cc0` | `#64acff` | Links |
+| `fill-1` | Fills | color | `rgba(0, 0, 0, 0.1)` | `rgba(255, 255, 255, 0.1)` | Strongest translucent fill |
 | `fill-2` | Fills | color | `rgba(0, 0, 0, 0.08)` | `rgba(255, 255, 255, 0.09)` | Second translucent fill |
 | `fill-3` | Fills | color | `rgba(0, 0, 0, 0.05)` | `rgba(255, 255, 255, 0.06)` | Third translucent fill |
 | `fill-4` | Fills | color | `rgba(0, 0, 0, 0.03)` | `rgba(255, 255, 255, 0.04)` | Lightest translucent fill |
@@ -148,14 +149,14 @@ When a theme, region or part sets `accent` or `selection-text`, Pola derives the
 | `panel-shadow` | Effects | box-shadow | `0 12px 26px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.08)` | `0 14px 32px rgba(0, 0, 0, 0.5), 0 2px 8px rgba(0, 0, 0, 0.28)` | Shadow below floating panels |
 | `menu-shadow` | Effects | box-shadow | `var(--panel-shadow)` | `var(--panel-shadow)` | Shadow below menus |
 | `popover-shadow` | Effects | box-shadow | `0 8px 24px var(--separator)` | `0 8px 24px var(--separator)` | Shadow below popovers and tooltips |
-| `profile-red` | Profile | color | `#ff3b30` | `#ff453a` | Red profile color |
-| `profile-orange` | Profile | color | `#ff9500` | `#ff9f0a` | Orange profile color |
-| `profile-yellow` | Profile | color | `#ffcc00` | `#ffd60a` | Yellow profile color |
-| `profile-green` | Profile | color | `#34c759` | `#32d74b` | Green profile color |
-| `profile-teal` | Profile | color | `#30b0c7` | `#64d2ff` | Teal profile color |
-| `profile-blue` | Profile | color | `#007aff` | `#0a84ff` | Blue profile color |
-| `profile-purple` | Profile | color | `#af52de` | `#bf5af2` | Purple profile color |
-| `profile-pink` | Profile | color | `#ff2d55` | `#ff375f` | Pink profile color |
+| `profile-red` | Profile | color | `#c0392b` | `#ff8a80` | Red profile color |
+| `profile-orange` | Profile | color | `#ad5512` | `#ffb070` | Orange profile color |
+| `profile-yellow` | Profile | color | `#8a6a12` | `#f4d06f` | Yellow profile color |
+| `profile-green` | Profile | color | `#2e7d4f` | `#7fd9a0` | Green profile color |
+| `profile-teal` | Profile | color | `#1f7a80` | `#72d5d0` | Teal profile color |
+| `profile-blue` | Profile | color | `#2558c9` | `#9bbcff` | Blue profile color |
+| `profile-purple` | Profile | color | `#6b4fbb` | `#c3a6ff` | Purple profile color |
+| `profile-pink` | Profile | color | `#b23a72` | `#ff9cc4` | Pink profile color |
 | `essential-border` | Essentials | color | `var(--label-3)` | `var(--label-3)` | Essential tile border |
 | `essential-border-hover` | Essentials | color | `var(--label-2)` | `var(--label-2)` | Essential tile border on hover |
 | `essential-border-active` | Essentials | color | `var(--accent)` | `var(--accent)` | Essential tile border when active |
@@ -318,7 +319,7 @@ Range errors and invalid values are reported as warnings and the token keeps its
 | `keybinding-keys-width` | Settings | px | `110` |  | 60 to 240 | Minimum width of the keybinding keys column |
 | `keybinding-keys-recording-width` | Settings | px | `150` |  | 80 to 300 | Minimum width of the recording keybinding column |
 | `theme-swatch-size` | Settings | px | `14` |  | 8 to 28 | Accent swatch size on a theme card |
-| `theme-card-width` | Settings | px | `104` |  | 72 to 200 | Width of a card in the theme slider |
+| `theme-card-width` | Settings | px | `100` |  | 72 to 200 | Width of a card in the theme slider |
 | `stats-tile-width` | Settings | px | `150` |  | 100 to 300 | Minimum statistics tile width |
 | `stats-bar-height` | Settings | px | `48` |  | 16 to 120 | Statistics bar track height |
 | `stats-host-basis` | Settings | px | `180` |  | 80 to 400 | Flex basis of a statistics site host |
@@ -328,7 +329,7 @@ Range errors and invalid values are reported as warnings and the token keeps its
 | `stats-visits-width` | Settings | px | `64` |  | 40 to 160 | Minimum width of the statistics visits column |
 | `welcome-top-padding` | Welcome | px | `46` |  | 0 to 120 | Top padding of the welcome band |
 | `welcome-body-width` | Welcome | px | `440` |  | 280 to 720 | Maximum width of the welcome body |
-| `welcome-preview-height` | Welcome | px | `52` |  | 28 to 120 | Theme preview card height |
+| `welcome-preview-height` | Welcome | px | `72` |  | 28 to 160 | Theme preview card height |
 | `welcome-preview-bar-width` | Welcome | px | `22` |  | 8 to 64 | Theme preview bar width |
 | `welcome-stats-bar-height` | Welcome | px | `40` |  | 16 to 120 | Statistics preview bar height |
 | `welcome-stats-host-basis` | Welcome | px | `150` |  | 80 to 400 | Flex basis of a statistics preview site host |
@@ -905,31 +906,15 @@ The `full` level also requires every token and all 8 `profile-*` colors to be de
 | --- | --- | --- | --- | --- | --- |
 | `system` | System | `system` | yes | yes | yes |
 | `haze` | Haze | `system` | yes | yes | no |
-| `dusk` | Dusk | `dark` | no | yes | yes |
-| `fjord` | Fjord | `system` | yes | yes | no |
-| `gallery` | Gallery | `system` | yes | yes | no |
-| `paper` | Paper | `light` | yes | no | no |
 | `terminal-paper` | Terminal Paper | `system` | yes | yes | no |
 | `high-contrast` | High contrast | `system` | yes | yes | no |
-| `graphite` | Graphite | `system` | yes | yes | no |
-| `plum` | Plum | `system` | yes | yes | no |
-| `dossier` | Dossier | `system` | yes | yes | no |
-| `blueprint` | Blueprint | `system` | yes | yes | no |
-| `risograph` | Risograph | `light` | yes | no | no |
+| `dusk` | Dusk | `system` | yes | yes | no |
 
-- **System** is the default for new installations, follows macOS and supports both slots.
-- **Haze** supports both slots with soft gray-lavender chrome in light mode and deep ink-violet chrome in dark mode, opaque surfaces, rounded controls and an SF-style system font. Its `css` paints a grainy gradient over the sidebar, settings navigation and downloads toolbar and footer with an inline SVG noise texture (similar to Arc's window themes), gives the active tab and active settings item a translucent pill, softens hover states, and uses `panel-blur` 20 on a translucent `panel-bg` for floating menus. No motion beyond short color transitions, disabled with reduced motion.
-- **Dusk** supports the dark slot only, with a warm accent, keeps the vibrancy with `material: "hud"`, and gives menus and popovers a translucent `panel-bg` with `panel-blur` 24.
-- **Fjord** supports both slots with cool blue-gray surfaces and frost blue accents, opaque in both modes. Its colors are adapted from the Nord palette by Arctic Ice Studio and Sven Greb (MIT license).
-- **Gallery** supports both slots with opaque white or black surfaces, hairline borders, rounded corners, an indigo accent, a thin mint-to-violet gradient line at the top of the sidebar and `icon-stroke-width` 2. Its `css` draws the gradient line with the stable `data-region` hooks.
-- **Paper** supports the light slot only, an opaque theme with warm paper tones, dark ink text, a brick red accent, a serif interface font (Charter, then Iowan Old Style and Georgia) and `icon-stroke-width` 1.5.
-- **Terminal Paper** supports both slots with warm paper and ink tones, a green accent, monospaced typography, square corners, flat surfaces without shadows and compact controls. It uses `icons` to replace back and forward with the literal `arrow-left` and `arrow-right`, and `icon-stroke-width` 1.5.
-- **High contrast** supports both slots with black text on white or white text on black, opaque surfaces, darker borders, outlined raised elements, a solid focus ring, slightly larger text and `tab-unloaded-opacity` 0.65. Thicker accessibility metrics: `icon-stroke-width` 2.25, `border-hairline` 1, `focus-ring-width` 4, `ring-width` 2, `selection-ring-width` 3 and `scrollbar-thickness` 10.
-- **Graphite** supports both slots with light and dark palettes, complete profile colors and `vibrancy: false`; it meets the full contrast targets.
-- **Plum** supports both slots with complete light and dark variants, a violet accent and opaque surfaces (`vibrancy: false`). In light mode its sidebar is deep plum through `variants.light.regions.sidebar` (`sidebar-bg`, `text-bg` and the tokens that sit on them, including profiles and essentials); menus inside it follow through `panel-bg`.
-- **Dossier** supports both slots with an opaque theme in khaki paper and ink tones, square corners (`--radius-capsule` is squared in `css`), the Helvetica Neue interface font, hard offset shadows, a `sidebar-bg` paint over the sidebar and settings navigation, and decorative `css` for the 5px grid and diagonal hatching on `content`, a grain overlay on `sidebar` and `settings-nav`, ink-sweep hover on sidebar rows via `data-part`, thick ink top borders on menus and dialogs, and inverted selected rows and options.
-- **Blueprint** supports both slots: white lines and text on blueprint blue in dark mode, blue ink on pale drafting paper in light mode. It is opaque, with nearly square corners. Its `css` draws a major and minor drafting grid with gradients on `content`, `downloads-content`, `sidebar` and `settings-nav`. It also sets the address row, folder headers and settings section titles in a monospace font, puts dashed outlines on the active tab and the active settings item, and draws a double rule above the sidebar footer. No images, no motion.
-- **Risograph** supports the light slot only, with cream paper, blue-black ink, a deep pink accent and a blue link color. Its `css` adds paper grain from an inline SVG and halftone dots on `content`. It gives Essentials, the active tab and the active settings item offset pink and blue print shadows, marks hovered sidebar rows with a yellow highlighter, and gives settings section titles a misregistered pink shadow. No motion.
+- **System** is the default for new installations, follows the system appearance and colors with accessible fallback colors, and supports both slots. It is not a file and cannot be duplicated or edited.
+- **Haze** supports both slots with soft gray-lavender chrome in light mode and deep ink-violet chrome in dark mode, opaque surfaces, matching sidebar and panel header surfaces, rounded controls and an SF-style system font. Its `css` paints a grainy gradient over the sidebar, settings navigation and downloads toolbar and footer with an inline SVG noise texture, gives the active tab and active settings item a translucent pill, softens hover states, and uses `panel-blur` 20 on a translucent `panel-bg` for floating menus. Its unloaded tab favicons are easier to see in dark mode through `tab-unloaded-opacity` 0.72. No motion beyond short color transitions, disabled with reduced motion.
+- **Terminal Paper** supports both slots with warm paper and ink tones, a green accent, monospaced typography, square corners, flat surfaces without shadows and compact controls, and `icon-stroke-width` 1.5. It uses `icons` to replace back and forward with `arrow-left` and `arrow-right`.
+- **High contrast** supports both slots with black text on white or white text on black, opaque surfaces, darker borders, outlined raised elements, a solid focus ring, slightly larger text, an accent border around the active sidebar row and Settings item, and `tab-unloaded-opacity` 0.65. Thicker accessibility metrics: `icon-stroke-width` 2.25, `border-hairline` 1, `focus-ring-width` 4, `ring-width` 2, `selection-ring-width` 3 and `scrollbar-thickness` 10.
+- **Dusk** supports both slots with warm clay and rose surfaces, a burnt orange accent, soft rounded corners, system fonts, opaque light and dark palettes, a clearer active row through `fill-1` and no custom CSS or grain. The error red is distinct from the orange accent.
 
 ## Complete examples
 
@@ -977,59 +962,176 @@ The file written by Settings › Appearance › **New theme**:
 
 ### Complete palette for both slots
 
-Graphite, copied with **Duplicate** from the built-in theme:
+Terminal Paper, copied with **Duplicate** from the built-in theme:
 
 ```json
 {
   "$schema": "./theme.schema.json",
   "version": 1,
-  "name": "Graphite",
+  "name": "Terminal Paper",
   "appearance": "system",
   "vibrancy": false,
   "base": {
-    "background": "#f2f2f2",
-    "foreground": "#1c1c1e",
-    "accent": "#5b6470"
+    "background": "#f6f0e4",
+    "foreground": "#2b2723",
+    "accent": "#3a6b4c"
+  },
+  "colors": {
+    "label": "#2b2723",
+    "label-2": "#5f574e",
+    "label-3": "#8a8075",
+    "separator": "#e0d8c8",
+    "scrollbar-thumb": "#d4cab8",
+    "scrollbar-thumb-hover": "#a79c8b",
+    "accent": "#3a6b4c",
+    "folder-icon": "#7a6f5f",
+    "selection": "#3d3832",
+    "selection-text": "#f6f0e4",
+    "focus-ring": "#3a6b4c",
+    "window-bg": "#faf6ed",
+    "text-bg": "#f1e9da",
+    "chrome-bg": "#ece4d3",
+    "placeholder": "#8a8075",
+    "link": "#3a6b4c",
+    "fill-1": "#2b272333",
+    "fill-2": "#2b272314",
+    "fill-3": "#2b27230d",
+    "fill-4": "#2b272308",
+    "content-shadow": "none",
+    "panel-shadow": "none",
+    "menu-shadow": "none",
+    "popover-shadow": "none",
+    "profile-red": "#a8402f",
+    "profile-orange": "#b0611f",
+    "profile-yellow": "#8f7215",
+    "profile-green": "#3a6b4c",
+    "profile-teal": "#2e6f6b",
+    "profile-blue": "#3a5f8a",
+    "profile-purple": "#6b4c8a",
+    "private": "#6b4c8a",
+    "profile-pink": "#a34a6e",
+    "essential-border": "#d8cdb9",
+    "essential-border-hover": "#b3a78f",
+    "essential-border-active": "#3a6b4c",
+    "essential-border-unloaded": "#e3dac8",
+    "essential-border-crashed": "#a8402f",
+    "essential-avatar-bg": "#efe7d7",
+    "essential-avatar-bg-active": "#e6dcc5",
+    "essential-active-shadow": "none"
   },
   "variants": {
-    "light": {
-      "colors": {
-        "label-2": "#1c1c1ea6",
-        "label-3": "#1c1c1e80",
-        "placeholder": "#1c1c1e80",
-        "focus-ring": "#5b6470cc",
-        "profile-red": "#b3423a",
-        "profile-orange": "#a8611f",
-        "profile-yellow": "#8a6d12",
-        "profile-green": "#4a7a45",
-        "profile-teal": "#3a7680",
-        "profile-blue": "#3f6aa8",
-        "profile-purple": "#7a5a9e",
-        "private": "#7a5a9e",
-        "profile-pink": "#a84a6c"
-      }
-    },
     "dark": {
       "base": {
-        "background": "#1c1c1e",
-        "foreground": "#f2f2f2",
-        "accent": "#98989d"
+        "background": "#1c1a17",
+        "foreground": "#e8e0cf",
+        "accent": "#8fb996"
       },
       "colors": {
-        "label-3": "#f2f2f266",
-        "placeholder": "#f2f2f266",
-        "focus-ring": "#98989dcc",
-        "profile-red": "#ff6961",
-        "profile-orange": "#ffb340",
-        "profile-yellow": "#ffd426",
-        "profile-green": "#4cd964",
-        "profile-teal": "#70d7ff",
-        "profile-blue": "#409cff",
-        "profile-purple": "#da8fff",
-        "private": "#da8fff",
-        "profile-pink": "#ff6482"
+        "label": "#e8e0cf",
+        "label-2": "#b3aa99",
+        "label-3": "#857d6f",
+        "separator": "#35312b",
+        "scrollbar-thumb": "#3a352e",
+        "scrollbar-thumb-hover": "#5a5348",
+        "accent": "#8fb996",
+        "folder-icon": "#b3aa99",
+        "selection": "#dcd3c0",
+        "selection-text": "#1c1a17",
+        "focus-ring": "#8fb996",
+        "window-bg": "#1f1d1a",
+        "text-bg": "#26231f",
+        "chrome-bg": "#181614",
+        "placeholder": "#857d6f",
+        "link": "#8fb996",
+        "fill-1": "#e8e0cf33",
+        "fill-2": "#e8e0cf14",
+        "fill-3": "#e8e0cf0d",
+        "fill-4": "#e8e0cf08",
+        "content-shadow": "none",
+        "panel-shadow": "none",
+        "menu-shadow": "none",
+        "popover-shadow": "none",
+        "profile-red": "#d97362",
+        "profile-orange": "#d99455",
+        "profile-yellow": "#c9b45a",
+        "profile-green": "#8fb996",
+        "profile-teal": "#7fbfb8",
+        "profile-blue": "#82a8d6",
+        "profile-purple": "#b095d0",
+        "private": "#b095d0",
+        "profile-pink": "#d08aa8",
+        "essential-border": "#3a352e",
+        "essential-border-hover": "#5a5348",
+        "essential-border-active": "#8fb996",
+        "essential-border-unloaded": "#2c2823",
+        "essential-border-crashed": "#d97362",
+        "essential-avatar-bg": "#26231f",
+        "essential-avatar-bg-active": "#33463a",
+        "essential-active-shadow": "none"
       }
     }
+  },
+  "metrics": {
+    "font-sans": "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace",
+    "font-mono": "ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace",
+    "font-weight-regular": 400,
+    "font-weight-medium": 500,
+    "font-weight-semibold": 600,
+    "font-weight-bold": 700,
+    "text-title": 15,
+    "text-heading": 13,
+    "text-body": 13,
+    "text-secondary": 12,
+    "text-caption": 11,
+    "text-micro": 10,
+    "space-1": 2,
+    "space-2": 4,
+    "space-3": 6,
+    "space-4": 8,
+    "space-5": 10,
+    "space-6": 12,
+    "space-8": 16,
+    "space-10": 20,
+    "space-12": 24,
+    "radius-xs": 0,
+    "radius-sm": 0,
+    "radius-md": 0,
+    "radius-lg": 0,
+    "corner-shape": "round",
+    "border-hairline": 1,
+    "focus-ring-width": 2,
+    "row-height": 26,
+    "control-height": 26,
+    "icon-button-size": 26,
+    "icon-button-size-sm": 22,
+    "icon-size": 14,
+    "icon-size-sm": 12,
+    "chip-height": 20,
+    "duration-fast": 100,
+    "duration-medium": 150,
+    "duration-disclosure": 150,
+    "ease-swift": "linear",
+    "press-scale": 1,
+    "essential-size": 40,
+    "essential-padding": 2,
+    "essential-border-width": 1,
+    "essential-gap": 8,
+    "essential-radius": 0,
+    "essential-avatar-radius": 0,
+    "essential-corner-shape": "round",
+    "essential-press-scale": 1,
+    "essential-audio-size": 14,
+    "essential-audio-radius": 0,
+    "essential-badge-offset": 0,
+    "essential-profile-badge-size": 10,
+    "essential-dropzone-radius": 0,
+    "essential-dropzone-border-style": "dashed",
+    "essential-drop-indicator-width": 2,
+    "icon-stroke-width": 1.5
+  },
+  "icons": {
+    "back": "arrow-left",
+    "forward": "arrow-right"
   }
 }
 ```

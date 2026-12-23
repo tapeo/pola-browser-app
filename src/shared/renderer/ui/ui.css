@@ -502,6 +502,111 @@
   background-color: var(--scrollbar-thumb-hover);
 }
 
+.theme-preview {
+  display: flex;
+  width: 100%;
+  aspect-ratio: 8 / 5;
+  overflow: hidden;
+  border: var(--border-hairline) solid var(--separator);
+  border-radius: var(--radius-sm);
+  background: var(--fill-4);
+}
+
+.theme-preview.broken {
+  align-items: center;
+  justify-content: center;
+  background: var(--fill-3);
+  color: var(--profile-red);
+}
+
+.theme-preview-sidebar {
+  display: flex;
+  flex: 0 0 42%;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3) var(--space-2);
+}
+
+.theme-preview-essentials {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.theme-preview-essential {
+  width: var(--space-6);
+  height: var(--space-6);
+  border: var(--border-hairline) solid var(--separator);
+}
+
+.theme-preview-url {
+  height: var(--space-4);
+  border: var(--border-hairline) solid var(--separator);
+}
+
+.theme-preview-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--space-5);
+  padding: 0 var(--space-1);
+}
+
+.theme-preview-row.active {
+  padding: 0 var(--space-2);
+}
+
+.theme-preview-row-dot {
+  width: var(--space-3);
+  height: var(--space-3);
+  flex-shrink: 0;
+  border-radius: var(--radius-capsule);
+}
+
+.theme-preview-line {
+  height: var(--space-1);
+  flex: 1;
+  border-radius: var(--radius-capsule);
+  opacity: 0.75;
+}
+
+.theme-preview-line.strong {
+  opacity: 1;
+}
+
+.theme-preview-line.short {
+  flex: 0 0 45%;
+}
+
+.theme-preview-page {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-2);
+}
+
+.theme-preview-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  width: 78%;
+  padding: var(--space-2) var(--space-2) var(--space-3);
+  border: var(--border-hairline) solid var(--separator);
+}
+
+.theme-preview-sample {
+  font-size: var(--text-heading);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+}
+
+.theme-preview-accent {
+  width: 55%;
+  height: var(--space-2);
+}
+
 @keyframes ui-fade-in {
   from {
     opacity: 0;

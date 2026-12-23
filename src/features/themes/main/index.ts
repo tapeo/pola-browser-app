@@ -1,7 +1,7 @@
 import { t } from '@/shared/main/i18n'
 import path from 'node:path'
 
-import { app, clipboard, nativeTheme } from 'electron'
+import { app, clipboard, nativeTheme, shell } from 'electron'
 import { z } from 'zod'
 
 import { createDefaultThemeLayoutValues } from '@/shared/common/themeLayout'
@@ -368,6 +368,11 @@ function openThemesFolderCommand(): boolean {
   return true
 }
 
+function openThemeGalleryCommand(): boolean {
+  void shell.openExternal('https://polabrowser.com/themes')
+  return true
+}
+
 function themeGuide(): string {
   return buildThemeGuide()
 }
@@ -430,6 +435,7 @@ export function registerThemes(ctx: FeatureContext): void {
     duplicateTheme,
     openThemeFile: openThemeFileCommand,
     openThemesFolder: openThemesFolderCommand,
+    openGallery: openThemeGalleryCommand,
     themeGuide,
     copyThemeGuide,
     themeRecipes,
@@ -460,25 +466,31 @@ export function startThemes(): void {
     }
   }, 1000)
   builtinThemes = getBuiltinThemes()
-  let legacyId: string | null = null
-  let renamed = false
+  let storedLegacyId: string | null = null
   if (sliceHandle) {
     const stored = sliceHandle.get()
     mode = stored.mode
     customCssEnabled = stored.customCss !== false
-    lightId = currentThemeId(stored.lightId)
-    darkId = currentThemeId(stored.darkId)
-    if (lightId !== stored.lightId || darkId !== stored.darkId) {
-      renamed = true
-    }
+    lightId = stored.lightId
+    darkId = stored.darkId
     if (stored.legacyId !== undefined) {
-      legacyId = currentThemeId(stored.legacyId)
-      if (legacyId !== stored.legacyId) {
-        renamed = true
-      }
+      storedLegacyId = stored.legacyId
     }
   }
   rescan()
+  const userIds = new Set(userFileNames.keys())
+  const nextLightId = currentThemeId(lightId, userIds)
+  const nextDarkId = currentThemeId(darkId, userIds)
+  let legacyId: string | null = null
+  let renamed = lightId !== nextLightId || darkId !== nextDarkId
+  lightId = nextLightId
+  darkId = nextDarkId
+  if (storedLegacyId !== null) {
+    legacyId = currentThemeId(storedLegacyId, userIds)
+    if (legacyId !== storedLegacyId) {
+      renamed = true
+    }
+  }
   if (legacyId !== null) {
     const theme = findTheme(legacyId)
     const selection = legacySelection(legacyId, theme)

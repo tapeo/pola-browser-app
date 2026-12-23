@@ -2,7 +2,7 @@ import template from './guide-template.md?raw'
 import {
   generateBuiltinThemesTable,
   generateCompactTable,
-  generateGraphiteExample,
+  generateTerminalPaperExample,
   generateGuideColorTokensTable,
   generateGuideIconKeysTable,
   generateGuideLimits,
@@ -76,7 +76,7 @@ const PLACEHOLDERS: Record<string, () => string> = {
   'icon-ids': generateIconChoicesList,
   'builtin-themes': generateBuiltinThemesTable,
   'example-starter': generateStarterExample,
-  'example-graphite': generateGraphiteExample
+  'example-terminal-paper': generateTerminalPaperExample
 }
 
 const PLACEHOLDER_PATTERN = /<!-- pola:([a-z0-9-]+) -->/g

@@ -1,3 +1,12 @@
+const HIGH_CONTRAST_CSS = [
+  "[data-region='sidebar'] [data-part='tab-row'][data-active='true'] {",
+  '  box-shadow: inset 0 0 0 var(--selection-ring-width) var(--accent);',
+  '}',
+  "[data-region='settings-nav'] [data-part='settings-nav-item'][data-active='true'] {",
+  '  box-shadow: inset 0 0 0 var(--selection-ring-width) var(--accent);',
+  '}'
+].join('\n')
+
 export const HIGH_CONTRAST_RAW: Record<string, unknown> = {
   version: 1,
   name: 'High contrast',
@@ -19,7 +28,7 @@ export const HIGH_CONTRAST_RAW: Record<string, unknown> = {
         link: '#0033a0',
         'focus-ring': '#0040b0',
         'folder-icon': '#333333',
-        'fill-1': '#00000033',
+        'fill-1': '#0000001a',
         'fill-2': '#00000026',
         'fill-3': '#0000001a',
         'fill-4': '#00000012',
@@ -53,7 +62,7 @@ export const HIGH_CONTRAST_RAW: Record<string, unknown> = {
         link: '#9ccfff',
         'focus-ring': '#6cb6ff',
         'folder-icon': '#dcdcdc',
-        'fill-1': '#ffffff40',
+        'fill-1': '#ffffff1f',
         'fill-2': '#ffffff33',
         'fill-3': '#ffffff26',
         'fill-4': '#ffffff1a',
@@ -90,5 +99,6 @@ export const HIGH_CONTRAST_RAW: Record<string, unknown> = {
     'ring-width': 2,
     'selection-ring-width': 3,
     'scrollbar-thickness': 10
-  }
+  },
+  css: HIGH_CONTRAST_CSS
 }

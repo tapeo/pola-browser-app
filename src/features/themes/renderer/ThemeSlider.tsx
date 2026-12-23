@@ -2,10 +2,10 @@ import { useEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import type { ThemeSlot, ThemeSummary, ThemesViewState } from '@/shared/common/types'
 import { t } from '@/shared/renderer/i18n'
-import { Icon } from '@/shared/renderer/ui/Icon'
+import { ThemePreview } from '@/shared/renderer/ui/ThemePreview'
 import { IconButton } from '@/shared/renderer/ui/components'
 
-import { neighborTheme, supportedSlot, usedSlots } from './themeSelection'
+import { neighborTheme, usedSlots } from './themeSelection'
 
 function cardStatus(theme: ThemeSummary, themesView: ThemesViewState): string {
   if (theme.status === 'error') {
@@ -22,29 +22,6 @@ function cardStatus(theme: ThemeSummary, themesView: ThemesViewState): string {
     return t('Light')
   }
   return t('Dark')
-}
-
-function CardArt({ theme, slot }: { theme: ThemeSummary; slot: ThemeSlot }): ReactNode {
-  const [chrome, surface, accent, label] = theme.swatches[supportedSlot(theme, slot)]
-  if (theme.status === 'error') {
-    return (
-      <span className="theme-card-art broken" aria-hidden="true">
-        <Icon name="warning" />
-      </span>
-    )
-  }
-  return (
-    <span className="theme-card-art" aria-hidden="true">
-      <span className="theme-card-side" style={{ background: chrome }}>
-        <span className="theme-card-line" style={{ background: label }} />
-        <span className="theme-card-line" style={{ background: label }} />
-        <span className="theme-card-line" style={{ background: label }} />
-      </span>
-      <span className="theme-card-page" style={{ background: surface }}>
-        <span className="theme-card-accent" style={{ background: accent }} />
-      </span>
-    </span>
-  )
 }
 
 interface ThemeCardProps {
@@ -72,7 +49,7 @@ function ThemeCard({ theme, slot, status, selected, onSelect }: ThemeCardProps):
         aria-label={label}
         onChange={() => onSelect(theme.id)}
       />
-      <CardArt theme={theme} slot={slot} />
+      <ThemePreview theme={theme} slot={slot} />
       <span className="theme-card-name">{theme.name}</span>
       {Boolean(status) && <span className="theme-card-status">{status}</span>}
     </label>

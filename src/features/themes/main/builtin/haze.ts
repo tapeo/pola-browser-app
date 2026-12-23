@@ -128,7 +128,7 @@ export const HAZE_RAW: Record<string, unknown> = {
       colors: {
         'window-bg': '#fbfaff',
         'text-bg': '#ffffff',
-        'chrome-bg': '#d3d2df',
+        'chrome-bg': '#d0d1e0',
         'sidebar-bg': 'linear-gradient(165deg, #d0d1e0 0%, #d3d2df 55%, #d7d4dd 100%)',
         'panel-bg': '#fdfcffeb',
         label: '#1d1d24',
@@ -175,10 +175,13 @@ export const HAZE_RAW: Record<string, unknown> = {
     },
     dark: {
       base: { background: '#1a1a21', foreground: '#f2f1f7', accent: '#6b93f0' },
+      metrics: {
+        'tab-unloaded-opacity': 0.72
+      },
       colors: {
         'window-bg': '#1a1a21',
         'text-bg': '#26262e',
-        'chrome-bg': '#1e1e26',
+        'chrome-bg': '#292938',
         'sidebar-bg': 'linear-gradient(165deg, #292938 0%, #242430 55%, #1d1d27 100%)',
         'panel-bg': '#2c2c36eb',
         label: '#f2f1f7',

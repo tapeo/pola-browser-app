@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ThemeSlot, ThemeSource, ThemeStatus, ThemeSummary } from '@/shared/common/types'
-import { isOnboardingChoice, isPickable, modeForTheme, previewSwatches, themeCaption } from './themeChoice'
+import { isOnboardingChoice, isPickable, modeForTheme, themeCaption } from './themeChoice'
 
 interface ThemeOptions {
   id?: string
@@ -15,8 +15,6 @@ function makeTheme(options?: ThemeOptions): ThemeSummary {
   const supports = options?.supports ?? ['light', 'dark']
   const source = options?.source ?? 'builtin'
   const status = options?.status ?? 'ok'
-  const lightSwatches = options?.lightSwatches ?? ['#111111', '#eeeeee', '#ff0000', '#222222']
-  const darkSwatches = options?.darkSwatches ?? ['#000000', '#111111', '#00ff00', '#dddddd']
   return {
     id: options?.id ?? 'sample',
     name: 'Sample',
@@ -25,18 +23,23 @@ function makeTheme(options?: ThemeOptions): ThemeSummary {
     supports,
     status,
     issues: [],
-    swatches: { light: lightSwatches, dark: darkSwatches },
+    swatches: { light: options?.lightSwatches ?? [], dark: options?.darkSwatches ?? [] },
+    preview: {},
     hasCss: false
   }
 }
 
 describe('theme choice', () => {
-  it('captions the system theme and every support combination', () => {
-    expect(themeCaption(makeTheme({ source: 'system' }))).toBe('Matches macOS')
-    expect(themeCaption(makeTheme({ source: 'system' }), 'win32')).toBe('Matches Windows')
-    expect(themeCaption(makeTheme({ supports: ['light', 'dark'] }))).toBe('Light and dark')
-    expect(themeCaption(makeTheme({ supports: ['light'] }))).toBe('Light only')
-    expect(themeCaption(makeTheme({ supports: ['dark'] }))).toBe('Dark only')
+  it('describes the built-in themes in every language', () => {
+    expect(themeCaption(makeTheme({ id: 'system', source: 'system' }))).toBe('Follows your system colors and appearance.')
+    expect(themeCaption(makeTheme({ id: 'system', source: 'system' }), 'it')).toBe('Segue i colori e l’aspetto del sistema.')
+    expect(themeCaption(makeTheme({ id: 'haze' }))).toBe('Soft lavender-gray surfaces with grainy texture and blue accents.')
+    expect(themeCaption(makeTheme({ id: 'terminal-paper' }))).toBe('Paper and ink tones, monospaced type, square corners and a green accent.')
+    expect(themeCaption(makeTheme({ id: 'high-contrast' }))).toBe('Strong borders, larger text and a solid focus ring.')
+    expect(themeCaption(makeTheme({ id: 'dusk' }))).toBe('Warm clay and rose surfaces with a burnt orange accent.')
+    expect(themeCaption(makeTheme({ id: 'custom', source: 'user' }))).toBe('Light and dark')
+    expect(themeCaption(makeTheme({ id: 'custom', source: 'user', supports: ['light'] }))).toBe('Light only')
+    expect(themeCaption(makeTheme({ id: 'custom', source: 'user', supports: ['dark'] }))).toBe('Dark only')
   })
 
   it('picks the appearance mode from the supported slots', () => {
@@ -51,23 +54,14 @@ describe('theme choice', () => {
     expect(isPickable(makeTheme({ status: 'warning' }))).toBe(true)
   })
 
-  it('keeps onboarding on featured built-ins plus the selected or user themes', () => {
+  it('keeps onboarding on System, built-ins and the selected user theme', () => {
     expect(isOnboardingChoice(makeTheme({ id: 'haze' }), 'haze')).toBe(true)
-    expect(isOnboardingChoice(makeTheme({ id: 'paper' }), 'haze')).toBe(true)
-    expect(isOnboardingChoice(makeTheme({ id: 'graphite' }), 'haze')).toBe(false)
-    expect(isOnboardingChoice(makeTheme({ id: 'graphite' }), 'graphite')).toBe(true)
-    expect(isOnboardingChoice(makeTheme({ id: 'custom', source: 'user' }), 'haze')).toBe(true)
+    expect(isOnboardingChoice(makeTheme({ id: 'terminal-paper' }), 'haze')).toBe(true)
+    expect(isOnboardingChoice(makeTheme({ id: 'high-contrast' }), 'haze')).toBe(true)
+    expect(isOnboardingChoice(makeTheme({ id: 'dusk' }), 'haze')).toBe(true)
     expect(isOnboardingChoice(makeTheme({ id: 'system', source: 'system' }), 'haze')).toBe(true)
+    expect(isOnboardingChoice(makeTheme({ id: 'custom', source: 'user' }), 'haze')).toBe(false)
+    expect(isOnboardingChoice(makeTheme({ id: 'custom', source: 'user' }), 'custom')).toBe(true)
     expect(isOnboardingChoice(makeTheme({ id: 'haze', status: 'error' }), 'haze')).toBe(false)
-  })
-
-  it('previews the current slot, falling back to the other one', () => {
-    const theme = makeTheme({ lightSwatches: ['#111111'], darkSwatches: ['#000000'] })
-    expect(previewSwatches(theme, 'light')).toEqual(['#111111'])
-    expect(previewSwatches(theme, 'dark')).toEqual(['#000000'])
-    const lightOnly = makeTheme({ lightSwatches: ['#111111'], darkSwatches: [] })
-    expect(previewSwatches(lightOnly, 'dark')).toEqual(['#111111'])
-    const empty = makeTheme({ lightSwatches: [], darkSwatches: [] })
-    expect(previewSwatches(empty, 'light')).toEqual([])
   })
 })

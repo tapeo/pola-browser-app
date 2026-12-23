@@ -1,14 +1,6 @@
-import { BLUEPRINT_RAW } from './builtin/blueprint'
-import { DOSSIER_RAW } from './builtin/dossier'
-import { DUSK_RAW } from './builtin/dusk'
-import { FJORD_RAW } from './builtin/fjord'
-import { GALLERY_RAW } from './builtin/gallery'
-import { GRAPHITE_RAW } from './builtin/graphite'
 import { HAZE_RAW } from './builtin/haze'
 import { HIGH_CONTRAST_RAW } from './builtin/high-contrast'
-import { PAPER_RAW } from './builtin/paper'
-import { PLUM_RAW } from './builtin/plum'
-import { RISOGRAPH_RAW } from './builtin/risograph'
+import { DUSK_RAW } from './builtin/dusk'
 import { TERMINAL_PAPER_RAW } from './builtin/terminal-paper'
 import { DEFAULT_SIDEBAR_ORDER, createDefaultThemeLayoutValues } from '@/shared/common/themeLayout'
 
@@ -20,17 +12,9 @@ import type { ThemePartStateKey } from './tokens'
 
 const BUILTIN_SOURCES: [string, Record<string, unknown>][] = [
   ['haze', HAZE_RAW],
-  ['dusk', DUSK_RAW],
-  ['fjord', FJORD_RAW],
-  ['gallery', GALLERY_RAW],
-  ['paper', PAPER_RAW],
   ['terminal-paper', TERMINAL_PAPER_RAW],
   ['high-contrast', HIGH_CONTRAST_RAW],
-  ['graphite', GRAPHITE_RAW],
-  ['plum', PLUM_RAW],
-  ['dossier', DOSSIER_RAW],
-  ['blueprint', BLUEPRINT_RAW],
-  ['risograph', RISOGRAPH_RAW]
+  ['dusk', DUSK_RAW]
 ]
 
 const BUILTIN_THEMES: ParsedTheme[] = BUILTIN_SOURCES.map(([id, raw]) => parseThemeObject(id, raw, 'builtin'))

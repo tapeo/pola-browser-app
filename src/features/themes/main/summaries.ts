@@ -1,6 +1,7 @@
 import type { ThemeSlot, ThemeStatus, ThemeSummary, ThemeSwatches } from '@/shared/common/types'
 
 import type { ParsedTheme } from './parse'
+import { previewForTheme } from './preview'
 import { resolveTheme, supportsSlot, swatchesFor } from './resolve'
 import { SYSTEM_THEME_ID } from './tokens'
 
@@ -71,6 +72,7 @@ export function buildSummaries(
       status,
       issues,
       swatches,
+      preview: previewForTheme(theme),
       hasCss: theme.css.trim() !== ''
     }
     if (fileName !== undefined) {

@@ -21,7 +21,7 @@ describe('parseThemeFile', () => {
     expect(parseThemeFile('my-theme.json', '{}').status).toBe('error')
     expect(parseThemeFile('my-theme.json', '{"version":1,"name":3}').status).toBe('error')
     expect(parseThemeFile('system.json', '{"version":1}').status).toBe('error')
-    expect(parseThemeFile('graphite.json', '{"version":1}').status).toBe('error')
+    expect(parseThemeFile('haze.json', '{"version":1}').status).toBe('error')
     expect(parseThemeFile('My Theme.json', '{"version":1}').status).toBe('error')
   })
 

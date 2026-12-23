@@ -118,8 +118,8 @@
 
 .welcome-theme-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-4);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
 }
 
 .welcome-theme-card {
@@ -132,6 +132,30 @@
   border: var(--border-hairline) solid var(--separator);
   border-radius: var(--radius-md);
   background: var(--fill-4);
+}
+
+.welcome-theme-card.system {
+  flex-direction: row;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.welcome-theme-card.system .theme-preview {
+  flex: 0 0 42%;
+  height: calc(var(--welcome-preview-height) * 0.72);
+}
+
+.welcome-theme-card.system .welcome-theme-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.welcome-theme-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .welcome-theme-card.active {
@@ -152,54 +176,9 @@
   pointer-events: none;
 }
 
-.welcome-theme-preview {
-  display: flex;
-  flex-shrink: 0;
+.welcome-theme-card .theme-preview {
   height: var(--welcome-preview-height);
-  border: var(--border-hairline) solid var(--separator);
-  border-radius: var(--radius-sm);
-  background: var(--fill-4);
-  overflow: hidden;
-}
-
-.welcome-theme-preview-side {
-  flex: 0 0 30%;
-}
-
-.welcome-theme-preview-main {
-  display: flex;
-  flex: 1;
-  align-items: flex-end;
-  gap: var(--space-2);
-  padding: var(--space-3);
-}
-
-.welcome-theme-preview-dot {
-  width: var(--space-4);
-  height: var(--space-4);
-  border-radius: var(--radius-capsule);
-}
-
-.welcome-theme-preview-bar {
-  width: var(--welcome-preview-bar-width);
-  height: var(--space-2);
-  border-radius: var(--radius-capsule);
-}
-
-.welcome-theme-preview.neutral .welcome-theme-preview-side {
-  background: var(--fill-2);
-}
-
-.welcome-theme-preview.neutral .welcome-theme-preview-main {
-  background: var(--fill-4);
-}
-
-.welcome-theme-preview.neutral .welcome-theme-preview-dot {
-  background: var(--label-2);
-}
-
-.welcome-theme-preview.neutral .welcome-theme-preview-bar {
-  background: var(--label-3);
+  aspect-ratio: auto;
 }
 
 .welcome-theme-name {

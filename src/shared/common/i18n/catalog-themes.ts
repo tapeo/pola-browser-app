@@ -61,6 +61,7 @@ export const themesMessages = {
   'In use': { en: 'In use', it: 'In uso', fr: 'Utilisé', de: 'Aktiv', es: 'En uso' },
   Light: { en: 'Light', it: 'Chiaro', fr: 'Clair', de: 'Hell', es: 'Claro' },
   Dark: { en: 'Dark', it: 'Scuro', fr: 'Sombre', de: 'Dunkel', es: 'Oscuro' },
+  'More themes': { en: 'More themes', it: 'Altri temi', fr: 'Plus de thèmes', de: 'Weitere Designs', es: 'Más temas' },
   'Create your own': { en: 'Create your own', it: 'Crea il tuo tema', fr: 'Créer votre thème', de: 'Eigenes Design erstellen', es: 'Crea tu propio tema' },
   'Built-in': { en: 'Built-in', it: 'Integrato', fr: 'Intégré', de: 'Integriert', es: 'Integrado' },
   'User theme': { en: 'User theme', it: 'Tema utente', fr: 'Thème utilisateur', de: 'Benutzer-Design', es: 'Tema de usuario' },

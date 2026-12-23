@@ -2,15 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { parseThemeObject } from './parse'
 import { deriveFromBase, resolveTheme, supportsSlot, swatchesFor } from './resolve'
-import { SYSTEM_THEME, getBuiltinThemes } from './builtins'
-
-function findBuiltin(id: string) {
-  const theme = getBuiltinThemes().find((item) => item.id === id)
-  if (!theme) {
-    throw new Error(`missing built-in ${id}`)
-  }
-  return theme
-}
+import { SYSTEM_THEME } from './builtins'
 
 function parseUser(raw: Record<string, unknown>) {
   return parseThemeObject('test', raw, 'user')
@@ -147,9 +139,6 @@ describe('resolveTheme', () => {
   })
 
   it('keeps region css and drops theme css when custom css is off', () => {
-    const plum = findBuiltin('plum')
-    const plumCss = resolveTheme(plum, false, { customCss: false }).css
-    expect(plumCss).toContain(":root [data-region='sidebar'] {")
     const theme = parseUser({
       version: 1,
       css: "[data-region='sidebar'] { color: red; }",
@@ -160,6 +149,7 @@ describe('resolveTheme', () => {
     expect(withCss.css).toContain("--label: #112233;")
     const withoutCss = resolveTheme(theme, false, { customCss: false })
     expect(withoutCss.css).not.toContain('color: red')
+    expect(withoutCss.css).toContain(":root [data-region='sidebar'] {")
     expect(withoutCss.css).toContain("--label: #112233;")
   })
 
@@ -181,7 +171,7 @@ describe('resolveTheme', () => {
     const swatches = swatchesFor(theme, false)
     expect(swatches).toEqual(['#eeeeee', '#ffffff', '#007aff', '#000000'])
     expect(swatchesFor(theme, true)).toEqual([])
-    expect(swatchesFor(SYSTEM_THEME, false)).toEqual(['#ececec', '#ffffff', '#007aff', 'rgba(0, 0, 0, 0.85)'])
+    expect(swatchesFor(SYSTEM_THEME, false)).toEqual(['#ececec', '#ffffff', '#0064e1', 'rgba(0, 0, 0, 0.85)'])
     expect(swatchesFor(SYSTEM_THEME, true)).toEqual(['#323232', '#1e1e1e', '#0a84ff', 'rgba(255, 255, 255, 0.85)'])
   })
 })

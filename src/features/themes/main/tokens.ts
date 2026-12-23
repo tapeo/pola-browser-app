@@ -10,12 +10,22 @@ export const COLOR_TOKENS: TokenDefinition[] = TOKEN_DEFINITIONS.filter((token) 
 export const METRIC_TOKENS: TokenDefinition[] = TOKEN_DEFINITIONS.filter((token) => !isColorKind(token.kind))
 
 export const SYSTEM_THEME_ID = 'system'
-export const BUILTIN_THEME_IDS = ['haze', 'dusk', 'fjord', 'gallery', 'paper', 'terminal-paper', 'high-contrast', 'graphite', 'plum', 'dossier', 'blueprint', 'risograph']
+export const BUILTIN_THEME_IDS = ['haze', 'terminal-paper', 'high-contrast', 'dusk']
 export const RETIRED_THEME_IDS: Record<string, string> = {
-  slack: 'plum',
-  snapshot: 'gallery',
-  'nier-automata': 'dossier',
+  slack: 'haze',
+  snapshot: 'system',
+  'nier-automata': 'terminal-paper',
   'classic-blue': 'haze'
+}
+export const REMOVED_BUILTIN_THEME_IDS: Record<string, string> = {
+  dossier: 'terminal-paper',
+  risograph: 'terminal-paper',
+  paper: 'terminal-paper',
+  fjord: 'haze',
+  plum: 'haze',
+  blueprint: 'haze',
+  graphite: 'system',
+  gallery: 'system'
 }
 export const RESERVED_IDS = [SYSTEM_THEME_ID, ...BUILTIN_THEME_IDS, ...Object.keys(RETIRED_THEME_IDS)]
 export const THEME_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,47}$/

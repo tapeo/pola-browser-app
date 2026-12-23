@@ -1,7 +1,5 @@
-import { platformCopy, type PolaPlatform } from '@/shared/common/platform'
-import { isFeaturedBuiltin } from '@/shared/common/themeCatalog'
 import { translate, type Locale } from '@/shared/common/i18n'
-import type { ThemeMode, ThemeSlot, ThemeSummary } from '@/shared/common/types'
+import type { ThemeMode, ThemeSummary } from '@/shared/common/types'
 
 export function isPickable(theme: ThemeSummary): boolean {
   return theme.status !== 'error'
@@ -11,15 +9,24 @@ export function isOnboardingChoice(theme: ThemeSummary, resolvedId: string): boo
   if (!isPickable(theme)) {
     return false
   }
-  if (theme.source === 'builtin' && !isFeaturedBuiltin(theme.id) && theme.id !== resolvedId) {
-    return false
+  if (theme.source === 'system' || theme.source === 'builtin') {
+    return true
   }
-  return true
+  return theme.id === resolvedId
 }
 
-export function themeCaption(theme: ThemeSummary, platform: PolaPlatform = 'darwin', locale: Locale = 'en'): string {
-  if (theme.source === 'system') {
-    return translate(locale, 'Matches {os}', { os: platformCopy(platform, locale).osName })
+const THEME_DESCRIPTIONS: Record<string, string> = {
+  system: 'Follows your system colors and appearance.',
+  haze: 'Soft lavender-gray surfaces with grainy texture and blue accents.',
+  'terminal-paper': 'Paper and ink tones, monospaced type, square corners and a green accent.',
+  'high-contrast': 'Strong borders, larger text and a solid focus ring.',
+  dusk: 'Warm clay and rose surfaces with a burnt orange accent.'
+}
+
+export function themeCaption(theme: ThemeSummary, locale: Locale = 'en'): string {
+  const description = THEME_DESCRIPTIONS[theme.id]
+  if (theme.source !== 'user' && description) {
+    return translate(locale, description)
   }
   const light = theme.supports.includes('light')
   const dark = theme.supports.includes('dark')
@@ -44,14 +51,3 @@ export function modeForTheme(theme: ThemeSummary): ThemeMode {
   return 'dark'
 }
 
-export function previewSwatches(theme: ThemeSummary, slot: ThemeSlot): string[] {
-  const current = theme.swatches[slot]
-  if (current.length > 0) {
-    return current
-  }
-  let other: ThemeSlot = 'light'
-  if (slot === 'light') {
-    other = 'dark'
-  }
-  return theme.swatches[other]
-}

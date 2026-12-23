@@ -479,6 +479,29 @@ export interface ThemeSwatches {
   dark: string[]
 }
 
+export interface ThemePreviewPalette {
+  sidebar: string
+  page: string
+  surface: string
+  label: string
+  label2: string
+  accent: string
+  fill1: string
+  fill2: string
+  separator: string
+  radiusSm: string
+  radiusMd: string
+  fontSans: string
+  essentialRadius: string
+  essentialBorder: string
+  essentialAvatarBg: string
+}
+
+export interface ThemePreview {
+  light?: ThemePreviewPalette
+  dark?: ThemePreviewPalette
+}
+
 export interface ThemeSummary {
   id: string
   name: string
@@ -488,6 +511,7 @@ export interface ThemeSummary {
   status: ThemeStatus
   issues: string[]
   swatches: ThemeSwatches
+  preview: ThemePreview
   hasCss: boolean
   fileName?: string
 }

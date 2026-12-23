@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { generateTokensCss } from './token-css'
 import { generateColorTokensTable, generateMetricTokensTable } from './token-docs'
-import { BUILTIN_THEME_IDS, FIXED_CSS_VARS, RESERVED_IDS, RETIRED_THEME_IDS, TOKEN_DEFINITIONS } from './tokens'
+import { BUILTIN_THEME_IDS, FIXED_CSS_VARS, REMOVED_BUILTIN_THEME_IDS, RESERVED_IDS, RETIRED_THEME_IDS, SYSTEM_THEME_ID, TOKEN_DEFINITIONS } from './tokens'
 
 const UI_DIR = path.resolve(process.cwd(), 'src/shared/renderer/ui')
 
@@ -46,11 +46,21 @@ describe('theme tokens', () => {
     expect(generated).not.toContain('var(--space-4)px')
   })
 
-  it('keeps retired theme ids reserved and pointing at built-ins', () => {
+  it('keeps retired theme ids reserved and pointing at built-ins or System', () => {
+    const targets = [SYSTEM_THEME_ID, ...BUILTIN_THEME_IDS]
     for (const [oldId, newId] of Object.entries(RETIRED_THEME_IDS)) {
       expect(BUILTIN_THEME_IDS).not.toContain(oldId)
-      expect(BUILTIN_THEME_IDS).toContain(newId)
+      expect(targets).toContain(newId)
       expect(RESERVED_IDS).toContain(oldId)
+    }
+  })
+
+  it('maps former built-in ids to the remaining built-in themes and frees their ids', () => {
+    const targets = [SYSTEM_THEME_ID, ...BUILTIN_THEME_IDS]
+    for (const [oldId, newId] of Object.entries(REMOVED_BUILTIN_THEME_IDS)) {
+      expect(BUILTIN_THEME_IDS).not.toContain(oldId)
+      expect(RESERVED_IDS).not.toContain(oldId)
+      expect(targets).toContain(newId)
     }
   })
 

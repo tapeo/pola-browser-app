@@ -17,6 +17,7 @@ export interface ThemeCommandHandlers {
   setCustomCss: (enabled: boolean) => boolean
   toggleCustomCss: () => boolean
   importTheme: (text: string, onConflict: ThemeImportConflictMode) => ThemeImportResult
+  openGallery: () => boolean
 }
 
 export function registerThemeCommands(ctx: FeatureContext, handlers: ThemeCommandHandlers): void {
@@ -59,6 +60,14 @@ export function registerThemeCommands(ctx: FeatureContext, handlers: ThemeComman
     scope: 'any',
     schema: z.object({ id: z.string() }),
     run: (args) => handlers.openThemeFile(args.id)
+  })
+  ctx.commands.register({
+    id: 'themes.openGallery',
+    title: 'Open theme gallery',
+    category: 'Themes',
+    scope: 'any',
+    schema: z.undefined(),
+    run: () => handlers.openGallery()
   })
   ctx.commands.register({
     id: 'themes.openFolder',

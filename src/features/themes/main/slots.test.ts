@@ -15,9 +15,9 @@ function findBuiltin(id: string): ParsedTheme {
 
 describe('pickSlotTheme', () => {
   it('returns the listed theme when compatible with the slot', () => {
-    const paper = findBuiltin('paper')
-    const pick = pickSlotTheme('paper', 'light', () => paper, new Map())
-    expect(pick.theme).toBe(paper)
+    const terminalPaper = findBuiltin('terminal-paper')
+    const pick = pickSlotTheme('terminal-paper', 'light', () => terminalPaper, new Map())
+    expect(pick.theme).toBe(terminalPaper)
     expect(pick.status).toBe('ok')
     expect(pickSlotTheme('system', 'dark', () => null, new Map()).theme).toBe(SYSTEM_THEME)
   })
@@ -29,8 +29,8 @@ describe('pickSlotTheme', () => {
   })
 
   it('falls back to system when the theme does not support the slot', () => {
-    const dusk = findBuiltin('dusk')
-    const pick = pickSlotTheme('dusk', 'light', () => dusk, new Map())
+    const lightOnly = parseThemeObject('light-only', { version: 1, appearance: 'light', base: { accent: '#112233' } }, 'user')
+    const pick = pickSlotTheme('light-only', 'dark', () => lightOnly, new Map())
     expect(pick.theme).toBe(SYSTEM_THEME)
     expect(pick.status).toBe('unsupported')
   })
@@ -57,15 +57,32 @@ describe('pickSlotTheme', () => {
 })
 
 describe('currentThemeId', () => {
-  it('maps retired ids to the new built-ins and leaves the rest alone', () => {
-    expect(currentThemeId('slack')).toBe('plum')
-    expect(currentThemeId('snapshot')).toBe('gallery')
-    expect(currentThemeId('nier-automata')).toBe('dossier')
+  it('maps retired ids to the remaining built-ins in one pass', () => {
+    expect(currentThemeId('slack')).toBe('haze')
+    expect(currentThemeId('snapshot')).toBe('system')
+    expect(currentThemeId('nier-automata')).toBe('terminal-paper')
     expect(currentThemeId('classic-blue')).toBe('haze')
-    expect(currentThemeId('graphite')).toBe('graphite')
     expect(currentThemeId('system')).toBe('system')
+    expect(currentThemeId('haze')).toBe('haze')
     expect(currentThemeId('unknown-theme')).toBe('unknown-theme')
     expect(currentThemeId('constructor')).toBe('constructor')
+  })
+
+  it('maps former built-in ids unless a user theme uses that id', () => {
+    expect(currentThemeId('dossier')).toBe('terminal-paper')
+    expect(currentThemeId('risograph')).toBe('terminal-paper')
+    expect(currentThemeId('paper')).toBe('terminal-paper')
+    expect(currentThemeId('fjord')).toBe('haze')
+    expect(currentThemeId('plum')).toBe('haze')
+    expect(currentThemeId('blueprint')).toBe('haze')
+    expect(currentThemeId('graphite')).toBe('system')
+    expect(currentThemeId('gallery')).toBe('system')
+    expect(currentThemeId('terminal-paper')).toBe('terminal-paper')
+    expect(currentThemeId('dusk')).toBe('dusk')
+    expect(currentThemeId('dusk', new Set(['dusk']))).toBe('dusk')
+    expect(currentThemeId('paper', new Set(['paper']))).toBe('paper')
+    expect(currentThemeId('plum', new Set(['plum']))).toBe('plum')
+    expect(currentThemeId('graphite', new Set(['graphite']))).toBe('graphite')
   })
 })
 
@@ -78,20 +95,22 @@ describe('default selection', () => {
 describe('legacySelection', () => {
   it('maps the previous single selection to slots and mode', () => {
     expect(legacySelection('system', null)).toEqual({ mode: 'system', lightId: 'system', darkId: 'system' })
-    expect(legacySelection('paper', findBuiltin('paper'))).toEqual({
+    expect(legacySelection('terminal-paper', findBuiltin('terminal-paper'))).toEqual({
+      mode: 'system',
+      lightId: 'terminal-paper',
+      darkId: 'terminal-paper'
+    })
+    const lightOnly = parseThemeObject('light-only', { version: 1, appearance: 'light', base: { accent: '#112233' } }, 'user')
+    expect(legacySelection('light-only', lightOnly)).toEqual({
       mode: 'light',
-      lightId: 'paper',
+      lightId: 'light-only',
       darkId: 'system'
     })
-    expect(legacySelection('dusk', findBuiltin('dusk'))).toEqual({
+    const darkOnly = parseThemeObject('dark-only', { version: 1, appearance: 'dark', base: { accent: '#112233' } }, 'user')
+    expect(legacySelection('dark-only', darkOnly)).toEqual({
       mode: 'dark',
       lightId: 'system',
-      darkId: 'dusk'
-    })
-    expect(legacySelection('graphite', findBuiltin('graphite'))).toEqual({
-      mode: 'system',
-      lightId: 'graphite',
-      darkId: 'graphite'
+      darkId: 'dark-only'
     })
   })
 

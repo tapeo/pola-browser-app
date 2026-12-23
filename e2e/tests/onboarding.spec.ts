@@ -231,10 +231,15 @@ test('onboarding: picking a theme applies it right away', async () => {
       const themes = (await view()).themes
       return Boolean(themes && themes.lightId === 'haze' && themes.darkId === 'haze' && themes.mode === 'system')
     })
-    await welcomeClick(app, 'input[name="welcome-theme"][value="paper"]')
+    await welcomeClick(app, 'input[name="welcome-theme"][value="terminal-paper"]')
     await waitFor(async () => {
       const themes = (await view()).themes
-      return Boolean(themes && themes.lightId === 'paper' && themes.mode === 'light')
+      return Boolean(themes && themes.lightId === 'terminal-paper' && themes.darkId === 'terminal-paper' && themes.mode === 'system')
+    })
+    await welcomeClick(app, 'input[name="welcome-theme"][value="dusk"]')
+    await waitFor(async () => {
+      const themes = (await view()).themes
+      return Boolean(themes && themes.lightId === 'dusk' && themes.darkId === 'dusk' && themes.mode === 'system')
     })
   } finally {
     await launched.app.close()

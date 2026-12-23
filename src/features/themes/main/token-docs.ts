@@ -170,17 +170,17 @@ export function generateStarterExample(): string {
   return fencedJson(serializeTheme(buildTemplate('My theme')))
 }
 
-export function generateGraphiteExample(): string {
-  let graphite: ParsedTheme | null = null
+export function generateTerminalPaperExample(): string {
+  let terminalPaper: ParsedTheme | null = null
   for (const theme of getBuiltinThemes()) {
-    if (theme.id === 'graphite') {
-      graphite = theme
+    if (theme.id === 'terminal-paper') {
+      terminalPaper = theme
     }
   }
-  if (!graphite) {
-    throw new Error('graphite built-in theme is missing')
+  if (!terminalPaper) {
+    throw new Error('terminal-paper built-in theme is missing')
   }
-  return fencedJson(serializeTheme(graphite))
+  return fencedJson(serializeTheme(terminalPaper))
 }
 
 function fencedJson(text: string): string {

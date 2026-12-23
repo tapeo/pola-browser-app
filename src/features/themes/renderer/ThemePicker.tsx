@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { ThemeSlot, ThemesViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
 import { t } from '@/shared/renderer/i18n'
+import { Button } from '@/shared/renderer/ui/components'
 
 import { ThemeDetails } from './ThemeDetails'
 import { ThemeSlider } from './ThemeSlider'
@@ -49,6 +50,11 @@ export function ThemePicker({ themesView }: { themesView: ThemesViewState }): Re
       <SlotProblem themesView={themesView} slot="dark" />
       <ThemeSlider themes={themes} themesView={themesView} selectedId={theme.id} onSelect={apply} />
       <ThemeDetails theme={theme} themesView={themesView} />
+      <div className="theme-gallery-row">
+        <Button variant="plain" onClick={() => void invoke('themes.openGallery')}>
+          {t('More themes')}
+        </Button>
+      </div>
     </div>
   )
 }

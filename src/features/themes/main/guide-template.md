@@ -33,7 +33,8 @@ A theme that follows the system and keeps the window vibrancy:
 
 - One theme is one file named `<id>.json`. The file name is the theme id: lowercase letters, digits and hyphens, up to 48 characters. The `name` key inside the file is the name shown in Settings.
 - These ids are reserved for the built-in themes: <!-- pola:reserved-ids -->. A user file with a reserved id is shown as an error: rename the file to load it again.
-- The ids `slack`, `snapshot`, `nier-automata` and `classic-blue` are retired ids of Plum, Gallery, Dossier and Haze: they stay reserved, and a saved selection that still uses one switches to the new id at startup.
+- The ids `slack`, `snapshot`, `nier-automata` and `classic-blue` are retired ids: they stay reserved, and a saved selection that still uses one switches to Haze, System, Terminal Paper and Haze at startup.
+- Fjord, Gallery, Graphite, Paper, Plum, Dossier, Blueprint and Risograph are former built-in themes, now in the theme gallery at polabrowser.com/themes. Their ids are free for user files: a saved selection switches to Terminal Paper, Haze or System at startup, unless a user file with that id exists.
 - <!-- pola:limits -->
 - Unknown keys and unknown tokens are warnings, not errors: the theme still loads and the rest of the file stays active. The schema stays closed so editors flag typos while Pola keeps reading themes written by a newer version.
 - An invalid file is shown in Settings as an error and cannot be selected. A valid file with warnings works; only the invalid keys are ignored and listed in Settings.
@@ -43,7 +44,7 @@ A theme that follows the system and keeps the window vibrancy:
 
 Validation runs before anything is written. Invalid JSON or a theme with blocking errors is listed in Settings and no file is created. A missing `version` is filled with `1`.
 
-The file id comes from `name`, lowercased and reduced to lowercase letters, digits and hyphens, at most 40 characters, with `my-theme` as fallback. A name whose id matches a reserved id gets a suffix, for example `Paper` becomes `paper-2.json`. If a user theme already has that id, Pola asks: **Replace** overwrites the same file and id, **Keep both** writes the next free name such as `ocean-2.json`. The themes folder limit still applies to new files.
+The file id comes from `name`, lowercased and reduced to lowercase letters, digits and hyphens, at most 40 characters, with `my-theme` as fallback. A name whose id matches a reserved id gets a suffix, for example `Haze` becomes `haze-2.json`. If a user theme already has that id, Pola asks: **Replace** overwrites the same file and id, **Keep both** writes the next free name such as `ocean-2.json`. The themes folder limit still applies to new files.
 
 The pasted object is written as it is, formatted with two-space indentation, so unknown keys and warnings stay visible in the file. A new theme is assigned to both slots it supports and applied right away, without opening the editor.
 
@@ -597,19 +598,11 @@ The `full` level also requires every token and all 8 `profile-*` colors to be de
 | --- | --- | --- | --- | --- | --- |
 <!-- pola:builtin-themes -->
 
-- **System** is the default for new installations, follows macOS and supports both slots.
-- **Haze** supports both slots with soft gray-lavender chrome in light mode and deep ink-violet chrome in dark mode, opaque surfaces, rounded controls and an SF-style system font. Its `css` paints a grainy gradient over the sidebar, settings navigation and downloads toolbar and footer with an inline SVG noise texture (similar to Arc's window themes), gives the active tab and active settings item a translucent pill, softens hover states, and uses `panel-blur` 20 on a translucent `panel-bg` for floating menus. No motion beyond short color transitions, disabled with reduced motion.
-- **Dusk** supports the dark slot only, with a warm accent, keeps the vibrancy with `material: "hud"`, and gives menus and popovers a translucent `panel-bg` with `panel-blur` 24.
-- **Fjord** supports both slots with cool blue-gray surfaces and frost blue accents, opaque in both modes. Its colors are adapted from the Nord palette by Arctic Ice Studio and Sven Greb (MIT license).
-- **Gallery** supports both slots with opaque white or black surfaces, hairline borders, rounded corners, an indigo accent, a thin mint-to-violet gradient line at the top of the sidebar and `icon-stroke-width` 2. Its `css` draws the gradient line with the stable `data-region` hooks.
-- **Paper** supports the light slot only, an opaque theme with warm paper tones, dark ink text, a brick red accent, a serif interface font (Charter, then Iowan Old Style and Georgia) and `icon-stroke-width` 1.5.
-- **Terminal Paper** supports both slots with warm paper and ink tones, a green accent, monospaced typography, square corners, flat surfaces without shadows and compact controls. It uses `icons` to replace back and forward with the literal `arrow-left` and `arrow-right`, and `icon-stroke-width` 1.5.
-- **High contrast** supports both slots with black text on white or white text on black, opaque surfaces, darker borders, outlined raised elements, a solid focus ring, slightly larger text and `tab-unloaded-opacity` 0.65. Thicker accessibility metrics: `icon-stroke-width` 2.25, `border-hairline` 1, `focus-ring-width` 4, `ring-width` 2, `selection-ring-width` 3 and `scrollbar-thickness` 10.
-- **Graphite** supports both slots with light and dark palettes, complete profile colors and `vibrancy: false`; it meets the full contrast targets.
-- **Plum** supports both slots with complete light and dark variants, a violet accent and opaque surfaces (`vibrancy: false`). In light mode its sidebar is deep plum through `variants.light.regions.sidebar` (`sidebar-bg`, `text-bg` and the tokens that sit on them, including profiles and essentials); menus inside it follow through `panel-bg`.
-- **Dossier** supports both slots with an opaque theme in khaki paper and ink tones, square corners (`--radius-capsule` is squared in `css`), the Helvetica Neue interface font, hard offset shadows, a `sidebar-bg` paint over the sidebar and settings navigation, and decorative `css` for the 5px grid and diagonal hatching on `content`, a grain overlay on `sidebar` and `settings-nav`, ink-sweep hover on sidebar rows via `data-part`, thick ink top borders on menus and dialogs, and inverted selected rows and options.
-- **Blueprint** supports both slots: white lines and text on blueprint blue in dark mode, blue ink on pale drafting paper in light mode. It is opaque, with nearly square corners. Its `css` draws a major and minor drafting grid with gradients on `content`, `downloads-content`, `sidebar` and `settings-nav`. It also sets the address row, folder headers and settings section titles in a monospace font, puts dashed outlines on the active tab and the active settings item, and draws a double rule above the sidebar footer. No images, no motion.
-- **Risograph** supports the light slot only, with cream paper, blue-black ink, a deep pink accent and a blue link color. Its `css` adds paper grain from an inline SVG and halftone dots on `content`. It gives Essentials, the active tab and the active settings item offset pink and blue print shadows, marks hovered sidebar rows with a yellow highlighter, and gives settings section titles a misregistered pink shadow. No motion.
+- **System** is the default for new installations, follows the system appearance and colors with accessible fallback colors, and supports both slots. It is not a file and cannot be duplicated or edited.
+- **Haze** supports both slots with soft gray-lavender chrome in light mode and deep ink-violet chrome in dark mode, opaque surfaces, matching sidebar and panel header surfaces, rounded controls and an SF-style system font. Its `css` paints a grainy gradient over the sidebar, settings navigation and downloads toolbar and footer with an inline SVG noise texture, gives the active tab and active settings item a translucent pill, softens hover states, and uses `panel-blur` 20 on a translucent `panel-bg` for floating menus. Its unloaded tab favicons are easier to see in dark mode through `tab-unloaded-opacity` 0.72. No motion beyond short color transitions, disabled with reduced motion.
+- **Terminal Paper** supports both slots with warm paper and ink tones, a green accent, monospaced typography, square corners, flat surfaces without shadows and compact controls, and `icon-stroke-width` 1.5. It uses `icons` to replace back and forward with `arrow-left` and `arrow-right`.
+- **High contrast** supports both slots with black text on white or white text on black, opaque surfaces, darker borders, outlined raised elements, a solid focus ring, slightly larger text, an accent border around the active sidebar row and Settings item, and `tab-unloaded-opacity` 0.65. Thicker accessibility metrics: `icon-stroke-width` 2.25, `border-hairline` 1, `focus-ring-width` 4, `ring-width` 2, `selection-ring-width` 3 and `scrollbar-thickness` 10.
+- **Dusk** supports both slots with warm clay and rose surfaces, a burnt orange accent, soft rounded corners, system fonts, opaque light and dark palettes, a clearer active row through `fill-1` and no custom CSS or grain. The error red is distinct from the orange accent.
 
 ## Complete examples
 
@@ -637,9 +630,9 @@ The file written by Settings › Appearance › **New theme**:
 
 ### Complete palette for both slots
 
-Graphite, copied with **Duplicate** from the built-in theme:
+Terminal Paper, copied with **Duplicate** from the built-in theme:
 
-<!-- pola:example-graphite -->
+<!-- pola:example-terminal-paper -->
 
 ### Icons sample
 

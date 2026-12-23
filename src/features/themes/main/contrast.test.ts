@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
+import { SYSTEM_FALLBACK_DARK, SYSTEM_FALLBACK_LIGHT, SYSTEM_PROFILE_COLORS_DARK, SYSTEM_PROFILE_COLORS_LIGHT } from '@/shared/common/systemColors'
+
 import { getBuiltinThemes } from './builtins'
 import { composite, contrastRatio as colorContrast, formatColor, parseColor } from './color'
 import type { ParsedTheme } from './parse'
 import { regionVarsForTheme, resolveTheme, supportsSlot } from './resolve'
-import { findMetricToken } from './tokens'
+import { COLOR_TOKENS, SYSTEM_THEME_ID, findMetricToken, tokenDefault } from './tokens'
 
 type ContrastTier = 'standard' | 'full' | 'strict'
 type RuleBackground = 'surfaces' | 'content' | 'selection' | 'accent'
@@ -27,18 +29,10 @@ const PROFILE_TOKENS = [
 ]
 
 const THEME_TIERS: Record<string, ContrastTier> = {
-  plum: 'full',
-  graphite: 'full',
-  dusk: 'standard',
-  gallery: 'standard',
-  paper: 'full',
-  fjord: 'full',
-  'terminal-paper': 'full',
-  dossier: 'full',
-  blueprint: 'full',
-  risograph: 'full',
   haze: 'full',
-  'high-contrast': 'strict'
+  'terminal-paper': 'full',
+  'high-contrast': 'strict',
+  dusk: 'full'
 }
 
 const TIER_RULES: Record<ContrastTier, ContrastRule[]> = {
@@ -84,6 +78,9 @@ const TIER_RULES: Record<ContrastTier, ContrastRule[]> = {
   ]
 }
 
+const SYSTEM_RULES_TIER: ContrastTier = 'full'
+const ACTIVE_ROW_DISTINCTION = 1.4
+const GRADIENT_COLOR_PATTERN = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]+\)/g
 
 function toOpaque(value: string, base: string): string {
   const foreground = parseColor(value)
@@ -98,7 +95,7 @@ function contrastRatio(foreground: string, background: string): number {
   const front = parseColor(foreground)
   const back = parseColor(background)
   if (!front || !back) {
-    throw new Error('invalid color')
+    throw new Error(`invalid color ${foreground} or ${background}`)
   }
   return colorContrast(front, back)
 }
@@ -122,104 +119,6 @@ function modesFor(theme: ParsedTheme): boolean[] {
   return modes
 }
 
-function surfacesFor(vars: Record<string, string>): Record<string, string> {
-  const windowBg = vars['window-bg']
-  if (!windowBg) {
-    throw new Error('missing window-bg')
-  }
-  const windowColor = parseColor(windowBg)
-  if (!windowColor || windowColor.a < 1) {
-    throw new Error('window-bg must be opaque')
-  }
-  const surfaces: Record<string, string> = { 'window-bg': formatColor(windowColor) }
-  const textBg = vars['text-bg']
-  if (!textBg) {
-    throw new Error('missing text-bg')
-  }
-  surfaces['text-bg'] = toOpaque(textBg, surfaces['window-bg'])
-  const chromeBg = vars['chrome-bg']
-  if (chromeBg !== undefined) {
-    surfaces['chrome-bg'] = toOpaque(chromeBg, surfaces['window-bg'])
-  }
-  return surfaces
-}
-
-function ruleTokens(rule: ContrastRule): string[] {
-  if (rule.token === 'profile-*') {
-    return PROFILE_TOKENS
-  }
-  return [rule.token]
-}
-
-function backgroundValue(vars: Record<string, string>, surfaces: Record<string, string>, rule: ContrastRule): string | null {
-  if (rule.on === 'selection' || rule.on === 'accent') {
-    const tokenValue = vars[rule.on]
-    if (tokenValue === undefined) {
-      return null
-    }
-    let base = surfaces['chrome-bg']
-    if (base === undefined) {
-      base = surfaces['window-bg']
-    }
-    return toOpaque(tokenValue, base)
-  }
-  return null
-}
-
-function evaluateRules(theme: ParsedTheme, tier: ContrastTier, dark: boolean): string[] {
-  const failures: string[] = []
-  const resolved = resolveTheme(theme, dark).vars
-  const surfaces = surfacesFor(resolved)
-  let mode = 'light'
-  if (dark) {
-    mode = 'dark'
-  }
-  for (const rule of TIER_RULES[tier]) {
-    const tokens = ruleTokens(rule)
-    let backgrounds: [string, string][] = []
-    if (rule.on === 'surfaces') {
-      backgrounds = Object.entries(surfaces)
-    } else if (rule.on === 'content') {
-      const contentBackgrounds: [string, string][] = []
-      const windowBg = surfaces['window-bg']
-      const textBg = surfaces['text-bg']
-      if (windowBg !== undefined) {
-        contentBackgrounds.push(['window-bg', windowBg])
-      }
-      if (textBg !== undefined) {
-        contentBackgrounds.push(['text-bg', textBg])
-      }
-      backgrounds = contentBackgrounds
-    } else {
-      const background = backgroundValue(resolved, surfaces, rule)
-      if (background === null) {
-        if (tier !== 'standard') {
-          failures.push(`${theme.id} ${mode} missing ${rule.on}`)
-        }
-        continue
-      }
-      backgrounds = [[rule.on, background]]
-    }
-    for (const token of tokens) {
-      const value = resolved[token]
-      if (value === undefined) {
-        if (tier !== 'standard') {
-          failures.push(`${theme.id} ${mode} missing ${token}`)
-        }
-        continue
-      }
-      for (const background of backgrounds) {
-        const ratio = contrastRatio(value, background[1])
-        if (ratio < rule.min) {
-          failures.push(`${theme.id} ${mode} ${token} on ${background[0]}: ${ratio.toFixed(2)} < ${rule.min}`)
-        }
-      }
-    }
-  }
-  return failures
-}
-
-
 function resolveVar(vars: Record<string, string>, value: string): string {
   let current = value
   for (let step = 0; step < 5; step += 1) {
@@ -236,25 +135,184 @@ function resolveVar(vars: Record<string, string>, value: string): string {
   return current
 }
 
-function evaluateRegionContrast(theme: ParsedTheme, tier: ContrastTier, dark: boolean): string[] {
+function resolveAllVars(vars: Record<string, string>): Record<string, string> {
+  const resolved: Record<string, string> = {}
+  for (const [name, value] of Object.entries(vars)) {
+    resolved[name] = resolveVar(vars, value)
+  }
+  return resolved
+}
+
+function systemVars(dark: boolean): Record<string, string> {
+  const vars: Record<string, string> = {}
+  for (const token of COLOR_TOKENS) {
+    vars[token.name] = String(tokenDefault(token, dark))
+  }
+  const fallback = dark ? SYSTEM_FALLBACK_DARK : SYSTEM_FALLBACK_LIGHT
+  const profiles = dark ? SYSTEM_PROFILE_COLORS_DARK : SYSTEM_PROFILE_COLORS_LIGHT
+  Object.assign(vars, fallback)
+  for (const [name, value] of Object.entries(profiles)) {
+    vars[`profile-${name}`] = value
+  }
+  return resolveAllVars(vars)
+}
+
+function opaqueSurface(value: string | undefined, fallback: string): string {
+  if (value === undefined || value === 'transparent') {
+    return fallback
+  }
+  const parsed = parseColor(value)
+  if (!parsed) {
+    return fallback
+  }
+  if (parsed.a < 1) {
+    return toOpaque(value, fallback)
+  }
+  return formatColor(parsed)
+}
+
+function surfacesFor(vars: Record<string, string>): Record<string, string> {
+  const windowBg = vars['window-bg']
+  if (!windowBg) {
+    throw new Error('missing window-bg')
+  }
+  const windowColor = parseColor(windowBg)
+  if (!windowColor || windowColor.a < 1) {
+    throw new Error('window-bg must be opaque')
+  }
+  const surfaces: Record<string, string> = { 'window-bg': formatColor(windowColor) }
+  const textBg = vars['text-bg']
+  if (!textBg) {
+    throw new Error('missing text-bg')
+  }
+  surfaces['text-bg'] = toOpaque(textBg, surfaces['window-bg'])
+  const chromeBg = vars['chrome-bg']
+  if (chromeBg !== undefined && chromeBg !== 'transparent') {
+    surfaces['chrome-bg'] = toOpaque(chromeBg, surfaces['window-bg'])
+  }
+  return surfaces
+}
+
+function ruleTokens(rule: ContrastRule): string[] {
+  if (rule.token === 'profile-*') {
+    return PROFILE_TOKENS
+  }
+  return [rule.token]
+}
+
+function colorStops(value: string, base: string): string[] {
+  const stops = value.match(GRADIENT_COLOR_PATTERN)
+  if (!stops) {
+    return []
+  }
+  const colors: string[] = []
+  for (const stop of stops) {
+    const opaque = toOpaque(stop, base)
+    if (!colors.includes(opaque)) {
+      colors.push(opaque)
+    }
+  }
+  return colors
+}
+
+function sidebarBackgrounds(vars: Record<string, string>): [string, string][] {
+  const windowBg = opaqueSurface(vars['window-bg'], vars['window-bg'])
+  const chromeBg = opaqueSurface(vars['chrome-bg'], windowBg)
+  const base = chromeBg
+  let raw = vars['sidebar-bg']
+  if (raw !== undefined) {
+    raw = resolveVar(vars, raw)
+  }
+  if (raw === undefined || raw === 'transparent') {
+    raw = vars['chrome-bg']
+  }
+  if (raw === undefined || raw === 'transparent') {
+    return [['window-bg', windowBg]]
+  }
+  if (raw.includes('gradient(')) {
+    const backgrounds: [string, string][] = []
+    for (const stop of colorStops(raw, windowBg)) {
+      backgrounds.push([`sidebar-bg gradient ${stop}`, stop])
+    }
+    if (backgrounds.length > 0) {
+      return backgrounds
+    }
+    return [['chrome-bg', base]]
+  }
+  return [['sidebar-bg', toOpaque(raw, base)]]
+}
+
+function ruleBackgrounds(rule: ContrastRule, vars: Record<string, string>): [string, string][] {
+  if (rule.on === 'surfaces') {
+    return Object.entries(surfacesFor(vars))
+  }
+  if (rule.on === 'content') {
+    const surfaces = surfacesFor(vars)
+    const backgrounds: [string, string][] = []
+    if (surfaces['window-bg'] !== undefined) {
+      backgrounds.push(['window-bg', surfaces['window-bg']])
+    }
+    if (surfaces['text-bg'] !== undefined) {
+      backgrounds.push(['text-bg', surfaces['text-bg']])
+    }
+    return backgrounds
+  }
+  const tokenValue = vars[rule.on]
+  if (tokenValue === undefined) {
+    return []
+  }
+  const surfaces = surfacesFor(vars)
+  let base = surfaces['chrome-bg']
+  if (base === undefined) {
+    base = surfaces['window-bg']
+  }
+  return [[rule.on, toOpaque(tokenValue, base)]]
+}
+
+function evaluateRules(id: string, rawVars: Record<string, string>, tier: ContrastTier, dark: boolean): string[] {
   const failures: string[] = []
-  const resolved = resolveTheme(theme, dark).vars
-  const regions = regionVarsForTheme(theme, dark)
-  const sidebarVars = regions.sidebar
-  if (!sidebarVars) {
-    return failures
+  const vars = resolveAllVars(rawVars)
+  let mode = 'light'
+  if (dark) {
+    mode = 'dark'
   }
-  const rawBackground = sidebarVars['sidebar-bg']
-  if (rawBackground === undefined) {
-    return failures
+  for (const rule of TIER_RULES[tier]) {
+    let backgrounds = ruleBackgrounds(rule, vars)
+    if (backgrounds.length === 0) {
+      if (rule.on === 'selection' || rule.on === 'accent') {
+        failures.push(`${id} ${mode} missing ${rule.on}`)
+        continue
+      }
+      continue
+    }
+    for (const token of ruleTokens(rule)) {
+      const rawValue = vars[token]
+      if (rawValue === undefined) {
+        failures.push(`${id} ${mode} missing ${token}`)
+        continue
+      }
+      const value = resolveVar(vars, rawValue)
+      for (const background of backgrounds) {
+        const ratio = contrastRatio(value, background[1])
+        if (ratio < rule.min) {
+          failures.push(`${id} ${mode} ${token} on ${background[0]}: ${ratio.toFixed(2)} < ${rule.min}`)
+        }
+      }
+    }
   }
-  const parsed = parseColor(rawBackground)
-  if (!parsed || parsed.a < 1) {
-    // Gradients, images and translucent paints cannot be measured by a single ratio; the text under them sits on chrome-bg, checked above.
-    return failures
-  }
-  const sidebarBg = formatColor(parsed)
-  const vars: Record<string, string> = { ...resolved, ...sidebarVars }
+  return failures
+}
+
+function evaluateSidebar(
+  id: string,
+  rawVars: Record<string, string>,
+  sidebarVars: Record<string, string>,
+  tier: ContrastTier,
+  dark: boolean
+): string[] {
+  const failures: string[] = []
+  const vars = resolveAllVars({ ...rawVars, ...sidebarVars })
+  const backgrounds = sidebarBackgrounds(vars)
   let mode = 'light'
   if (dark) {
     mode = 'dark'
@@ -263,32 +321,31 @@ function evaluateRegionContrast(theme: ParsedTheme, tier: ContrastTier, dark: bo
     if (rule.on === 'content') {
       continue
     }
-    let backgrounds: [string, string][] = []
-    if (rule.on === 'surfaces') {
-      backgrounds = [['sidebar-bg', sidebarBg]]
-    } else {
-      const surfaceValue = vars[rule.on]
-      if (surfaceValue === undefined) {
-        if (tier !== 'standard') {
-          failures.push(`${theme.id} ${mode} sidebar missing ${rule.on}`)
-        }
+    let testBackgrounds = backgrounds
+    if (rule.on === 'selection' || rule.on === 'accent') {
+      const tokenValue = vars[rule.on]
+      if (tokenValue === undefined) {
+        failures.push(`${id} ${mode} sidebar missing ${rule.on}`)
         continue
       }
-      const opaque = toOpaque(resolveVar(vars, surfaceValue), sidebarBg)
-      backgrounds = [[rule.on, opaque]]
+      const surfaces = surfacesFor(vars)
+      let base = surfaces['chrome-bg']
+      if (base === undefined) {
+        base = surfaces['window-bg']
+      }
+      testBackgrounds = [[`sidebar ${rule.on}`, toOpaque(tokenValue, base)]]
     }
     for (const token of ruleTokens(rule)) {
-      const value = vars[token]
-      if (value === undefined) {
-        if (tier !== 'standard') {
-          failures.push(`${theme.id} ${mode} sidebar missing ${token}`)
-        }
+      const rawValue = vars[token]
+      if (rawValue === undefined) {
+        failures.push(`${id} ${mode} sidebar missing ${token}`)
         continue
       }
-      for (const background of backgrounds) {
-        const ratio = contrastRatio(resolveVar(vars, value), background[1])
+      const value = resolveVar(vars, rawValue)
+      for (const background of testBackgrounds) {
+        const ratio = contrastRatio(value, background[1])
         if (ratio < rule.min) {
-          failures.push(`${theme.id} ${mode} ${token} in sidebar on ${background[0]}: ${ratio.toFixed(2)} < ${rule.min}`)
+          failures.push(`${id} ${mode} sidebar ${token} on ${background[0]}: ${ratio.toFixed(2)} < ${rule.min}`)
         }
       }
     }
@@ -296,9 +353,79 @@ function evaluateRegionContrast(theme: ParsedTheme, tier: ContrastTier, dark: bo
   return failures
 }
 
-function evaluatePanelContrast(theme: ParsedTheme, tier: ContrastTier, dark: boolean): string[] {
+function evaluateActiveRow(
+  id: string,
+  rawVars: Record<string, string>,
+  tier: ContrastTier,
+  dark: boolean,
+  cssHandlesRow: boolean,
+  enforceDistinction: boolean
+): string[] {
   const failures: string[] = []
-  const vars = resolveTheme(theme, dark).vars
+  const vars = resolveAllVars(rawVars)
+  const backgrounds = sidebarBackgrounds(vars)
+  let labelMin = 7
+  for (const rule of TIER_RULES[tier]) {
+    if (rule.on === 'surfaces' && rule.token === 'label') {
+      labelMin = rule.min
+    }
+  }
+  const fill = vars['fill-1']
+  const label = vars.label
+  if (fill === undefined || label === undefined) {
+    return failures
+  }
+  let mode = 'light'
+  if (dark) {
+    mode = 'dark'
+  }
+  for (const [name, sidebar] of backgrounds) {
+    const row = toOpaque(fill, sidebar)
+    const ratio = contrastRatio(label, row)
+    if (ratio < labelMin) {
+      failures.push(`${id} ${mode} active row label on ${name}: ${ratio.toFixed(2)} < ${labelMin}`)
+    }
+    if (enforceDistinction && !cssHandlesRow) {
+      const distinction = contrastRatio(row, sidebar)
+      if (distinction < ACTIVE_ROW_DISTINCTION) {
+        failures.push(
+          `${id} ${mode} active row on ${name}: ${distinction.toFixed(2)} < ${ACTIVE_ROW_DISTINCTION}`
+        )
+      }
+    }
+  }
+  return failures
+}
+
+function evaluatePanelHeader(id: string, rawVars: Record<string, string>, tier: ContrastTier, dark: boolean): string[] {
+  const failures: string[] = []
+  const vars = resolveAllVars(rawVars)
+  const surfaces = surfacesFor(vars)
+  const surface = surfaces['chrome-bg'] ?? surfaces['window-bg']
+  let mode = 'light'
+  if (dark) {
+    mode = 'dark'
+  }
+  for (const rule of TIER_RULES[tier]) {
+    if (rule.on !== 'surfaces' || (rule.token !== 'label' && rule.token !== 'label-2')) {
+      continue
+    }
+    const value = vars[rule.token]
+    if (value === undefined) {
+      failures.push(`${id} ${mode} panel header missing ${rule.token}`)
+      continue
+    }
+    const ratio = contrastRatio(resolveVar(vars, value), surface)
+    if (ratio < rule.min) {
+      failures.push(`${id} ${mode} panel header ${rule.token}: ${ratio.toFixed(2)} < ${rule.min}`)
+    }
+  }
+  return failures
+}
+
+function evaluatePanel(id: string, rawVars: Record<string, string>, tier: ContrastTier, dark: boolean): string[] {
+  const failures: string[] = []
+  const vars = resolveAllVars(rawVars)
   const panelBg = vars['panel-bg']
   if (panelBg === undefined || panelBg === 'var(--text-bg)') {
     return failures
@@ -327,17 +454,19 @@ function evaluatePanelContrast(theme: ParsedTheme, tier: ContrastTier, dark: boo
     }
     const value = vars[rule.token]
     if (value === undefined) {
-      if (tier !== 'standard') {
-        failures.push(`${theme.id} ${mode} panel missing ${rule.token}`)
-      }
+      failures.push(`${id} ${mode} panel missing ${rule.token}`)
       continue
     }
     const ratio = contrastRatio(resolveVar(vars, value), surface)
     if (ratio < rule.min) {
-      failures.push(`${theme.id} ${mode} ${rule.token} on panel-bg: ${ratio.toFixed(2)} < ${rule.min}`)
+      failures.push(`${id} ${mode} ${rule.token} on panel-bg: ${ratio.toFixed(2)} < ${rule.min}`)
     }
   }
   return failures
+}
+
+function cssHandlesActiveRow(theme: ParsedTheme): boolean {
+  return /\[data-part='tab-row'\]\[data-active='true'\]/.test(theme.css)
 }
 
 describe('wcag contrast helpers', () => {
@@ -385,15 +514,43 @@ describe('built-in contrasting tiers', () => {
     for (const theme of getBuiltinThemes()) {
       const tier = THEME_TIERS[theme.id]
       for (const dark of modesFor(theme)) {
-        for (const failure of evaluateRules(theme, tier, dark)) {
+        const resolved = resolveTheme(theme, dark).vars
+        const regions = regionVarsForTheme(theme, dark)
+        for (const failure of evaluateRules(theme.id, resolved, tier, dark)) {
           failures.push(failure)
         }
-        for (const failure of evaluateRegionContrast(theme, tier, dark)) {
+        for (const failure of evaluateSidebar(theme.id, resolved, regions.sidebar ?? {}, tier, dark)) {
           failures.push(failure)
         }
-        for (const failure of evaluatePanelContrast(theme, tier, dark)) {
+        for (const failure of evaluateActiveRow(theme.id, resolved, tier, dark, cssHandlesActiveRow(theme), true)) {
           failures.push(failure)
         }
+        for (const failure of evaluatePanelHeader(theme.id, resolved, tier, dark)) {
+          failures.push(failure)
+        }
+        for (const failure of evaluatePanel(theme.id, resolved, tier, dark)) {
+          failures.push(failure)
+        }
+      }
+    }
+    expect(failures).toEqual([])
+  })
+
+  it('keeps the System fallback colors readable in both modes', () => {
+    const failures: string[] = []
+    for (const dark of [false, true]) {
+      const vars = systemVars(dark)
+      for (const failure of evaluateRules(SYSTEM_THEME_ID, vars, SYSTEM_RULES_TIER, dark)) {
+        failures.push(failure)
+      }
+      for (const failure of evaluateSidebar(SYSTEM_THEME_ID, vars, {}, SYSTEM_RULES_TIER, dark)) {
+        failures.push(failure)
+      }
+      for (const failure of evaluateActiveRow(SYSTEM_THEME_ID, vars, SYSTEM_RULES_TIER, dark, false, false)) {
+        failures.push(failure)
+      }
+      for (const failure of evaluatePanelHeader(SYSTEM_THEME_ID, vars, SYSTEM_RULES_TIER, dark)) {
+        failures.push(failure)
       }
     }
     expect(failures).toEqual([])
