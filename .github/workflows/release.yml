@@ -73,9 +73,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Build
         run: node scripts/release.mjs build ${{ matrix.platform }}
-        env:
-          POLA_GOOGLE_CLIENT_ID: ${{ secrets.POLA_GOOGLE_CLIENT_ID }}
-          POLA_GOOGLE_CLIENT_SECRET: ${{ secrets.POLA_GOOGLE_CLIENT_SECRET }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: build-${{ matrix.platform }}

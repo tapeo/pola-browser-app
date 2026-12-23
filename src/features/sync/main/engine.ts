@@ -5,7 +5,7 @@ import { platformCopy } from '@/shared/common/platform'
 import type { Settings, SyncStatus, SyncView } from '@/shared/common/types'
 import { showMessage } from '@/shared/main/dialogs'
 import type { FeatureContext } from '@/shared/main/feature'
-import { AUTH_TIMEOUT_MS, resolveClientId, resolveClientSecret } from '../shared/config'
+import { AUTH_TIMEOUT_MS, resolveSyncAuthUrl } from '../shared/config'
 import { DRIVE_FILE_NAME, DRIVE_FOLDER_NAME, DRIVE_MIME } from '../shared/schema'
 import { isSyncedSlice, repairReferences, sanitizeFiles } from '../shared/scope'
 import { syncTextsFor } from '../shared/texts'
@@ -21,6 +21,7 @@ import {
   exchangeCode,
   fetchUserInfo,
   isExpiringSoon,
+  OAuthError,
   OAuthExpiredError,
   refreshAccessToken,
   revokeToken,
@@ -76,6 +77,10 @@ function setStatus(next: SyncStatus, nextError?: string | null): void {
 
 function currentFetch(): FetchLike {
   return testFetch ?? globalThis.fetch
+}
+
+function syncAuthUrl(): string {
+  return resolveSyncAuthUrl(process.env, !app.isPackaged || process.env.POLA_E2E === '1')
 }
 
 function parseStoredTokens(): TokenSet | null {
@@ -199,15 +204,13 @@ async function getAccessToken(forceRefresh: boolean): Promise<string | null> {
   if (!forceRefresh && !isExpiringSoon(tokens.expiresAt, now)) {
     return tokens.accessToken
   }
-  const clientId = resolveClientId(process.env)
-  if (!clientId) {
+  const authUrl = syncAuthUrl()
+  if (!authUrl) {
     return forceRefresh ? null : tokens.accessToken
   }
-  const clientSecret = resolveClientSecret(process.env)
   try {
     const refreshed = await refreshAccessToken({
-      clientId,
-      clientSecret,
+      authUrl,
       refreshToken: tokens.refreshToken,
       now,
       fetchImpl: currentFetch()
@@ -262,6 +265,9 @@ function localCounts(): { spaces: number; tabs: number; profiles: number } {
 function errorToMessage(error: unknown): string {
   if (error instanceof OAuthExpiredError) {
     return texts().errors.expired
+  }
+  if (error instanceof OAuthError && error.code === 'auth_unavailable') {
+    return texts().errors.authUnavailable
   }
   if (error instanceof DriveError && error.status === 401) {
     return texts().errors.notSignedIn
@@ -661,26 +667,25 @@ export async function signIn(): Promise<boolean> {
   if (testAuth) {
     return true
   }
-  const clientId = resolveClientId(process.env)
-  if (!clientId) {
+  const authUrl = syncAuthUrl()
+  if (!authUrl) {
     setStatus('error', texts().notConfigured)
     return false
   }
-  const clientSecret = resolveClientSecret(process.env)
   signInRunning = true
   let server: Awaited<ReturnType<typeof startCallbackServer>> | null = null
   try {
     const pkce = createPkce()
     const state = createState()
     server = await startCallbackServer()
-    const authUrl = buildAuthUrl({
-      clientId,
+    const signInUrl = buildAuthUrl({
+      authUrl,
       redirectUri: server.redirectUri,
       codeChallenge: pkce.challenge,
       state
     })
     setStatus('syncing', null)
-    void shell.openExternal(authUrl)
+    void shell.openExternal(signInUrl)
     const callback = await server.waitForCallback(AUTH_TIMEOUT_MS)
     if (callback.error) {
       setStatus('error', callback.error === 'timeout' ? t('Google sign-in timed out.') : t('Google sign-in failed: {error}', { error: callback.error }))
@@ -695,8 +700,7 @@ export async function signIn(): Promise<boolean> {
       return false
     }
     const tokens = await exchangeCode({
-      clientId,
-      clientSecret,
+      authUrl,
       code: callback.code,
       redirectUri: server.redirectUri,
       verifier: pkce.verifier,
@@ -762,7 +766,7 @@ function scheduleDebounced(): void {
 
 export function buildSyncView(): SyncView {
   const settings = repo?.settings()
-  const configured = Boolean(resolveClientId(process.env) || testAuth)
+  const configured = Boolean(syncAuthUrl() || testAuth)
   return {
     configured,
     signedIn: isSignedIn(),

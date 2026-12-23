@@ -1,29 +1,33 @@
-// Google OAuth client id and secret are provided by the environment at build or runtime.
-// See docs/building.md for the Google Cloud setup used by Cloud Sync.
+declare const __POLA_SYNC_AUTH_URL__: string | undefined
 
-declare const __POLA_GOOGLE_CLIENT_ID__: string | undefined
-declare const __POLA_GOOGLE_CLIENT_SECRET__: string | undefined
-
-const builtinClientId = typeof __POLA_GOOGLE_CLIENT_ID__ === 'string' ? __POLA_GOOGLE_CLIENT_ID__.trim() : ''
-const builtinClientSecret =
-  typeof __POLA_GOOGLE_CLIENT_SECRET__ === 'string' ? __POLA_GOOGLE_CLIENT_SECRET__.trim() : ''
-
-export const GOOGLE_SCOPES = [
-  'https://www.googleapis.com/auth/drive.file',
-  'openid',
-  'email',
-  'profile'
-]
+const builtinSyncAuthUrl = typeof __POLA_SYNC_AUTH_URL__ === 'string' ? __POLA_SYNC_AUTH_URL__ : ''
 
 export const AUTH_TIMEOUT_MS = 120000
 export const AUTH_EXPIRY_BUFFER_MS = 5 * 60 * 1000
 
-export function resolveClientId(env: Record<string, string | undefined>): string {
-  const override = (env.POLA_GOOGLE_CLIENT_ID ?? '').trim()
-  return override || builtinClientId
+function isAllowedAuthUrl(value: string): boolean {
+  if (!URL.canParse(value)) {
+    return false
+  }
+  const url = new URL(value)
+  if (url.username || url.password || url.search || url.hash) {
+    return false
+  }
+  return url.protocol === 'https:' || (url.protocol === 'http:' && url.hostname === '127.0.0.1')
 }
 
-export function resolveClientSecret(env: Record<string, string | undefined>): string {
-  const override = (env.POLA_GOOGLE_CLIENT_SECRET ?? '').trim()
-  return override || builtinClientSecret
+export function resolveSyncAuthUrl(
+  env: Record<string, string | undefined>,
+  allowEnvOverride: boolean,
+  builtin = builtinSyncAuthUrl
+): string {
+  let value = builtin.trim()
+  const override = (env.POLA_SYNC_AUTH_URL ?? '').trim()
+  if (allowEnvOverride && override) {
+    value = override
+  }
+  if (!isAllowedAuthUrl(value)) {
+    return ''
+  }
+  return value.replace(/\/+$/, '')
 }

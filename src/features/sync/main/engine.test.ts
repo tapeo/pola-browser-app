@@ -10,7 +10,8 @@ const electronState = vi.hoisted(() => ({
   dialogResponse: 0,
   dialogCalls: [] as Array<{ title?: string; message?: string; detail?: string; buttons?: string[] }>,
   relaunches: 0,
-  exits: 0
+  exits: 0,
+  openExternal: async (_url: string): Promise<void> => undefined
 }))
 
 vi.mock('electron', () => ({
@@ -23,7 +24,7 @@ vi.mock('electron', () => ({
       electronState.exits += 1
     }
   },
-  shell: { openExternal: async () => undefined },
+  shell: { openExternal: (url: string) => electronState.openExternal(url) },
   safeStorage: {
     isEncryptionAvailable: () => false,
     encryptString: () => Buffer.from(''),
@@ -317,7 +318,46 @@ describe('sync engine', () => {
   afterEach(() => {
     clearSyncTestState()
     stopSync()
+    vi.unstubAllEnvs()
     currentHandles = null
+  })
+
+  it('signs in through the sign-in service and stays signed in while it is down', async () => {
+    const serviceUrl = 'https://auth.example/api/oauth/google'
+    vi.stubEnv('POLA_SYNC_AUTH_URL', serviceUrl)
+    const tokenForms: Array<Record<string, string>> = []
+    setSyncTransport((async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input)
+      if (url === `${serviceUrl}/token`) {
+        tokenForms.push(Object.fromEntries(new URLSearchParams(String(init?.body))))
+        if (tokenForms.length === 1) {
+          return jsonResponse({ access_token: 'access', refresh_token: 'refresh', expires_in: 0 })
+        }
+        return jsonResponse({ error: 'upstream_error' }, 502)
+      }
+      if (url.includes('userinfo')) {
+        return jsonResponse({ name: 'Test User', email: 'test@example.com' })
+      }
+      return jsonResponse({ error: 'unauthorized' }, 401)
+    }) as typeof fetch)
+    electronState.openExternal = async (signInUrl) => {
+      const url = new URL(signInUrl)
+      expect(url.origin + url.pathname).toBe(`${serviceUrl}/authorize`)
+      const callback = new URL(url.searchParams.get('redirect_uri') ?? '')
+      callback.searchParams.set('code', 'code-1')
+      callback.searchParams.set('state', url.searchParams.get('state') ?? '')
+      await fetch(callback)
+    }
+
+    const signedIn = await handles.ctx.commands.execute('sync.signIn', undefined, { source: 'ui' })
+    expect(signedIn).toMatchObject({ ok: true, result: true })
+    expect(tokenForms[0]).toMatchObject({ grant_type: 'authorization_code', code: 'code-1' })
+
+    await handles.ctx.commands.execute('sync.setEnabled', { enabled: true }, { source: 'ui' })
+    await waitFor(() => buildSyncView().status === 'error')
+    expect(tokenForms[1]).toEqual({ grant_type: 'refresh_token', refresh_token: 'refresh' })
+    expect(buildSyncView().errorMessage).toContain('sign-in service is not available')
+    expect(buildSyncView().signedIn).toBe(true)
   })
 
   it('uploads local data on enable and skips an unchanged sync', async () => {

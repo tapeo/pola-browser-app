@@ -12,7 +12,7 @@ const FILE_VARIABLES = [
   'POLA_UPDATE_SIGNING_KEY',
   'APPLE_API_KEY'
 ]
-const BUNDLE_VARIABLES = ['POLA_GOOGLE_CLIENT_ID', 'POLA_GOOGLE_CLIENT_SECRET', 'POLA_PUSH_SERVER_URL']
+const BUNDLE_VARIABLES = ['POLA_PUSH_SERVER_URL']
 const BUILD_VARIABLES = {
   mac: [
     'POLA_PROVISIONING_PROFILE',
@@ -123,11 +123,9 @@ export function requiredVariables({ command, platform, options }) {
 }
 
 export function loadConfiguration(required) {
-  for (const name of ['release.env', 'google.env']) {
-    const file = path.join(CONFIG_DIR, name)
-    if (fs.existsSync(file)) {
-      process.loadEnvFile(file)
-    }
+  const file = path.join(CONFIG_DIR, 'release.env')
+  if (fs.existsSync(file)) {
+    process.loadEnvFile(file)
   }
   const missing = required.filter((name) => !process.env[name]?.trim())
   if (missing.length > 0) {

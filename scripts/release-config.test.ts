@@ -36,11 +36,7 @@ describe('release command line', () => {
     expect(requiredVariables(parseCommand(['verify']))).toEqual(['GITHUB_TOKEN'])
     expect(requiredVariables(parseCommand(['publish']))).toEqual(['POLA_UPDATE_SIGNING_KEY', 'GITHUB_TOKEN'])
     for (const platform of ['win', 'linux']) {
-      expect(requiredVariables(parseCommand(['build', platform]))).toEqual([
-        'POLA_GOOGLE_CLIENT_ID',
-        'POLA_GOOGLE_CLIENT_SECRET',
-        'POLA_PUSH_SERVER_URL'
-      ])
+      expect(requiredVariables(parseCommand(['build', platform]))).toEqual(['POLA_PUSH_SERVER_URL'])
     }
     const mac = requiredVariables(parseCommand(['build', 'mac']))
     expect(mac).toContain('APPLE_API_KEY')

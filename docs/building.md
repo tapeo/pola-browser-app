@@ -61,14 +61,26 @@ On Linux x64, run `pnpm build && node scripts/dist.mjs --linux` to produce `rele
 
 ## Cloud Sync (Google Drive)
 
-Builds from source do not include the vendor's Google OAuth client. Create your own Desktop OAuth client in Google Cloud Console and enable the Drive API, then set:
+The app carries no Google credentials. It signs in through a small service that holds the Google client ID and secret: official builds use `https://polabrowser.com/api/oauth/google`, set by `scripts/release-build.mjs`. Builds from source have none, and Settings › Cloud sync disables Sign in.
+
+To enable it, run your own service with your own Desktop OAuth client (Google Cloud Console, with the Drive API enabled) and set its address:
 
 ```bash
-export POLA_GOOGLE_CLIENT_ID="your-client-id.apps.googleusercontent.com"
-export POLA_GOOGLE_CLIENT_SECRET="your-client-secret"
+export POLA_SYNC_AUTH_URL="https://example.com/api/oauth/google"
 ```
 
-Both values can be set at runtime as overrides or at build time: `electron.vite.config.ts` inlines `POLA_GOOGLE_CLIENT_ID` and `POLA_GOOGLE_CLIENT_SECRET` into the main bundle (`__POLA_GOOGLE_CLIENT_ID__` / `__POLA_GOOGLE_CLIENT_SECRET__`), so a packaged build works without environment variables. `pnpm dev` loads `~/.config/pola/google.env` automatically when that file exists, while `pnpm build` reads the variables from the shell. With no client id, Settings › Cloud sync disables Sign in. The OAuth redirect uses a local loopback server (`127.0.0.1`) and the `drive.file`, `openid`, `email` and `profile` scopes. Settings › Cloud sync also asks for an encryption passphrase (AES-256-GCM, scrypt): the same passphrase on each device decrypts the Drive copy, and Pola keeps a copy locally in `safeStorage`.
+`electron.vite.config.ts` inlines it into the main bundle at build time. In dev and E2E the variable also overrides the baked value at runtime, and `pnpm dev` loads `~/.config/pola/google.env` when that file exists. The address must be HTTPS, or HTTP on `127.0.0.1`.
+
+The service answers two requests:
+
+| Request | Parameters | Answer |
+| --- | --- | --- |
+| `GET <url>/authorize` | `redirect_uri` (the app's loopback server), `code_challenge` (PKCE S256), `state` | Redirect to Google with the client ID, the `drive.file`, `openid`, `email` and `profile` scopes, `access_type=offline` and `prompt=consent` |
+| `POST <url>/token` (form) | `grant_type=authorization_code` with `code`, `code_verifier`, `redirect_uri`, or `grant_type=refresh_token` with `refresh_token` | Google's token response, after adding the client ID and secret |
+
+The app signs the user out only on `{ "error": "invalid_grant" }`. Any other error status leaves the session in place. Profile, token revocation and Drive calls go from the app straight to Google.
+
+Settings › Cloud sync also asks for an encryption passphrase (AES-256-GCM, scrypt): the same passphrase on each device decrypts the Drive copy, and Pola keeps a copy locally in `safeStorage`.
 
 ## Update notices (official builds)
 
@@ -99,7 +111,7 @@ GitHub builds Windows and Linux, the vendor's Mac (Apple Silicon) builds and sig
 
 If the workflow failed or its files are older than 7 days, run it again from the Actions page. If a commit after the notes must be released, start it there with Run workflow.
 
-The workflow needs two repository secrets (Settings, Secrets and variables, Actions): `POLA_GOOGLE_CLIENT_ID` and `POLA_GOOGLE_CLIENT_SECRET`, with the values of `google.env`. Both end up inside the distributed app. The update public key and the push server address are public and written in the workflow: changing the update key means changing them there too.
+The workflow needs no repository secrets. The update public key and the push server address are public and written in the workflow: changing the update key means changing them there too.
 
 Do not start a release by creating a GitHub release or a tag: the site and the app read the newest entry of the releases feed, which would have no `latest.json`.
 
@@ -117,8 +129,8 @@ The release can also run one step at a time. Each step asks only for the variabl
 | Command | What it does | Variables |
 | --- | --- | --- |
 | `pnpm release verify` | Checks version, build number, notes and commit | `GITHUB_TOKEN`, update public key |
-| `pnpm release build mac` | Builds, signs and notarizes the macOS app, on a Mac only | Apple signing and notary, Google client, push server, update public key |
-| `pnpm release build win` / `build linux` | Builds one platform | Google client, push server, update public key |
+| `pnpm release build mac` | Builds, signs and notarizes the macOS app, on a Mac only | Apple signing and notary, push server, update public key |
+| `pnpm release build win` / `build linux` | Builds one platform | Push server, update public key |
 | `node scripts/release.mjs publish` | Checks the three builds, signs `latest.json`, uploads and publishes; needs no `node_modules` | `GITHUB_TOKEN`, `POLA_UPDATE_SIGNING_KEY` |
 
 `build` does not run typecheck, lint or tests. It writes `release/Pola-<version>-build-<platform>.json` with the commit, the update public key and the file hashes. `publish` refuses a build made from another commit, with another key or changed afterwards, so copy the artifacts and these records into `release/` before running it. It accepts `--draft` and `--prerelease`. The update public key is `POLA_UPDATE_PUBLIC_KEY` (not a secret); where `POLA_UPDATE_SIGNING_KEY` is set it is derived from it, and the two must match.
@@ -137,13 +149,12 @@ An interrupted run leaves a draft at most: the next run empties it and uploads a
 
 The feeds on polabrowser.com serve the `latest.json` of the newest GitHub release, pre-releases included (`app/updates` in the landing site), so never publish a GitHub Release by hand without `latest.json`.
 
-Configuration is read from the environment and from `~/.config/pola/release.env` and `~/.config/pola/google.env`, as plain `NAME=value` lines with absolute paths:
+Configuration is read from the environment and from `~/.config/pola/release.env`, as plain `NAME=value` lines with absolute paths:
 
 - `GITHUB_TOKEN`: fine-grained token for this repository with Contents read and write and Actions read-only
 - `POLA_SIGN_IDENTITY`, `POLA_PROVISIONING_PROFILE`, `POLA_RELEASE_ENTITLEMENTS`
 - `APPLE_API_KEY` (path to the `.p8` file), `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`
 - `POLA_UPDATE_SIGNING_KEY`: path to the private key made by `node scripts/update-manifest.mjs keygen --out <dir>`. It must be the key that signed the published manifest, otherwise installed copies reject the update
-- `POLA_GOOGLE_CLIENT_ID`, `POLA_GOOGLE_CLIENT_SECRET`
 - `POLA_PUSH_SERVER_URL`: `wss://push.services.mozilla.com/`
 
 The Windows installer built by the workflow is not signed. With `--local`, it is unsigned unless the PFX variables above are set. Azure Trusted Signing needs Windows and does not work from the Mac. Linux packages are unsigned; building the `.rpm` needs `rpmbuild` (`brew install rpm` on the Mac).
@@ -174,7 +185,7 @@ DRM playback is not supported in this release. Pola uses the standard Electron b
 
 ## Official build differences
 
-Official builds from [polabrowser.com](https://polabrowser.com) are signed with the vendor's Developer ID and notarized, include native iCloud Passkeys and iCloud Passwords, the official Google Drive OAuth client and the update channel. They are sold through Dodo Payments: the first launch starts a 7-day free trial, then Settings › License activates the key from the purchase email and shows a notice when the trial ends. The same trial and license check are in every build for transparency; after the trial Pola only shows a notice and does not block browsing. Development builds use the Dodo test server (`POLA_LICENSE_SERVER=live` switches to production).
+Official builds from [polabrowser.com](https://polabrowser.com) are signed with the vendor's Developer ID and notarized, include native iCloud Passkeys and iCloud Passwords, Google Drive sign-in and the update channel. They are sold through Dodo Payments: the first launch starts a 7-day free trial, then Settings › License activates the key from the purchase email and shows a notice when the trial ends. The same trial and license check are in every build for transparency; after the trial Pola only shows a notice and does not block browsing. Development builds use the Dodo test server (`POLA_LICENSE_SERVER=live` switches to production).
 
 ## Benchmarks
 

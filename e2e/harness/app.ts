@@ -66,6 +66,7 @@ export async function launchApp(options?: LaunchOptions): Promise<LaunchedApp> {
     cwd: projectRoot,
     env: {
       ...process.env,
+      POLA_SYNC_AUTH_URL: 'https://auth.invalid/api/oauth/google',
       ...(options?.env ?? {}),
       POLA_E2E: '1',
       POLA_E2E_WINDOWS: windowsMode,

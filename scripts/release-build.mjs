@@ -10,6 +10,8 @@ import { resolveCommand } from './run-command.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const FEED_URL = 'https://polabrowser.com/updates/v1'
+export const SYNC_AUTH_URL = 'https://polabrowser.com/api/oauth/google'
+const CREDENTIAL_MARKERS = ['GOCSPX-', '.apps.googleusercontent.com']
 
 export function run(command, args, options = {}) {
   const invocation = resolveCommand(command, args)
@@ -52,16 +54,20 @@ function bundle(feed, { buildVersion, publicKey }) {
       ...process.env,
       POLA_UPDATE_FEED_URL: `${FEED_URL}/${feed}/latest.json`,
       POLA_UPDATE_PUBLIC_KEY: publicKey,
-      POLA_BUILD_VERSION: String(buildVersion)
+      POLA_BUILD_VERSION: String(buildVersion),
+      POLA_SYNC_AUTH_URL: SYNC_AUTH_URL
     }
   })
 }
 
 export function assertReleaseBundle(asar, feed, publicKey) {
   const contents = fs.readFileSync(asar)
-  const expected = [`${FEED_URL}/${feed}/latest.json`, publicKey, process.env.POLA_GOOGLE_CLIENT_ID]
+  const expected = [`${FEED_URL}/${feed}/latest.json`, publicKey, SYNC_AUTH_URL]
   if (!expected.every((value) => contents.includes(value))) {
-    throw new Error('the packaged app lacks the update or Google settings: another build replaced out/, run the release again')
+    throw new Error('the packaged app lacks the update or sign-in settings: another build replaced out/, run the release again')
+  }
+  if (CREDENTIAL_MARKERS.some((marker) => contents.includes(marker))) {
+    throw new Error('the packaged app contains Google credentials: it must not be released')
   }
 }
 

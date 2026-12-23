@@ -71,6 +71,7 @@ export interface SyncTexts {
     unreadable: string
     noProfiles: string
     expired: string
+    authUnavailable: string
     noRemote: string
     network: string
     passphraseRequired: string
@@ -175,6 +176,7 @@ export function syncTextsFor(platform: PolaPlatform = 'darwin', locale: Locale =
       unreadable: tr('The file in Google Drive could not be read. Nothing on {device} was changed.', { device }),
       noProfiles: tr('The Drive copy has no profiles.'),
       expired: tr('Google sign-in expired. Sign in again.'),
+      authUnavailable: tr('The Google sign-in service is not available right now. Try again in a few minutes.'),
       noRemote: tr('There is no Drive copy yet. Upload {device}’s data first.', { device }),
       network: tr('Could not reach Google Drive. Check your connection and try again.'),
       passphraseRequired: tr('Set an encryption passphrase to sync with Google Drive.'),
