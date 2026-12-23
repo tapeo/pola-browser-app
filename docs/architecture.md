@@ -10,7 +10,7 @@ src/
 │  ├─ main/index.ts            Electron startup: store, commands, events, layout, IPC, broadcast
 │  ├─ main/features.ts         ordered list of features (setup, start, stop)
 │  ├─ preload/shell.ts         window.pola bridge (invoke, onView, onUi) + <browser-action-list>
-│  ├─ preload/tab.ts           tab preload: combines features/media/preload
+│  ├─ preload/tab.ts           tab preload: combines the media, navigation, link-preview, webauthn, drm, passwords and notifications preloads
 │  └─ renderer/
 │     ├─ sidebar/              main window: lays out the feature components
 │     ├─ settings/             settings window: collects the exported sections
@@ -37,6 +37,7 @@ src/
    ├─ navigation/              sidebar address display, new tab panel, navigation buttons, URL focus, private entry points
    ├─ find/                    find in page and its bar
    ├─ media/                   media/MediaSession shim in the preload, MediaManager, media bar, PiP
+   ├─ notifications/           tab unread badges on the favicon (Badging API shim, title count, site notifications), per-site switch in Site settings
    ├─ side-panel/              fixed-URL side panel, its header and full-height resizer
    ├─ memory/                  memory usage in Settings and the empty-tab hint
    ├─ extensions/              electron-chrome-extensions, Chrome Web Store, extensions on or off per profile

@@ -31,7 +31,8 @@ const FEATURES = [
   'license',
   'updater',
   'drm',
-  'passwords'
+  'passwords',
+  'notifications'
 ]
 
 const FEATURE_DEPS = {
@@ -65,7 +66,8 @@ const FEATURE_DEPS = {
   license: [],
   updater: [],
   drm: ['tabs', 'shell'],
-  passwords: ['tabs', 'profiles', 'shell', 'link-preview']
+  passwords: ['tabs', 'profiles', 'shell', 'link-preview'],
+  notifications: ['tabs', 'shell', 'permissions']
 }
 
 const LEGACY_PLATFORM_FILES = [

@@ -74,6 +74,12 @@ function storedDecision(profileId: string, origin: string, key: PermissionKey): 
   return readDecision(permissionsHandle.get().rules[profileId], origin, key)
 }
 
+// The stored notifications decision for an origin, without asking the user. Private profiles read
+// their in-memory rules.
+export function storedNotificationDecision(profileId: string, origin: string): 'allow' | 'deny' | null {
+  return storedDecision(profileId, origin, 'notifications')
+}
+
 function storeDecision(profileId: string, origin: string, key: PermissionKey, decision: PermissionDecision): void {
   if (isPrivateProfileId(profileId)) {
     writeDecision(privateRules, origin, key, decision)

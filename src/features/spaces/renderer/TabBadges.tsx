@@ -1,5 +1,5 @@
 import { profileLabel } from '@/shared/common/profiles'
-import type { Profile, TabView, ViewState } from '@/shared/common/types'
+import type { Profile, TabBadgeView, TabView, ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
 import { t } from '@/shared/renderer/i18n'
 import { IconButton } from '@/shared/renderer/ui/components'
@@ -69,6 +69,43 @@ export function TabAudioBadge({ view, tab, variant }: AudioBadgeProps) {
       }}
     >
       <IconButton small icon={icon} label={label} onClick={toggle} />
+    </span>
+  )
+}
+
+interface CountBadgeProps {
+  badge: TabBadgeView | undefined
+  variant: 'row' | 'tile'
+}
+
+const MAX_SHOWN_COUNT = 99
+
+export function tabBadge(view: ViewState, tab: TabView): TabBadgeView | undefined {
+  return view.tabBadges?.[tab.record.id]
+}
+
+export function badgeText(count: number): string {
+  if (count > MAX_SHOWN_COUNT) {
+    return `${MAX_SHOWN_COUNT}+`
+  }
+  return String(count)
+}
+
+export function TabCountBadge({ badge, variant }: CountBadgeProps) {
+  if (!badge) {
+    return null
+  }
+  let className = 'tab-count-badge'
+  if (variant === 'tile') {
+    className += ' tab-count-badge-tile'
+  }
+  if (badge.count === null) {
+    return <span className={`${className} tab-count-badge-dot`} role="img" aria-label={t('Unread')} title={t('Unread')} />
+  }
+  const label = t('{count} unread', { count: badge.count })
+  return (
+    <span className={className} role="img" aria-label={label} title={label}>
+      {badgeText(badge.count)}
     </span>
   )
 }

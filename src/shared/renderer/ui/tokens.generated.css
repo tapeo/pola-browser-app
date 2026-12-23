@@ -96,6 +96,8 @@
   --ease-swift: cubic-bezier(0.2, 0.8, 0.2, 1);
   --press-scale: 0.94;
   --tab-unloaded-opacity: 0.55;
+  --tab-badge-size: 12px;
+  --tab-badge-text-size: 9px;
   --essential-size: 40px;
   --essential-padding: 2px;
   --essential-border-width: 2px;

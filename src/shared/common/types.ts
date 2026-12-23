@@ -593,6 +593,11 @@ export interface PasswordsView {
   revision: number
 }
 
+// Unread badge on a tab icon. `count: null` is the dot (a site asked for a badge without a number).
+export interface TabBadgeView {
+  count: number | null
+}
+
 export interface ViewState {
   ready: boolean
   locale: Locale
@@ -617,6 +622,7 @@ export interface ViewState {
   extensions: ExtensionInfo[]
   mediaBar: MediaBarView | null
   mutedTabs: Record<string, boolean>
+  tabBadges: Record<string, TabBadgeView>
   htmlFullScreen: boolean
   windowChromeTop?: number
   nativeBackdrop?: boolean

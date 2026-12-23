@@ -240,6 +240,8 @@ Range errors and invalid values are reported as warnings and the token keeps its
 | `ease-swift` | Motion | easing | `cubic-bezier(0.2, 0.8, 0.2, 1)` |  | linear, ease, ease-in, ease-out, ease-in-out, cubic-bezier(a, b, c, d) | Animation easing |
 | `press-scale` | Motion | number | `0.94` |  | 0.85 to 1 | Scale of a pressed control |
 | `tab-unloaded-opacity` | Tabs | number | `0.55` |  | 0.4 to 1 | Opacity of favicon and title on unloaded tabs |
+| `tab-badge-size` | Tabs | px | `12` |  | 8 to 20 | Unread badge height on a tab icon |
+| `tab-badge-text-size` | Tabs | px | `9` |  | 7 to 14 | Unread badge text size |
 | `essential-size` | Essentials | px | `40` | `36` | 28 to 56 | Essential tile size |
 | `essential-padding` | Essentials | px | `2` |  | 0 to 8 | Space between essential border and avatar |
 | `essential-border-width` | Essentials | px | `2` |  | 0 to 4 | Essential tile border width |

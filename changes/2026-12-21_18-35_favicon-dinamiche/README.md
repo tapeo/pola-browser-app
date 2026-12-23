@@ -9,7 +9,7 @@ Le favicon dinamiche inviate dai siti (SVG, `blob:`, più `<link>`, lampeggio) v
 - Ordine dei candidati in `favicon-candidates.ts`: `<link>` della pagina, URL nuovi prima dei già visti, PNG/ICO prima di SVG, `/favicon.ico` per ultimo.
 - Gli SVG diventano data URL fino a 64 KB; i `blob:` si convertono in PNG 32×32 nella pagina con `FAVICON_LINKS_SCRIPT`.
 - I caricamenti sono serializzati per tab: si completa quello in corso e poi si carica solo l'ultima richiesta, con cache per tab di 8 voci.
-- Non esistono badge, pallini o feature `attention`.
+- Non esistono badge, pallini o feature `attention` (sostituito da `2026-12-23_14-10_badge-notifiche-tab`).
 
 ## Files
 

@@ -583,7 +583,7 @@
 .essential-audio {
   position: absolute;
   top: var(--essential-badge-offset);
-  right: var(--essential-badge-offset);
+  left: var(--essential-badge-offset);
   z-index: 2;
   display: inline-flex;
   align-items: center;
@@ -600,6 +600,54 @@
 
 .essential-audio.muted {
   color: var(--label-2);
+}
+
+.tab-icon-slot {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.tab-count-badge {
+  position: absolute;
+  top: calc(var(--tab-badge-size) / -2);
+  right: calc(var(--tab-badge-size) / -2);
+  z-index: 2;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tab-badge-size);
+  height: var(--tab-badge-size);
+  padding: 0 calc(var(--tab-badge-size) / 4);
+  border-radius: var(--radius-capsule);
+  background: var(--button-primary-bg);
+  color: var(--button-primary-text);
+  font-size: var(--tab-badge-text-size);
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.tab-count-badge-dot {
+  min-width: 0;
+  width: calc(var(--tab-badge-size) * 0.75);
+  height: calc(var(--tab-badge-size) * 0.75);
+  padding: 0;
+}
+
+.tab-count-badge-tile {
+  top: var(--essential-badge-offset);
+  right: var(--essential-badge-offset);
+  min-width: var(--essential-audio-size);
+  height: var(--essential-audio-size);
+}
+
+.tab-count-badge-tile.tab-count-badge-dot {
+  min-width: 0;
+  width: calc(var(--essential-audio-size) * 0.75);
+  height: calc(var(--essential-audio-size) * 0.75);
 }
 
 .tab-favicon {

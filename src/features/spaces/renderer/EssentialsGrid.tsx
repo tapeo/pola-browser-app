@@ -5,7 +5,7 @@ import { siteLabel } from '@/shared/common/url'
 import { invoke } from '@/shared/renderer/pola'
 import { t } from '@/shared/renderer/i18n'
 import { TabIcon } from './TabIcon'
-import { TabAudioBadge, TabProfileEmoji, tabProfile } from './TabBadges'
+import { TabAudioBadge, TabCountBadge, TabProfileEmoji, tabBadge, tabProfile } from './TabBadges'
 import { useListMotion } from '@/shared/renderer/ui/useListMotion'
 import { essentialsOverflow } from './essentialsLayout'
 import { getDraggingTab, prepareTabDrag, setDraggingTab, subscribeDragging, useDraggingTab } from './drag'
@@ -430,7 +430,7 @@ export function EssentialsGrid({ view }: Props) {
               }}
             >
               <span className="essential-avatar">
-                <TabIcon tab={tab} />
+                <TabIcon tab={tab} badged={Boolean(tabBadge(view, tab))} />
               </span>
               {previewTab ? (
                 <span
@@ -440,6 +440,7 @@ export function EssentialsGrid({ view }: Props) {
                   <TabIcon tab={previewTab} />
                 </span>
               ) : null}
+              <TabCountBadge badge={tabBadge(view, tab)} variant="tile" />
               <TabAudioBadge view={view} tab={tab} variant="tile" />
               <TabProfileEmoji profile={profile} show={showProfile} />
             </div>

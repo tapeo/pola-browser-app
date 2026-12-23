@@ -177,6 +177,7 @@ import { registerMemory } from '@/features/memory/main'
 import { registerDrm } from '@/features/drm/main'
 import { registerUpdater, startUpdater, stopUpdater } from '@/features/updater/main'
 import { registerPasswords, startPasswords, stopPasswords } from '@/features/passwords/main'
+import { registerNotifications, startNotifications, stopNotifications } from '@/features/notifications/main'
 
 export function buildFeatures(): Feature[] {
   return [
@@ -238,6 +239,7 @@ export function buildFeatures(): Feature[] {
     },
     { name: 'find', setup: (ctx: FeatureContext) => registerFind(ctx) },
     { name: 'media', setup: (ctx: FeatureContext) => registerMedia(ctx), start: () => startMedia() },
+    { name: 'notifications', setup: (ctx: FeatureContext) => registerNotifications(ctx), start: () => startNotifications(), stop: () => stopNotifications() },
     { name: 'drm', setup: (ctx: FeatureContext) => registerDrm(ctx) },
     { name: 'side-panel', setup: (ctx: FeatureContext) => registerSidePanel(ctx) },
     { name: 'memory', setup: (ctx: FeatureContext) => registerMemory(ctx) },

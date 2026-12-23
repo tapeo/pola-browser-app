@@ -100,6 +100,8 @@ export const TOKEN_DEFINITIONS: TokenDefinition[] = [
   { name: 'ease-swift', kind: 'easing', group: 'Motion', description: 'Animation easing', default: 'cubic-bezier(0.2, 0.8, 0.2, 1)' },
   { name: 'press-scale', kind: 'number', group: 'Motion', description: 'Scale of a pressed control', default: 0.94, min: 0.85, max: 1 },
   { name: 'tab-unloaded-opacity', kind: 'number', group: 'Tabs', description: 'Opacity of favicon and title on unloaded tabs', default: 0.55, min: 0.4, max: 1 },
+  { name: 'tab-badge-size', kind: 'length', group: 'Tabs', description: 'Unread badge height on a tab icon', default: 12, min: 8, max: 20 },
+  { name: 'tab-badge-text-size', kind: 'length', group: 'Tabs', description: 'Unread badge text size', default: 9, min: 7, max: 14 },
   { name: 'essential-size', kind: 'length', group: 'Essentials', description: 'Essential tile size', default: 40, min: 28, max: 56 },
   { name: 'essential-padding', kind: 'length', group: 'Essentials', description: 'Space between essential border and avatar', default: 2, min: 0, max: 8 },
   { name: 'essential-border-width', kind: 'length', group: 'Essentials', description: 'Essential tile border width', default: 2, min: 0, max: 4, step: 0.5 },

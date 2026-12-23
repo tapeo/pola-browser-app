@@ -225,6 +225,10 @@ export class TabManager {
     return this.activeTabByWindow.get(windowId) ?? null
   }
 
+  getDockedTabIdForWindow(windowId: number): string | null {
+    return this.dockedByWindow.get(windowId) ?? null
+  }
+
   getWindowIdShowingTab(tabId: string): number | null {
     for (const [windowId, active] of this.activeTabByWindow) {
       if (active === tabId) {

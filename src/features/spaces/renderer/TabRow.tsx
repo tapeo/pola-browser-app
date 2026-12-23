@@ -8,7 +8,7 @@ import { t } from '@/shared/renderer/i18n'
 import { IconButton } from '@/shared/renderer/ui/components'
 import { Icon, type IconName } from '@/shared/renderer/ui/Icon'
 import { playClickBounce } from '@/shared/renderer/ui/clickBounce'
-import { TabAudioBadge, TabProfileEmoji, tabProfile } from './TabBadges'
+import { TabAudioBadge, TabCountBadge, TabProfileEmoji, tabBadge, tabProfile } from './TabBadges'
 import { TabIcon } from './TabIcon'
 import { getDraggingTab, prepareTabDrag, setDraggingTab, useDraggingTab } from './drag'
 import { dropMarkClass, dropMarkStyle } from './dropMark'
@@ -53,6 +53,7 @@ function TabRowComponent({ view, tab, defaultProfileId, nextId, dropTarget, setD
   const placement = view.placements[tab.record.id]
   const privateTab = isPrivateProfileId(tab.record.profileId)
   const profile = tabProfile(view, tab)
+  const badge = tabBadge(view, tab)
   const showProfile = !privateTab && placement?.kind !== 'essential' && tab.record.profileId !== defaultProfileId
   let lineDepthValue = 0
   if (lineDepth !== undefined) {
@@ -186,7 +187,10 @@ function TabRowComponent({ view, tab, defaultProfileId, nextId, dropTarget, setD
       }}
     >
       <div className="tab-row-content">
-      <TabIcon tab={tab} />
+      <span className="tab-icon-slot">
+        <TabIcon tab={tab} badged={Boolean(badge)} />
+        <TabCountBadge badge={badge} variant="row" />
+      </span>
       {previewTab ? (
         <span className="tab-preview-badge" title={previewTab.record.title || siteLabel(previewTab.record.url)}>
           <TabIcon tab={previewTab} />
@@ -266,7 +270,8 @@ function sameTabRow(left: Props, right: Props): boolean {
   if (
     left.view.activeTabId !== right.view.activeTabId ||
     left.view.panelTabId !== right.view.panelTabId ||
-    Boolean(left.view.mutedTabs[leftRecord.id]) !== Boolean(right.view.mutedTabs[rightRecord.id])
+    Boolean(left.view.mutedTabs[leftRecord.id]) !== Boolean(right.view.mutedTabs[rightRecord.id]) ||
+    tabBadge(left.view, left.tab)?.count !== tabBadge(right.view, right.tab)?.count
   ) {
     return false
   }

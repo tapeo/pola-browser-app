@@ -231,6 +231,8 @@ Metric tokens:
 | `ease-swift` | easing | `cubic-bezier(0.2, 0.8, 0.2, 1)` | linear, ease, ease-in, ease-out, ease-in-out, cubic-bezier(a, b, c, d) | Animation easing |
 | `press-scale` | number | `0.94` | 0.85 to 1 | Scale of a pressed control |
 | `tab-unloaded-opacity` | number | `0.55` | 0.4 to 1 | Opacity of favicon and title on unloaded tabs |
+| `tab-badge-size` | px | `12` | 8 to 20 | Unread badge height on a tab icon |
+| `tab-badge-text-size` | px | `9` | 7 to 14 | Unread badge text size |
 | `essential-size` | px | `40` | 28 to 56 | Essential tile size |
 | `essential-padding` | px | `2` | 0 to 8 | Space between essential border and avatar |
 | `essential-border-width` | px | `2` | 0 to 4 | Essential tile border width |

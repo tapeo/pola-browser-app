@@ -5,6 +5,8 @@ import type { TabView } from '@/shared/common/types'
 
 interface Props {
   tab: TabView
+  // A badge is shown over the icon: sites that draw their own count in the live icon would show it twice.
+  badged?: boolean
 }
 
 function isUsableFavicon(favicon: string): boolean {
@@ -14,11 +16,11 @@ function isUsableFavicon(favicon: string): boolean {
   return favicon.startsWith('data:image/') || favicon.startsWith('http') || favicon.startsWith('blob:')
 }
 
-export function TabIcon({ tab }: Props) {
+export function TabIcon({ tab, badged }: Props) {
   const [loaded, setLoaded] = useState(false)
   const [failedFavicon, setFailedFavicon] = useState<string | null>(null)
   let favicon = tab.record.favicon
-  if (tab.runtime.liveFavicon) {
+  if (tab.runtime.liveFavicon && !badged) {
     favicon = tab.runtime.liveFavicon
   }
   const faviconUsable = isUsableFavicon(favicon)
