@@ -79,6 +79,7 @@ function ProfilesSection({ view }: { view: ViewState }) {
   const [newEmoji, setNewEmoji] = useState(() => nextEmoji(view.profiles.map((profile) => profile.emoji)))
   const [renamingId, setRenamingId] = useState<string | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
+  const [clearingId, setClearingId] = useState<string | null>(null)
   const [error, setError] = useState('')
 
   const run = async (action: () => Promise<unknown>) => {
@@ -88,6 +89,12 @@ function ProfilesSection({ view }: { view: ViewState }) {
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught))
     }
+  }
+
+  const clearData = async (profileId: string) => {
+    setClearingId(profileId)
+    await run(() => invokeOrThrow('browsingData.clearProfile', { profileId }))
+    setClearingId(null)
   }
 
   const create = () => {
@@ -176,6 +183,9 @@ function ProfilesSection({ view }: { view: ViewState }) {
                 {t('Rename')}
               </Button>
             )}
+            <Button small disabled={clearingId !== null} onClick={() => void clearData(profile.id)}>
+              {t('Clear data…')}
+            </Button>
             <Button
               small
               disabled={view.profiles.length <= 1}

@@ -7,6 +7,7 @@ import type { FeatureContext } from '@/shared/main/feature'
 import { attachView, detachView, getCurrentWindowId, getMainWindow, getSettings, getViewWindow, isHtmlFullScreen, withWindow } from '@/features/shell/main'
 import { getSavedWindow, saveWindowRecord } from '@/shared/main/windows-file'
 import { searchHomeUrl } from '@/shared/common/url'
+import { registrableSite } from '@/shared/common/site'
 import { getProfile, getSession, profileIdentityArguments, resolveProfileId } from '@/features/profiles/main'
 import { applyResizerLayout, endResize, setupResizer, startResize } from './resizer'
 
@@ -157,6 +158,18 @@ function applyLayout(): void {
   }
 }
 
+function reloadClearedViews(profileId: string, site: string | null): void {
+  for (const state of states.values()) {
+    const view = state.view
+    if (!view || state.viewProfileId !== profileId || view.webContents.isDestroyed()) {
+      continue
+    }
+    if (site === null || registrableSite(view.webContents.getURL()) === site) {
+      view.webContents.reloadIgnoringCache()
+    }
+  }
+}
+
 function setOpen(open: boolean, options?: { skipView?: boolean }): void {
   if (!open) {
     endResize()
@@ -297,6 +310,10 @@ export function registerSidePanel(ctx: FeatureContext): void {
     }
   })
 
+  ctx.events.on('browsing-data.cleared', (payload) => {
+    const data = payload as { profileId: string; site: string | null }
+    reloadClearedViews(data.profileId, data.site)
+  })
   ctx.events.on('profile.usage', (payload) => {
     const data = payload as { profileId: string; uses: string[] }
     if (getPanel().profileId === data.profileId) {

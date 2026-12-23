@@ -358,6 +358,16 @@ function watchSession(profileId: string, profileSession: Session): void {
   }
 }
 
+function forgetOrigin(profileId: string, origin: string): void {
+  center?.closeOrigin(profileId, origin)
+  void service?.revokeOrigin(profileId, origin)
+}
+
+function forgetProfile(profileId: string): void {
+  center?.closeProfile(profileId)
+  void service?.removeProfile(profileId)
+}
+
 export function registerWebPush(ctx: FeatureContext): void {
   ctxRef = ctx
   store = new PushStore(path.join(app.getPath('userData'), 'push.json'), codec)
@@ -420,13 +430,19 @@ export function registerWebPush(ctx: FeatureContext): void {
       return
     }
     // Taking the permission back ends the site's subscriptions and clears what it showed.
-    center?.closeOrigin(data.profileId, data.origin)
-    void service?.revokeOrigin(data.profileId, data.origin)
+    forgetOrigin(data.profileId, data.origin)
   })
   ctx.events.on('profile.deleted', (payload) => {
     const data = payload as { profileId: string }
-    center?.closeProfile(data.profileId)
-    void service?.removeProfile(data.profileId)
+    forgetProfile(data.profileId)
+  })
+  ctx.events.on('browsing-data.cleared', (payload) => {
+    const data = payload as { profileId: string; origin: string | null }
+    if (data.origin) {
+      forgetOrigin(data.profileId, data.origin)
+      return
+    }
+    forgetProfile(data.profileId)
   })
 }
 

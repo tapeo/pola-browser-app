@@ -118,6 +118,18 @@ function changeOption(sectionId: string, optionId: string, value: boolean | 'ask
   return true
 }
 
+async function runAction(sectionId: string, optionId: string): Promise<boolean> {
+  if (!ctxRef || !currentTarget || !settingsView) {
+    return false
+  }
+  const target = currentTarget
+  const done = await ctxRef.siteSettings.run(target, sectionId, optionId)
+  if (done && currentTarget === target) {
+    closeSettings()
+  }
+  return done
+}
+
 function serializeSource(source: Electron.DesktopCapturerSource): SerializedSource {
   let kind: 'screen' | 'window' = 'window'
   if (source.id.startsWith('screen:')) {
@@ -208,6 +220,14 @@ export function registerSiteSettings(ctx: FeatureContext): void {
       value: z.union([z.boolean(), z.enum(['ask', 'allow', 'block'])])
     }),
     run: (args) => changeOption(args.sectionId, args.optionId, args.value)
+  })
+  ctx.commands.register({
+    id: 'siteSettings.runAction',
+    title: 'Run site action',
+    category: 'Navigation',
+    scope: 'any',
+    schema: z.object({ sectionId: z.string(), optionId: z.string() }),
+    run: (args) => runAction(args.sectionId, args.optionId)
   })
   ctx.commands.register({
     id: 'siteSettings.pickSource',

@@ -12,6 +12,7 @@ export interface SiteSettingsTarget {
 export interface SiteSettingsProvider {
   section(target: SiteSettingsTarget): SiteSettingSectionView | null
   change?(target: SiteSettingsTarget, optionId: string, value: SiteSettingValue): boolean
+  run?(target: SiteSettingsTarget, optionId: string): Promise<boolean>
 }
 
 export class SiteSettingsRegistry {
@@ -45,5 +46,13 @@ export class SiteSettingsRegistry {
       return false
     }
     return provider.change(target, optionId, value)
+  }
+
+  async run(target: SiteSettingsTarget, sectionId: string, optionId: string): Promise<boolean> {
+    const provider = this.providers.get(sectionId)
+    if (!provider || !provider.run) {
+      return false
+    }
+    return provider.run(target, optionId)
   }
 }

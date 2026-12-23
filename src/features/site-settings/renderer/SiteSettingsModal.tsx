@@ -1,15 +1,16 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import type { ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
 import { t } from '@/shared/renderer/i18n'
-import { IconButton, PopUpButton, Switch } from '@/shared/renderer/ui/components'
+import { Button, IconButton, PopUpButton, Switch } from '@/shared/renderer/ui/components'
 
 import './site-settings.css'
 
 export function SiteSettingsModal({ view }: { view: ViewState }) {
   const settings = view.siteSettings ?? null
   const closeRef = useRef<HTMLButtonElement | null>(null)
+  const [runningAction, setRunningAction] = useState('')
 
   const open = settings !== null
   let currentTabId = ''
@@ -53,6 +54,15 @@ export function SiteSettingsModal({ view }: { view: ViewState }) {
     await invoke('siteSettings.setOption', { sectionId, optionId: rowId, value })
   }
 
+  const runRow = async (sectionId: string, rowId: string): Promise<void> => {
+    setRunningAction(`${sectionId}-${rowId}`)
+    try {
+      await invoke('siteSettings.runAction', { sectionId, optionId: rowId })
+    } finally {
+      setRunningAction('')
+    }
+  }
+
   return (
     <div className="site-settings-scrim" onClick={close}>
       <div
@@ -78,7 +88,17 @@ export function SiteSettingsModal({ view }: { view: ViewState }) {
               {section.rows.map((row) => {
                 const labelId = `site-settings-${section.id}-${row.id}`
                 let control
-                if (row.kind === 'switch') {
+                if (row.kind === 'action') {
+                  control = (
+                    <Button
+                      small
+                      disabled={runningAction === `${section.id}-${row.id}`}
+                      onClick={() => void runRow(section.id, row.id)}
+                    >
+                      {row.actionLabel}
+                    </Button>
+                  )
+                } else if (row.kind === 'switch') {
                   const checked = row.value === true
                   control = (
                     <Switch

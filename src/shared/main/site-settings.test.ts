@@ -54,4 +54,21 @@ describe('SiteSettingsRegistry', () => {
       { optionId: 'camera', value: 'block' }
     ])
   })
+
+  it('runs actions of the matching provider and rejects providers without them', async () => {
+    const registry = new SiteSettingsRegistry()
+    const runs: string[] = []
+    registry.register('browsing-data', {
+      section: () => null,
+      run: async (input, optionId) => {
+        runs.push(`${input.origin} ${optionId}`)
+        return true
+      }
+    })
+    registry.register('permissions', { section: () => null })
+    await expect(registry.run(target, 'browsing-data', 'clear')).resolves.toBe(true)
+    await expect(registry.run(target, 'permissions', 'clear')).resolves.toBe(false)
+    await expect(registry.run(target, 'missing', 'clear')).resolves.toBe(false)
+    expect(runs).toEqual(['https://meet.google.com clear'])
+  })
 })

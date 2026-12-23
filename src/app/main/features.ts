@@ -176,6 +176,7 @@ import { registerSync, startSync, stopSync } from '@/features/sync/main'
 import { registerLicense, startLicense, stopLicense } from '@/features/license/main'
 import { registerMemory } from '@/features/memory/main'
 import { registerDrm } from '@/features/drm/main'
+import { registerBrowsingData } from '@/features/browsing-data/main'
 import { registerUpdater, startUpdater, stopUpdater } from '@/features/updater/main'
 import { registerPasswords, startPasswords, stopPasswords } from '@/features/passwords/main'
 import { registerNotifications, startNotifications, stopNotifications } from '@/features/notifications/main'
@@ -245,6 +246,7 @@ export function buildFeatures(): Feature[] {
     { name: 'notifications', setup: (ctx: FeatureContext) => registerNotifications(ctx), start: () => startNotifications(), stop: () => stopNotifications() },
     { name: 'web-push', setup: (ctx: FeatureContext) => registerWebPush(ctx), start: () => startWebPush(), stop: () => stopWebPush() },
     { name: 'drm', setup: (ctx: FeatureContext) => registerDrm(ctx) },
+    { name: 'browsing-data', setup: (ctx: FeatureContext) => registerBrowsingData(ctx) },
     { name: 'side-panel', setup: (ctx: FeatureContext) => registerSidePanel(ctx) },
     { name: 'memory', setup: (ctx: FeatureContext) => registerMemory(ctx) },
     { name: 'default-browser', setup: (ctx: FeatureContext) => registerDefaultBrowser(ctx), start: () => startDefaultBrowser() },

@@ -34,7 +34,8 @@ const FEATURES = [
   'drm',
   'passwords',
   'notifications',
-  'web-push'
+  'web-push',
+  'browsing-data'
 ]
 
 const FEATURE_DEPS = {
@@ -71,7 +72,8 @@ const FEATURE_DEPS = {
   drm: ['tabs', 'shell'],
   passwords: ['tabs', 'profiles', 'shell', 'link-preview'],
   notifications: ['tabs', 'shell', 'permissions'],
-  'web-push': ['notifications', 'permissions', 'profiles', 'tabs', 'shell']
+  'web-push': ['notifications', 'permissions', 'profiles', 'tabs', 'shell'],
+  'browsing-data': ['profiles', 'tabs', 'shell']
 }
 
 const LEGACY_PLATFORM_FILES = [

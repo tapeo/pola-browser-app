@@ -397,9 +397,10 @@ export interface SiteSettingRowView {
   id: string
   title: string
   note?: string
-  kind: 'switch' | 'choice'
-  value: SiteSettingValue
+  kind: 'switch' | 'choice' | 'action'
+  value?: SiteSettingValue
   options?: SiteSettingOptionView[]
+  actionLabel?: string
 }
 
 export interface SiteSettingSectionView {
