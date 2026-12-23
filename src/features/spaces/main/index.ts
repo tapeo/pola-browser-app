@@ -9,9 +9,8 @@ import type { Placement, Space, SpacesImport, TabKind, TabRecord } from '@/share
 import type { FeatureContext } from '@/shared/main/feature'
 import { showMessage } from '@/shared/main/dialogs'
 import { endPrivateSession, getProfiles, getDefaultProfileId, getProfile } from '@/features/profiles/main'
-import { focusWindowById, getCurrentWindowId, getMainWindow, withWindow } from '@/features/shell/main'
-import { getTabManager } from '@/features/tabs/main'
-import { getTabsSlice } from '@/features/tabs/main'
+import { getCurrentWindowId, getMainWindow, withWindow } from '@/features/shell/main'
+import { getCloneTabIdMap, getTabManager, getTabManagerForWindow, getTabsSlice } from '@/features/tabs/main'
 import {
   createDefaultSpaces,
   electActiveTab,
@@ -38,6 +37,7 @@ import { MAX_FOLDER_DEPTH, canMoveFolder, childFolders, folderDfs, folderDepth, 
 import { rootItems, type RootItem } from '../shared/rootOrder'
 import { applyImport } from './import-plan'
 import { registerPanelTabs } from './panelTabs'
+import { getSavedWindow, saveWindowRecord } from '@/shared/main/windows-file'
 import { setupTabDrop } from './tabDrop'
 import { buildTabMenuItems, type TabMenuItem } from './tabContextMenu'
 
@@ -55,40 +55,54 @@ let tabPictureInPictureResolver: ((tabId: string) => boolean) | null = null
 export function setTabPictureInPictureResolver(resolver: (tabId: string) => boolean): void {
   tabPictureInPictureResolver = resolver
 }
-let handle: {
+type SpacesHandle = {
   get(): SpacesSlice
   update(mutate: (draft: SpacesSlice) => void): void
-} | null = null
-interface WindowActiveState {
-  activeSpaceId: string
-  activeTabIdBySpace: Record<string, string | null>
 }
-const windowActive = new Map<number, WindowActiveState>()
+
+const handlesByWindow = new Map<number, SpacesHandle>()
 const lastEmittedActiveByWindow = new Map<number, string | null>()
-const closedStack: ClosedTab[] = []
+const closedStacksByWindow = new Map<number, ClosedTab[]>()
+const recentByWindow = new Map<number, string[]>()
 const MAX_RECENT_TABS = 50
-let recentTabIds: string[] = []
 
-function windowActiveState(): WindowActiveState {
+function closedStack(): ClosedTab[] {
   const id = getCurrentWindowId()
-  let state = windowActive.get(id)
-  if (!state) {
-    const base = handle?.get() ?? createDefaultSpaces()
-    state = {
-      activeSpaceId: base.activeSpaceId,
-      activeTabIdBySpace: { ...base.activeTabIdBySpace }
-    }
-    windowActive.set(id, state)
+  let stack = closedStacksByWindow.get(id)
+  if (!stack) {
+    stack = []
+    closedStacksByWindow.set(id, stack)
   }
-  return state
+  return stack
 }
 
-function effectiveSliceFor(state: WindowActiveState): SpacesSlice {
-  const base = handle?.get() ?? createDefaultSpaces()
+function recentTabIds(): string[] {
+  const id = getCurrentWindowId()
+  let list = recentByWindow.get(id)
+  if (!list) {
+    list = []
+    recentByWindow.set(id, list)
+  }
+  return list
+}
+
+function setRecentTabIds(next: string[]): void {
+  recentByWindow.set(getCurrentWindowId(), next)
+}
+
+function currentSpacesHandle(): SpacesHandle | null {
+  return handlesByWindow.get(getCurrentWindowId()) ?? null
+}
+
+function makeSecondarySpacesHandle(ctx: FeatureContext, slot: string, initial: SpacesSlice): SpacesHandle {
+  const data: SpacesSlice = initial
   return {
-    ...base,
-    activeSpaceId: state.activeSpaceId,
-    activeTabIdBySpace: state.activeTabIdBySpace
+    get: () => data,
+    update: (mutate) => {
+      mutate(data)
+      saveWindowRecord(slot, { spaces: projectSpacesForPersistence(structuredClone(data)) })
+      ctx.ui.notify()
+    }
   }
 }
 
@@ -100,43 +114,26 @@ function emitActiveForWindow(windowId: number): void {
     }
     lastEmittedActiveByWindow.set(windowId, next)
     if (next !== null) {
-      recentTabIds = pushRecentTab(recentTabIds, next, MAX_RECENT_TABS)
+      setRecentTabIds(pushRecentTab(recentTabIds(), next, MAX_RECENT_TABS))
     }
     ctxRef?.events.emit('active-tab-changed', { tabId: next, windowId })
   })
 }
 
-function clearTabFromOtherWindows(tabId: string): void {
-  const changedWindows: number[] = []
-  for (const [id, state] of windowActive) {
-    if (id === getCurrentWindowId()) {
-      continue
-    }
-    let changed = false
-    for (const [spaceId, activeId] of Object.entries(state.activeTabIdBySpace)) {
-      if (activeId === tabId) {
-        state.activeTabIdBySpace[spaceId] = electActiveForSlice(effectiveSliceFor(state), spaceId, tabId)
-        changed = true
-      }
-    }
-    if (changed) {
-      lastEmittedActiveByWindow.delete(id)
-      changedWindows.push(id)
-    }
-  }
-  for (const id of changedWindows) {
-    emitActiveForWindow(id)
-  }
-}
-
-function electActiveForSlice(slice: SpacesSlice, spaceId: string, excludeTabId: string | null): string | null {
+function electActiveForSlice(
+  slice: SpacesSlice,
+  spaceId: string,
+  excludeTabId: string | null,
+  _windowId: number = getCurrentWindowId()
+): string | null {
   const manager = getTabManager()
+  const docked = manager.getDockedTabId()
   return electActiveTab(
     slice,
     getTabsSlice().tabs,
     spaceId,
     excludeTabId,
-    manager.getDockedTabId(),
+    docked,
     (tabId) => manager.getRuntime(tabId).loaded
   )
 }
@@ -149,7 +146,7 @@ export async function closePrivateSession(): Promise<boolean> {
     closeTabInternal(tabId, false)
   }
   if (privateTabIds.length > 0) {
-    recentTabIds = recentTabIds.filter((id) => !privateTabIds.includes(id))
+    setRecentTabIds(recentTabIds().filter((id) => !privateTabIds.includes(id)))
   }
   await endPrivateSession()
   ctxRef?.ui.notify()
@@ -157,24 +154,23 @@ export async function closePrivateSession(): Promise<boolean> {
 }
 
 export function getSpacesSlice(): SpacesSlice {
+  const handle = currentSpacesHandle()
   if (!handle) {
     return createDefaultSpaces()
   }
-  return effectiveSliceFor(windowActiveState())
+  return handle.get()
 }
 
 function sliceMutate(mutate: (draft: SpacesSlice) => void): void {
+  const handle = currentSpacesHandle()
   if (!handle) {
     return
   }
-  const state = windowActiveState()
-  handle.update((draft) => {
-    draft.activeSpaceId = state.activeSpaceId
-    draft.activeTabIdBySpace = { ...state.activeTabIdBySpace }
-    mutate(draft)
-    state.activeSpaceId = draft.activeSpaceId
-    state.activeTabIdBySpace = { ...draft.activeTabIdBySpace }
-  })
+  const before = JSON.stringify(handle.get())
+  handle.update(mutate)
+  if (JSON.stringify(handle.get()) !== before) {
+    ctxRef?.ui.notify()
+  }
 }
 
 function currentSpaceId(): string {
@@ -213,28 +209,11 @@ function getActiveProfileId(): string {
 }
 
 function emitActive(): void {
-  const windowId = getCurrentWindowId()
-  const next = getActiveTabId()
-  if (next === lastEmittedActiveByWindow.get(windowId)) {
-    return
-  }
-  lastEmittedActiveByWindow.set(windowId, next)
-  if (next !== null) {
-    recentTabIds = pushRecentTab(recentTabIds, next, MAX_RECENT_TABS)
-  }
-  ctxRef?.events.emit('active-tab-changed', { tabId: next, windowId })
+  emitActiveForWindow(getCurrentWindowId())
 }
 
 function electActive(spaceId: string, excludeTabId: string | null): string | null {
-  const manager = getTabManager()
-  return electActiveTab(
-    getSpacesSlice(),
-    getTabsSlice().tabs,
-    spaceId,
-    excludeTabId,
-    manager.getDockedTabId(),
-    (tabId) => manager.getRuntime(tabId).loaded
-  )
+  return electActiveForSlice(getSpacesSlice(), spaceId, excludeTabId)
 }
 
 function closeTabInternal(tabId: string, remember: boolean): void {
@@ -246,13 +225,13 @@ function closeTabInternal(tabId: string, remember: boolean): void {
   }
   const privateTab = isPrivateProfileId(record.profileId)
   if (remember && placement && !privateTab) {
-    closedStack.push({
+    closedStack().push({
       record: { ...record },
       placement: { ...placement },
       closedAt: Date.now()
     })
-    while (closedStack.length > MAX_CLOSED_TABS) {
-      closedStack.shift()
+    while (closedStack().length > MAX_CLOSED_TABS) {
+      closedStack().shift()
     }
   }
   const manager = getTabManager()
@@ -277,26 +256,8 @@ function closeTabInternal(tabId: string, remember: boolean): void {
   if (noPrivateTabs) {
     void endPrivateSession()
   }
-  recentTabIds = recentTabIds.filter((id) => id !== tabId)
-  const clearedWindows: number[] = []
-  for (const [id, state] of windowActive) {
-    let changed = false
-    for (const [spaceId, activeId] of Object.entries(state.activeTabIdBySpace)) {
-      if (activeId === tabId) {
-        state.activeTabIdBySpace[spaceId] = electActiveForSlice(effectiveSliceFor(state), spaceId, tabId)
-        changed = true
-      }
-    }
-    if (changed) {
-      lastEmittedActiveByWindow.delete(id)
-      if (id !== getCurrentWindowId()) {
-        clearedWindows.push(id)
-      }
-    }
-  }
-  for (const id of clearedWindows) {
-    emitActiveForWindow(id)
-  }
+  setRecentTabIds(recentTabIds().filter((id) => id !== tabId))
+  lastEmittedActiveByWindow.delete(getCurrentWindowId())
   emitActive()
   ctxRef?.events.emit('tab.closed', { tabId })
   ctxRef?.ui.notify()
@@ -311,7 +272,7 @@ export function createTab(options: {
   background?: boolean
   beforeId?: string | null
 }): string {
-  if (!ctxRef || !handle) {
+  if (!ctxRef || !currentSpacesHandle()) {
     throw new Error(t('Spaces not ready'))
   }
   const slice = getSpacesSlice()
@@ -356,7 +317,7 @@ export function createTab(options: {
 }
 
 export function importSpaces(plan: SpacesImport): { spaces: number; folders: number; tabs: number; tabIds: string[] } {
-  if (!ctxRef || !handle) {
+  if (!ctxRef || !currentSpacesHandle()) {
     throw new Error(t('Spaces not ready'))
   }
   const manager = getTabManager()
@@ -406,20 +367,13 @@ export function getSpacesImportState(): { spaceNames: string[]; essentialUrls: s
   return { spaceNames, essentialUrls }
 }
 
-export function activateTab(tabId: string, options?: { force?: boolean }): void {
+export function activateTab(tabId: string, _options?: { force?: boolean }): void {
   const slice = getSpacesSlice()
   const placement = slice.placements[tabId]
   if (!placement) {
     return
   }
   const manager = getTabManager()
-  if (options?.force !== true) {
-    const showingWindow = manager.getWindowIdShowingTab(tabId)
-    if (showingWindow !== null && showingWindow !== getCurrentWindowId()) {
-      focusWindowById(showingWindow)
-      return
-    }
-  }
   if (manager.getDockedTabId() === tabId) {
     manager.undockTab()
   }
@@ -428,7 +382,7 @@ export function activateTab(tabId: string, options?: { force?: boolean }): void 
     draft.activeSpaceId = targetSpace
     draft.activeTabIdBySpace[targetSpace] = tabId
   })
-  clearTabFromOtherWindows(tabId)
+  lastEmittedActiveByWindow.delete(getCurrentWindowId())
   emitActive()
   ctxRef?.ui.notify()
 }
@@ -441,6 +395,7 @@ function setActiveSpace(spaceId: string): void {
   sliceMutate((draft) => {
     draft.activeSpaceId = spaceId
   })
+  lastEmittedActiveByWindow.delete(getCurrentWindowId())
   emitActive()
   ctxRef?.ui.notify()
 }
@@ -890,7 +845,7 @@ function openInPrivateTab(tabId: string): boolean {
 }
 
 function reopenClosed(): boolean {
-  const entry = closedStack.pop()
+  const entry = closedStack().pop()
   if (!entry) {
     return false
   }
@@ -1067,7 +1022,7 @@ function switchRecent(): boolean {
   const dockedId = getTabManager().getDockedTabId()
   const tabs = getTabsSlice().tabs
   const slice = getSpacesSlice()
-  const target = pickRecentTab(recentTabIds, currentId, (tabId) => {
+  const target = pickRecentTab(recentTabIds(), currentId, (tabId) => {
     if (!tabs[tabId] || !slice.placements[tabId] || tabId === dockedId) {
       return false
     }
@@ -1411,34 +1366,82 @@ function registerSpaces(ctx: FeatureContext): void {
     migrate: migrateSpacesSlice,
     project: projectSpacesForPersistence
   })
-  handle = sliceHandle
+  const attachManagerHandlers = (windowId: number): void => {
+    const manager = getTabManagerForWindow(windowId)
+    if (!manager) {
+      return
+    }
+    manager.setPopupTabHandler((request) => {
+      const tabId = createTab({
+        url: request.url,
+        profileId: request.profileId,
+        background: true
+      })
+      return { tabId }
+    })
+    manager.setOpenUrlHandler((url, background, profileId) => {
+      createTab({ url, background, profileId: profileId ?? null })
+    })
+  }
   ctx.events.on('window.created', (payload) => {
-    const data = payload as { windowId: number; fromWindowId?: number | null; initial?: boolean }
+    const data = payload as {
+      windowId: number
+      slot: string
+      isPrimary: boolean
+      fromWindowId?: number | null
+      restored?: boolean
+    }
     withWindow(data.windowId, () => {
-      const base = handle?.get() ?? createDefaultSpaces()
-      if (data.initial) {
-        windowActive.set(data.windowId, {
-          activeSpaceId: base.activeSpaceId,
-          activeTabIdBySpace: { ...base.activeTabIdBySpace }
-        })
-        lastEmittedActiveByWindow.delete(data.windowId)
+      lastEmittedActiveByWindow.delete(data.windowId)
+      closedStacksByWindow.delete(data.windowId)
+      recentByWindow.delete(data.windowId)
+      if (data.isPrimary) {
+        handlesByWindow.set(data.windowId, sliceHandle)
+        attachManagerHandlers(data.windowId)
         return
       }
-      const source = data.fromWindowId !== null && data.fromWindowId !== undefined ? windowActive.get(data.fromWindowId) : undefined
-      const activeTabIdBySpace: Record<string, string | null> = {}
-      for (const space of base.spaces) {
-        activeTabIdBySpace[space.id] = null
+      let initial: SpacesSlice | null = null
+      if (data.restored) {
+        const saved = getSavedWindow(data.slot)?.spaces
+        if (saved) {
+          const parsed = spacesSchema.safeParse(saved)
+          if (parsed.success) {
+            initial = parsed.data
+          }
+        }
       }
-      const activeSpaceId = source?.activeSpaceId ?? base.activeSpaceId
-      windowActive.set(data.windowId, { activeSpaceId, activeTabIdBySpace })
-      lastEmittedActiveByWindow.delete(data.windowId)
+      if (!initial) {
+        const sourceHandle =
+          (data.fromWindowId ? handlesByWindow.get(data.fromWindowId) : undefined) ?? sliceHandle
+        const cloned = structuredClone(sourceHandle.get())
+        const mapping = getCloneTabIdMap(data.windowId) ?? new Map<string, string>()
+        const placements: SpacesSlice['placements'] = {}
+        for (const [tabId, placement] of Object.entries(cloned.placements)) {
+          const mapped = mapping.get(tabId)
+          if (mapped) {
+            placements[mapped] = placement
+          }
+        }
+        cloned.placements = placements
+        const activeTabIdBySpace: Record<string, string | null> = {}
+        for (const [spaceId, activeId] of Object.entries(cloned.activeTabIdBySpace)) {
+          activeTabIdBySpace[spaceId] = activeId ? mapping.get(activeId) ?? null : null
+        }
+        cloned.activeTabIdBySpace = activeTabIdBySpace
+        initial = cloned
+      }
+      const spacesHandle = makeSecondarySpacesHandle(ctx, data.slot, initial)
+      handlesByWindow.set(data.windowId, spacesHandle)
+      attachManagerHandlers(data.windowId)
       emitActive()
     })
   })
   ctx.events.on('window.closed', (payload) => {
     const data = payload as { windowId: number }
-    windowActive.delete(data.windowId)
+    handlesByWindow.delete(data.windowId)
     lastEmittedActiveByWindow.delete(data.windowId)
+    closedStacksByWindow.delete(data.windowId)
+    recentByWindow.delete(data.windowId)
   })
 
   ctx.view.register(() => {
@@ -1947,7 +1950,7 @@ function registerSpaces(ctx: FeatureContext): void {
   setupTabDrop(ctx, { activateTab })
   ctx.events.on('tab.unloaded', (payload) => {
     const data = payload as { tabId: string }
-    recentTabIds = recentTabIds.filter((id) => id !== data.tabId)
+    setRecentTabIds(recentTabIds().filter((id) => id !== data.tabId))
     let changed = false
     sliceMutate((draft) => {
       for (const space of draft.spaces) {
@@ -2025,9 +2028,9 @@ export function rememberClosedPreview(record: TabRecord): void {
     folderId: null,
     order: 0
   }
-  closedStack.push({ record: copy, placement, closedAt: Date.now() })
-  while (closedStack.length > MAX_CLOSED_TABS) {
-    closedStack.shift()
+  closedStack().push({ record: copy, placement, closedAt: Date.now() })
+  while (closedStack().length > MAX_CLOSED_TABS) {
+    closedStack().shift()
   }
 }
 
@@ -2061,7 +2064,7 @@ function startSpaces(): void {
       draft.activeTabIdBySpace[space.id] = null
     })
   }
-  const manager = getTabManager()
+  const manager = getTabManagerForWindow(getCurrentWindowId()) ?? getTabManager()
   manager.setPopupTabHandler((request) => {
     const tabId = createTab({
       url: request.url,

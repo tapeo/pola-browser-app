@@ -188,26 +188,18 @@ function tabGroup(input: TabMenuInput): TabMenuItem[] {
 }
 
 function windowGroup(input: TabMenuInput): TabMenuItem[] {
-  const items: TabMenuItem[] = []
-  if (!input.privateTab) {
-    items.push({
+  if (input.privateTab) {
+    return []
+  }
+  return [
+    {
       type: 'command',
       label: t('Open in new window'),
       enabled: true,
       commandId: 'tabs.openInNewWindow',
       args: { tabId: input.tabId }
-    })
-  }
-  if (input.inOtherWindow) {
-    items.push({
-      type: 'command',
-      label: t('Show in this window'),
-      enabled: true,
-      commandId: 'tabs.showInWindow',
-      args: { tabId: input.tabId }
-    })
-  }
-  return items
+    }
+  ]
 }
 
 function siteGroup(input: TabMenuInput): TabMenuItem[] {

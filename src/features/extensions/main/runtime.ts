@@ -7,7 +7,7 @@ import type { ElectronChromeExtensions as ElectronChromeExtensionsType } from 'e
 import { ensureIdentityReady, partitionFor, getSession as getProfileSession } from '@/features/profiles/main'
 import { mainOutPath } from '@/shared/main/app-paths'
 import { getMainWindow } from '@/features/shell/main'
-import { getTabManager } from '@/features/tabs/main'
+import { getTabManager, getTabManagers, onTabManagerCreated } from '@/features/tabs/main'
 import { showMessage } from '@/shared/main/dialogs'
 import type { FeatureContext } from '@/shared/main/feature'
 import type { SliceHandle } from '@/shared/main/store'
@@ -423,9 +423,10 @@ export function setupProfile(profileId: string, profileSession: Session): void {
 }
 
 export function startExtensionRuntime(): void {
-  const manager = getTabManager()
-  manager.setHooks({
+  const makeHooks = (): import('@/features/tabs/main').TabHooks => ({
+
     onTabCreated: (tabId, webContents) => {
+      const manager = getTabManager()
       setImmediate(() => {
         const record = manager.getRecord(tabId)
         if (!record || manager.getWebContents(tabId) !== webContents || webContents.isDestroyed()) {
@@ -456,6 +457,7 @@ export function startExtensionRuntime(): void {
       })
     },
     onTabSelected: (tabId, webContents) => {
+      const manager = getTabManager()
       const record = manager.getRecord(tabId)
       if (!record) {
         return
@@ -470,6 +472,7 @@ export function startExtensionRuntime(): void {
       }
     },
     onTabRemoved: (tabId, webContents) => {
+      const manager = getTabManager()
       const record = manager.getRecord(tabId)
       if (!record) {
         return
@@ -484,6 +487,7 @@ export function startExtensionRuntime(): void {
       }
     },
     onTabMoved: (_tabId, webContents, window) => {
+      const manager = getTabManager()
       const record = manager.getRecord(_tabId)
       if (!record) {
         return
@@ -515,6 +519,12 @@ export function startExtensionRuntime(): void {
       }
       return []
     }
+  })
+  for (const manager of getTabManagers()) {
+    manager.setHooks(makeHooks())
+  }
+  onTabManagerCreated((manager) => {
+    manager.setHooks(makeHooks())
   })
   notifyExtensions()
 }

@@ -1,12 +1,26 @@
 import { z } from 'zod'
 import type { FeatureContext } from '@/shared/main/feature'
-import { createBrowserWindow, withWindow } from '@/features/shell/main'
+import { createBrowserWindow, getCurrentWindowId, runWithWindowContext, withWindow } from '@/features/shell/main'
+import { newId as newIdForClone } from '@/shared/common/ids'
+import { getSavedWindow, saveWindowRecord } from '@/shared/main/windows-file'
 import { projectTabsForPersistence, tabsSchema, type TabsSlice } from './state'
-import { TabManager, setTabManager, getTabManager, type FaviconCacheProvider } from './manager'
+import {
+  TabManager,
+  setTabManager,
+  getTabManager,
+  getTabManagerForWindow,
+  getTabManagers,
+  notifyTabManagerCreated,
+  removeTabManager,
+  type FaviconCacheProvider
+} from './manager'
 import { toggleDevTools } from './devtools'
 
 export {
   getTabManager,
+  getTabManagerForWindow,
+  getTabManagers,
+  onTabManagerCreated,
   type TabHooks,
   type PopupTabRequest,
   type PopupTabResult,
@@ -15,38 +29,140 @@ export {
   type FaviconCacheProvider
 } from './manager'
 
-let tabsHandle: { get(): TabsSlice; update(mutate: (draft: TabsSlice) => void): void } | null = null
-let manager: TabManager | null = null
+type TabsHandle = { get(): TabsSlice; update(mutate: (draft: TabsSlice) => void): void }
+const handlesByWindow = new Map<number, TabsHandle>()
+const cloneMapsByWindow = new Map<number, Map<string, string>>()
 
 export function setFaviconCacheProvider(provider: FaviconCacheProvider): void {
-  manager?.setFaviconCacheProvider(provider)
+  for (const manager of getTabManagers()) {
+    manager.setFaviconCacheProvider(provider)
+  }
 }
 
 export function getTabsSlice(): TabsSlice {
-  if (!tabsHandle) {
+  const handle = handlesByWindow.get(getCurrentWindowId())
+  if (!handle) {
     return { tabs: {} }
   }
-  return tabsHandle.get()
+  return handle.get()
+}
+
+export function findTabManagerByContentsId(contentsId: number): { manager: TabManager; tabId: string } | null {
+  for (const manager of getTabManagers()) {
+    const tabId = manager.findTabIdByWebContentsId(contentsId)
+    if (tabId) {
+      return { manager, tabId }
+    }
+  }
+  return null
+}
+
+export function getCloneTabIdMap(targetWindowId: number): Map<string, string> | null {
+  return cloneMapsByWindow.get(targetWindowId) ?? null
+}
+
+function makeSecondaryTabsHandle(ctx: FeatureContext, slot: string, initial: TabsSlice): TabsHandle {
+  const data: TabsSlice = initial
+  return {
+    get: () => data,
+    update: (mutate) => {
+      mutate(data)
+      saveWindowRecord(slot, { tabs: projectTabsForPersistence(structuredClone(data)) })
+      ctx.ui.notify()
+    }
+  }
 }
 
 export function registerTabs(ctx: FeatureContext): void {
-  const handle = ctx.store.register<TabsSlice>('tabs', {
+  const primary = ctx.store.register<TabsSlice>('tabs', {
     version: 1,
     schema: tabsSchema,
     createDefault: () => ({ tabs: {} }),
     project: projectTabsForPersistence
   })
-  tabsHandle = handle
-  manager = new TabManager(ctx, handle)
-  setTabManager(manager)
+
+  ctx.events.on('window.created', (payload) => {
+    const data = payload as {
+      windowId: number
+      slot: string
+      isPrimary: boolean
+      fromWindowId?: number | null
+      restored?: boolean
+    }
+    if (data.isPrimary) {
+      handlesByWindow.set(data.windowId, primary)
+      const manager = new TabManager(ctx, primary, data.windowId)
+      setTabManager(manager, data.windowId)
+      notifyTabManagerCreated(manager, data.windowId)
+      return
+    }
+    let initial: TabsSlice = { tabs: {} }
+    if (data.restored) {
+      const saved = getSavedWindow(data.slot)?.tabs
+      if (saved) {
+        const parsed = tabsSchema.safeParse(saved)
+        if (parsed.success) {
+          initial = parsed.data
+        }
+      }
+    } else {
+      const sourceHandle =
+        (data.fromWindowId ? handlesByWindow.get(data.fromWindowId) : undefined) ?? primary
+      const source = sourceHandle.get()
+      const mapping = new Map<string, string>()
+      const cloned: TabsSlice = { tabs: {} }
+      for (const [oldId, record] of Object.entries(source.tabs)) {
+        if (record.previewOf) {
+          continue
+        }
+        const newId = newIdForClone('tb')
+        mapping.set(oldId, newId)
+        cloned.tabs[newId] = { ...structuredClone(record), id: newId, history: null }
+      }
+      cloneMapsByWindow.set(data.windowId, mapping)
+      initial = cloned
+    }
+    const handle = makeSecondaryTabsHandle(ctx, data.slot, initial)
+    handlesByWindow.set(data.windowId, handle)
+    const manager = new TabManager(ctx, handle, data.windowId)
+    setTabManager(manager, data.windowId)
+    notifyTabManagerCreated(manager, data.windowId)
+  })
+
+  ctx.events.on('active-tab-changed', (payload) => {
+    const data = payload as { tabId: string | null; windowId?: number }
+    const windowId = data.windowId ?? getCurrentWindowId()
+    withWindow(windowId, () => {
+      getTabManagerForWindow(windowId)?.applyActiveTab(data.tabId)
+    })
+  })
+  ctx.layout.onChange(() => {
+    getTabManagerForWindow(getCurrentWindowId())?.applyBounds()
+  })
+  ctx.events.on('window.before-close', (payload) => {
+    const data = payload as { windowId: number }
+    withWindow(data.windowId, () => {
+      getTabManagerForWindow(data.windowId)?.prepareClose()
+    })
+  })
+  ctx.events.on('window.closed', (payload) => {
+    const data = payload as { windowId: number }
+    const manager = getTabManagerForWindow(data.windowId)
+    manager?.prepareClose()
+    removeTabManager(data.windowId)
+    handlesByWindow.delete(data.windowId)
+    cloneMapsByWindow.delete(data.windowId)
+  })
+
   ctx.view.register(() => {
-    const tabs = handle.get().tabs
+    const handle = handlesByWindow.get(getCurrentWindowId())
+    const tabs = handle ? handle.get().tabs : {}
+    const manager = getTabManagerForWindow(getCurrentWindowId()) ?? undefined
     const result: Record<string, unknown> = {}
     for (const [tabId, record] of Object.entries(tabs)) {
       const { history: _history, ...viewRecord } = record
       result[tabId] = {
         record: viewRecord,
-        inOtherWindow: manager?.isActiveInOtherWindow(tabId) ?? false,
         runtime: manager?.getRuntime(tabId) ?? {
           loaded: false,
           loading: false,
@@ -78,7 +194,13 @@ export function registerTabs(ctx: FeatureContext): void {
       if (!window) {
         return false
       }
-      return await withWindow(window, () => ctx.commands.execute('tabs.activate', { tabId: args.tabId, force: true }, { source: 'ui' }))
+      const mapped = getCloneTabIdMap(window.id)?.get(args.tabId)
+      if (mapped) {
+        return await runWithWindowContext(window.id, () =>
+          ctx.commands.execute('tabs.activate', { tabId: mapped }, { source: 'ui' })
+        )
+      }
+      return true
     }
   })
   ctx.commands.register({
@@ -250,5 +372,5 @@ export function registerTabs(ctx: FeatureContext): void {
 }
 
 export function startTabs(): void {
-  manager?.start()
+  return
 }

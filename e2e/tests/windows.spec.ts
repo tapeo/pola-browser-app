@@ -30,6 +30,24 @@ async function sidebarPages(app: ElectronApplication): Promise<Page[]> {
     .filter((candidate) => candidate.url().includes('/sidebar/index.html'))
 }
 
+async function execInTabForWindow(app: ElectronApplication, windowId: number, tabId: string, code: string): Promise<unknown> {
+  return app.evaluate(
+    async (_electron, payload: { windowId: number; tabId: string; code: string }) => {
+      const hook = (globalThis as Record<string, unknown>).__polaE2E as {
+        getTabManagerForWindow: (windowId: number) => {
+          getWebContents: (tabId: string) => Electron.WebContents | null
+        } | null
+      }
+      const wc = hook.getTabManagerForWindow(payload.windowId)?.getWebContents(payload.tabId)
+      if (!wc) {
+        return null
+      }
+      return wc.executeJavaScript(payload.code, true)
+    },
+    { windowId, tabId, code }
+  )
+}
+
 async function openSecondWindow(app: ElectronApplication, firstPage: Page): Promise<Page> {
   const before = new Set(await sidebarPages(app))
   await invokeFromPage(firstPage, 'window.new')
@@ -43,73 +61,7 @@ async function openSecondWindow(app: ElectronApplication, firstPage: Page): Prom
   return created
 }
 
-test('windows: open a second window with shared tabs and independent active tab', async () => {
-  const server = await startServer()
-  const launched = await launchApp()
-  try {
-    const { app, page } = launched
-    await invokeFromPage(page, 'tabs.create', { url: `${server.url}/page1` })
-    await waitFor(async () => {
-      const snapshots = await windows(app)
-      const state = snapshots[0]?.view
-      if (!state) {
-        return false
-      }
-      const id = Object.keys(state.tabs)[0]
-      return Boolean(id && state.tabs[id].runtime.loaded && state.activeTabId === id)
-    })
-    const before = await windows(app)
-    const tabId = Object.keys(before[0].view.tabs)[0]
-    const firstId = before[0].id
-    await waitFor(async () => (await windows(app)).find((item) => item.id === firstId)?.title === 'Page one')
-
-    const secondPage = await openSecondWindow(app, page)
-    const opened = await windows(app)
-    expect(opened).toHaveLength(2)
-    const first = opened.find((item) => item.id === firstId)!
-    const second = opened.find((item) => item.id !== firstId)!
-    expect(second.view.activeTabId).toBeNull()
-    expect(second.view.tabs[tabId].inOtherWindow).toBe(true)
-    expect(first.view.tabs[tabId].inOtherWindow).toBe(false)
-    expect(second.view.spaces).toEqual(first.view.spaces)
-    expect(second.view.placements).toEqual(first.view.placements)
-    expect(second.view.settings).toEqual(first.view.settings)
-    expect(second.view.newTab.open).toBe(true)
-    expect(first.view.newTab.open).toBe(false)
-    expect(second.view.activeSpaceId).toBe(first.view.activeSpaceId)
-    expect(second.title).toBe('Pola')
-
-    await invokeFromPage(secondPage, 'tabs.showInWindow', { tabId })
-    await waitFor(async () => {
-      const state = (await windows(app)).find((item) => item.id === second.id)!
-      return state.view.activeTabId === tabId
-    })
-    const moved = await windows(app)
-    const firstAfter = moved.find((item) => item.id === firstId)!
-    const secondAfter = moved.find((item) => item.id === second.id)!
-    expect(firstAfter.view.activeTabId).toBeNull()
-    expect(firstAfter.view.tabs[tabId].inOtherWindow).toBe(true)
-    expect(secondAfter.view.tabs[tabId].inOtherWindow).toBe(false)
-    expect(secondAfter.view.tabs[tabId].runtime.loaded).toBe(true)
-    expect(secondAfter.view.newTab.open).toBe(false)
-    await waitFor(async () => {
-      const state = (await windows(app)).find((item) => item.id === second.id)!
-      return state.title === 'Page one'
-    })
-
-    // Clicking a tab that is open in another window focuses that window instead of moving it.
-    await invokeFromPage(page, 'tabs.activate', { tabId })
-    const afterClick = await windows(app)
-    expect(afterClick.find((item) => item.id === second.id)!.view.activeTabId).toBe(tabId)
-    expect(afterClick.find((item) => item.id === firstId)!.view.activeTabId).toBeNull()
-  } finally {
-    await launched.app.close()
-    await cleanupUserData(launched.userDataDir)
-    await server.close()
-  }
-})
-
-test('windows: closing a window keeps tabs and audio alive in the remaining window', async () => {
+test('windows: new window copies spaces, folders and tabs with independent pages', async () => {
   const server = await startServer()
   const launched = await launchApp()
   try {
@@ -121,21 +73,102 @@ test('windows: closing a window keeps tabs and audio alive in the remaining wind
       return Boolean(state && id && state.tabs[id].runtime.loaded && state.activeTabId === id)
     })
     const firstId = (await windows(app))[0].id
-    const tabId = Object.keys((await windows(app))[0].view.tabs)[0]
+    const firstBefore = (await windows(app))[0].view
+    const sourceTabId = firstBefore.activeTabId!
+
+    const secondPage = await openSecondWindow(app, page)
+    const opened = await windows(app)
+    expect(opened).toHaveLength(2)
+    const first = opened.find((item) => item.id === firstId)!
+    const second = opened.find((item) => item.id !== firstId)!
+    expect(second.view.spaces).toEqual(first.view.spaces)
+    expect(second.view.folders).toEqual(first.view.folders)
+    expect(Object.keys(second.view.tabs)).toHaveLength(Object.keys(first.view.tabs).length)
+    expect(second.view.activeSpaceId).toBe(first.view.activeSpaceId)
+    expect(second.view.activeTabId).not.toBeNull()
+    expect(second.view.activeTabId).not.toBe(sourceTabId)
+    const cloned = second.view.tabs[second.view.activeTabId!]
+    expect(cloned.runtime.loaded).toBe(true)
+    expect(cloned.record.url.endsWith('/page1')).toBe(true)
+    for (const [id, tab] of Object.entries(second.view.tabs)) {
+      if (id !== second.view.activeTabId) {
+        expect(tab.runtime.loaded).toBe(false)
+      }
+    }
+
+    // Navigating in the second window does not change the first window.
+    await execInTabForWindow(app, second.id, second.view.activeTabId!, "document.title = 'Second only'")
+    await waitFor(async () => {
+      const state = (await windows(app)).find((item) => item.id === second.id)!
+      const tab = state.view.tabs[state.view.activeTabId!]
+      return tab.record.title === 'Second only'
+    })
+    const firstAfterNavigate = (await windows(app)).find((item) => item.id === firstId)!
+    expect(firstAfterNavigate.view.tabs[sourceTabId].record.title).not.toBe('Second only')
+    expect(firstAfterNavigate.view.activeTabId).toBe(sourceTabId)
+
+    // Creating and closing a non-pinned tab in the first window leaves the second untouched.
+    const secondBefore = (await windows(app)).find((item) => item.id === second.id)!.view
+    const secondSnapshot = {
+      ids: Object.keys(secondBefore.tabs).sort(),
+      activeTabId: secondBefore.activeTabId,
+      activeUrl: secondBefore.tabs[secondBefore.activeTabId!].record.url,
+      activeTitle: secondBefore.tabs[secondBefore.activeTabId!].record.title
+    }
+    await invokeFromPage(page, 'tabs.create', { url: `${server.url}/page2` })
+    await waitFor(async () => {
+      const state = (await windows(app)).find((item) => item.id === firstId)!
+      return Object.keys(state.view.tabs).length === 2
+    })
+    const afterCreate = await windows(app)
+    expect(Object.keys(afterCreate.find((item) => item.id === second.id)!.view.tabs)).toHaveLength(
+      Object.keys(second.view.tabs).length
+    )
+    const secondAfter = afterCreate.find((item) => item.id === second.id)!.view
+    expect(Object.keys(secondAfter.tabs).sort()).toEqual(secondSnapshot.ids)
+    expect(secondAfter.activeTabId).toBe(secondSnapshot.activeTabId)
+    expect(secondAfter.tabs[secondAfter.activeTabId!].record.url).toBe(secondSnapshot.activeUrl)
+    expect(secondAfter.tabs[secondAfter.activeTabId!].record.title).toBe(secondSnapshot.activeTitle)
+    expect(secondAfter.tabs[secondAfter.activeTabId!].runtime.loaded).toBe(true)
+    await app.evaluate((_electron, windowId: number) => {
+      const hook = (globalThis as Record<string, unknown>).__polaE2E as { getWindows: () => Electron.BrowserWindow[] }
+      hook.getWindows().find((window) => window.id === windowId)?.close()
+    }, firstId)
+    await waitFor(async () => (await windows(app)).length === 1)
+    expect((await windows(app))[0].id).toBe(second.id)
+  } finally {
+    await launched.app.close()
+    await cleanupUserData(launched.userDataDir)
+    await server.close()
+  }
+})
+
+test('windows: closing a secondary window leaves other tabs intact', async () => {
+  const server = await startServer()
+  const launched = await launchApp()
+  try {
+    const { app, page } = launched
+    await invokeFromPage(page, 'tabs.create', { url: `${server.url}/page1` })
+    await waitFor(async () => {
+      const state = (await windows(app))[0]?.view
+      const id = state ? Object.keys(state.tabs)[0] : undefined
+      return Boolean(state && id && state.tabs[id].runtime.loaded && state.activeTabId === id)
+    })
+    const firstId = (await windows(app))[0].id
+    const sourceTabId = (await windows(app))[0].view.activeTabId!
     await openSecondWindow(app, page)
     const opened = await windows(app)
     const secondId = opened.find((item) => item.id !== firstId)!.id
     await app.evaluate((_electron, windowId: number) => {
       const hook = (globalThis as Record<string, unknown>).__polaE2E as { getWindows: () => Electron.BrowserWindow[] }
-      hook.getWindows().find((window) => window.id === windowId)?.close()
+      const win = hook.getWindows().find((window) => window.id === windowId)
+      win?.close()
     }, secondId)
     await waitFor(async () => (await windows(app)).length === 1)
     const remaining = await windows(app)
-    expect(remaining[0].view.tabs[tabId].runtime.loaded).toBe(true)
-    expect(remaining[0].view.tabs[tabId].inOtherWindow).toBe(false)
-    expect(remaining[0].view.activeTabId).toBe(tabId)
-    await invokeFromPage(page, 'tabs.activate', { tabId })
-    expect((await windows(app))[0].view.activeTabId).toBe(tabId)
+    expect(remaining[0].id).toBe(firstId)
+    expect(remaining[0].view.tabs[sourceTabId].runtime.loaded).toBe(true)
+    expect(remaining[0].view.activeTabId).toBe(sourceTabId)
   } finally {
     await launched.app.close()
     await cleanupUserData(launched.userDataDir)

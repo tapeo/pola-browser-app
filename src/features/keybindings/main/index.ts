@@ -238,8 +238,9 @@ function buildCommandItem(command: EffectiveCommand, labelOverride?: string): El
   const item: Electron.MenuItemConstructorOptions = {
     label: labelOverride ?? localizeCommandTitle(command.title),
     registerAccelerator: false,
-    click: () => {
-      void ctxRef?.commands.execute(command.id, undefined, { source: 'menu' })
+    click: (_menuItem, browserWindow) => {
+      const windowId = browserWindow && !browserWindow.isDestroyed() ? browserWindow.id : undefined
+      void ctxRef?.commands.execute(command.id, undefined, { source: 'menu', windowId })
     }
   }
   if (accelerator) {
@@ -339,7 +340,10 @@ function rebuildMenu(): void {
           { type: 'separator' },
           {
             label: t('Toggle custom theme CSS'),
-            click: () => void ctxRef?.commands.execute('themes.toggleCustomCss', undefined, { source: 'menu' })
+            click: (_menuItem, browserWindow) => {
+              const windowId = browserWindow && !browserWindow.isDestroyed() ? browserWindow.id : undefined
+              void ctxRef?.commands.execute('themes.toggleCustomCss', undefined, { source: 'menu', windowId })
+            }
           },
           { type: 'separator' },
           makeItem('tabs.devtools'),

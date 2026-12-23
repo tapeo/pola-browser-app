@@ -147,15 +147,11 @@ describe('tab context menu', () => {
     ])
   })
 
-  it('offers opening in a new window and showing in this window when open elsewhere', () => {
+  it('offers opening a copy in a new window for non-private tabs', () => {
     const regular = buildTabMenuItems(baseInput({ kind: 'regular' }))
     expect(findItem(regular, 'Open in new window')).toMatchObject({ commandId: 'tabs.openInNewWindow' })
-    expect(findItem(regular, 'Show in this window')).toBeUndefined()
-    const elsewhere = buildTabMenuItems(baseInput({ kind: 'regular', inOtherWindow: true }))
-    expect(findItem(elsewhere, 'Show in this window')).toMatchObject({ commandId: 'tabs.showInWindow' })
-    const privateTab = buildTabMenuItems(baseInput({ kind: 'regular', privateTab: true, inOtherWindow: true }))
+    const privateTab = buildTabMenuItems(baseInput({ kind: 'regular', privateTab: true }))
     expect(findItem(privateTab, 'Open in new window')).toBeUndefined()
-    expect(findItem(privateTab, 'Show in this window')).toBeDefined()
   })
 
   it('shows Unmute tab when the tab is muted', () => {

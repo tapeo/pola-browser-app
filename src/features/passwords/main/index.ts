@@ -2,7 +2,7 @@ import { ipcMain } from 'electron'
 import { z } from 'zod'
 import type { FeatureContext } from '@/shared/main/feature'
 import type { SliceHandle } from '@/shared/main/store'
-import { getTabManager } from '@/features/tabs/main'
+import { getTabManager, getTabManagers, onTabManagerCreated } from '@/features/tabs/main'
 import {
   PASSWORDS_CONTEXT_CHANNEL,
   PASSWORDS_DISMISS_CHANNEL,
@@ -240,7 +240,13 @@ export function registerPasswords(ctx: FeatureContext): void {
     passwordsOverlay: passwordsOverlayViewState()
   }))
   registerPasswordsCommands(ctx)
-  getTabManager().setPageContextMenuHook((webContents, params) => pageContextMenuItems(webContents, params))
+  const applyMenuHook = (manager: ReturnType<typeof getTabManager>): void => {
+    manager.setPageContextMenuHook((webContents, params) => pageContextMenuItems(webContents, params))
+  }
+  for (const manager of getTabManagers()) {
+    applyMenuHook(manager)
+  }
+  onTabManagerCreated((manager) => applyMenuHook(manager))
   ipcCleanup = installIpcHandlers()
   layoutCleanup = ctx.layout.onChange(() => {
     syncOverlay()

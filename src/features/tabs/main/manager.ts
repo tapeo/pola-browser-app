@@ -17,7 +17,7 @@ import {
   resolveProfileId
 } from '@/features/profiles/main'
 import { mainOutPath } from '@/shared/main/app-paths'
-import { getCurrentWindowId, getMainWindow, getWindowById, isHtmlFullScreen, isAppQuitting, setHtmlFullScreen, setWindowTitle } from '@/features/shell/main'
+import { getCurrentWindowId, getMainWindow, getWindowById, isHtmlFullScreen, isAppQuitting, runWithWindowContext, setHtmlFullScreen, setWindowTitle } from '@/features/shell/main'
 import { WEBAUTHN_MODE_ARGUMENT } from '@/features/webauthn/shared/contract'
 import { createTabRecord, trimHistory, type TabsSlice } from './state'
 import { decodeFavicon } from './favicon'
@@ -512,10 +512,13 @@ export class TabManager {
         this.closePreview(previewId, { remember: false, focus: true })
       }
     }
-    session.on('will-download', onDownload)
-    webContents.once('destroyed', () => {
-      session.removeListener('will-download', onDownload)
-    })
+    session.on('will-download', this.bound(onDownload))
+    webContents.once(
+      'destroyed',
+      this.bound(() => {
+        session.removeListener('will-download', onDownload)
+      })
+    )
   }
 
   private stylePreviewView(tabId: string, view: WebContentsView): void {
@@ -684,7 +687,7 @@ export class TabManager {
       Alt: 'alt',
       Shift: 'shift'
     }
-    webContents.on('before-input-event', (_event, input) => {
+    webContents.on('before-input-event', this.bound((_event, input) => {
       if (input.type !== 'keyDown' && input.type !== 'keyUp') {
         return
       }
@@ -711,10 +714,10 @@ export class TabManager {
           modifiers.add('shift')
         }
       }
-    })
-    webContents.on('blur', () => {
+    }))
+    webContents.on('blur', this.bound(() => {
       modifiers.clear()
-    })
+    }))
     webContents.once('destroyed', () => {
       this.heldModifiers.delete(webContentsId)
     })
@@ -859,72 +862,53 @@ export class TabManager {
     }
   }
 
-  constructor(ctx: FeatureContext, tabsHandle: { get(): TabsSlice; update(mutate: (draft: TabsSlice) => void): void }) {
+  private windowId: number
+  private destroying = false
+
+  constructor(
+    ctx: FeatureContext,
+    tabsHandle: { get(): TabsSlice; update(mutate: (draft: TabsSlice) => void): void },
+    windowId: number = getCurrentWindowId()
+  ) {
     this.ctx = ctx
     this.tabsHandle = tabsHandle
+    this.windowId = windowId
+    this.activeTabByWindow.set(windowId, null)
+    this.dockedByWindow.set(windowId, null)
   }
 
   start(): void {
-    this.ctx.events.on('active-tab-changed', (payload) => {
-      const data = payload as { tabId: string | null }
-      this.applyActiveTab(data.tabId)
-    })
-    this.ctx.events.on('window.created', (payload) => {
-      const data = payload as { windowId: number }
-      this.activeTabByWindow.set(data.windowId, null)
-      this.dockedByWindow.set(data.windowId, null)
-    })
-    this.ctx.events.on('window.before-close', (payload) => {
-      const data = payload as { windowId: number; nextWindow: Electron.BrowserWindow | null }
-      this.handleWindowClosing(data.windowId, data.nextWindow)
-    })
-    this.ctx.events.on('window.closed', (payload) => {
-      const data = payload as { windowId: number }
-      this.activeTabByWindow.delete(data.windowId)
-      this.dockedByWindow.delete(data.windowId)
-      this.releaseSpareViews(data.windowId)
-    })
-    this.ctx.layout.onChange(() => {
-      this.applyBounds()
-    })
+    // window-scoped events are dispatched from the tabs feature
   }
 
-  private handleWindowClosing(windowId: number, nextWindow: Electron.BrowserWindow | null): void {
-    for (const [tabId, ownerId] of [...this.tabOwner]) {
-      if (ownerId !== windowId) {
-        continue
-      }
-      const entry = this.runtimes.get(tabId)
-      const view = entry?.view
-      if (!view || this.isWebContentsDestroyed(view.webContents)) {
-        this.tabOwner.delete(tabId)
-        continue
-      }
-      const closing = getWindowById(windowId)
-      if (closing) {
+  private bound<T extends (...args: never[]) => unknown>(fn: T): T {
+    return ((...args: Parameters<T>) => runWithWindowContext(this.windowId, () => fn(...args))) as T
+  }
+
+  prepareClose(): void {
+    if (this.destroying) {
+      return
+    }
+    this.destroying = true
+    this.releaseSpareViews()
+    for (const [tabId, entry] of [...this.runtimes]) {
+      const view = entry.view
+      if (view) {
+        this.detachTabView(tabId, view)
         try {
-          closing.contentView.removeChildView(view)
+          if (!this.isWebContentsDestroyed(view.webContents)) {
+            view.webContents.close()
+          }
         } catch {
           // ignore
         }
       }
-      if (nextWindow && !nextWindow.isDestroyed()) {
-        try {
-          nextWindow.contentView.addChildView(view)
-          view.setVisible(false)
-          this.tabOwner.set(tabId, nextWindow.id)
-          if (entry) {
-            entry.bounds = null
-          }
-          continue
-        } catch {
-          // fall through to detach
-        }
-      }
-      this.tabOwner.delete(tabId)
     }
-    this.activeTabByWindow.delete(windowId)
-    this.dockedByWindow.delete(windowId)
+    this.runtimes.clear()
+    this.tabByWebContentsId.clear()
+    this.tabOwner.clear()
+    this.previewByParent.clear()
+    this.previewOverlayByWindow.clear()
   }
 
   setHooks(hooks: TabHooks): void {
@@ -1378,7 +1362,7 @@ export class TabManager {
     })
   }
 
-  private applyBounds(): void {
+  applyBounds(): void {
     const layout = this.ctx.layout.compute()
     const windowId = getCurrentWindowId()
     for (const [tabId, entry] of this.runtimes) {
@@ -1630,13 +1614,19 @@ export class TabManager {
     entry.webContentsId = webContentsId
     this.tabByWebContentsId.set(webContentsId, tabId)
     this.trackModifiers(webContents, webContentsId)
-    webContents.once('destroyed', () => {
-      this.handleWebContentsDestroyed(tabId, entry, webContentsId)
-    })
+    webContents.once(
+      'destroyed',
+      this.bound(() => {
+        this.handleWebContentsDestroyed(tabId, entry, webContentsId)
+      })
+    )
     this.hooks?.onTabCreated(tabId, webContents)
     this.ctx.events.emit('tab.view-created', { tabId, webContents, webContentsId })
 
-    webContents.on('page-title-updated', (_event, title) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const on = (event: string, listener: (...args: any[]) => void) => webContents.on(event as never, this.bound(listener))
+
+    on('page-title-updated', (_event: string, title: string) => {
       this.updateRecord(tabId, (draft) => {
         draft.title = title
       })
@@ -1656,7 +1646,7 @@ export class TabManager {
       this.ctx.ui.notify()
     })
 
-    webContents.on('page-favicon-updated', (_event, favicons) => {
+    on('page-favicon-updated', (_event, favicons) => {
       const entry = this.runtime(tabId)
       const urls = Array.isArray(favicons) ? favicons.filter((url): url is string => typeof url === 'string') : []
       entry.faviconPreviousUrls = entry.faviconUrls
@@ -1664,7 +1654,7 @@ export class TabManager {
       void this.refreshFavicon(tabId, { changed: true })
     })
 
-    webContents.on('did-start-navigation', (event) => {
+    on('did-start-navigation', (event) => {
       if (!event.isMainFrame || event.isSameDocument) {
         return
       }
@@ -1701,30 +1691,30 @@ export class TabManager {
       }
     })
 
-    webContents.on('did-navigate', (_event, url) => {
+    on('did-navigate', (_event, url) => {
       this.onNavigated(tabId, webContents, url)
     })
 
-    webContents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
+    on('did-navigate-in-page', (_event, url, isMainFrame) => {
       if (isMainFrame) {
         this.onNavigated(tabId, webContents, url, true)
         void this.refreshFavicon(tabId, { changed: true })
       }
     })
 
-    webContents.on('did-finish-load', () => {
+    on('did-finish-load', () => {
       const entry = this.runtime(tabId)
       entry.faviconBaseUntil = Date.now() + FAVICON_BASE_WINDOW_MS
       void this.refreshFavicon(tabId, { finalCall: true })
     })
 
-    webContents.on('did-start-loading', () => {
+    on('did-start-loading', () => {
       const entry = this.runtime(tabId)
       entry.loading = true
       this.ctx.ui.notify()
     })
 
-    webContents.on('did-stop-loading', () => {
+    on('did-stop-loading', () => {
       const entry = this.runtime(tabId)
       entry.loading = false
       const nav = this.navigationState(webContents)
@@ -1757,7 +1747,7 @@ export class TabManager {
       this.ctx.ui.notify()
     })
 
-    webContents.on('did-fail-load', (_event, errorCode, _description, _url, isMainFrame) => {
+    on('did-fail-load', (_event, errorCode, _description, _url, isMainFrame) => {
       if (!isMainFrame || errorCode === -3) {
         return
       }
@@ -1766,14 +1756,14 @@ export class TabManager {
       this.ctx.ui.notify()
     })
 
-    webContents.on('audio-state-changed', (event) => {
+    on('audio-state-changed', (event) => {
       const entry = this.runtime(tabId)
       entry.audible = event.audible
       this.ctx.events.emit('tab.audible-changed', { tabId, audible: event.audible })
       this.ctx.ui.notify()
     })
 
-    webContents.on('render-process-gone', () => {
+    on('render-process-gone', () => {
       const entry = this.runtime(tabId)
       entry.crashed = true
       entry.loading = false
@@ -1784,26 +1774,26 @@ export class TabManager {
       this.ctx.ui.notify()
     })
 
-    webContents.on('enter-html-full-screen', () => {
+    on('enter-html-full-screen', () => {
       if (this.dockedTabId === tabId) {
         return
       }
       setHtmlFullScreen(true)
     })
 
-    webContents.on('leave-html-full-screen', () => {
+    on('leave-html-full-screen', () => {
       if (this.dockedTabId === tabId) {
         return
       }
       setHtmlFullScreen(false)
     })
 
-    webContents.on('context-menu', (_event, params) => {
+    on('context-menu', (_event, params) => {
       this.showPageContextMenu(tabId, webContents, params)
     })
 
-    webContents.setWindowOpenHandler((details) => this.handleWindowOpen(tabId, details))
-    webContents.on('did-create-window', (window) => {
+    webContents.setWindowOpenHandler((details) => runWithWindowContext(this.windowId, () => this.handleWindowOpen(tabId, details)))
+    on('did-create-window', (window) => {
       if (isBackgroundWindows()) {
         presentWindow(window)
       }
@@ -2322,7 +2312,7 @@ export class TabManager {
   }
 
   private handleWebContentsDestroyed(tabId: string, entry: RuntimeEntry, webContentsId: number): void {
-    if (this.runtimes.get(tabId) !== entry) {
+    if (this.destroying || this.runtimes.get(tabId) !== entry) {
       return
     }
     const record = this.getRecord(tabId)
@@ -2892,15 +2882,53 @@ function stripHash(url: string): string {
   return url.slice(0, index)
 }
 
-let managerRef: TabManager | null = null
+const managersByWindow = new Map<number, TabManager>()
+const managerCreatedListeners = new Set<(manager: TabManager, windowId: number) => void>()
 
-export function setTabManager(manager: TabManager): void {
-  managerRef = manager
+export function setTabManager(manager: TabManager, windowId: number = getCurrentWindowId()): void {
+  managersByWindow.set(windowId, manager)
 }
 
 export function getTabManager(): TabManager {
-  if (!managerRef) {
+  const windowId = getCurrentWindowId()
+  const manager = managersByWindow.get(windowId)
+  if (!manager) {
     throw new Error(t('TabManager not initialized'))
   }
-  return managerRef
+  return manager
+}
+
+export function getTabManagerForWindow(windowId: number): TabManager | null {
+  return managersByWindow.get(windowId) ?? null
+}
+
+export function removeTabManager(windowId: number): void {
+  const manager = managersByWindow.get(windowId)
+  managersByWindow.delete(windowId)
+  if (manager) {
+    for (const listener of [...managerCreatedListeners]) {
+      void listener
+    }
+  }
+}
+
+export function getTabManagers(): TabManager[] {
+  return [...managersByWindow.values()]
+}
+
+export function onTabManagerCreated(listener: (manager: TabManager, windowId: number) => void): () => void {
+  managerCreatedListeners.add(listener)
+  return () => {
+    managerCreatedListeners.delete(listener)
+  }
+}
+
+export function notifyTabManagerCreated(manager: TabManager, windowId: number): void {
+  for (const listener of [...managerCreatedListeners]) {
+    try {
+      listener(manager, windowId)
+    } catch {
+      // ignore
+    }
+  }
 }

@@ -433,7 +433,7 @@ function parseDuration(value: unknown): number | null {
 
 export function registerMedia(ctx: FeatureContext): void {
   ctxRef = ctx
-  lastActiveTabId = getTabManager().getActiveTabId()
+  lastActiveTabId = null
   const sliceHandle = ctx.store.register<MediaSlice>('media', {
     version: 1,
     schema: mediaSchema,

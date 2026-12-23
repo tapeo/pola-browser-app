@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { BrowserWindow, app, dialog, nativeTheme, shell, systemPreferences } from 'electron'
 import { z } from 'zod'
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, SIDEBAR_TRAFFIC_LIGHTS_MIN_WIDTH } from '@/shared/common/constants'
@@ -13,8 +14,38 @@ import type { SliceHandle } from '@/shared/main/store'
 import { registerSidebar } from './sidebar'
 import { shellWindowDriver, type WindowThemeOverlay } from './platform'
 import { isSidebarPeeking, onSidebarPeekSettingsChange, setupSidebarPeek } from './sidebarPeek'
+import {
+  clearLastClosedWindow,
+  getLastClosedWindow,
+  getRestorableWindowSlots,
+  getSavedWindow,
+  removeWindowRecord,
+  saveWindowRecord
+} from '@/shared/main/windows-file'
 
 let ctxRef: FeatureContext | null = null
+
+interface ShellWindowEntry {
+  slot: string
+  htmlFullScreen: boolean
+  contentBounds: Electron.Rectangle | null
+  initialBounds: Electron.Rectangle | null
+}
+
+interface WindowContextStore {
+  windowId: number
+}
+
+const windowContext = new AsyncLocalStorage<WindowContextStore>()
+const windows = new Map<number, BrowserWindow>()
+const windowTitles = new Map<number, string>()
+const windowEntries = new Map<number, ShellWindowEntry>()
+const windowIdBySlot = new Map<string, number>()
+let primaryWindowId: number | null = null
+let lastFocusedWindowId: number | null = null
+let nextSecondaryIndex = 2
+const rendererOwners = new Map<Electron.WebContents, number>()
+let contentsWindowResolver: ((contents: Electron.WebContents) => BrowserWindow | null) | null = null
 let settingsWindow: BrowserWindow | null = null
 const auxiliaryWindows = new Set<BrowserWindow>()
 const auxiliaryPages = new WeakMap<BrowserWindow, 'settings' | 'downloads' | 'welcome'>()
@@ -24,24 +55,10 @@ let quitting = false
 let closingApp = false
 let windowTheme: WindowThemeOverlay = { dark: false }
 
-interface ShellWindowEntry {
-  htmlFullScreen: boolean
-  contentBounds: Electron.Rectangle | null
-  initialBounds: Electron.Rectangle | null
-}
-
-const windows = new Map<number, BrowserWindow>()
-const windowTitles = new Map<number, string>()
-const windowEntries = new Map<number, ShellWindowEntry>()
-let currentWindow: BrowserWindow | null = null
-const currentWindowListeners = new Set<(window: BrowserWindow | null) => void>()
-const rendererOwners = new Map<Electron.WebContents, number>()
-let contentsWindowResolver: ((contents: Electron.WebContents) => BrowserWindow | null) | null = null
-
 function entryFor(window: BrowserWindow): ShellWindowEntry {
   let entry = windowEntries.get(window.id)
   if (!entry) {
-    entry = { htmlFullScreen: false, contentBounds: null, initialBounds: null }
+    entry = { slot: `w${window.id}`, htmlFullScreen: false, contentBounds: null, initialBounds: null }
     windowEntries.set(window.id, entry)
   }
   return entry
@@ -51,17 +68,26 @@ function liveWindows(): BrowserWindow[] {
   return [...windows.values()].filter((window) => !window.isDestroyed())
 }
 
-function pickFallbackWindow(): BrowserWindow | null {
-  if (currentWindow && !currentWindow.isDestroyed()) {
-    return currentWindow
+function getPrimaryWindow(): BrowserWindow | null {
+  if (primaryWindowId !== null) {
+    const primary = getWindowById(primaryWindowId)
+    if (primary) {
+      return primary
+    }
   }
-  const alive = liveWindows()
-  currentWindow = alive[0] ?? null
-  return currentWindow
+  return liveWindows()[0] ?? null
 }
 
 export function getCurrentWindow(): BrowserWindow | null {
-  return pickFallbackWindow()
+  const store = windowContext.getStore()
+  if (store) {
+    const window = getWindowById(store.windowId)
+    if (window) {
+      return window
+    }
+    return null
+  }
+  return getPrimaryWindow()
 }
 
 export function getMainWindow(): BrowserWindow | null {
@@ -69,7 +95,23 @@ export function getMainWindow(): BrowserWindow | null {
 }
 
 export function getCurrentWindowId(): number {
-  return getCurrentWindow()?.id ?? 0
+  const store = windowContext.getStore()
+  if (store) {
+    return store.windowId
+  }
+  return primaryWindowId ?? getPrimaryWindow()?.id ?? 0
+}
+
+export function getCurrentWindowSlot(): string {
+  const window = getCurrentWindow()
+  if (!window) {
+    return 'main'
+  }
+  return entryFor(window).slot
+}
+
+export function getWindowSlot(windowId: number): string | null {
+  return windowEntries.get(windowId)?.slot ?? null
 }
 
 export function getWindows(): BrowserWindow[] {
@@ -81,70 +123,61 @@ export function getWindowById(id: number): BrowserWindow | null {
   return window && !window.isDestroyed() ? window : null
 }
 
-function setCurrentSilently(window: BrowserWindow | null): void {
-  currentWindow = window && !window.isDestroyed() ? window : null
-  if (!currentWindow) {
-    currentWindow = pickFallbackWindow()
+export function getWindowBySlot(slot: string): BrowserWindow | null {
+  const id = windowIdBySlot.get(slot)
+  return id !== undefined ? getWindowById(id) : null
+}
+
+export function getLastFocusedWindow(): BrowserWindow | null {
+  if (lastFocusedWindowId !== null) {
+    const window = getWindowById(lastFocusedWindowId)
+    if (window) {
+      return window
+    }
   }
+  return getPrimaryWindow()
 }
 
 export function activateWindow(window: BrowserWindow | null): void {
   if (!window || window.isDestroyed()) {
     return
   }
-  const changed = currentWindow !== window
-  currentWindow = window
-  if (changed) {
-    for (const listener of [...currentWindowListeners]) {
-      try {
-        listener(window)
-      } catch (error) {
-        console.error('[pola] window activation listener failed', error)
-      }
-    }
-  }
+  lastFocusedWindowId = window.id
 }
 
-export function onCurrentWindowChange(listener: (window: BrowserWindow | null) => void): () => void {
-  currentWindowListeners.add(listener)
-  return () => {
-    currentWindowListeners.delete(listener)
+export function runWithWindowContext<T>(windowId: number, fn: () => T): T {
+  return windowContext.run({ windowId }, fn)
+}
+
+export function bindWindowContext<T extends (...args: never[]) => unknown>(fn: T): T {
+  const store = windowContext.getStore()
+  if (!store) {
+    return fn
   }
+  return ((...args: Parameters<T>) => windowContext.run(store, () => fn(...args))) as T
 }
 
 export function withWindow<T>(target: BrowserWindow | number | null | undefined, fn: () => T): T {
   const resolved =
     typeof target === 'number' ? getWindowById(target) : target && !target.isDestroyed() ? target : null
   if (resolved) {
-    currentWindow = resolved
-  } else if (!currentWindow || currentWindow.isDestroyed()) {
-    currentWindow = liveWindows()[0] ?? null
+    return windowContext.run({ windowId: resolved.id }, fn)
   }
-  const previous = currentWindow
-  if (resolved) {
-    currentWindow = resolved
+  return fn()
+}
+
+export function focusWindowById(id: number): boolean {
+  const window = getWindowById(id)
+  if (!window) {
+    return false
   }
-  let result: T
-  try {
-    result = fn()
-  } catch (error) {
-    if (resolved) {
-      currentWindow = previous === resolved ? previous : pickFallbackWindow()
-    }
-    throw error
+  if (window.isMinimized()) {
+    window.restore()
   }
-  const thenable = result as unknown as { then?: (onFulfilled: () => void) => unknown }
-  if (result && typeof result === 'object' && typeof thenable.then === 'function') {
-    return Promise.resolve(result).finally(() => {
-      if (resolved && currentWindow === resolved) {
-        currentWindow = previous && !previous.isDestroyed() ? previous : pickFallbackWindow()
-      }
-    }) as unknown as T
-  }
-  if (resolved && currentWindow === resolved) {
-    currentWindow = previous && !previous.isDestroyed() ? previous : pickFallbackWindow()
-  }
-  return result
+  window.show()
+  window.focus()
+  lastFocusedWindowId = window.id
+  return true
 }
 
 const viewOwners = new WeakMap<Electron.View, BrowserWindow>()
@@ -195,20 +228,6 @@ export function setWindowTitle(title: string | null, isPrivate = false): void {
   const value = !isPrivate && title ? title : ''
   windowTitles.set(window.id, value)
   window.setTitle(value || app.getName())
-}
-
-export function focusWindowById(id: number): boolean {
-  const window = getWindowById(id)
-  if (!window) {
-    return false
-  }
-  if (window.isMinimized()) {
-    window.restore()
-  }
-  window.show()
-  window.focus()
-  activateWindow(window)
-  return true
 }
 
 export function setContentsWindowResolver(resolver: (contents: Electron.WebContents) => BrowserWindow | null): void {
@@ -760,21 +779,42 @@ export function registerShell(ctx: FeatureContext): void {
 export interface CreateBrowserWindowOptions {
   url?: string
   background?: boolean
+  slot?: string
+  restored?: boolean
+  bounds?: { x: number; y: number; width: number; height: number }
+  maximized?: boolean
+  fullScreen?: boolean
 }
 
 export function createBrowserWindow(ctx: FeatureContext, options?: CreateBrowserWindowOptions): BrowserWindow | null {
   if (!ctxRef) {
     return null
   }
-  const isFirst = liveWindows().length === 0
+  const live = liveWindows()
+  const isFirst = live.length === 0
+  let slot = options?.slot ?? null
+  if (!slot) {
+    if (isFirst || !windowIdBySlot.has('main')) {
+      slot = 'main'
+    } else {
+      while (windowIdBySlot.has(`w${nextSecondaryIndex}`)) {
+        nextSecondaryIndex += 1
+      }
+      slot = `w${nextSecondaryIndex}`
+      nextSecondaryIndex += 1
+    }
+  }
+  const isPrimarySlot = slot === 'main'
   const savedState = windowStateHandle?.get() ?? createDefaultWindowState()
+  const savedRecord = getSavedWindow(slot)
+  const savedBounds = options?.bounds ?? (isPrimarySlot ? savedState.bounds ?? null : savedRecord?.bounds ?? null)
   let width = 1320
   let height = 860
-  if (isFirst && savedState.bounds) {
-    width = savedState.bounds.width
-    height = savedState.bounds.height
+  if (savedBounds) {
+    width = savedBounds.width
+    height = savedBounds.height
   }
-  const previous = getCurrentWindow()
+  const previous = getCurrentWindow() ?? getLastFocusedWindow()
   const windowOptions: Electron.BrowserWindowConstructorOptions = {
     width,
     height,
@@ -793,9 +833,9 @@ export function createBrowserWindow(ctx: FeatureContext, options?: CreateBrowser
       v8CacheOptions: 'bypassHeatCheck'
     }
   }
-  if (isFirst && savedState.bounds && shellWindowDriver.supportsWindowPosition()) {
-    windowOptions.x = savedState.bounds.x
-    windowOptions.y = savedState.bounds.y
+  if (savedBounds && shellWindowDriver.supportsWindowPosition()) {
+    windowOptions.x = savedBounds.x
+    windowOptions.y = savedBounds.y
   } else if (!isFirst && previous && !previous.isDestroyed() && shellWindowDriver.supportsWindowPosition()) {
     const bounds = previous.getNormalBounds()
     windowOptions.x = bounds.x + 28
@@ -803,10 +843,19 @@ export function createBrowserWindow(ctx: FeatureContext, options?: CreateBrowser
   }
   const window = new BrowserWindow(windowOptions)
   const entry = entryFor(window)
+  entry.slot = slot
   entry.htmlFullScreen = false
-  entry.initialBounds = isFirst && savedState.bounds ? savedState.bounds : null
+  entry.initialBounds = savedBounds ?? null
   windows.set(window.id, window)
-  setCurrentSilently(window)
+  windowIdBySlot.set(slot, window.id)
+  windowEntries.set(window.id, entry)
+  if (isPrimarySlot) {
+    primaryWindowId = window.id
+  }
+  lastFocusedWindowId = window.id
+  const bind = <T extends (...args: never[]) => unknown>(fn: T): T => {
+    return ((...args: Parameters<T>) => runWithWindowContext(window.id, () => fn(...args))) as T
+  }
 
   shellWindowDriver.configureWindow(window)
   const onNativeThemeUpdated = (): void => {
@@ -831,7 +880,7 @@ export function createBrowserWindow(ctx: FeatureContext, options?: CreateBrowser
   }
   updateContentBounds()
 
-  const syncTrafficLights = (): void => {
+  const syncTrafficLights = bind(() => {
     if (getCurrentWindowId() !== window.id) {
       return
     }
@@ -840,87 +889,108 @@ export function createBrowserWindow(ctx: FeatureContext, options?: CreateBrowser
       shown = shown && ctx.layout.compute().sidebarWidth >= SIDEBAR_TRAFFIC_LIGHTS_MIN_WIDTH
     }
     shellWindowDriver.applySidebarTrafficLights(window, shown)
-  }
+  })
   ctx.layout.onChange(syncTrafficLights)
   syncTrafficLights()
 
-  window.once('ready-to-show', () => {
-    if (window.isDestroyed()) {
-      return
-    }
-    updateContentBounds()
-    presentWindow(window)
-    withWindow(window, () => {
+  window.once(
+    'ready-to-show',
+    bind(() => {
+      if (window.isDestroyed()) {
+        return
+      }
+      updateContentBounds()
+      presentWindow(window)
       ctx.layout.refresh()
-    })
-    if (isBackgroundWindows()) {
-      return
-    }
-    const restoreState = windowStateHandle?.get() ?? savedState
-    if (isFirst) {
-      if (restoreState.fullScreen) {
+      if (isBackgroundWindows()) {
+        return
+      }
+      if (isPrimarySlot && isFirst) {
+        if (savedState.fullScreen) {
+          window.setFullScreen(true)
+        } else if (savedState.maximized) {
+          window.maximize()
+        }
+      } else if (options?.fullScreen) {
         window.setFullScreen(true)
-      } else if (restoreState.maximized) {
+      } else if (options?.maximized) {
         window.maximize()
       }
-    }
-  })
-  window.on('focus', () => {
-    activateWindow(window)
-  })
-  window.on('close', () => {
+    })
+  )
+  window.on(
+    'focus',
+    bind(() => {
+      lastFocusedWindowId = window.id
+    })
+  )
+  window.on('close', bind(() => {
     saveWindowBounds(window)
     if (quitting || closingApp) {
       return
     }
-    const nextWindow = liveWindows().find((item) => item.id !== window.id) ?? null
-    ctxRef?.events.emit('window.before-close', { windowId: window.id, nextWindow })
-  })
-  window.on('resize', () => {
+    ctxRef?.events.emit('window.before-close', { windowId: window.id })
+  }))
+  window.on('resize', bind(() => {
     updateContentBounds()
-    withWindow(window, () => ctxRef?.layout.refresh())
+    ctxRef?.layout.refresh()
     scheduleWindowBoundsSave(window)
-  })
-  window.on('move', () => {
+  }))
+  window.on('move', bind(() => {
     updateContentBounds()
     scheduleWindowBoundsSave(window)
-  })
-  window.on('maximize', () => {
+  }))
+  window.on('maximize', bind(() => {
     updateContentBounds()
-    updateWindowState((state) => {
-      state.maximized = true
-    })
-  })
-  window.on('unmaximize', () => {
+    if (isPrimarySlot) {
+      updateWindowState((state) => {
+        state.maximized = true
+      })
+    }
+  }))
+  window.on('unmaximize', bind(() => {
     updateContentBounds()
-    updateWindowState((state) => {
-      state.maximized = false
-    })
-  })
-  window.on('enter-full-screen', () => {
+    if (isPrimarySlot) {
+      updateWindowState((state) => {
+        state.maximized = false
+      })
+    }
+  }))
+  window.on('enter-full-screen', bind(() => {
     updateContentBounds()
-    withWindow(window, () => ctxRef?.layout.refresh())
-    updateWindowState((state) => {
-      state.fullScreen = true
-    })
-  })
-  window.on('leave-full-screen', () => {
+    ctxRef?.layout.refresh()
+    if (isPrimarySlot) {
+      updateWindowState((state) => {
+        state.fullScreen = true
+      })
+    }
+  }))
+  window.on('leave-full-screen', bind(() => {
     updateContentBounds()
-    withWindow(window, () => ctxRef?.layout.refresh())
-    updateWindowState((state) => {
-      state.fullScreen = false
-    })
-  })
+    ctxRef?.layout.refresh()
+    if (isPrimarySlot) {
+      updateWindowState((state) => {
+        state.fullScreen = false
+      })
+    }
+  }))
   window.on('closed', () => {
     nativeTheme.off('updated', onNativeThemeUpdated)
+    runWithWindowContext(window.id, () => {
+      const bounds = window.isDestroyed() ? null : window.getNormalBounds()
+      void bounds
+      ctxRef?.events.emit('window.closed', { windowId: window.id, slot, primary: isPrimarySlot })
+    })
     windows.delete(window.id)
     windowEntries.delete(window.id)
     windowTitles.delete(window.id)
-    if (currentWindow === window) {
-      currentWindow = null
-      pickFallbackWindow()
+    windowIdBySlot.delete(slot)
+    if (primaryWindowId === window.id) {
+      primaryWindowId = null
     }
-    ctxRef?.events.emit('window.closed', { windowId: window.id })
+    if (!quitting) {
+      removeWindowRecord(slot, true)
+    }
     if (liveWindows().length === 0) {
       closingApp = true
       app.quit()
@@ -929,26 +999,67 @@ export function createBrowserWindow(ctx: FeatureContext, options?: CreateBrowser
 
   const windowId = window.id
   loadRenderer(window, 'sidebar')
-  ctx.layout.refresh()
-  ctx.events.emit('window.created', {
-    windowId: windowId,
-    fromWindowId: previous && !previous.isDestroyed() ? previous.id : null,
-    initial: isFirst
+  runWithWindowContext(windowId, () => {
+    ctx.events.emit('window.created', {
+      windowId,
+      slot,
+      isPrimary: isPrimarySlot,
+      fromWindowId: previous && !previous.isDestroyed() ? previous.id : null,
+      initial: isFirst,
+      restored: options?.restored === true
+    })
+    ctx.layout.refresh()
+    if (options?.url) {
+      void ctxRef?.commands.execute('tabs.create', { url: options.url }, { source: 'system' })
+    }
   })
-  const createdEntry = windowEntries.get(windowId)
-  if (createdEntry) {
-    createdEntry.contentBounds = null
-  }
-  if (options?.url && ctxRef) {
-    void ctxRef.commands.execute('tabs.create', { url: options.url }, { source: 'system' })
+  if (!isPrimarySlot) {
+    saveWindowRecord(slot, {
+      open: true,
+      bounds: savedBounds ?? undefined,
+      maximized: options?.maximized,
+      fullScreen: options?.fullScreen
+    })
   }
   return window
+}
+
+export function restoreSecondaryWindows(ctx: FeatureContext): void {
+  for (const slot of getRestorableWindowSlots()) {
+    const record = getSavedWindow(slot)
+    if (!record) {
+      continue
+    }
+    createBrowserWindow(ctx, {
+      slot,
+      restored: true,
+      bounds: record.bounds,
+      maximized: record.maximized,
+      fullScreen: record.fullScreen
+    })
+  }
+}
+
+export function reopenLastClosedWindow(ctx: FeatureContext): boolean {
+  const record = getLastClosedWindow()
+  if (!record) {
+    return false
+  }
+  clearLastClosedWindow()
+  const window = createBrowserWindow(ctx, {
+    slot: record.slot,
+    restored: true,
+    bounds: record.bounds,
+    maximized: record.maximized,
+    fullScreen: record.fullScreen
+  })
+  return window !== null
 }
 
 export function startShell(ctx: FeatureContext): void {
   ctx.layout.setWindowContext({
     currentId: () => getCurrentWindowId(),
-    withWindow: (id, fn) => withWindow(id, fn),
+    withWindow: (id, fn) => runWithWindowContext(id, fn),
     ids: () => liveWindows().map((window) => window.id)
   })
   ctx.layout.setWindowProvider(() => {
@@ -989,7 +1100,7 @@ export function startShell(ctx: FeatureContext): void {
     registerRenderer: registerRendererContents,
     focusMainContent
   })
-  const window = createBrowserWindow(ctx)
+  createBrowserWindow(ctx)
   shellWindowDriver.installAppActions({
     newWindowLabel: t('New window'),
     newWindow: () => void ctxRef?.commands.execute('window.new', undefined, { source: 'app-actions' })
@@ -1006,7 +1117,4 @@ export function startShell(ctx: FeatureContext): void {
       }
     }
   })
-  if (!window) {
-    return
-  }
 }

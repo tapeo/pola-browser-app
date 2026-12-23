@@ -11,11 +11,12 @@ import { LayoutRegistry } from '@/shared/main/layout'
 import { SiteSettingsRegistry } from '@/shared/main/site-settings'
 import { Store } from '@/shared/main/store'
 import { ViewRegistry } from '@/shared/main/view'
+import { flushWindowsFile, initWindowsFile } from '@/shared/main/windows-file'
 import { buildFeatures } from '@/app/main/features'
-import { applyLocaleFromSettings, getCurrentWindowId, getMainWindow, getRendererContents, getWindows, isAuxiliaryContent, isMainContent, isRendererContents, runInContentsWindow, setContentsWindowResolver, windowForContents, withWindow } from '@/features/shell/main'
+import { applyLocaleFromSettings, getCurrentWindowId, getMainWindow, getRendererContents, getWindows, isAuxiliaryContent, isMainContent, isRendererContents, restoreSecondaryWindows, runInContentsWindow, setContentsWindowResolver, windowForContents, withWindow } from '@/features/shell/main'
 import { captureOpenUrls } from '@/features/default-browser/main'
 import { cleanUserAgent } from '@/features/profiles/main'
-import { getTabManager, getTabsSlice, setFaviconCacheProvider } from '@/features/tabs/main'
+import { findTabManagerByContentsId, getTabManager, getTabManagerForWindow, getTabsSlice, setFaviconCacheProvider } from '@/features/tabs/main'
 import { getDialogCalls, setDialogStub } from '@/shared/main/dialogs'
 import { clearSyncTestState, flushSyncBeforeQuit, setSyncAuthState, setSyncTransport } from '@/features/sync/main'
 import { clearLicenseTestState, setLicenseTransport } from '@/features/license/main'
@@ -70,7 +71,9 @@ async function bootstrap(): Promise<void> {
   if (process.platform === 'darwin' && !app.isPackaged && app.dock) {
     app.dock.setIcon(path.join(app.getAppPath(), 'resources', 'icon.png'))
   }
-  const store = new Store({ dir: app.getPath('userData') })
+  const userDataDir = app.getPath('userData')
+  initWindowsFile(userDataDir)
+  const store = new Store({ dir: userDataDir })
   const commands = new CommandRegistry()
   commands.setWindowRunner((windowId, fn) => withWindow(windowId, () => fn()))
   const events = new EventBus()
@@ -265,6 +268,7 @@ async function bootstrap(): Promise<void> {
     }
     await feature.start(ctx)
   }
+  restoreSecondaryWindows(ctx)
   if (deferredStarts.length > 0) {
     setImmediate(() => {
       for (const feature of deferredStarts) {
@@ -287,6 +291,7 @@ async function bootstrap(): Promise<void> {
       }
     }
     store.flush()
+    flushWindowsFile()
     await flushSyncBeforeQuit().catch(() => undefined)
   }
   if (process.env.POLA_E2E === '1') {
@@ -295,6 +300,7 @@ async function bootstrap(): Promise<void> {
       getViewForWindow: (windowId: number) => withWindow(windowId, () => view.build()),
       getWindows,
       getTabManager,
+      getTabManagerForWindow,
       getMainWindow,
       getUserData: () => app.getPath('userData'),
       setDialogStub,
@@ -346,14 +352,14 @@ async function bootstrap(): Promise<void> {
     if (isMainContent(contents) || isRendererContents(contents)) {
       return true
     }
-    return getTabManager().findTabIdByWebContentsId(contents.id) !== null
+    return findTabManagerByContentsId(contents.id) !== null
   })
   setContentsWindowResolver((contents) => {
-    const tabId = getTabManager().findTabIdByWebContentsId(contents.id)
-    if (!tabId) {
+    const found = findTabManagerByContentsId(contents.id)
+    if (!found) {
       return null
     }
-    return getTabManager().getWindowOfTab(tabId)
+    return found.manager.getWindowOfTab(found.tabId)
   })
   setContentsWindowIdResolver((contents) => windowForContents(contents)?.id ?? null)
   requestBroadcast()
