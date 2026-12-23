@@ -6,12 +6,14 @@ import { createRequire } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { buildDistArgs } from './dist.mjs'
+import { resolveCommand } from './run-command.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const FEED_URL = 'https://polabrowser.com/updates/v1'
 
 export function run(command, args, options = {}) {
-  const result = spawnSync(command, args, { cwd: ROOT, stdio: 'inherit', ...options })
+  const invocation = resolveCommand(command, args)
+  const result = spawnSync(invocation.command, invocation.args, { cwd: ROOT, stdio: 'inherit', ...options })
   if (result.error) {
     throw new Error(`could not run ${command}: ${result.error.message}`)
   }
@@ -31,14 +33,17 @@ export function capture(command, args) {
   return result.stdout.trim()
 }
 
-export function artifactNames(version) {
+export function platformArtifactNames(version) {
   return {
-    zip: `Pola-${version}-arm64-mac.zip`,
-    dmg: `Pola-${version}-arm64.dmg`,
-    windows: `Pola-${version}-x64-Setup.exe`,
-    deb: `Pola-${version}-x64.deb`,
-    rpm: `Pola-${version}-x64.rpm`
+    mac: { zip: `Pola-${version}-arm64-mac.zip`, dmg: `Pola-${version}-arm64.dmg` },
+    win: { windows: `Pola-${version}-x64-Setup.exe` },
+    linux: { deb: `Pola-${version}-x64.deb`, rpm: `Pola-${version}-x64.rpm` }
   }
+}
+
+export function artifactNames(version) {
+  const { mac, win, linux } = platformArtifactNames(version)
+  return { ...mac, ...win, ...linux }
 }
 
 function bundle(feed, { buildVersion, publicKey }) {

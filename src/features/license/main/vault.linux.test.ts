@@ -46,7 +46,9 @@ describe('linux license key vault', () => {
     expect(blob).toBe('file')
     const file = path.join(mockState.userData, 'license.key')
     expect(fs.readFileSync(file, 'utf8')).toBe('KEY-1234')
-    expect(fs.statSync(file).mode & 0o777).toBe(0o600)
+    if (process.platform !== 'win32') {
+      expect(fs.statSync(file).mode & 0o777).toBe(0o600)
+    }
   })
 
   it('reads the key back from the file after a restart', () => {

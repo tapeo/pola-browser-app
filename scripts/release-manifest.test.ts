@@ -64,7 +64,7 @@ describe('release manifest', () => {
     expect(manifest.minWindows).toBe('10.0.19041')
     expect(manifest.minLinux).toBe('5.15')
     expect(manifest.downloadPageUrl).toBe('https://polabrowser.com/download')
-    expect(openManifest(text, key)).toMatchObject({
+    expect(openManifest(text, derivePublicKey(key))).toMatchObject({
       version: '1.2.0',
       buildVersion: 1020,
       artifact: { url: `${downloadUrl}/Pola-1.2.0-arm64-mac.zip`, sha256: 'a'.repeat(64), size: 10 },
@@ -72,7 +72,7 @@ describe('release manifest', () => {
       linux: { url: `${downloadUrl}/Pola-1.2.0-x64.deb`, sha256: 'd'.repeat(64), size: 10 },
       linuxRpm: { url: `${downloadUrl}/Pola-1.2.0-x64.rpm`, sha256: 'e'.repeat(64), size: 10 }
     })
-    expect(() => openManifest(text, createKey('other'))).toThrow('did not sign the published manifest')
+    expect(() => openManifest(text, derivePublicKey(createKey('other')))).toThrow('did not sign the published manifest')
   })
 
   it('accepts only a newer version with a newer build', () => {

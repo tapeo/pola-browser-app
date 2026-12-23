@@ -5,6 +5,7 @@ const SITE_URL = 'https://polabrowser.com'
 const MIN_MACOS = '13.0'
 const MIN_WINDOWS = '10.0.19041'
 const MIN_LINUX = '5.15'
+const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex')
 
 export function parseReleaseNotes(text) {
   const items = text
@@ -51,12 +52,13 @@ export function derivePublicKey(privateKeyPath) {
   return publicKey.export({ format: 'der', type: 'spki' }).subarray(-32).toString('base64')
 }
 
-export function openManifest(text, privateKeyPath) {
+export function openManifest(text, publicKeyBase64) {
   const envelope = JSON.parse(text)
   const payload = Buffer.from(envelope.payload, 'base64')
-  const publicKey = createPublicKey(createPrivateKey(fs.readFileSync(privateKeyPath)))
+  const der = Buffer.concat([ED25519_SPKI_PREFIX, Buffer.from(publicKeyBase64, 'base64')])
+  const publicKey = createPublicKey({ key: der, format: 'der', type: 'spki' })
   if (!verify(null, payload, publicKey, Buffer.from(envelope.signature, 'base64'))) {
-    throw new Error('POLA_UPDATE_SIGNING_KEY did not sign the published manifest: installed copies would reject this release')
+    throw new Error('the update key did not sign the published manifest: installed copies would reject this release')
   }
   return JSON.parse(payload.toString('utf8'))
 }

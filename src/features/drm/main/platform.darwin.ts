@@ -33,7 +33,7 @@ const DARWIN_CANDIDATES: readonly DarwinBrowserCandidate[] = [
 ]
 
 function isPolaBundle(appPath: string, execPath: string): boolean {
-  const base = path.basename(appPath).toLowerCase()
+  const base = path.posix.basename(appPath).toLowerCase()
   if (base === 'pola.app' || base === 'pola dev.app') {
     return true
   }
@@ -58,10 +58,10 @@ export function createDarwinDrmBrowserDriver(deps: DarwinDrmBrowserDeps = defaul
 
   function discover(): Map<string, string> {
     const result = new Map<string, string>()
-    const dirs = ['/Applications', '/System/Applications', path.join(deps.homeDir(), 'Applications')]
+    const dirs = ['/Applications', '/System/Applications', path.posix.join(deps.homeDir(), 'Applications')]
     for (const candidate of DARWIN_CANDIDATES) {
       for (const directory of dirs) {
-        const appPath = path.join(directory, candidate.bundle)
+        const appPath = path.posix.join(directory, candidate.bundle)
         if (isPolaBundle(appPath, deps.execPath)) {
           continue
         }

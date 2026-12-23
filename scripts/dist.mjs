@@ -3,6 +3,8 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
+import { resolveCommand } from './run-command.mjs'
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 function fail(message) {
@@ -159,8 +161,8 @@ export function main() {
   } else if (plan.signingMode === 'unsigned' && plan.target === 'win32') {
     console.warn('dist: no Windows signing credentials configured, building unsigned NSIS installer')
   }
-  const pnpmCmd = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
-  const result = spawnSync(pnpmCmd, plan.args, { cwd: ROOT, stdio: 'inherit' })
+  const invocation = resolveCommand('pnpm', plan.args)
+  const result = spawnSync(invocation.command, invocation.args, { cwd: ROOT, stdio: 'inherit' })
   if (result.error) {
     fail(`could not run pnpm: ${result.error.message}`)
   }

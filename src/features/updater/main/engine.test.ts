@@ -25,6 +25,8 @@ vi.mock('electron', () => ({
   }
 }))
 
+vi.mock('./platform', () => ({ updaterPlatform: 'darwin' }))
+
 import { z } from 'zod'
 import { CommandRegistry } from '@/shared/main/commands'
 import type { FeatureContext } from '@/shared/main/feature'

@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   expandHome,
@@ -28,7 +29,7 @@ describe('patch-dev-app helpers', () => {
   })
 
   it('expands leading tilde paths', () => {
-    expect(expandHome('~/foo/bar', '/Users/alice')).toBe('/Users/alice/foo/bar')
+    expect(expandHome('~/foo/bar', '/Users/alice')).toBe(path.join('/Users/alice', 'foo/bar'))
     expect(expandHome('~', '/Users/alice')).toBe('/Users/alice')
     expect(expandHome('/abs/path', '/Users/alice')).toBe('/abs/path')
     expect(expandHome('   ', '/Users/alice')).toBe('')

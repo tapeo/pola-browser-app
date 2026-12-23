@@ -28,11 +28,12 @@ describe('GitHub release client', () => {
   let releases: FakeRelease[]
   let taggedCommit: string | null
   let receivedDigest: string | null
+  let repository: { permissions?: { push: boolean } }
   let baseUrl: string
 
   function respond(method: string, route: string, body: Buffer): { status: number; json?: unknown } {
     if (method === 'GET' && route === '') {
-      return { status: 200, json: { permissions: { push: true } } }
+      return { status: 200, json: repository }
     }
     if (method === 'GET' && route === '/commits/main') {
       return { status: 200, json: { sha: COMMIT } }
@@ -79,6 +80,7 @@ describe('GitHub release client', () => {
     releases = []
     taggedCommit = null
     receivedDigest = null
+    repository = { permissions: { push: true } }
     server = http.createServer(async (request, response) => {
       const chunks: Buffer[] = []
       for await (const chunk of request) {
@@ -142,6 +144,13 @@ describe('GitHub release client', () => {
     await expect(client.assertCanPublish('v1.2.0', COMMIT)).rejects.toThrow('already published')
     await expect(client.prepareDraft(fields)).rejects.toThrow('already published')
     expect(requests.some((request) => !request.startsWith('GET'))).toBe(false)
+  })
+
+  it('refuses a read-only token but not an Actions token, which reports no permissions', async () => {
+    repository = { permissions: { push: false } }
+    await expect(client.assertCanPublish('v1.2.0', COMMIT)).rejects.toThrow('cannot write')
+    repository = {}
+    await expect(client.assertCanPublish('v1.2.0', COMMIT)).resolves.toBeUndefined()
   })
 
   it('refuses a commit that is not main or a tag on another commit', async () => {

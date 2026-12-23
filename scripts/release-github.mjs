@@ -63,7 +63,8 @@ export function createGitHubClient({ repository, token, apiUrl = 'https://api.gi
 
   async function assertCanPublish(tag, commit) {
     const repositoryInfo = await request('GET', '')
-    if (!repositoryInfo?.permissions?.push) {
+    const isReadOnly = repositoryInfo?.permissions && !repositoryInfo.permissions.push
+    if (!repositoryInfo || isReadOnly) {
       throw new Error(`GITHUB_TOKEN cannot write to ${repository}`)
     }
     const main = await request('GET', '/commits/main')

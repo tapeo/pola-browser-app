@@ -82,6 +82,10 @@ export POLA_BUILD_VERSION="1010"                                 # must match el
 
 `electron.vite.config.ts` inlines them into the main bundle. Any packaged build with both values checks the feed, signed or not. Pola only shows a notice that links to the download page. For Windows builds, point `POLA_UPDATE_FEED_URL` at `https://polabrowser.com/updates/v1/win-x64/latest.json`; for Linux builds point it at `https://polabrowser.com/updates/v1/linux-x64/latest.json`. The manifest needs `minMacOS` for Mac users to see the release, `minWindows` (e.g. `"10.0.19041"`) for Windows users and `minLinux` (e.g. `"5.15"`) for Linux users. Without `minLinux`, Linux builds treat the release as up to date. `pnpm release` sets these variables, signs the manifest and uploads it, see [Publishing a release](#publishing-a-release). In dev and E2E, `POLA_UPDATE_FEED_URL` and `POLA_UPDATE_PUBLIC_KEY` override the baked values at runtime.
 
+## Continuous integration
+
+`.github/workflows/ci.yml` runs on every push and pull request, on macOS (Apple Silicon), Windows and Linux: install, typecheck, lint, unit tests, build and an unsigned package. It uses no secrets and uploads nothing. E2E tests are not included.
+
 ## Publishing a release
 
 `pnpm release` runs on the vendor's Mac (Apple Silicon) and makes one GitHub Release for macOS, Windows and Linux:
@@ -98,8 +102,19 @@ The script stops before building if the configuration, the signing identity, the
 | `--build-only` | Build into `release/` without touching GitHub; uncommitted changes are allowed |
 | `--draft` | Upload, but leave the release as a draft |
 | `--prerelease` | Publish as a pre-release, like the alpha releases, without making it the latest stable release |
-| `--reuse-build` | Upload the artifacts already built from the same commit, for example after a failed upload or a draft |
+| `--reuse-build` | Upload the artifacts already built from the same commit, for example after a failed upload or a draft; same as `publish` |
 | `--skip-checks` | Skip typecheck, lint and unit tests |
+
+The release can also run one step at a time, so that each platform is built on its own system. Each step asks only for the variables it uses:
+
+| Command | What it does | Variables |
+| --- | --- | --- |
+| `pnpm release verify` | Checks version, build number, notes and commit | `GITHUB_TOKEN`, update public key |
+| `pnpm release build mac` | Builds, signs and notarizes the macOS app, on a Mac only | Apple signing and notary, Google client, update public key |
+| `pnpm release build win` / `build linux` | Builds one platform | Google client, update public key |
+| `node scripts/release.mjs publish` | Checks the three builds, signs `latest.json`, uploads and publishes; needs no `node_modules` | `GITHUB_TOKEN`, `POLA_UPDATE_SIGNING_KEY` |
+
+`build` does not run typecheck, lint or tests. It writes `release/Pola-<version>-build-<platform>.json` with the commit, the update public key and the file hashes. `publish` refuses a build made from another commit, with another key or changed afterwards, so copy the artifacts and these records into `release/` before running it. It accepts `--draft` and `--prerelease`. The update public key is `POLA_UPDATE_PUBLIC_KEY` (not a secret); where `POLA_UPDATE_SIGNING_KEY` is set it is derived from it, and the two must match.
 
 An interrupted run leaves a draft at most: the next run empties it and uploads again. A published release is never changed.
 
@@ -115,7 +130,7 @@ An interrupted run leaves a draft at most: the next run empties it and uploads a
 
 The feeds on polabrowser.com serve the `latest.json` of the newest GitHub release, pre-releases included (`app/updates` in the landing site), so never publish a GitHub Release by hand without `latest.json`.
 
-Configuration is read from `~/.config/pola/release.env` and `~/.config/pola/google.env`, as plain `NAME=value` lines with absolute paths:
+Configuration is read from the environment and from `~/.config/pola/release.env` and `~/.config/pola/google.env`, as plain `NAME=value` lines with absolute paths:
 
 - `GITHUB_TOKEN`: fine-grained token for this repository with Contents read and write
 - `POLA_SIGN_IDENTITY`, `POLA_PROVISIONING_PROFILE`, `POLA_RELEASE_ENTITLEMENTS`

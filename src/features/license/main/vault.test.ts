@@ -24,6 +24,8 @@ vi.mock('electron', () => ({
   }
 }))
 
+vi.mock('./platform', () => ({ licensePlatform: 'darwin' }))
+
 import { forgetKey, isSecureStorageAvailable, readKey, storeKey } from './vault'
 
 describe('license key vault', () => {

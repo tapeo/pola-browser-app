@@ -47,7 +47,7 @@ describe('resolveRuntimeIdentity', () => {
       envUserData: '/custom/data',
       webAuthnSelfCheck: false
     })
-    expect(packaged).toEqual({ appName: PROD_APP_NAME, userDataDir: '/custom/data' })
+    expect(packaged).toEqual({ appName: PROD_APP_NAME, userDataDir: path.resolve('/custom/data') })
   })
 
   it('uses a dedicated temp directory for the webauthn self-check', () => {
