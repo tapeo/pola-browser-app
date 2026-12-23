@@ -182,9 +182,46 @@ export async function verifyLicense(options?: { background?: boolean }): Promise
   }
 }
 
+async function resumeActivation(key: string): Promise<LicenseRecord | null> {
+  const stored = repo?.stored()
+  if (!stored?.instanceId || !key) {
+    return null
+  }
+  try {
+    const valid = await validateLicense({
+      server: serverForBuild(),
+      key,
+      instanceId: stored.instanceId,
+      fetchImpl: currentFetch()
+    })
+    if (!valid) {
+      return null
+    }
+  } catch {
+    return null
+  }
+  const now = Date.now()
+  return {
+    key,
+    instanceId: stored.instanceId,
+    email: stored.email || null,
+    productId: stored.productId || null,
+    activatedAt: now,
+    verifiedAt: now
+  }
+}
+
 export async function activate(key: string): Promise<LicenseView> {
   const trimmed = key.trim()
   try {
+    const resumed = await resumeActivation(trimmed)
+    if (resumed) {
+      revoked = false
+      saveRecord(resumed)
+      status = 'active'
+      notify()
+      return buildLicenseView()
+    }
     const activation = await activateLicense({
       server: serverForBuild(),
       key: trimmed,

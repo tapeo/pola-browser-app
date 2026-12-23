@@ -8,7 +8,7 @@ This Agreement does not apply to the source code, which is licensed separately u
 
 Before purchasing a license, Licensor grants you a limited, personal, non-exclusive, non-transferable, non-sublicensable license to install and evaluate the Software during the 7-day free trial on a computer running macOS, Windows or Linux that you own or control.
 
-Upon payment of the applicable price, Licensor grants you a personal, worldwide, non-exclusive, non-transferable, non-sublicensable license to install and use the Software on computers running macOS, Windows or Linux that you own or control, up to the number of device activations stated at purchase, for your personal use or for the internal business purposes of the company you work for.
+Upon payment of the applicable price, Licensor grants you a personal, worldwide, non-exclusive, non-transferable, non-sublicensable license to install and use the Software on one computer at a time running macOS, Windows or Linux that you own or control, or on a higher number of computers if stated at purchase, for your personal use or for the internal business purposes of the company you work for.
 
 ## 2. Restrictions
 
@@ -16,6 +16,7 @@ You may not:
 
 - sell, resell, rent, lease, lend, sublicense, distribute or otherwise make the Software available to any third party;
 - share the installer, license key or customer portal access outside your organization;
+- use a license key on more computers at the same time than your license allows;
 - remove or alter any copyright, trademark or proprietary notice in the Software;
 - reverse engineer, decompile or disassemble the Software, except to the extent that applicable law expressly permits it despite this limitation;
 - use the Software to build or distribute a competing product.

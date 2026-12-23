@@ -102,7 +102,7 @@ function KeyForm({
         </FormRow>
       </FormGroup>
       <p className="settings-hint">
-        {t('{device} takes one activation of the key. Pola checks the key at launch and once a day, and keeps working offline for up to {days} days from the last check.', { device: capitalize(currentPlatformCopy().deviceNoun), days: license.offlineDays })}
+        {t('Each key works on one computer at a time. Pola checks the key at launch and once a day, and keeps working offline for up to {days} days from the last check.', { days: license.offlineDays })}
       </p>
     </>
   )
@@ -242,6 +242,7 @@ export function LicenseSection() {
           <p className="settings-hint">
             {t('Pola checks the key at launch and once a day. Without a connection it keeps working for up to {days} days from the last check.', { days: license.offlineDays })}
           </p>
+          <p className="settings-hint">{t('To move the license to another computer, deactivate it here first.')}</p>
         </>
       ) : null}
     </div>

@@ -72,9 +72,11 @@ export class LicenseRepo {
     this.update((draft) => {
       draft.keyBlob = null
       draft.keyTail = ''
-      draft.instanceId = null
-      draft.email = ''
-      draft.productId = ''
+      if (!revoked) {
+        draft.instanceId = null
+        draft.email = ''
+        draft.productId = ''
+      }
       draft.activatedAt = null
       draft.verifiedAt = null
       draft.revoked = revoked

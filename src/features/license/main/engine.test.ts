@@ -136,7 +136,7 @@ describe('license feature', () => {
     for (const [status, expected] of [
       [404, 'does not exist'],
       [403, 'not active'],
-      [422, 'as many Macs']
+      [422, 'another computer']
     ] as const) {
       setLicenseTransport(makeTransport(() => json({}, status)).fetchImpl)
       const result = await ctx.commands.execute('license.activate', { key: 'KEY-BAD' }, { source: 'ui' })
@@ -179,7 +179,49 @@ describe('license feature', () => {
     expect(view.unlocked).toBe(false)
     expect(view.keyTail).toBeNull()
     const saved = fs.readFileSync(path.join(dir, 'license.json'), 'utf8')
-    expect(saved).not.toContain('lki_new')
+    expect(saved).not.toContain('KEY-1234')
+    expect(saved).toContain('lki_new')
+  })
+
+  it('reuses the kept activation when the same key is entered again after a revoke', async () => {
+    setLicenseTransport(makeTransport(() => json({ id: 'lki_new' }, 201)).fetchImpl)
+    await ctx.commands.execute('license.activate', { key: 'KEY-1234' }, { source: 'ui' })
+    setLicenseTransport(makeTransport(() => json({ valid: false })).fetchImpl)
+    await ctx.commands.execute('license.verify', undefined, { source: 'ui' })
+    expect(buildLicenseView().status).toBe('revoked')
+    const { fetchImpl, calls } = makeTransport(() => json({ valid: true }))
+    setLicenseTransport(fetchImpl)
+    const result = await ctx.commands.execute('license.activate', { key: 'KEY-1234' }, { source: 'ui' })
+    expect(result.ok).toBe(true)
+    expect(calls.map((call) => call.url)).toEqual(['https://test.dodopayments.com/licenses/validate'])
+    expect(calls[0]?.body).toEqual({ license_key: 'KEY-1234', license_key_instance_id: 'lki_new' })
+    expect(buildLicenseView().status).toBe('active')
+  })
+
+  it('activates again when the kept activation is no longer valid for the key', async () => {
+    setLicenseTransport(makeTransport(() => json({ id: 'lki_old' }, 201)).fetchImpl)
+    await ctx.commands.execute('license.activate', { key: 'KEY-1234' }, { source: 'ui' })
+    setLicenseTransport(makeTransport(() => json({ valid: false })).fetchImpl)
+    await ctx.commands.execute('license.verify', undefined, { source: 'ui' })
+    const { fetchImpl, calls } = makeTransport((url) =>
+      url.endsWith('/licenses/validate') ? json({ valid: false }) : json({ id: 'lki_fresh' }, 201)
+    )
+    setLicenseTransport(fetchImpl)
+    const result = await ctx.commands.execute('license.activate', { key: 'KEY-9999' }, { source: 'ui' })
+    expect(result.ok).toBe(true)
+    expect(calls.map((call) => call.url)).toEqual([
+      'https://test.dodopayments.com/licenses/validate',
+      'https://test.dodopayments.com/licenses/activate'
+    ])
+    expect(fs.readFileSync(path.join(dir, 'license.json'), 'utf8')).toContain('lki_fresh')
+  })
+
+  it('forgets the activation completely when the user deactivates this computer', async () => {
+    setLicenseTransport(makeTransport(() => json({ id: 'lki_new' }, 201)).fetchImpl)
+    await ctx.commands.execute('license.activate', { key: 'KEY-1234' }, { source: 'ui' })
+    setLicenseTransport(makeTransport(() => json({}, 200)).fetchImpl)
+    await ctx.commands.execute('license.deactivate', undefined, { source: 'ui' })
+    expect(fs.readFileSync(path.join(dir, 'license.json'), 'utf8')).not.toContain('lki_new')
   })
 
   it('deactivates this Mac and frees the key', async () => {

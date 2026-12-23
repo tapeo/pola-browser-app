@@ -41,7 +41,7 @@ export function messageForError(code: LicenseErrorCode, status?: number, locale:
     case 'inactive':
       return translate(locale, 'This license key is not active. It may have been refunded or disabled.')
     case 'activation_limit':
-      return translate(locale, 'This key is already active on as many Macs as it allows. Deactivate it on another Mac first.')
+      return translate(locale, 'This key is already active on another computer or an earlier installation. Deactivate it there in Settings › License, then try again. If you no longer have access to it, write to info@matteoricupero.it.')
     case 'server':
       return translate(locale, 'The license server answered {status}. Try again in a moment.', { status: status ?? translate(locale, 'an error') })
     case 'unreadable':
