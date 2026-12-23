@@ -1356,9 +1356,10 @@ export class TabManager {
           // ignore
         }
       }
-      this.hooks?.onTabSelected(tabId, view.webContents)
       if (activePreviewId && focusContents) {
         this.hooks?.onTabSelected(activePreviewId, focusContents)
+      } else {
+        this.hooks?.onTabSelected(tabId, view.webContents)
       }
       this.updateRecord(tabId, (draft) => {
         draft.lastActiveAt = Date.now()

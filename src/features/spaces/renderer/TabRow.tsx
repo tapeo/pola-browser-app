@@ -29,7 +29,6 @@ interface Props {
   dropTo?: (tabId: string, position: 'before' | 'after', nextId: string | null) => void
   lineDepth?: number
   dropMark?: DropMark | null
-  small?: boolean
 }
 
 function dropPosition(event: DragEvent): 'before' | 'after' {
@@ -40,7 +39,7 @@ function dropPosition(event: DragEvent): 'before' | 'after' {
   return 'after'
 }
 
-function TabRowComponent({ view, tab, defaultProfileId, nextId, dropTarget, setDropTarget, dropTo, lineDepth, dropMark, small }: Props) {
+function TabRowComponent({ view, tab, defaultProfileId, nextId, dropTarget, setDropTarget, dropTo, lineDepth, dropMark }: Props) {
   const runtime = tab.runtime
   const draggingTab = useDraggingTab()
   const active = view.activeTabId === tab.record.id
@@ -80,9 +79,6 @@ function TabRowComponent({ view, tab, defaultProfileId, nextId, dropTarget, setD
   }
   if (draggingTab === tab.record.id) {
     className += ' dragging'
-  }
-  if (small) {
-    className += ' tab-row-small'
   }
   const mark = dropMark ?? null
   className += dropMarkClass(mark, tab.record.id)
@@ -235,7 +231,6 @@ function sameTabRow(left: Props, right: Props): boolean {
     left.defaultProfileId !== right.defaultProfileId ||
     left.nextId !== right.nextId ||
     left.lineDepth !== right.lineDepth ||
-    left.small !== right.small ||
     left.setDropTarget !== right.setDropTarget ||
     left.dropTo !== right.dropTo ||
     left.dropMark !== right.dropMark

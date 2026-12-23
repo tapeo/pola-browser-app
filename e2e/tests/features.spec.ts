@@ -866,6 +866,51 @@ test('folders are inactive when no tab in their subtree is loaded', async () => 
   }
 })
 
+test('aligns tabs with sibling folders and indents one level per depth', async () => {
+  const server = await startServer()
+  const launched = await launchApp()
+  try {
+    const { page, view } = launched
+    const spaceId = (await view()).spaces[0].id
+    const createTab = async (path: string): Promise<string> => {
+      const created = await invokeFromPage(page, 'tabs.create', { url: `${server.url}${path}` })
+      return (created as { ok: boolean; result: string }).result
+    }
+    const innerTab = await createTab('/page1')
+    const outerTab = await createTab('/page2')
+    const outerCreated = await invokeFromPage(page, 'spaces.createFolder', { spaceId, name: 'Outer', tabId: outerTab })
+    const outerId = (outerCreated as { ok: boolean; result: string }).result
+    const innerCreated = await invokeFromPage(page, 'spaces.createFolder', {
+      spaceId,
+      name: 'Inner',
+      tabId: innerTab,
+      parentId: outerId
+    })
+    const innerId = (innerCreated as { ok: boolean; result: string }).result
+    await waitFor(async () => (await view()).folders.length === 2)
+
+    const iconX = async (selector: string): Promise<number> => {
+      const box = await page.locator(selector).first().boundingBox()
+      if (!box) {
+        throw new Error('Missing box for ' + selector)
+      }
+      return box.x
+    }
+    const innerIcon = `[data-folder-id="${innerId}"] > [data-testid="folder-header"] .folder-icon`
+    const outerRow = `[data-folder-id="${outerId}"] > .folder-body > .folder-body-inner > .folder-children > [data-testid="tab-row"] .tab-favicon`
+    const nestedRow = `[data-folder-id="${innerId}"] [data-testid="tab-row"] .tab-favicon`
+    const sameLevelX = await iconX(innerIcon)
+    await waitFor(async () => (await page.locator(outerRow).count()) > 0)
+    expect(await iconX(outerRow)).toBeCloseTo(sameLevelX, 0)
+    await waitFor(async () => (await page.locator(nestedRow).count()) > 0)
+    expect(await iconX(nestedRow)).toBeCloseTo(sameLevelX + 20, 0)
+  } finally {
+    await launched.app.close()
+    await cleanupUserData(launched.userDataDir)
+    await server.close()
+  }
+})
+
 test('clears drop highlight after moving a regular tab to pinned', async () => {
   const server = await startServer()
   const launched = await launchApp()

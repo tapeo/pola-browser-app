@@ -513,3 +513,63 @@ test('link preview: external same-tab links open a preview from pinned and essen
     await server.close()
   }
 })
+
+test('link preview: returning to the tab activates it once and keeps the preview above the overlay', async () => {
+  const server = await startServer()
+  const launched = await launchApp()
+  try {
+    const { page, view, app } = launched
+    const tabId = await createLoadedTab(page, view, `${server.url}/page1`)
+    const otherId = await createLoadedTab(page, view, `${server.url}/page2`)
+    await invokeFromPage(page, 'tabs.activate', { tabId })
+    await waitFor(async () => (await view()).activeTabId === tabId)
+    await clickInTab(app, tabId, '#popup')
+    await waitFor(async () => Boolean((await view()).linkPreview?.previewTabId))
+    const previewId = (await view()).linkPreview.previewTabId as string
+    await waitFor(async () => (await view()).tabs[previewId]?.runtime.loaded === true)
+
+    await invokeFromPage(page, 'tabs.activate', { tabId: otherId })
+    await waitFor(async () => (await view()).activeTabId === otherId)
+
+    await app.evaluate(() => {
+      const hook = (globalThis as Record<string, unknown>).__polaE2E as {
+        getTabManager: () => { applyActiveTab: (tabId: string | null) => void }
+      }
+      const manager = hook.getTabManager()
+      const original = manager.applyActiveTab.bind(manager)
+      const counter = { calls: 0 }
+      ;(globalThis as Record<string, unknown>).__previewActivations = counter
+      manager.applyActiveTab = (id: string | null) => {
+        counter.calls += 1
+        original(id)
+      }
+    })
+    const activations = () =>
+      app.evaluate(() => ((globalThis as Record<string, unknown>).__previewActivations as { calls: number }).calls)
+    const stackedCorrectly = async () => {
+      const contents = await childOrder(app)
+      const base = contents.urls.findIndex((url) => url.endsWith('/page1'))
+      const overlay = contents.urls.findIndex((url) => url.includes('/linkpreview/index.html'))
+      const preview = contents.urls.findIndex((url) => url.endsWith('/popup'))
+      return base >= 0 && overlay > base && preview > overlay && contents.visible[overlay] && contents.visible[preview]
+    }
+
+    await invokeFromPage(page, 'tabs.activate', { tabId })
+    await waitFor(async () => {
+      const state = await view()
+      return state.activeTabId === tabId && state.linkPreview.previewTabId === previewId
+    })
+    // A fixed wait: a feedback loop with the extension library would keep activating the tab.
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    expect(await activations()).toBe(1)
+    expect(await stackedCorrectly()).toBe(true)
+
+    await invokeFromPage(page, 'tabs.activate', { tabId })
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    expect(await stackedCorrectly()).toBe(true)
+  } finally {
+    await launched.app.close()
+    await cleanupUserData(launched.userDataDir)
+    await server.close()
+  }
+})

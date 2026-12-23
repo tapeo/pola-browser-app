@@ -11,6 +11,8 @@ export const TOKEN_DEFINITIONS: TokenDefinition[] = [
   { name: 'scrollbar-thumb-hover', kind: 'color', group: 'Controls', description: 'Scrollbar thumb on hover or drag', default: 'var(--label-2)', darkDefault: 'var(--label-2)' },
   { name: 'accent', kind: 'color', group: 'Controls', description: 'Accent and active controls', default: SYSTEM_FALLBACK_LIGHT.accent, darkDefault: SYSTEM_FALLBACK_DARK.accent },
   { name: 'folder-icon', kind: 'color', group: 'Text', description: 'Folder icon in the sidebar', default: 'var(--label-2)', darkDefault: 'var(--label-2)' },
+  { name: 'folder-guide', kind: 'color', group: 'Borders', description: 'Vertical guide line of an open folder in the sidebar', default: 'var(--separator)', darkDefault: 'var(--separator)' },
+  { name: 'folder-guide-hover', kind: 'color', group: 'Borders', description: 'Folder guide line while the folder header is hovered', default: 'var(--label-3)', darkDefault: 'var(--label-3)' },
   { name: 'selection', kind: 'color', group: 'Controls', description: 'Selected row background', default: SYSTEM_FALLBACK_LIGHT.selection, darkDefault: SYSTEM_FALLBACK_DARK.selection },
   { name: 'selection-text', kind: 'color', group: 'Controls', description: 'Text on accent and selection', default: SYSTEM_FALLBACK_LIGHT['selection-text'], darkDefault: SYSTEM_FALLBACK_DARK['selection-text'] },
   { name: 'focus-ring', kind: 'color', group: 'Controls', description: 'Keyboard focus ring', default: SYSTEM_FALLBACK_LIGHT['focus-ring'], darkDefault: SYSTEM_FALLBACK_DARK['focus-ring'] },
@@ -157,7 +159,8 @@ export const TOKEN_DEFINITIONS: TokenDefinition[] = [
   { name: 'find-bar-height', kind: 'length', group: 'Layout', description: 'Find bar height', default: 40, min: 28, max: 64 },
   { name: 'find-field-height', kind: 'length', group: 'Layout', description: 'Find bar field height', default: 26, min: 18, max: 40 },
   { name: 'find-counter-width', kind: 'length', group: 'Layout', description: 'Minimum width of the find counter', default: 34, min: 20, max: 60 },
-  { name: 'drop-indent', kind: 'length', group: 'Layout', description: 'Left indent of a nested tab row', default: 26, min: 8, max: 64 },
+  { name: 'drop-indent', kind: 'length', group: 'Layout', description: 'Indent of each nested level in the sidebar', default: 20, min: 8, max: 64 },
+  { name: 'folder-guide-width', kind: 'length', group: 'Layout', description: 'Width of the folder guide line, 0 hides it', default: 1, min: 0, max: 4, step: 0.5 },
   { name: 'media-art-size', kind: 'length', group: 'Layout', description: 'Media bar artwork size', default: 32, min: 16, max: 64 },
   { name: 'download-bar-icon-size', kind: 'length', group: 'Layout', description: 'Download bar icon size', default: 32, min: 16, max: 64 },
 

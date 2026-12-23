@@ -1,8 +1,6 @@
 import type { CSSProperties } from 'react'
 import type { DropMark } from '../shared/sidebarDrop'
 
-const INDENT_PER_DEPTH = 12
-
 export function dropMarkClass(mark: DropMark | null, lineId: string): string {
   if (!mark || mark.lineId !== lineId) {
     return ''
@@ -14,7 +12,6 @@ export function dropMarkStyle(mark: DropMark | null, lineId: string, lineDepth: 
   if (!mark || mark.lineId !== lineId) {
     return undefined
   }
-  const offset = (mark.depth - lineDepth) * INDENT_PER_DEPTH
-  const style: Record<string, string> = { '--drop-indent': offset + 'px' }
+  const style: Record<string, string> = { '--drop-depth': String(mark.depth - lineDepth) }
   return style as unknown as CSSProperties
 }

@@ -156,14 +156,15 @@ export function FolderItem(props: Props) {
   let collapsedRow = null
   if (collapsed && activeInside) {
     collapsedRow = (
-      <TabRow
-        view={view}
-        tab={activeInside}
-        defaultProfileId={defaultProfileId}
-        lineDepth={activeInsideDepth}
-        dropMark={dnd.dropMark}
-        small
-      />
+      <div className="folder-children">
+        <TabRow
+          view={view}
+          tab={activeInside}
+          defaultProfileId={defaultProfileId}
+          lineDepth={activeInsideDepth}
+          dropMark={dnd.dropMark}
+        />
+      </div>
     )
   }
 
@@ -272,7 +273,6 @@ export function FolderItem(props: Props) {
               defaultProfileId={defaultProfileId}
               lineDepth={depth}
               dropMark={dnd.dropMark}
-              small
             />
           ))}
         </div>

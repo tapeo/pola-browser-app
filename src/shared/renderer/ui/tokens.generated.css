@@ -8,6 +8,8 @@
   --scrollbar-thumb-hover: var(--label-2);
   --accent: #0064e1;
   --folder-icon: var(--label-2);
+  --folder-guide: var(--separator);
+  --folder-guide-hover: var(--label-3);
   --selection: #0064e1;
   --selection-text: #ffffff;
   --focus-ring: #0064e1;
@@ -151,7 +153,8 @@
   --find-bar-height: 40px;
   --find-field-height: 26px;
   --find-counter-width: 34px;
-  --drop-indent: 26px;
+  --drop-indent: 20px;
+  --folder-guide-width: 1px;
   --media-art-size: 32px;
   --download-bar-icon-size: 32px;
   --newtab-panel-min-height: 96px;
@@ -211,6 +214,8 @@
     --scrollbar-thumb-hover: var(--label-2);
     --accent: #0a84ff;
     --folder-icon: var(--label-2);
+    --folder-guide: var(--separator);
+    --folder-guide-hover: var(--label-3);
     --selection: #4da3ff;
     --selection-text: #000000;
     --focus-ring: #0a84ff;
@@ -271,6 +276,8 @@
   --scrollbar-thumb-hover: var(--label-2);
   --accent: #0a84ff;
   --folder-icon: var(--label-2);
+  --folder-guide: var(--separator);
+  --folder-guide-hover: var(--label-3);
   --selection: #4da3ff;
   --selection-text: #000000;
   --focus-ring: #0a84ff;
@@ -330,6 +337,8 @@
   --scrollbar-thumb-hover: var(--label-2);
   --accent: #0064e1;
   --folder-icon: var(--label-2);
+  --folder-guide: var(--separator);
+  --folder-guide-hover: var(--label-3);
   --selection: #0064e1;
   --selection-text: #ffffff;
   --focus-ring: #0064e1;

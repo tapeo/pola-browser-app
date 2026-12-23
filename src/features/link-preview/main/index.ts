@@ -27,7 +27,6 @@ interface OverlayState {
   view: WebContentsView | null
   unregister: (() => void) | null
   visible: boolean
-  lastOrderKey: string
 }
 
 let ctxRef: FeatureContext | null = null
@@ -39,7 +38,7 @@ function overlayState(): OverlayState {
   const id = getCurrentWindowId()
   let state = overlays.get(id)
   if (!state) {
-    state = { view: null, unregister: null, visible: false, lastOrderKey: '' }
+    state = { view: null, unregister: null, visible: false }
     overlays.set(id, state)
   }
   return state
@@ -58,7 +57,6 @@ function destroyOverlayState(id: number): void {
   const view = state.view
   state.view = null
   state.visible = false
-  state.lastOrderKey = ''
   if (!view) {
     return
   }
@@ -109,7 +107,6 @@ function hideOverlay(state: OverlayState): void {
     state.view.setVisible(false)
   }
   state.visible = false
-  state.lastOrderKey = ''
 }
 
 function applyOverlayLayout(): void {
@@ -131,19 +128,13 @@ function applyOverlayLayout(): void {
     hideOverlay(state)
     return
   }
-  attachView(view, window)
   view.setBounds(layout.tab)
-  let becameVisible = false
   if (!state.visible) {
     view.setVisible(true)
     state.visible = true
-    becameVisible = true
   }
-  const orderKey = `${previewId}:${layout.tab.x}:${layout.tab.y}:${layout.tab.width}:${layout.tab.height}`
-  if (becameVisible || orderKey !== state.lastOrderKey) {
-    state.lastOrderKey = orderKey
-    manager.refreshPreviewOrder()
-  }
+  // restack() returns early when the order is already right.
+  manager.refreshPreviewOrder()
 }
 
 function buildLinkPreviewView(): LinkPreviewView {

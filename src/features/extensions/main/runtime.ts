@@ -464,7 +464,8 @@ export function startExtensionRuntime(): void {
       const instance = instances.get(record.profileId)
       if (instance) {
         try {
-          instance.selectTab(webContents)
+          // Pola announces the tab: the library's selectTab callback must not bounce it back as an extension request.
+          withSuppressedTabSelection(() => instance.selectTab(webContents))
         } catch {
           return
         }

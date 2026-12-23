@@ -97,6 +97,8 @@ Color tokens:
 | `scrollbar-thumb-hover` | Scrollbar thumb on hover or drag |
 | `accent` | Accent and active controls |
 | `folder-icon` | Folder icon in the sidebar |
+| `folder-guide` | Vertical guide line of an open folder in the sidebar |
+| `folder-guide-hover` | Folder guide line while the folder header is hovered |
 | `selection` | Selected row background |
 | `selection-text` | Text on accent and selection |
 | `focus-ring` | Keyboard focus ring |
@@ -286,7 +288,8 @@ Metric tokens:
 | `find-bar-height` | px | `40` | 28 to 64 | Find bar height |
 | `find-field-height` | px | `26` | 18 to 40 | Find bar field height |
 | `find-counter-width` | px | `34` | 20 to 60 | Minimum width of the find counter |
-| `drop-indent` | px | `26` | 8 to 64 | Left indent of a nested tab row |
+| `drop-indent` | px | `20` | 8 to 64 | Indent of each nested level in the sidebar |
+| `folder-guide-width` | px | `1` | 0 to 4 | Width of the folder guide line, 0 hides it |
 | `media-art-size` | px | `32` | 16 to 64 | Media bar artwork size |
 | `download-bar-icon-size` | px | `32` | 16 to 64 | Download bar icon size |
 | `newtab-panel-min-height` | px | `96` | 60 to 200 | Minimum height of the new tab panel |

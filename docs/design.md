@@ -129,6 +129,8 @@ When a theme, region or part sets `accent` or `selection-text`, Pola derives the
 | `scrollbar-thumb-hover` | Controls | color | `var(--label-2)` | `var(--label-2)` | Scrollbar thumb on hover or drag |
 | `accent` | Controls | color | `#0064e1` | `#0a84ff` | Accent and active controls |
 | `folder-icon` | Text | color | `var(--label-2)` | `var(--label-2)` | Folder icon in the sidebar |
+| `folder-guide` | Borders | color | `var(--separator)` | `var(--separator)` | Vertical guide line of an open folder in the sidebar |
+| `folder-guide-hover` | Borders | color | `var(--label-3)` | `var(--label-3)` | Folder guide line while the folder header is hovered |
 | `selection` | Controls | color | `#0064e1` | `#4da3ff` | Selected row background |
 | `selection-text` | Controls | color | `#ffffff` | `#000000` | Text on accent and selection |
 | `focus-ring` | Controls | color | `#0064e1` | `#0a84ff` | Keyboard focus ring |
@@ -295,7 +297,8 @@ Range errors and invalid values are reported as warnings and the token keeps its
 | `find-bar-height` | Layout | px | `40` |  | 28 to 64 | Find bar height |
 | `find-field-height` | Layout | px | `26` |  | 18 to 40 | Find bar field height |
 | `find-counter-width` | Layout | px | `34` |  | 20 to 60 | Minimum width of the find counter |
-| `drop-indent` | Layout | px | `26` |  | 8 to 64 | Left indent of a nested tab row |
+| `drop-indent` | Layout | px | `20` |  | 8 to 64 | Indent of each nested level in the sidebar |
+| `folder-guide-width` | Layout | px | `1` |  | 0 to 4 | Width of the folder guide line, 0 hides it |
 | `media-art-size` | Layout | px | `32` |  | 16 to 64 | Media bar artwork size |
 | `download-bar-icon-size` | Layout | px | `32` |  | 16 to 64 | Download bar icon size |
 | `newtab-panel-min-height` | New tab | px | `96` |  | 60 to 200 | Minimum height of the new tab panel |
