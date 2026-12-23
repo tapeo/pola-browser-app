@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import type { ElectronApplication, Page } from '@playwright/test'
-import { cleanupUserData, invokeFromPage, launchApp, waitFor } from '../harness/app'
+import { cleanupUserData, invokeFromPage, launchApp, waitFor, waitForWindow } from '../harness/app'
 import { startServer } from '../harness/server'
 import type { ViewState } from '../../src/shared/common/types'
 
@@ -173,5 +173,40 @@ test('windows: closing a secondary window leaves other tabs intact', async () =>
     await launched.app.close()
     await cleanupUserData(launched.userDataDir)
     await server.close()
+  }
+})
+
+test('windows: an open Settings window never breaks the view broadcast', async () => {
+  const launched = await launchApp()
+  try {
+    const { app, page } = launched
+    await app.evaluate(() => {
+      const errors: string[] = []
+      ;(globalThis as Record<string, unknown>).__uncaught = errors
+      process.on('uncaughtException', (error) => errors.push(error.message))
+    })
+    const uncaught = () => app.evaluate(() => (globalThis as Record<string, unknown>).__uncaught as string[])
+
+    await invokeFromPage(page, 'shell.openSettings')
+    const settings = await waitForWindow(app, '/settings/index.html')
+    await settings.waitForLoadState('domcontentloaded')
+
+    await invokeFromPage(settings, 'shell.updateSettings', { patch: { suggestionsEnabled: false } })
+    await settings.waitForTimeout(200)
+    expect(await uncaught()).toEqual([])
+
+    const firstId = (await windows(app))[0].id
+    await openSecondWindow(app, page)
+    const secondId = (await windows(app)).find((item) => item.id !== firstId)!.id
+    await app.evaluate((_electron, windowId: number) => {
+      const hook = (globalThis as Record<string, unknown>).__polaE2E as { getWindows: () => Electron.BrowserWindow[] }
+      hook.getWindows().find((window) => window.id === windowId)?.close()
+    }, secondId)
+    await waitFor(async () => (await windows(app)).length === 1)
+    await settings.waitForTimeout(200)
+    expect(await uncaught()).toEqual([])
+  } finally {
+    await launched.app.close()
+    await cleanupUserData(launched.userDataDir)
   }
 })

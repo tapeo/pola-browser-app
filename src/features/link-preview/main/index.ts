@@ -12,7 +12,7 @@ import {
   registerRendererContents
 } from '@/features/shell/main'
 import { adoptTabRecord, getSpacesSlice, rememberClosedPreview } from '@/features/spaces/main'
-import { getTabManager } from '@/features/tabs/main'
+import { getTabManager, getTabManagerForWindow } from '@/features/tabs/main'
 import type { LinkPreviewView, TabRecord } from '@/shared/common/types'
 import { previewCardRelativeRect } from '../shared/bounds'
 import {
@@ -147,10 +147,11 @@ function applyOverlayLayout(): void {
 }
 
 function buildLinkPreviewView(): LinkPreviewView {
-  const manager = getTabManager()
+  // Windows without a tab manager (Settings and other auxiliary windows) have no link preview.
+  const manager = getTabManagerForWindow(getCurrentWindowId())
   const layout = ctxRef?.layout.compute()
-  const previewTabId = manager.getActivePreviewId()
-  const parentTabId = manager.getActivePreviewParentId()
+  const previewTabId = manager?.getActivePreviewId() ?? null
+  const parentTabId = manager?.getActivePreviewParentId() ?? null
   const card = previewTabId && layout ? previewCardRelativeRect(layout.tab) : null
   return {
     previewTabId,

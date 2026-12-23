@@ -251,7 +251,9 @@ export function windowForContents(contents: Electron.WebContents): BrowserWindow
 }
 
 export function runInContentsWindow<T>(contents: Electron.WebContents, fn: () => T): T {
-  const window = windowForContents(contents)
+  // Settings, Downloads and Welcome own no tabs: they act on the last focused browser window.
+  const owner = windowForContents(contents)
+  const window = (owner && getWindowById(owner.id)) ?? getLastFocusedWindow()
   return window ? withWindow(window, fn) : fn()
 }
 

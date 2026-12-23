@@ -18,7 +18,12 @@ export class ViewRegistry {
     const base = this.base ? this.base() : {}
     const merged: Record<string, unknown> = { ...base }
     for (const provider of this.providers) {
-      Object.assign(merged, provider())
+      // One failing provider must not drop the state of the others or reach the timer that broadcasts it.
+      try {
+        Object.assign(merged, provider())
+      } catch (error) {
+        console.error('[pola] view provider failed', error)
+      }
     }
     return merged as unknown as ViewState
   }

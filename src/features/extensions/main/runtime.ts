@@ -6,8 +6,8 @@ import type { Session } from 'electron'
 import type { ElectronChromeExtensions as ElectronChromeExtensionsType } from 'electron-chrome-extensions'
 import { ensureIdentityReady, partitionFor, getSession as getProfileSession } from '@/features/profiles/main'
 import { mainOutPath } from '@/shared/main/app-paths'
-import { getMainWindow } from '@/features/shell/main'
-import { getTabManager, getTabManagers, onTabManagerCreated } from '@/features/tabs/main'
+import { getMainWindow, withWindow } from '@/features/shell/main'
+import { findTabManagerByContentsId, getTabManager, getTabManagers, onTabManagerCreated } from '@/features/tabs/main'
 import { showMessage } from '@/shared/main/dialogs'
 import type { FeatureContext } from '@/shared/main/feature'
 import type { SliceHandle } from '@/shared/main/store'
@@ -189,8 +189,12 @@ export function forgetProfile(profileId: string): void {
   }
 }
 
-function findTabIdByWebContents(webContentsId: number): string | null {
-  return getTabManager().findTabIdByWebContentsId(webContentsId)
+type TabOwner = NonNullable<ReturnType<typeof findTabManagerByContentsId>>
+
+// The extension library calls these from webContents events, outside any window context, so the tab is
+// looked up by its webContents, and commands run in the window that owns the tab.
+function runInTabWindow(owner: TabOwner, fn: () => unknown): void {
+  withWindow(owner.manager.getWindowOfTab(owner.tabId), fn)
 }
 
 async function createExtensionTab(
@@ -271,11 +275,10 @@ async function createChromeExtensions(profileId: string, profileSession: Session
         if (suppressSelectTabDepth > 0) {
           return
         }
-        const manager = getTabManager()
-        const tabId = findTabIdByWebContents(tab.id)
-        if (tabId && !manager.isBackgroundAdoption(tabId)) {
-          const targetTabId = manager.getPreviewParentId(tabId) ?? tabId
-          void ctxRef?.commands.execute('tabs.activate', { tabId: targetTabId }, { source: 'extension' })
+        const owner = findTabManagerByContentsId(tab.id)
+        if (owner && !owner.manager.isBackgroundAdoption(owner.tabId)) {
+          const targetTabId = owner.manager.getPreviewParentId(owner.tabId) ?? owner.tabId
+          runInTabWindow(owner, () => ctxRef?.commands.execute('tabs.activate', { tabId: targetTabId }, { source: 'extension' }))
         }
       },
       removeTab: (tab) => {
@@ -285,13 +288,12 @@ async function createChromeExtensions(profileId: string, profileSession: Session
         } catch {
           return
         }
-        if (getTabManager().isInternalRemoval(tabWebContentsId)) {
+        const owner = findTabManagerByContentsId(tabWebContentsId)
+        if (!owner || owner.manager.isInternalRemoval(tabWebContentsId)) {
           return
         }
-        const tabId = findTabIdByWebContents(tabWebContentsId)
-        if (tabId) {
-          void ctxRef?.commands.execute('tabs.close', { tabId }, { source: 'extension' })
-        }
+        const { tabId } = owner
+        runInTabWindow(owner, () => ctxRef?.commands.execute('tabs.close', { tabId }, { source: 'extension' }))
       },
       createWindow: async (details) => {
         let url = 'about:blank'
@@ -311,13 +313,13 @@ async function createChromeExtensions(profileId: string, profileSession: Session
         return
       },
       assignTabDetails: (tabDetails, webContents) => {
-        const tabId = findTabIdByWebContents(webContents.id)
-        if (!tabId) {
+        const owner = findTabManagerByContentsId(webContents.id)
+        if (!owner) {
           return
         }
-        const runtime = getTabManager().getRuntime(tabId)
+        const runtime = owner.manager.getRuntime(owner.tabId)
         tabDetails.discarded = !runtime.loaded
-        tabDetails.active = getTabManager().getActiveTabId() === tabId
+        tabDetails.active = owner.manager.getActiveTabId() === owner.tabId
       },
       requestPermissions: async (extension, permissions) => {
         const window = getMainWindow()
@@ -333,8 +335,8 @@ async function createChromeExtensions(profileId: string, profileSession: Session
       }
     })
     instances.set(profileId, instance)
-    const manager = getTabManager()
-    for (const item of manager.listRuntimes()) {
+    const existing = getTabManagers().flatMap((manager) => manager.listRuntimes().map((item) => ({ manager, item })))
+    for (const { manager, item } of existing) {
       const record = manager.getRecord(item.tabId)
       if (!record || record.profileId !== profileId || !item.webContents || item.webContents.isDestroyed()) {
         continue
@@ -423,10 +425,10 @@ export function setupProfile(profileId: string, profileSession: Session): void {
 }
 
 export function startExtensionRuntime(): void {
-  const makeHooks = (): import('@/features/tabs/main').TabHooks => ({
+  // Hooks are bound to the manager they serve, so they never depend on the window context of the caller.
+  const makeHooks = (manager: TabOwner['manager']): import('@/features/tabs/main').TabHooks => ({
 
     onTabCreated: (tabId, webContents) => {
-      const manager = getTabManager()
       setImmediate(() => {
         const record = manager.getRecord(tabId)
         if (!record || manager.getWebContents(tabId) !== webContents || webContents.isDestroyed()) {
@@ -457,7 +459,6 @@ export function startExtensionRuntime(): void {
       })
     },
     onTabSelected: (tabId, webContents) => {
-      const manager = getTabManager()
       const record = manager.getRecord(tabId)
       if (!record) {
         return
@@ -472,7 +473,6 @@ export function startExtensionRuntime(): void {
       }
     },
     onTabRemoved: (tabId, webContents) => {
-      const manager = getTabManager()
       const record = manager.getRecord(tabId)
       if (!record) {
         return
@@ -487,7 +487,6 @@ export function startExtensionRuntime(): void {
       }
     },
     onTabMoved: (_tabId, webContents, window) => {
-      const manager = getTabManager()
       const record = manager.getRecord(_tabId)
       if (!record) {
         return
@@ -521,10 +520,10 @@ export function startExtensionRuntime(): void {
     }
   })
   for (const manager of getTabManagers()) {
-    manager.setHooks(makeHooks())
+    manager.setHooks(makeHooks(manager))
   }
   onTabManagerCreated((manager) => {
-    manager.setHooks(makeHooks())
+    manager.setHooks(makeHooks(manager))
   })
   notifyExtensions()
 }

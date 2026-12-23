@@ -2111,11 +2111,13 @@ export async function stopSpacesFeature(): Promise<void> {
   const privateTabs = Object.entries(getTabsSlice().tabs)
     .filter(([, record]) => isPrivateProfileId(record.profileId))
     .map(([tabId]) => tabId)
-  const manager = getTabManager()
-  for (const tabId of privateTabs) {
-    try {
-      manager.removeRecord(tabId)
-    } catch {}
+  const manager = getTabManagerForWindow(getCurrentWindowId())
+  if (manager) {
+    for (const tabId of privateTabs) {
+      try {
+        manager.removeRecord(tabId)
+      } catch {}
+    }
   }
   await endPrivateSession()
 }

@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { tmpdir } from 'node:os'
-import { app, ipcMain } from 'electron'
+import { app, BrowserWindow, ipcMain } from 'electron'
 import type { CommandResult, LayoutFrameEvent, UiEvent, ViewState } from '@/shared/common/types'
 import { isBackgroundWindows } from '@/shared/main/background-windows'
 import { CommandRegistry } from '@/shared/main/commands'
@@ -13,6 +13,7 @@ import { Store } from '@/shared/main/store'
 import { ViewRegistry } from '@/shared/main/view'
 import { flushWindowsFile, initWindowsFile } from '@/shared/main/windows-file'
 import { buildFeatures } from '@/app/main/features'
+import { buildViewStateForWindow } from './view-state'
 import { applyLocaleFromSettings, getCurrentWindowId, getMainWindow, getRendererContents, getWindows, isAuxiliaryContent, isMainContent, isRendererContents, restoreSecondaryWindows, runInContentsWindow, setContentsWindowResolver, windowForContents, withWindow } from '@/features/shell/main'
 import { captureOpenUrls } from '@/features/default-browser/main'
 import { cleanUserAgent } from '@/features/profiles/main'
@@ -84,6 +85,17 @@ async function bootstrap(): Promise<void> {
   const lastBroadcastByWindow = new Map<number, string>()
 
   const viewSubscribers = new Map<Electron.WebContents, number>()
+  // Timers inherit the window context of whoever scheduled them, so the window is always resolved here.
+  // Auxiliary windows (Settings and similar) are not in the main window map, so liveness is checked on the BrowserWindow itself.
+  const buildViewFor = (windowId: number): ViewState | null =>
+    buildViewStateForWindow(windowId, {
+      isLive: (id) => {
+        const window = BrowserWindow.fromId(id)
+        return Boolean(window && !window.isDestroyed())
+      },
+      runInWindow: (id, fn) => withWindow(id, fn),
+      build: () => view.build()
+    })
   const broadcast = () => {
     if (viewSubscribers.size === 0) {
       return
@@ -102,7 +114,10 @@ async function bootstrap(): Promise<void> {
       }
     }
     for (const [windowId, subscribers] of byWindow) {
-      const state = withWindow(windowId, () => view.build())
+      const state = buildViewFor(windowId)
+      if (!state) {
+        continue
+      }
       const serialized = JSON.stringify(state)
       if (serialized === lastBroadcastByWindow.get(windowId)) {
         continue
@@ -123,7 +138,11 @@ async function bootstrap(): Promise<void> {
     }
     broadcastTimer = setTimeout(() => {
       broadcastTimer = null
-      broadcast()
+      try {
+        broadcast()
+      } catch (error) {
+        console.error('[pola] view broadcast failed', error)
+      }
     }, 30)
   }
   const ui: UiChannel = {
@@ -249,7 +268,10 @@ async function bootstrap(): Promise<void> {
     sender.once('destroyed', () => {
       viewSubscribers.delete(sender)
     })
-    const state = withWindow(windowId, () => view.build())
+    const state = buildViewFor(windowId)
+    if (!state) {
+      return
+    }
     lastBroadcastByWindow.set(windowId, JSON.stringify(state))
     sender.send('pola:view', state)
   })
@@ -287,7 +309,11 @@ async function bootstrap(): Promise<void> {
     layout.stopMotion()
     for (const feature of features) {
       if (feature.stop) {
-        await feature.stop()
+        try {
+          await feature.stop()
+        } catch (error) {
+          console.error(`[pola] feature stop failed: ${feature.name}`, error)
+        }
       }
     }
     store.flush()
@@ -369,7 +395,11 @@ async function bootstrap(): Promise<void> {
       return
     }
     event.preventDefault()
-    void runGracefulShutdown().then(() => app.quit())
+    void runGracefulShutdown()
+      .catch((error) => {
+        console.error('[pola] graceful shutdown failed', error)
+      })
+      .then(() => app.quit())
   })
   app.on('window-all-closed', () => {
     app.quit()
