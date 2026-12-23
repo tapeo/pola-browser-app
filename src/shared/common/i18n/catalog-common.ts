@@ -1,6 +1,11 @@
 import type { Translation } from './types'
 
 export const commonMessages = {
+  'New window': { en: 'New window', it: 'Nuova finestra', fr: 'Nouvelle fenêtre', de: 'Neues Fenster', es: 'Nueva ventana' },
+  'Close window': { en: 'Close window', it: 'Chiudi finestra', fr: 'Fermer la fenêtre', de: 'Fenster schließen', es: 'Cerrar ventana' },
+  'Open in new window': { en: 'Open in new window', it: 'Apri in una nuova finestra', fr: 'Ouvrir dans une nouvelle fenêtre', de: 'In neuem Fenster öffnen', es: 'Abrir en una nueva ventana' },
+  'Show in this window': { en: 'Show in this window', it: 'Mostra in questa finestra', fr: 'Afficher dans cette fenêtre', de: 'In diesem Fenster anzeigen', es: 'Mostrar en esta ventana' },
+  'Open in another window': { en: 'Open in another window', it: 'Aperta in un’altra finestra', fr: 'Ouvert dans une autre fenêtre', de: 'In einem anderen Fenster geöffnet', es: 'Abierta en otra ventana' },
   Cancel: { en: 'Cancel', it: 'Annulla', fr: 'Annuler', de: 'Abbrechen', es: 'Cancelar' },
   Save: { en: 'Save', it: 'Salva', fr: 'Enregistrer', de: 'Speichern', es: 'Guardar' },
   Delete: { en: 'Delete', it: 'Elimina', fr: 'Supprimer', de: 'Löschen', es: 'Eliminar' },

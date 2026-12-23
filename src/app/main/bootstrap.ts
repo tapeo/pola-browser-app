@@ -12,7 +12,7 @@ import { SiteSettingsRegistry } from '@/shared/main/site-settings'
 import { Store } from '@/shared/main/store'
 import { ViewRegistry } from '@/shared/main/view'
 import { buildFeatures } from '@/app/main/features'
-import { applyLocaleFromSettings, getMainWindow, getRendererContents, isMainContent, isRendererContents } from '@/features/shell/main'
+import { applyLocaleFromSettings, getCurrentWindowId, getMainWindow, getRendererContents, getWindows, isMainContent, isRendererContents, runInContentsWindow, setContentsWindowResolver, windowForContents, withWindow } from '@/features/shell/main'
 import { captureOpenUrls } from '@/features/default-browser/main'
 import { cleanUserAgent } from '@/features/profiles/main'
 import { getTabManager, getTabsSlice, setFaviconCacheProvider } from '@/features/tabs/main'
@@ -24,7 +24,7 @@ import {
   setUpdaterCapabilityOverride,
   setUpdaterTransport
 } from '@/features/updater/main'
-import { setBrowserScopeResolver } from '@/features/keybindings/main'
+import { setBrowserScopeResolver, setContentsWindowIdResolver } from '@/features/keybindings/main'
 import { hasPictureInPicture } from '@/features/media/main'
 import { registerDrmSchemePrivileges } from '@/features/drm/main'
 import { getActiveTabId, getSpacesSlice, setTabPictureInPictureResolver } from '@/features/spaces/main'
@@ -71,30 +71,46 @@ async function bootstrap(): Promise<void> {
   }
   const store = new Store({ dir: app.getPath('userData') })
   const commands = new CommandRegistry()
+  commands.setWindowRunner((windowId, fn) => withWindow(windowId, () => fn()))
   const events = new EventBus()
   const layout = new LayoutRegistry()
   const view = new ViewRegistry()
   const siteSettings = new SiteSettingsRegistry()
   let broadcastTimer: ReturnType<typeof setTimeout> | null = null
-  let lastBroadcast = ''
+  const lastBroadcastByWindow = new Map<number, string>()
 
-  const viewSubscribers = new Set<Electron.WebContents>()
+  const viewSubscribers = new Map<Electron.WebContents, number>()
   const broadcast = () => {
     if (viewSubscribers.size === 0) {
       return
     }
-    const state = view.build()
-    const serialized = JSON.stringify(state)
-    if (serialized === lastBroadcast) {
-      return
-    }
-    lastBroadcast = serialized
-    for (const contents of [...viewSubscribers]) {
+    const byWindow = new Map<number, Electron.WebContents[]>()
+    for (const [contents, windowId] of [...viewSubscribers]) {
       if (contents.isDestroyed()) {
         viewSubscribers.delete(contents)
         continue
       }
-      contents.send('pola:view', state)
+      const list = byWindow.get(windowId)
+      if (list) {
+        list.push(contents)
+      } else {
+        byWindow.set(windowId, [contents])
+      }
+    }
+    for (const [windowId, subscribers] of byWindow) {
+      const state = withWindow(windowId, () => view.build())
+      const serialized = JSON.stringify(state)
+      if (serialized === lastBroadcastByWindow.get(windowId)) {
+        continue
+      }
+      lastBroadcastByWindow.set(windowId, serialized)
+      for (const contents of subscribers) {
+        if (contents.isDestroyed()) {
+          viewSubscribers.delete(contents)
+          continue
+        }
+        contents.send('pola:view', state)
+      }
     }
   }
   const requestBroadcast = () => {
@@ -113,15 +129,15 @@ async function bootstrap(): Promise<void> {
       if (window && !window.isDestroyed()) {
         window.webContents.send('pola:ui', event)
       }
-      for (const contents of getRendererContents()) {
+      for (const contents of getRendererContents(getCurrentWindowId())) {
         if (!contents.isDestroyed()) {
           contents.send('pola:ui', event)
         }
       }
     }
   }
-  let layoutWasAnimating = false
-  let lastFrame: LayoutFrameEvent | null = null
+  const layoutWasAnimatingByWindow = new Map<number, boolean>()
+  const lastFrameByWindow = new Map<number, LayoutFrameEvent>()
   const sameFrame = (left: LayoutFrameEvent, right: LayoutFrameEvent): boolean =>
     left.sidebarWidth === right.sidebarWidth &&
     left.targetSidebarWidth === right.targetSidebarWidth &&
@@ -137,6 +153,7 @@ async function bootstrap(): Promise<void> {
     left.tabRight === right.tabRight &&
     left.divider === right.divider
   layout.onChange(() => {
+    const windowId = getCurrentWindowId()
     const snapshot = layout.compute()
     const tabLeft = snapshot.tab.x
     const tabRight = snapshot.windowWidth - snapshot.tab.x - snapshot.tab.width
@@ -156,18 +173,20 @@ async function bootstrap(): Promise<void> {
       tabRight,
       divider: snapshot.divider
     }
+    const lastFrame = lastFrameByWindow.get(windowId) ?? null
     if (!lastFrame || !sameFrame(frame, lastFrame)) {
-      lastFrame = frame
+      lastFrameByWindow.set(windowId, frame)
       const window = getMainWindow()
-      if (window && !window.isDestroyed()) {
+      if (window && !window.isDestroyed() && window.id === windowId) {
         window.webContents.send('pola:ui', frame)
       }
     }
     const animating = snapshot.sidebarAnimating || snapshot.rightAnimating
-    if (layoutWasAnimating && !animating) {
+    const wasAnimating = layoutWasAnimatingByWindow.get(windowId) ?? false
+    if (wasAnimating && !animating) {
       requestBroadcast()
     }
-    layoutWasAnimating = animating
+    layoutWasAnimatingByWindow.set(windowId, animating)
   })
   const ctx: FeatureContext = {
     store,
@@ -207,15 +226,19 @@ async function bootstrap(): Promise<void> {
       return { ok: false, error: t('Invalid request') }
     }
     const data = payload as { command?: unknown; args?: unknown }
-    return commands.execute(String(data.command), data.args, { source: 'ui' })
+    return runInContentsWindow(event.sender, () => commands.execute(String(data.command), data.args, { source: 'ui' }))
   })
   ipcMain.on('pola:view-ready', (event) => {
     const sender = event.sender
-    viewSubscribers.add(sender)
+    const window = windowForContents(sender)
+    const windowId = window?.id ?? getCurrentWindowId()
+    viewSubscribers.set(sender, windowId)
     sender.once('destroyed', () => {
       viewSubscribers.delete(sender)
     })
-    sender.send('pola:view', view.build())
+    const state = withWindow(windowId, () => view.build())
+    lastBroadcastByWindow.set(windowId, JSON.stringify(state))
+    sender.send('pola:view', state)
   })
   ipcMain.on('pola:view-unready', (event) => {
     viewSubscribers.delete(event.sender)
@@ -259,6 +282,8 @@ async function bootstrap(): Promise<void> {
   if (process.env.POLA_E2E === '1') {
     ;(globalThis as Record<string, unknown>).__polaE2E = {
       getView: () => view.build(),
+      getViewForWindow: (windowId: number) => withWindow(windowId, () => view.build()),
+      getWindows,
       getTabManager,
       getMainWindow,
       getUserData: () => app.getPath('userData'),
@@ -312,6 +337,14 @@ async function bootstrap(): Promise<void> {
     }
     return getTabManager().findTabIdByWebContentsId(contents.id) !== null
   })
+  setContentsWindowResolver((contents) => {
+    const tabId = getTabManager().findTabIdByWebContentsId(contents.id)
+    if (!tabId) {
+      return null
+    }
+    return getTabManager().getWindowOfTab(tabId)
+  })
+  setContentsWindowIdResolver((contents) => windowForContents(contents)?.id ?? null)
   requestBroadcast()
 
   app.on('before-quit', (event) => {

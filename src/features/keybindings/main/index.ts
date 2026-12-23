@@ -32,9 +32,14 @@ let watcher: fs.FSWatcher | null = null
 let pollTimer: ReturnType<typeof setInterval> | null = null
 let reloadTimer: ReturnType<typeof setTimeout> | null = null
 let browserScopeResolver: ((contents: Electron.WebContents) => boolean) | null = null
+let contentsWindowIdResolver: ((contents: Electron.WebContents) => number | null) | null = null
 
 export function setBrowserScopeResolver(resolver: (contents: Electron.WebContents) => boolean): void {
   browserScopeResolver = resolver
+}
+
+export function setContentsWindowIdResolver(resolver: (contents: Electron.WebContents) => number | null): void {
+  contentsWindowIdResolver = resolver
 }
 
 function commandInputs() {
@@ -294,8 +299,10 @@ function rebuildMenu(): void {
       {
         label: t('File'),
         submenu: [
+          makeItem('window.new'),
           makeItem('tabs.new'),
           makeItem('private.newTab'),
+          makeItem('window.close'),
           makeItem('tabs.closeOrUnload'),
           makeItem('tabs.reopenClosed'),
           { type: 'separator' },
@@ -328,6 +335,7 @@ function rebuildMenu(): void {
           makeItem('shell.toggleSidebar'),
           makeItem('sidePanel.toggle'),
           makeItem('media.pip'),
+          makeItem('downloads.togglePanel'),
           { type: 'separator' },
           {
             label: t('Toggle custom theme CSS'),
@@ -370,14 +378,21 @@ function rebuildMenu(): void {
       },
       {
         label: t('Window'),
-        submenu: [
-          { role: 'minimize', label: t('Minimize') },
-          { role: 'zoom', label: t('Zoom') },
-          { type: 'separator' },
-          makeItem('downloads.togglePanel'),
-          { type: 'separator' },
-          { role: 'front', label: t('Bring all to front') }
-        ]
+        ...(keybindingsPlatform === 'darwin'
+          ? { role: 'windowMenu' as const }
+          : {
+              submenu: [
+                makeItem('window.new'),
+                makeItem('window.close'),
+                { type: 'separator' },
+                makeItem('downloads.togglePanel'),
+                { type: 'separator' },
+                { role: 'minimize', label: t('Minimize') },
+                { role: 'zoom', label: t('Zoom') },
+                { type: 'separator' },
+                { role: 'front', label: t('Bring all to front') }
+              ]
+            })
       }
     ]
     try {
@@ -444,7 +459,8 @@ function onBeforeInput(contents: Electron.WebContents, event: Electron.Event, in
       if (input.isAutoRepeat && commandId !== 'tabs.next' && commandId !== 'tabs.prev' && !commandId.startsWith('tabs.zoom')) {
         return
       }
-      void ctxRef?.commands.execute(commandId, undefined, { source: 'keybinding' })
+      const windowId = contentsWindowIdResolver?.(contents) ?? undefined
+      void ctxRef?.commands.execute(commandId, undefined, { source: 'keybinding', windowId })
       return
     }
   }

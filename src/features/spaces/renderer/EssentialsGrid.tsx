@@ -293,6 +293,9 @@ export function EssentialsGrid({ view }: Props) {
           if (view.panelTabId === id) {
             className += ' in-panel'
           }
+          if (tab.inOtherWindow) {
+            className += ' in-other-window'
+          }
           if (draggingTab === id) {
             className += ' dragging'
           }
@@ -315,6 +318,9 @@ export function EssentialsGrid({ view }: Props) {
           let tooltip = ariaLabel
           if (pageTitle && site) {
             tooltip = `${pageTitle}\n${site}`
+          }
+          if (tab.inOtherWindow) {
+            tooltip = t('Open in another window')
           }
           const previewInfo = view.linkPreview
           let previewTab: TabView | null = null

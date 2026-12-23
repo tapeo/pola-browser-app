@@ -84,6 +84,8 @@ describe('tab context menu', () => {
       'Private tab',
       'Reload icon',
       '|',
+      'Open in new window',
+      '|',
       'Pin to space',
       'Add to essentials',
       'Move to space',
@@ -109,6 +111,8 @@ describe('tab context menu', () => {
       'Open in a private tab',
       'Reload icon',
       '|',
+      'Open in new window',
+      '|',
       'Unpin',
       'Add to essentials',
       'Move to space',
@@ -131,6 +135,8 @@ describe('tab context menu', () => {
       'Open in a private tab',
       'Reload icon',
       '|',
+      'Open in new window',
+      '|',
       'Pin to space',
       'Remove from essentials',
       '|',
@@ -139,6 +145,17 @@ describe('tab context menu', () => {
       'Unload',
       'Close'
     ])
+  })
+
+  it('offers opening in a new window and showing in this window when open elsewhere', () => {
+    const regular = buildTabMenuItems(baseInput({ kind: 'regular' }))
+    expect(findItem(regular, 'Open in new window')).toMatchObject({ commandId: 'tabs.openInNewWindow' })
+    expect(findItem(regular, 'Show in this window')).toBeUndefined()
+    const elsewhere = buildTabMenuItems(baseInput({ kind: 'regular', inOtherWindow: true }))
+    expect(findItem(elsewhere, 'Show in this window')).toMatchObject({ commandId: 'tabs.showInWindow' })
+    const privateTab = buildTabMenuItems(baseInput({ kind: 'regular', privateTab: true, inOtherWindow: true }))
+    expect(findItem(privateTab, 'Open in new window')).toBeUndefined()
+    expect(findItem(privateTab, 'Show in this window')).toBeDefined()
   })
 
   it('shows Unmute tab when the tab is muted', () => {
@@ -180,8 +197,9 @@ describe('tab context menu', () => {
     const pinned = groups(buildTabMenuItems({ ...input, kind: 'pinned' }))
     const essential = groups(buildTabMenuItems({ ...input, kind: 'essential' }))
     expect(pinned[1]).toEqual(essential[1])
-    expect(pinned[3]).toEqual(essential[3])
+    expect(pinned[2]).toEqual(essential[2])
     expect(pinned[4]).toEqual(essential[4])
+    expect(pinned[5]).toEqual(essential[5])
   })
 
   it('offers audio, icon reload, private toggle and close actions for a private tab', () => {

@@ -57,10 +57,46 @@ index 67d3be4..d15d8db 100644
          postMessage(message) {
            this._send(message);
 diff --git a/dist/cjs/index.js b/dist/cjs/index.js
-index a91ca8f..7cf86f5 100644
+index a91ca8f..79d835c 100644
 --- a/dist/cjs/index.js
 +++ b/dist/cjs/index.js
-@@ -1846,50 +1846,131 @@ async function readNativeMessagingHostConfig(application) {
+@@ -1136,7 +1136,10 @@ var _TabsAPI = class _TabsAPI {
+     const win = this.ctx.store.tabToWindow.get(tab);
+     this.ctx.store.setActiveTab(tab);
+     this.ctx.store.tabDetailsCache.forEach((tabInfo, cacheTabId) => {
+-      tabInfo.active = tabId === cacheTabId;
++      const cacheTab = this.ctx.store.getTabById(cacheTabId);
++      if (this.ctx.store.tabToWindow.get(cacheTab) === win) {
++        tabInfo.active = tabId === cacheTabId;
++      }
+     });
+     this.ctx.router.broadcastEvent("tabs.onActivated", {
+       tabId,
+@@ -1403,6 +1406,23 @@ var ExtensionStore = class extends import_node_events2.EventEmitter {
+     }
+     this.emit("tab-added", tab);
+   }
++  moveTab(tab, window) {
++    if (!this.tabs.has(tab)) {
++      this.addTab(tab, window);
++      return;
++    }
++    const prevWindow = this.tabToWindow.get(tab);
++    if (prevWindow === window) return;
++    this.tabToWindow.set(tab, window);
++    this.addWindow(window);
++    this.tabDetailsCache.delete(tab.id);
++    if (prevWindow && this.windowToActiveTab.get(prevWindow) === tab) {
++      this.windowToActiveTab.delete(prevWindow);
++    }
++    if (window && !window.isDestroyed() && !this.windowToActiveTab.get(window)) {
++      this.setActiveTab(tab);
++    }
++  }
+   removeTab(tab) {
+     if (!this.tabs.has(tab)) return;
+     const tabId = tab.id;
+@@ -1846,50 +1866,131 @@ async function readNativeMessagingHostConfig(application) {
  var NativeMessagingHost = class {
    constructor(extensionId, sender, connectionId, application, keepAlive = true) {
      this.connected = false;
@@ -210,7 +246,7 @@ index a91ca8f..7cf86f5 100644
        return;
      }
      let isFile = false;
-@@ -1899,51 +1980,105 @@ var NativeMessagingHost = class {
+@@ -1899,51 +2000,105 @@ var NativeMessagingHost = class {
      } catch (error) {
        d7("launch: unable to find %s", config.path, error);
      }
@@ -336,7 +372,7 @@ index a91ca8f..7cf86f5 100644
      });
    }
  };
-@@ -1954,6 +2089,25 @@ var RuntimeAPI = class extends import_node_events3.EventEmitter {
+@@ -1954,6 +2109,25 @@ var RuntimeAPI = class extends import_node_events3.EventEmitter {
      super();
      this.ctx = ctx;
      this.hostMap = {};
@@ -362,7 +398,7 @@ index a91ca8f..7cf86f5 100644
      this.connectNative = async (event, connectionId, application) => {
        const host = new NativeMessagingHost(
          event.extension.id,
-@@ -1964,8 +2118,7 @@ var RuntimeAPI = class extends import_node_events3.EventEmitter {
+@@ -1964,8 +2138,7 @@ var RuntimeAPI = class extends import_node_events3.EventEmitter {
        this.hostMap[connectionId] = host;
      };
      this.disconnectNative = (event, connectionId) => {
@@ -372,7 +408,7 @@ index a91ca8f..7cf86f5 100644
      };
      this.sendNativeMessage = async (event, application, message) => {
        const connectionId = (0, import_node_crypto.randomUUID)();
-@@ -1989,6 +2142,13 @@ var RuntimeAPI = class extends import_node_events3.EventEmitter {
+@@ -1989,6 +2162,13 @@ var RuntimeAPI = class extends import_node_events3.EventEmitter {
          await this.ctx.store.createTab({ url, active: true });
        }
      };
@@ -386,11 +422,59 @@ index a91ca8f..7cf86f5 100644
      const handle = this.ctx.router.apiHandler();
      handle("runtime.connectNative", this.connectNative, { permission: "nativeMessaging" });
      handle("runtime.disconnectNative", this.disconnectNative, { permission: "nativeMessaging" });
+@@ -2768,6 +2948,11 @@ var ElectronChromeExtensions = class _ElectronChromeExtensions extends import_no
+     this.checkWebContentsArgument(tab);
+     this.ctx.store.addTab(tab, window);
+   }
++  /** Move a tracked tab to a different window. */
++  moveTab(tab, window) {
++    this.checkWebContentsArgument(tab);
++    this.ctx.store.moveTab(tab, window);
++  }
+   /** Remove webContents from being tracked as a tab. */
+   removeTab(tab) {
+     this.checkWebContentsArgument(tab);
 diff --git a/dist/esm/index.mjs b/dist/esm/index.mjs
-index 4392922..bfc8038 100644
+index 4392922..e7efc50 100644
 --- a/dist/esm/index.mjs
 +++ b/dist/esm/index.mjs
-@@ -1809,50 +1809,131 @@ async function readNativeMessagingHostConfig(application) {
+@@ -1099,7 +1099,10 @@ var _TabsAPI = class _TabsAPI {
+     const win = this.ctx.store.tabToWindow.get(tab);
+     this.ctx.store.setActiveTab(tab);
+     this.ctx.store.tabDetailsCache.forEach((tabInfo, cacheTabId) => {
+-      tabInfo.active = tabId === cacheTabId;
++      const cacheTab = this.ctx.store.getTabById(cacheTabId);
++      if (this.ctx.store.tabToWindow.get(cacheTab) === win) {
++        tabInfo.active = tabId === cacheTabId;
++      }
+     });
+     this.ctx.router.broadcastEvent("tabs.onActivated", {
+       tabId,
+@@ -1366,6 +1369,23 @@ var ExtensionStore = class extends EventEmitter2 {
+     }
+     this.emit("tab-added", tab);
+   }
++  moveTab(tab, window) {
++    if (!this.tabs.has(tab)) {
++      this.addTab(tab, window);
++      return;
++    }
++    const prevWindow = this.tabToWindow.get(tab);
++    if (prevWindow === window) return;
++    this.tabToWindow.set(tab, window);
++    this.addWindow(window);
++    this.tabDetailsCache.delete(tab.id);
++    if (prevWindow && this.windowToActiveTab.get(prevWindow) === tab) {
++      this.windowToActiveTab.delete(prevWindow);
++    }
++    if (window && !window.isDestroyed() && !this.windowToActiveTab.get(window)) {
++      this.setActiveTab(tab);
++    }
++  }
+   removeTab(tab) {
+     if (!this.tabs.has(tab)) return;
+     const tabId = tab.id;
+@@ -1809,50 +1829,131 @@ async function readNativeMessagingHostConfig(application) {
  var NativeMessagingHost = class {
    constructor(extensionId, sender, connectionId, application, keepAlive = true) {
      this.connected = false;
@@ -540,7 +624,7 @@ index 4392922..bfc8038 100644
        return;
      }
      let isFile = false;
-@@ -1862,51 +1943,105 @@ var NativeMessagingHost = class {
+@@ -1862,51 +1963,105 @@ var NativeMessagingHost = class {
      } catch (error) {
        d7("launch: unable to find %s", config.path, error);
      }
@@ -666,7 +750,7 @@ index 4392922..bfc8038 100644
      });
    }
  };
-@@ -1917,6 +2052,25 @@ var RuntimeAPI = class extends EventEmitter3 {
+@@ -1917,6 +2072,25 @@ var RuntimeAPI = class extends EventEmitter3 {
      super();
      this.ctx = ctx;
      this.hostMap = {};
@@ -692,7 +776,7 @@ index 4392922..bfc8038 100644
      this.connectNative = async (event, connectionId, application) => {
        const host = new NativeMessagingHost(
          event.extension.id,
-@@ -1927,8 +2081,7 @@ var RuntimeAPI = class extends EventEmitter3 {
+@@ -1927,8 +2101,7 @@ var RuntimeAPI = class extends EventEmitter3 {
        this.hostMap[connectionId] = host;
      };
      this.disconnectNative = (event, connectionId) => {
@@ -702,7 +786,7 @@ index 4392922..bfc8038 100644
      };
      this.sendNativeMessage = async (event, application, message) => {
        const connectionId = randomUUID();
-@@ -1952,6 +2105,13 @@ var RuntimeAPI = class extends EventEmitter3 {
+@@ -1952,6 +2125,13 @@ var RuntimeAPI = class extends EventEmitter3 {
          await this.ctx.store.createTab({ url, active: true });
        }
      };
@@ -716,3 +800,15 @@ index 4392922..bfc8038 100644
      const handle = this.ctx.router.apiHandler();
      handle("runtime.connectNative", this.connectNative, { permission: "nativeMessaging" });
      handle("runtime.disconnectNative", this.disconnectNative, { permission: "nativeMessaging" });
+@@ -2731,6 +2911,11 @@ var ElectronChromeExtensions = class _ElectronChromeExtensions extends EventEmit
+     this.checkWebContentsArgument(tab);
+     this.ctx.store.addTab(tab, window);
+   }
++  /** Move a tracked tab to a different window. */
++  moveTab(tab, window) {
++    this.checkWebContentsArgument(tab);
++    this.ctx.store.moveTab(tab, window);
++  }
+   /** Remove webContents from being tracked as a tab. */
+   removeTab(tab) {
+     this.checkWebContentsArgument(tab);

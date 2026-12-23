@@ -64,6 +64,9 @@ export function createLinuxShellWindowDriver(env: Record<string, string | undefi
     },
     supportsGlobalCursor() {
       return !wayland
+    },
+    installAppActions() {
+      return
     }
   }
 }

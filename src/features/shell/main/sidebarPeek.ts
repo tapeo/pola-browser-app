@@ -1,5 +1,6 @@
 import { WebContentsView, screen } from 'electron'
 import type { BrowserWindow, WebContents } from 'electron'
+import { attachView, detachView, getCurrentWindowId, getViewWindow, getWindowById } from './index'
 import { z } from 'zod'
 import { SIDEBAR_PEEK_CLOSE_DELAY_MS } from '@/shared/common/constants'
 import type { FeatureContext } from '@/shared/main/feature'
@@ -27,6 +28,7 @@ let pollTimer: ReturnType<typeof setInterval> | null = null
 let closeTimer: ReturnType<typeof setTimeout> | null = null
 let outsideSince: number | null = null
 let pointerInside = false
+let peekWindowId: number | null = null
 
 export function isSidebarPeeking(): boolean {
   return peeking
@@ -59,6 +61,16 @@ function edgeEligible(): boolean {
   return true
 }
 
+function peekWindow(): BrowserWindow | null {
+  if (peekWindowId !== null) {
+    const owner = getWindowById(peekWindowId)
+    if (owner) {
+      return owner
+    }
+  }
+  return depsRef?.getWindow() ?? null
+}
+
 function destroyEdgeView(): void {
   const view = edgeView
   if (!view) {
@@ -69,14 +81,7 @@ function destroyEdgeView(): void {
     unregisterEdgeContents()
     unregisterEdgeContents = null
   }
-  const window = depsRef?.getWindow()
-  if (window && !window.isDestroyed()) {
-    try {
-      window.contentView.removeChildView(view)
-    } catch (error) {
-      console.warn('[pola] sidebar edge removal failed', error)
-    }
-  }
+  detachView(view)
   try {
     if (!view.webContents.isDestroyed()) {
       view.webContents.close()
@@ -96,7 +101,7 @@ function ensureEdgeView(): WebContentsView | null {
   if (!depsRef) {
     return null
   }
-  const window = depsRef.getWindow()
+  const window = peekWindow()
   if (!window || window.isDestroyed()) {
     return null
   }
@@ -111,7 +116,7 @@ function ensureEdgeView(): WebContentsView | null {
     }
   })
   created.setBackgroundColor('#00000000')
-  window.contentView.addChildView(created)
+  attachView(created, window)
   created.setVisible(false)
   created.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   created.webContents.on('focus', () => {
@@ -124,6 +129,7 @@ function ensureEdgeView(): WebContentsView | null {
     destroyEdgeView()
   })
   unregisterEdgeContents = depsRef.registerRenderer(created.webContents)
+  peekWindowId = window.id
   edgeView = created
   depsRef.loadEdgeRenderer(created.webContents)
   return created
@@ -133,14 +139,21 @@ function applyEdgeLayout(): void {
   if (!ctxRef || !depsRef) {
     return
   }
-  const window = depsRef.getWindow()
+  if (peekWindowId !== null && peekWindowId !== getCurrentWindowId()) {
+    return
+  }
+  const window = peekWindow()
   if (!window || window.isDestroyed()) {
     return
   }
   const layout = ctxRef.layout.compute()
   const bounds = sidebarEdgeBounds(layout, ctxRef.layout.getSidebarPosition(), edgeEligible())
   if (!bounds) {
-    if (edgeView && !edgeView.webContents.isDestroyed()) {
+    if (
+      edgeView &&
+      !edgeView.webContents.isDestroyed() &&
+      (getViewWindow(edgeView)?.id ?? getCurrentWindowId()) === getCurrentWindowId()
+    ) {
       edgeView.setVisible(false)
     }
     return
@@ -149,7 +162,7 @@ function applyEdgeLayout(): void {
   if (!view) {
     return
   }
-  window.contentView.addChildView(view)
+  attachView(view, window)
   view.setBounds(bounds)
   view.setVisible(true)
 }
@@ -217,7 +230,7 @@ function pollPeek(): void {
     stopPoll()
     return
   }
-  const window = depsRef.getWindow()
+  const window = peekWindow()
   if (!window || window.isDestroyed()) {
     endPeek()
     return
@@ -242,6 +255,7 @@ function startPeek(): boolean {
     return false
   }
   peeking = true
+  peekWindowId = getCurrentWindowId()
   outsideSince = null
   pointerInside = false
   ctxRef.layout.setSidebarHold('peek', true)
@@ -284,6 +298,14 @@ export function setupSidebarPeek(ctx: FeatureContext, deps: SidebarPeekDeps): vo
   })
   ctx.layout.onChange(() => {
     applyEdgeLayout()
+  })
+  ctx.events.on('window.closed', (payload) => {
+    const windowId = (payload as { windowId: number }).windowId
+    if (peekWindowId === windowId) {
+      endPeek()
+      destroyEdgeView()
+      peekWindowId = null
+    }
   })
   const window = deps.getWindow()
   if (window && !window.isDestroyed()) {

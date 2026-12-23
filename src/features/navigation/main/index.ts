@@ -7,12 +7,16 @@ import type { FeatureContext } from '@/shared/main/feature'
 import { getTabManager } from '@/features/tabs/main'
 import { getProfile, getProfiles } from '@/features/profiles/main'
 import {
+  attachView,
+  barePreloadPath,
   focusMainContent,
+  getCurrentWindowId,
   getMainWindow,
+  getViewWindow,
+  getWindowById,
   isMainContent,
   loadRendererContents,
-  registerRendererContents,
-  barePreloadPath
+  registerRendererContents
 } from '@/features/shell/main'
 import { newTabPanelBounds, newTabRegion } from './panelBounds'
 import { SWIPE_CHANNEL } from '../shared/swipe'
@@ -31,6 +35,17 @@ let newTabCardHeight = NEW_TAB_PANEL_HEIGHT
 let newTabView: WebContentsView | null = null
 let unregisterNewTabContents: (() => void) | null = null
 let profileMenuOpen = false
+let newTabWindowId: number | null = null
+
+function newTabOwnerWindow(): Electron.BrowserWindow | null {
+  if (newTabWindowId !== null) {
+    const owner = getWindowById(newTabWindowId)
+    if (owner) {
+      return owner
+    }
+  }
+  return getMainWindow()
+}
 
 function focusNewTabInput(view: WebContentsView): void {
   if (view.webContents.isDestroyed()) {
@@ -44,7 +59,7 @@ function ensureNewTabView(): WebContentsView | null {
   if (newTabView && !newTabView.webContents.isDestroyed()) {
     return newTabView
   }
-  const window = getMainWindow()
+  const window = newTabOwnerWindow()
   if (!window || window.isDestroyed()) {
     return null
   }
@@ -59,7 +74,7 @@ function ensureNewTabView(): WebContentsView | null {
     }
   })
   created.setBackgroundColor('#00000000')
-  window.contentView.addChildView(created)
+  attachView(created, window)
   created.setVisible(false)
   created.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   created.webContents.on('did-finish-load', () => {
@@ -67,8 +82,11 @@ function ensureNewTabView(): WebContentsView | null {
       focusNewTabInput(created)
     }
   })
-  unregisterNewTabContents = registerRendererContents(created.webContents)
+  unregisterNewTabContents = registerRendererContents(created.webContents, window.id)
   newTabView = created
+  if (newTabWindowId === null) {
+    newTabWindowId = window.id
+  }
   loadRendererContents(created.webContents, 'newtab')
   return created
 }
@@ -77,12 +95,14 @@ function applyNewTabLayout(): void {
   if (!newTabView || newTabView.webContents.isDestroyed()) {
     return
   }
-  const window = getMainWindow()
+  const window = newTabOwnerWindow()
   if (!window || window.isDestroyed()) {
     return
   }
-  if (!newTabOpen) {
-    newTabView.setVisible(false)
+  if (!newTabOpen || (newTabWindowId !== null && newTabWindowId !== getCurrentWindowId()) || getCurrentWindowId() !== window.id) {
+    if (getViewWindow(newTabView)?.id === window.id) {
+      newTabView.setVisible(false)
+    }
     return
   }
   const current = ctxRef
@@ -96,7 +116,7 @@ function applyNewTabLayout(): void {
     return
   }
   const region = newTabRegion(layout, current.layout.getSidebarPosition())
-  window.contentView.addChildView(newTabView)
+  attachView(newTabView, window)
   newTabView.setBounds(newTabPanelBounds(layout.tab, region, layout.windowWidth, newTabCardHeight))
   newTabView.setVisible(true)
 }
@@ -120,6 +140,15 @@ function focusActiveContent(): void {
 }
 
 function openNewTabPanel(mode: 'new' | 'edit' = 'new', privateMode = false): void {
+  const currentWindow = getMainWindow()
+  if (!currentWindow || currentWindow.isDestroyed()) {
+    return
+  }
+  const ownerChanged = newTabWindowId !== null && newTabWindowId !== currentWindow.id
+  if (ownerChanged) {
+    newTabWindowId = currentWindow.id
+    newTabOpen = false
+  }
   const view = ensureNewTabView()
   if (!view) {
     return
@@ -192,7 +221,16 @@ function closeNewTabPanel(returnFocus = true): void {
   newTabUrl = ''
   newTabPrivate = false
   newTabCardHeight = NEW_TAB_PANEL_HEIGHT
-  applyNewTabLayout()
+  const owner = newTabOwnerWindow()
+  if (owner && !owner.isDestroyed() && newTabWindowId === getCurrentWindowId()) {
+    applyNewTabLayout()
+  } else if (newTabView && !newTabView.webContents.isDestroyed()) {
+    try {
+      newTabView.setVisible(false)
+    } catch {
+      // ignore
+    }
+  }
   ctxRef?.ui.notify()
   if (returnFocus) {
     focusActiveContent()
@@ -201,9 +239,12 @@ function closeNewTabPanel(returnFocus = true): void {
 
 export function registerNavigation(ctx: FeatureContext): void {
   ctxRef = ctx
-  ctx.view.register(() => ({
-    newTab: { open: newTabOpen, mode: newTabMode, url: newTabUrl, requestId: newTabRequestId, private: newTabPrivate }
-  }))
+  ctx.view.register(() => {
+    const visible = newTabOpen && newTabWindowId === getCurrentWindowId()
+    return {
+      newTab: { open: visible, mode: newTabMode, url: newTabUrl, requestId: newTabRequestId, private: newTabPrivate }
+    }
+  })
 
   ipcMain.on(SWIPE_CHANNEL, (event, rawDirection: unknown) => {
     handleSwipe(event.sender.id, rawDirection)
@@ -534,6 +575,24 @@ export function startNavigation(ctx: FeatureContext): void {
   ctx.events.on('tab.dropped', () => {
     if (newTabOpen) {
       closeNewTabPanel(false)
+    }
+  })
+  ctx.events.on('window.before-close', (payload) => {
+    const data = payload as { windowId: number; nextWindow: Electron.BrowserWindow | null }
+    if (newTabWindowId !== data.windowId) {
+      return
+    }
+    newTabOpen = false
+    if (newTabView && !newTabView.webContents.isDestroyed()) {
+      try {
+        newTabView.setVisible(false)
+        if (data.nextWindow && !data.nextWindow.isDestroyed()) {
+          attachView(newTabView, data.nextWindow)
+          newTabWindowId = data.nextWindow.id
+        }
+      } catch {
+        // ignore
+      }
     }
   })
   ctx.events.on('active-tab-changed', (payload) => {

@@ -1,3 +1,4 @@
+import { app, Menu } from 'electron'
 import type { ShellWindowDriver } from './platform'
 
 const WINDOW_MATERIAL_OPTIONS = {
@@ -5,7 +6,7 @@ const WINDOW_MATERIAL_OPTIONS = {
   backgroundColor: '#00000000'
 } as const
 
-let lastTrafficLightsShown: boolean | null = null
+const lastTrafficLightsShown = new WeakMap<object, boolean>()
 
 export const darwinShellWindowDriver: ShellWindowDriver = {
   mainWindowChromeOptions() {
@@ -40,10 +41,10 @@ export const darwinShellWindowDriver: ShellWindowDriver = {
     if (window.isDestroyed()) {
       return
     }
-    if (lastTrafficLightsShown === shown) {
+    if (lastTrafficLightsShown.get(window) === shown) {
       return
     }
-    lastTrafficLightsShown = shown
+    lastTrafficLightsShown.set(window, shown)
     window.setWindowButtonVisibility(shown)
   },
   supportsWindowPosition() {
@@ -51,5 +52,22 @@ export const darwinShellWindowDriver: ShellWindowDriver = {
   },
   supportsGlobalCursor() {
     return true
+  },
+  installAppActions(actions) {
+    if (!app.dock) {
+      return
+    }
+    try {
+      app.dock.setMenu(
+        Menu.buildFromTemplate([
+          {
+            label: actions.newWindowLabel,
+            click: () => actions.newWindow()
+          }
+        ])
+      )
+    } catch {
+      // dock menu is optional
+    }
   }
 }

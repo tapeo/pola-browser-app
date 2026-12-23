@@ -28,6 +28,7 @@ export interface ShellWindowDriver {
   applySidebarTrafficLights(window: BrowserWindow, shown: boolean): void
   supportsWindowPosition(): boolean
   supportsGlobalCursor(): boolean
+  installAppActions(actions: { newWindowLabel: string; newWindow: () => void }): void
 }
 
 const DRIVERS: Record<PolaPlatform, ShellWindowDriver> = {

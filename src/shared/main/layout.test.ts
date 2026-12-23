@@ -12,6 +12,80 @@ function makeLayout(overrides?: Partial<WindowInfo>): LayoutRegistry {
   return layout
 }
 
+describe('LayoutRegistry per window state', () => {
+  it('keeps independent motion and holds for two windows', () => {
+    const layout = new LayoutRegistry()
+    let current = 1
+    const infos: Record<number, WindowInfo> = {
+      1: { width: 1000, height: 800, htmlFullScreen: false, sidebarVisible: true },
+      2: { width: 800, height: 600, htmlFullScreen: false, sidebarVisible: false }
+    }
+    layout.setWindowProvider(() => infos[current]!)
+    layout.registerRegion('left', () => 260)
+    layout.setWindowContext({
+      currentId: () => current,
+      withWindow: (id, fn) => {
+        const previous = current
+        current = id
+        try {
+          return fn()
+        } finally {
+          current = previous
+        }
+      },
+      ids: () => [1, 2]
+    })
+    const first = layout.compute()
+    expect(first.tab.x).toBe(261)
+    current = 2
+    const second = layout.compute()
+    expect(second.tab.x).toBe(0)
+    layout.setSidebarHold('peek', true)
+    expect(layout.isSidebarHeld()).toBe(true)
+    current = 1
+    expect(layout.isSidebarHeld()).toBe(false)
+    expect(layout.compute().tab.x).toBe(261)
+    current = 2
+    expect(layout.compute().tab.x).toBe(261)
+    layout.setSidebarHold('peek', false)
+    expect(layout.compute().tab.x).toBe(0)
+  })
+
+  it('gives full screen only to the window that entered it', () => {
+    const layout = new LayoutRegistry()
+    let current = 1
+    const fullScreen: Record<number, boolean> = { 1: false, 2: false }
+    layout.setWindowProvider(() => ({
+      width: 1000,
+      height: 800,
+      htmlFullScreen: fullScreen[current]!,
+      sidebarVisible: true
+    }))
+    layout.registerRegion('left', () => 260)
+    layout.setWindowContext({
+      currentId: () => current,
+      withWindow: (id, fn) => {
+        const previous = current
+        current = id
+        try {
+          return fn()
+        } finally {
+          current = previous
+        }
+      },
+      ids: () => [1, 2]
+    })
+    expect(layout.compute().htmlFullScreen).toBe(false)
+    current = 2
+    fullScreen[2] = true
+    expect(layout.compute().htmlFullScreen).toBe(true)
+    expect(layout.compute().tab.x).toBe(0)
+    current = 1
+    expect(layout.compute().htmlFullScreen).toBe(false)
+    expect(layout.compute().tab.x).toBe(261)
+  })
+})
+
 describe('LayoutRegistry sidebar position', () => {
   it('keeps the sidebar on the left by default', () => {
     const layout = makeLayout()

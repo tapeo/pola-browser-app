@@ -332,24 +332,24 @@ async function createChromeExtensions(profileId: string, profileSession: Session
     })
     instances.set(profileId, instance)
     const manager = getTabManager()
-    const window = getMainWindow()
-    if (window && !window.isDestroyed()) {
-      const activeTabId = manager.getActiveTabId()
-      for (const item of manager.listRuntimes()) {
-        const record = manager.getRecord(item.tabId)
-        if (!record || record.profileId !== profileId || !item.webContents || item.webContents.isDestroyed()) {
-          continue
-        }
-        try {
-          withSuppressedTabSelection(() => {
-            instance.addTab(item.webContents!, window)
-            if (activeTabId === item.tabId) {
-              instance.selectTab(item.webContents!)
-            }
-          })
-        } catch {
-          // The tab may be closing.
-        }
+    for (const item of manager.listRuntimes()) {
+      const record = manager.getRecord(item.tabId)
+      if (!record || record.profileId !== profileId || !item.webContents || item.webContents.isDestroyed()) {
+        continue
+      }
+      const tabWindow = manager.getWindowOfTab(item.tabId)
+      if (!tabWindow || tabWindow.isDestroyed()) {
+        continue
+      }
+      try {
+        withSuppressedTabSelection(() => {
+          instance.addTab(item.webContents!, tabWindow)
+          if (manager.getActiveTabIdForWindow(tabWindow.id) === item.tabId) {
+            instance.selectTab(item.webContents!)
+          }
+        })
+      } catch {
+        // The tab may be closing.
       }
     }
   } catch (error) {
@@ -474,6 +474,22 @@ export function startExtensionRuntime(): void {
           instance.removeTab(webContents)
         } catch {
           return
+        }
+      }
+    },
+    onTabMoved: (_tabId, webContents, window) => {
+      const record = manager.getRecord(_tabId)
+      if (!record) {
+        return
+      }
+      const instance = instances.get(record.profileId) as
+        | (ElectronChromeExtensionsType & { moveTab?: (tab: Electron.WebContents, window: Electron.BaseWindow) => void })
+        | undefined
+      if (instance?.moveTab) {
+        try {
+          instance.moveTab(webContents, window)
+        } catch {
+          // extension tab may be closing
         }
       }
     },

@@ -1,9 +1,14 @@
 import { WebContentsView } from 'electron'
 
 import {
+  attachView,
   barePreloadPath,
+  detachView,
   focusMainContent,
+  getCurrentWindowId,
   getMainWindow,
+  getViewWindow,
+  getWindowById,
   loadRendererContents,
   registerRendererContents
 } from '@/features/shell/main'
@@ -19,8 +24,15 @@ let attached = false
 let hookedWindow: Electron.BrowserWindow | null = null
 let resizeListener: (() => void) | null = null
 let closedListener: (() => void) | null = null
+let overlayWindowId: number | null = null
 
 function activeWindow(): Electron.BrowserWindow | null {
+  if (overlayWindowId !== null) {
+    const owner = getWindowById(overlayWindowId)
+    if (owner) {
+      return owner
+    }
+  }
   const window = getMainWindow()
   if (!window || window.isDestroyed()) {
     return null
@@ -39,15 +51,10 @@ function applyBounds(view: WebContentsView): void {
 
 function detachOverlay(): void {
   const view = overlayView
-  const window = activeWindow()
   if (view && !view.webContents.isDestroyed()) {
     view.setVisible(false)
-    if (attached && window) {
-      try {
-        window.contentView.removeChildView(view)
-      } catch (error) {
-        console.warn('[pola] site settings view detach failed', error)
-      }
+    if (attached) {
+      detachView(view)
     }
   }
   attached = false
@@ -140,16 +147,22 @@ export function setupOverlay(host: OverlayHost): void {
 }
 
 export function openOverlay(): boolean {
-  const window = activeWindow()
-  if (!window) {
+  const currentId = getCurrentWindowId()
+  const current = getWindowById(currentId)
+  if (!current) {
     return false
   }
   const view = ensureOverlay()
   if (!view) {
     return false
   }
-  if (!attached) {
-    window.contentView.addChildView(view)
+  if (overlayWindowId !== currentId) {
+    overlayWindowId = currentId
+    hookWindow(current)
+    detachOverlay()
+  }
+  if (!attached || getViewWindow(view)?.id !== currentId) {
+    attachView(view, current)
     attached = true
   }
   applyBounds(view)

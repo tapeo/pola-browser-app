@@ -72,6 +72,10 @@ export function captureOpenUrls(): void {
     }
   })
   app.on('second-instance', (_event, argv, workingDirectory) => {
+    if (argv.includes('--new-window')) {
+      void ctxRef?.commands.execute('window.new', undefined, { source: 'system' })
+      return
+    }
     let openedAny = false
     for (const arg of argv.slice(1)) {
       const url = toLaunchUrl(arg, workingDirectory)

@@ -71,6 +71,9 @@ function TabRowComponent({ view, tab, defaultProfileId, nextId, dropTarget, setD
   if (inPanel) {
     className += ' in-panel'
   }
+  if (tab.inOtherWindow) {
+    className += ' in-other-window'
+  }
   if (privateTab) {
     className += ' private'
   }
@@ -107,6 +110,8 @@ function TabRowComponent({ view, tab, defaultProfileId, nextId, dropTarget, setD
   let rowTitle = title
   if (inPanel) {
     rowTitle = t('Shown in side panel')
+  } else if (tab.inOtherWindow) {
+    rowTitle = t('Open in another window')
   }
   const markStyle = dropMarkStyle(mark, tab.record.id, lineDepthValue)
   return (

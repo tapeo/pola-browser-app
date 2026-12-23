@@ -17,7 +17,7 @@ import {
   resolveProfileId
 } from '@/features/profiles/main'
 import { mainOutPath } from '@/shared/main/app-paths'
-import { getMainWindow, isHtmlFullScreen, isMainWindowClosing, setHtmlFullScreen } from '@/features/shell/main'
+import { getCurrentWindowId, getMainWindow, getWindowById, isHtmlFullScreen, isAppQuitting, setHtmlFullScreen, setWindowTitle } from '@/features/shell/main'
 import { WEBAUTHN_MODE_ARGUMENT } from '@/features/webauthn/shared/contract'
 import { createTabRecord, trimHistory, type TabsSlice } from './state'
 import { decodeFavicon } from './favicon'
@@ -96,6 +96,7 @@ export interface TabHooks {
   onTabCreated(tabId: string, webContents: WebContents): void
   onTabSelected(tabId: string, webContents: WebContents): void
   onTabRemoved(tabId: string, webContents: WebContents): void
+  onTabMoved?(tabId: string, webContents: WebContents, window: Electron.BrowserWindow): void
   getContextMenuItems(webContents: WebContents, params: ContextMenuParams): MenuItem[]
 }
 
@@ -179,16 +180,17 @@ export class TabManager {
   private tabsHandle: { get(): TabsSlice; update(mutate: (draft: TabsSlice) => void): void }
   private runtimes = new Map<string, RuntimeEntry>()
   private tabByWebContentsId = new Map<number, string>()
-  private activeTabId: string | null = null
+  private activeTabByWindow = new Map<number, string | null>()
+  private dockedByWindow = new Map<number, string | null>()
+  private tabOwner = new Map<string, number>()
   private hooks: TabHooks | null = null
   private popupHandler: PopupTabHandler | null = null
   private openUrlHandler: OpenUrlHandler | null = null
   private faviconCacheProvider: FaviconCacheProvider | null = null
   private internalRemovalIds = new Set<number>()
   private backgroundAdoptions = new Set<string>()
-  private dockedTabId: string | null = null
   private previewByParent = new Map<string, string>()
-  private previewOverlayView: WebContentsView | null = null
+  private previewOverlayByWindow = new Map<number, WebContentsView | null>()
   private heldModifiers = new Map<number, Set<string>>()
   private startedAt = Date.now()
   private warmOrder: string[] = []
@@ -197,6 +199,114 @@ export class TabManager {
   private readonly warmGraceMs = 10000
   private spareViews = new Map<string, WebContentsView>()
   private spareTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
+  private get activeTabId(): string | null {
+    return this.activeTabByWindow.get(getCurrentWindowId()) ?? null
+  }
+
+  private set activeTabId(value: string | null) {
+    this.activeTabByWindow.set(getCurrentWindowId(), value)
+  }
+
+  private get dockedTabId(): string | null {
+    return this.dockedByWindow.get(getCurrentWindowId()) ?? null
+  }
+
+  private set dockedTabId(value: string | null) {
+    this.dockedByWindow.set(getCurrentWindowId(), value)
+  }
+
+  getActiveTabIdForWindow(windowId: number): string | null {
+    return this.activeTabByWindow.get(windowId) ?? null
+  }
+
+  getWindowIdShowingTab(tabId: string): number | null {
+    for (const [windowId, active] of this.activeTabByWindow) {
+      if (active === tabId) {
+        return windowId
+      }
+    }
+    for (const [windowId, docked] of this.dockedByWindow) {
+      if (docked === tabId) {
+        return windowId
+      }
+    }
+    return null
+  }
+
+  isActiveInOtherWindow(tabId: string): boolean {
+    const owner = this.getWindowIdShowingTab(tabId)
+    return owner !== null && owner !== getCurrentWindowId()
+  }
+
+  private syncWindowTitle(tabId: string | null): void {
+    if (!tabId) {
+      setWindowTitle(null)
+      return
+    }
+    const record = this.getRecord(tabId)
+    if (!record) {
+      setWindowTitle(null)
+      return
+    }
+    setWindowTitle(record.title || record.url || null, isPrivateProfileId(record.profileId))
+  }
+
+  getWindowOfTab(tabId: string): Electron.BrowserWindow | null {
+    const ownerId = this.tabOwner.get(tabId)
+    if (ownerId !== undefined) {
+      const owner = getWindowById(ownerId)
+      if (owner) {
+        return owner
+      }
+    }
+    return getMainWindow()
+  }
+
+  private attachTabView(tabId: string, view: WebContentsView, window: Electron.BrowserWindow): void {
+    const previousId = this.tabOwner.get(tabId)
+    if (previousId === window.id) {
+      return
+    }
+    if (previousId !== undefined) {
+      const previous = getWindowById(previousId)
+      if (previous && previous.id !== window.id) {
+        try {
+          previous.contentView.removeChildView(view)
+        } catch {
+          // ignore
+        }
+      }
+    }
+    window.contentView.addChildView(view)
+    this.tabOwner.set(tabId, window.id)
+    const entry = this.runtimes.get(tabId)
+    if (entry) {
+      entry.bounds = null
+    }
+    if (previousId !== undefined && previousId !== window.id) {
+      try {
+        this.hooks?.onTabMoved?.(tabId, view.webContents, window)
+      } catch {
+        // extensions may be closing
+      }
+    }
+  }
+
+  private detachTabView(tabId: string, view: WebContentsView): void {
+    const ownerId = this.tabOwner.get(tabId)
+    if (ownerId !== undefined) {
+      const owner = getWindowById(ownerId)
+      if (owner) {
+        try {
+          owner.contentView.removeChildView(view)
+        } catch {
+          // ignore
+        }
+      }
+    }
+    this.tabOwner.delete(tabId)
+  }
 
   private knownTabViews(): Set<WebContentsView> {
     const views = new Set<WebContentsView>()
@@ -220,7 +330,7 @@ export class TabManager {
       const contentView = window.contentView
       const children = [...(contentView.children as Electron.View[])]
       const tabViews = this.knownTabViews()
-      const overlay = this.previewOverlayView
+      const overlay = this.previewOverlayByWindow.get(getCurrentWindowId()) ?? null
       const activePreviewId = this.getActivePreviewId()
       const previewView = activePreviewId ? this.runtimes.get(activePreviewId)?.view ?? null : null
       const overlayVisible = Boolean(overlay && !this.isWebContentsDestroyed(overlay.webContents) && overlay.getVisible())
@@ -305,6 +415,9 @@ export class TabManager {
     for (const [parentTabId, previewId] of this.previewByParent) {
       const entry = this.runtimes.get(previewId)
       if (!entry || !entry.view) {
+        continue
+      }
+      if ((this.tabOwner.get(previewId) ?? getCurrentWindowId()) !== getCurrentWindowId()) {
         continue
       }
       const visible = previewId === activePreviewId && parentTabId === this.activeTabId && !entry.crashed
@@ -738,9 +851,62 @@ export class TabManager {
       const data = payload as { tabId: string | null }
       this.applyActiveTab(data.tabId)
     })
+    this.ctx.events.on('window.created', (payload) => {
+      const data = payload as { windowId: number }
+      this.activeTabByWindow.set(data.windowId, null)
+      this.dockedByWindow.set(data.windowId, null)
+    })
+    this.ctx.events.on('window.before-close', (payload) => {
+      const data = payload as { windowId: number; nextWindow: Electron.BrowserWindow | null }
+      this.handleWindowClosing(data.windowId, data.nextWindow)
+    })
+    this.ctx.events.on('window.closed', (payload) => {
+      const data = payload as { windowId: number }
+      this.activeTabByWindow.delete(data.windowId)
+      this.dockedByWindow.delete(data.windowId)
+      this.releaseSpareViews(data.windowId)
+    })
     this.ctx.layout.onChange(() => {
       this.applyBounds()
     })
+  }
+
+  private handleWindowClosing(windowId: number, nextWindow: Electron.BrowserWindow | null): void {
+    for (const [tabId, ownerId] of [...this.tabOwner]) {
+      if (ownerId !== windowId) {
+        continue
+      }
+      const entry = this.runtimes.get(tabId)
+      const view = entry?.view
+      if (!view || this.isWebContentsDestroyed(view.webContents)) {
+        this.tabOwner.delete(tabId)
+        continue
+      }
+      const closing = getWindowById(windowId)
+      if (closing) {
+        try {
+          closing.contentView.removeChildView(view)
+        } catch {
+          // ignore
+        }
+      }
+      if (nextWindow && !nextWindow.isDestroyed()) {
+        try {
+          nextWindow.contentView.addChildView(view)
+          view.setVisible(false)
+          this.tabOwner.set(tabId, nextWindow.id)
+          if (entry) {
+            entry.bounds = null
+          }
+          continue
+        } catch {
+          // fall through to detach
+        }
+      }
+      this.tabOwner.delete(tabId)
+    }
+    this.activeTabByWindow.delete(windowId)
+    this.dockedByWindow.delete(windowId)
   }
 
   setHooks(hooks: TabHooks): void {
@@ -760,7 +926,7 @@ export class TabManager {
   }
 
   setPreviewOverlayView(view: WebContentsView | null): void {
-    this.previewOverlayView = view
+    this.previewOverlayByWindow.set(getCurrentWindowId(), view)
   }
 
   getPreviewIdForParent(parentTabId: string): string | null {
@@ -1105,6 +1271,14 @@ export class TabManager {
     if (tabId && tabId === this.dockedTabId) {
       this.undockTab()
     }
+    const windowId = getCurrentWindowId()
+    if (tabId) {
+      for (const [otherId, active] of [...this.activeTabByWindow]) {
+        if (otherId !== windowId && active === tabId) {
+          this.activeTabByWindow.set(otherId, null)
+        }
+      }
+    }
     const previous = this.activeTabId
     if (previous && previous !== tabId && previous !== this.dockedTabId) {
       if (tabId === null) {
@@ -1119,6 +1293,7 @@ export class TabManager {
     }
     this.activeTabId = tabId
     if (!tabId) {
+      this.syncWindowTitle(null)
       this.syncPreviewViews()
       this.ctx.events.emit('link-preview.changed', { previewTabId: null, parentTabId: null })
       this.ctx.ui.notify()
@@ -1140,6 +1315,10 @@ export class TabManager {
     if (!view) {
       return
     }
+    const window = getMainWindow()
+    if (window && !window.isDestroyed()) {
+      this.attachTabView(tabId, view, window)
+    }
     const layout = this.ctx.layout.compute()
     this.syncPreviewViews()
     this.restack(view)
@@ -1147,6 +1326,7 @@ export class TabManager {
     if (!view.getVisible()) {
       view.setVisible(true)
     }
+    this.syncWindowTitle(tabId)
     this.ctx.ui.notify()
     this.ctx.events.emit('tab.activated', { tabId })
     const activePreviewId = this.getActivePreviewId()
@@ -1178,8 +1358,12 @@ export class TabManager {
 
   private applyBounds(): void {
     const layout = this.ctx.layout.compute()
+    const windowId = getCurrentWindowId()
     for (const [tabId, entry] of this.runtimes) {
       if (!entry.view) {
+        continue
+      }
+      if (this.tabOwner.get(tabId) !== windowId) {
         continue
       }
       const record = this.getRecord(tabId)
@@ -1204,16 +1388,21 @@ export class TabManager {
     this.syncPreviewViews()
   }
 
+  private spareKey(profileId: string): string {
+    return `${profileId}@${getCurrentWindowId()}`
+  }
+
   private takeSpareView(profileId: string, profileSession: Electron.Session): WebContentsView | null {
-    const spare = this.spareViews.get(profileId)
+    const key = this.spareKey(profileId)
+    const spare = this.spareViews.get(key)
     if (!spare) {
       return null
     }
-    this.spareViews.delete(profileId)
-    const timer = this.spareTimers.get(profileId)
+    this.spareViews.delete(key)
+    const timer = this.spareTimers.get(key)
     if (timer) {
       clearTimeout(timer)
-      this.spareTimers.delete(profileId)
+      this.spareTimers.delete(key)
     }
     try {
       if (spare.webContents.isDestroyed()) {
@@ -1232,18 +1421,24 @@ export class TabManager {
   }
 
   private scheduleSpareView(profileId: string, profileSession: Electron.Session): void {
-    if (this.spareTimers.has(profileId)) {
+    const key = this.spareKey(profileId)
+    if (this.spareTimers.has(key)) {
       return
     }
+    const windowId = getCurrentWindowId()
     const timer = setTimeout(() => {
-      this.spareTimers.delete(profileId)
+      this.spareTimers.delete(key)
+      if (getCurrentWindowId() !== windowId) {
+        return
+      }
       this.ensureSpareView(profileId, profileSession)
     }, 120)
-    this.spareTimers.set(profileId, timer)
+    this.spareTimers.set(key, timer)
   }
 
   private ensureSpareView(profileId: string, profileSession: Electron.Session): void {
-    const existing = this.spareViews.get(profileId)
+    const key = this.spareKey(profileId)
+    const existing = this.spareViews.get(key)
     if (existing) {
       try {
         if (!existing.webContents.isDestroyed()) {
@@ -1252,7 +1447,7 @@ export class TabManager {
       } catch {
         // fallthrough and recreate
       }
-      this.spareViews.delete(profileId)
+      this.spareViews.delete(key)
     }
     const window = getMainWindow()
     if (!window || window.isDestroyed()) {
@@ -1274,18 +1469,24 @@ export class TabManager {
       window.contentView.addChildView(view, 0)
       view.setVisible(false)
       void view.webContents.loadURL('about:blank').catch(() => undefined)
-      this.spareViews.set(profileId, view)
+      this.spareViews.set(key, view)
     } catch {
       // spare view is an optimization only
     }
   }
 
-  private releaseSpareViews(): void {
-    for (const timer of this.spareTimers.values()) {
-      clearTimeout(timer)
+  private releaseSpareViews(windowId?: number): void {
+    for (const [key, timer] of [...this.spareTimers]) {
+      if (windowId === undefined || key.endsWith(`@${windowId}`)) {
+        clearTimeout(timer)
+        this.spareTimers.delete(key)
+      }
     }
-    this.spareTimers.clear()
-    for (const view of this.spareViews.values()) {
+    for (const [key, view] of [...this.spareViews]) {
+      if (windowId !== undefined && !key.endsWith(`@${windowId}`)) {
+        continue
+      }
+      this.spareViews.delete(key)
       try {
         if (!view.webContents.isDestroyed()) {
           view.webContents.close()
@@ -1294,7 +1495,6 @@ export class TabManager {
         // ignore
       }
     }
-    this.spareViews.clear()
   }
 
   ensureView(tabId: string): RuntimeEntry | null {
@@ -1335,9 +1535,7 @@ export class TabManager {
     entry.crashed = false
     this.attachWebContents(tabId, view)
     this.stylePreviewView(tabId, view)
-    if (!spare) {
-      window.contentView.addChildView(view)
-    }
+    this.attachTabView(tabId, view, window)
     view.setVisible(false)
     view.webContents.setAudioMuted(this.isMuted(tabId))
     const restoring = Boolean(record.history && record.history.entries.length > 0) || record.lastActiveAt < this.startedAt
@@ -1389,7 +1587,7 @@ export class TabManager {
     const entry = this.runtime(tabId)
     entry.view = view
     entry.crashed = false
-    window.contentView.addChildView(view)
+    this.attachTabView(tabId, view, window)
     view.setVisible(false)
     this.attachWebContents(tabId, view)
     this.stylePreviewView(tabId, view)
@@ -1421,6 +1619,9 @@ export class TabManager {
         draft.title = title
       })
       const record = this.getRecord(tabId)
+      if (this.activeTabId === tabId) {
+        this.syncWindowTitle(tabId)
+      }
       if (record?.url) {
         this.ctx.events.emit('tab.metadata-updated', {
           tabId,
@@ -1514,6 +1715,9 @@ export class TabManager {
           this.updateRecord(tabId, (draft) => {
             draft.title = liveTitle
           })
+          if (this.activeTabId === tabId) {
+            this.syncWindowTitle(tabId)
+          }
           this.ctx.events.emit('tab.metadata-updated', {
             tabId,
             profileId: record.profileId,
@@ -2115,13 +2319,8 @@ export class TabManager {
     }
     this.clearDocked(tabId)
     const view = entry.view
-    const window = getMainWindow()
-    if (view && window && !window.isDestroyed()) {
-      try {
-        window.contentView.removeChildView(view)
-      } catch {
-        // The view may already be detached.
-      }
+    if (view) {
+      this.detachTabView(tabId, view)
     }
     this.clearWarm(tabId)
     this.runtimes.delete(tabId)
@@ -2129,13 +2328,15 @@ export class TabManager {
       this.tabByWebContentsId.delete(webContentsId)
     }
     entry.view = null
-    if (this.activeTabId === tabId) {
-      this.activeTabId = null
-      if (isHtmlFullScreen()) {
-        setHtmlFullScreen(false)
+    for (const [windowId, active] of [...this.activeTabByWindow]) {
+      if (active === tabId) {
+        this.activeTabByWindow.set(windowId, null)
       }
     }
-    if (isMainWindowClosing()) {
+    if (isHtmlFullScreen()) {
+      setHtmlFullScreen(false)
+    }
+    if (isAppQuitting()) {
       return
     }
     this.ctx.events.emit('tab.view-destroyed', { tabId, webContentsId })
@@ -2173,14 +2374,7 @@ export class TabManager {
     if (!dead && !entry.crashed && !options?.discardHistory && webContents) {
       this.captureHistory(tabId, webContents)
     }
-    const window = getMainWindow()
-    if (window && !window.isDestroyed()) {
-      try {
-        window.contentView.removeChildView(view)
-      } catch {
-        // The view may already be detached.
-      }
-    }
+    this.detachTabView(tabId, view)
     this.clearWarm(tabId)
     if (!dead && webContents && webContentsId !== null) {
       this.callTabRemovedHook(tabId, webContents, webContentsId)
@@ -2192,6 +2386,11 @@ export class TabManager {
       this.ctx.events.emit('tab.view-destroyed', { tabId, webContentsId })
     }
     entry.view = null
+    for (const [windowId, active] of [...this.activeTabByWindow]) {
+      if (active === tabId) {
+        this.activeTabByWindow.set(windowId, null)
+      }
+    }
     if (!dead && webContents) {
       try {
         webContents.close()
@@ -2199,11 +2398,8 @@ export class TabManager {
         // Already destroyed.
       }
     }
-    if (this.activeTabId === tabId) {
-      this.activeTabId = null
-      if (isHtmlFullScreen()) {
-        setHtmlFullScreen(false)
-      }
+    if (isHtmlFullScreen()) {
+      setHtmlFullScreen(false)
     }
     this.ctx.events.emit('tab.unloaded', { tabId })
     this.ctx.ui.notify()
@@ -2228,14 +2424,7 @@ export class TabManager {
     }
     const webContentsId = entry.webContentsId
     const dead = this.isWebContentsDestroyed(webContents)
-    const window = getMainWindow()
-    if (window && !window.isDestroyed()) {
-      try {
-        window.contentView.removeChildView(view)
-      } catch {
-        // The view may already be detached.
-      }
-    }
+    this.detachTabView(tabId, view)
     this.clearWarm(tabId)
     if (!dead && webContents && webContentsId !== null) {
       this.callTabRemovedHook(tabId, webContents, webContentsId)
@@ -2247,6 +2436,11 @@ export class TabManager {
       this.ctx.events.emit('tab.view-destroyed', { tabId, webContentsId })
     }
     entry.view = null
+    for (const [windowId, active] of [...this.activeTabByWindow]) {
+      if (active === tabId) {
+        this.activeTabByWindow.set(windowId, null)
+      }
+    }
     if (!dead && webContents) {
       try {
         webContents.close()
@@ -2254,11 +2448,8 @@ export class TabManager {
         // Already destroyed.
       }
     }
-    if (this.activeTabId === tabId) {
-      this.activeTabId = null
-      if (isHtmlFullScreen()) {
-        setHtmlFullScreen(false)
-      }
+    if (isHtmlFullScreen()) {
+      setHtmlFullScreen(false)
     }
   }
 
@@ -2479,7 +2670,7 @@ export class TabManager {
   }
 
   private showPageContextMenu(tabId: string, webContents: WebContents, params: ContextMenuParams): void {
-    const window = getMainWindow()
+    const window = this.getWindowOfTab(tabId) ?? getMainWindow()
     if (!window || window.isDestroyed()) {
       return
     }

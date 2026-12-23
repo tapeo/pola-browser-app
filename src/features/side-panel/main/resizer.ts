@@ -1,11 +1,15 @@
 import { WebContentsView, app, webContents } from 'electron'
 import type { FeatureContext } from '@/shared/main/feature'
 import {
+  attachView,
+  barePreloadPath,
+  detachView,
   focusMainContent,
+  getCurrentWindowId,
   getMainWindow,
+  getViewWindow,
   loadRendererContents,
-  registerRendererContents,
-  barePreloadPath
+  registerRendererContents
 } from '@/features/shell/main'
 import { panelResizerBounds, panelResizerShieldBounds } from './resizerBounds'
 
@@ -46,14 +50,7 @@ function destroyResizerView(): void {
     unregisterResizerContents()
     unregisterResizerContents = null
   }
-  const window = getMainWindow()
-  if (window && !window.isDestroyed()) {
-    try {
-      window.contentView.removeChildView(view)
-    } catch (error) {
-      console.warn('[pola] panel resizer removal failed', error)
-    }
-  }
+  detachView(view)
   try {
     if (!view.webContents.isDestroyed()) {
       view.webContents.close()
@@ -85,7 +82,7 @@ function ensureResizerView(): WebContentsView | null {
     }
   })
   created.setBackgroundColor('#00000000')
-  window.contentView.addChildView(created)
+  attachView(created, window)
   created.setVisible(false)
   created.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   created.webContents.on('render-process-gone', () => {
@@ -131,7 +128,11 @@ export function applyResizerLayout(): void {
       detachWindowBlur()
       restoreFocus()
     }
-    if (resizerView && !resizerView.webContents.isDestroyed()) {
+    if (
+      resizerView &&
+      !resizerView.webContents.isDestroyed() &&
+      getViewWindow(resizerView)?.id === getCurrentWindowId()
+    ) {
       resizerView.setVisible(false)
     }
     return
@@ -141,6 +142,11 @@ export function applyResizerLayout(): void {
   if (!view || !window || window.isDestroyed()) {
     return
   }
+  const owner = getViewWindow(view)
+  if (owner && owner.id !== window.id) {
+    // The panel belongs to another window; this window has no resizer bounds.
+    return
+  }
   let target = bounds
   if (dragging) {
     target = panelResizerShieldBounds(layout)
@@ -148,7 +154,7 @@ export function applyResizerLayout(): void {
   const children = [...(window.contentView.children as Electron.View[])]
   const top = children[children.length - 1]
   if (top !== view) {
-    window.contentView.addChildView(view)
+    attachView(view, window)
   }
   view.setBounds(target)
   view.setVisible(true)

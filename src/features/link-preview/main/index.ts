@@ -2,8 +2,12 @@ import { ipcMain, webContents, WebContentsView } from 'electron'
 import { z } from 'zod'
 import type { FeatureContext } from '@/shared/main/feature'
 import {
+  attachView,
   barePreloadPath,
+  detachView,
+  getCurrentWindowId,
   getMainWindow,
+  getWindowById,
   loadRendererContents,
   registerRendererContents
 } from '@/features/shell/main'
@@ -19,35 +23,46 @@ import {
 } from '../shared/channels'
 import { isExternalAppLink } from '../shared/host'
 
+interface OverlayState {
+  view: WebContentsView | null
+  unregister: (() => void) | null
+  visible: boolean
+  lastOrderKey: string
+}
+
 let ctxRef: FeatureContext | null = null
-let overlayView: WebContentsView | null = null
-let unregisterOverlay: (() => void) | null = null
-let overlayVisible = false
-let lastOrderKey = ''
+const overlays = new Map<number, OverlayState>()
 let warmupTimer: ReturnType<typeof setTimeout> | null = null
 let unsubscribeSpaces: (() => void) | null = null
 
-function destroyOverlayView(): void {
-  if (unregisterOverlay) {
-    unregisterOverlay()
-    unregisterOverlay = null
+function overlayState(): OverlayState {
+  const id = getCurrentWindowId()
+  let state = overlays.get(id)
+  if (!state) {
+    state = { view: null, unregister: null, visible: false, lastOrderKey: '' }
+    overlays.set(id, state)
   }
-  const view = overlayView
-  overlayView = null
-  overlayVisible = false
-  lastOrderKey = ''
-  getTabManager().setPreviewOverlayView(null)
+  return state
+}
+
+function destroyOverlayState(id: number): void {
+  const state = overlays.get(id)
+  if (!state) {
+    return
+  }
+  overlays.delete(id)
+  if (state.unregister) {
+    state.unregister()
+    state.unregister = null
+  }
+  const view = state.view
+  state.view = null
+  state.visible = false
+  state.lastOrderKey = ''
   if (!view) {
     return
   }
-  const window = getMainWindow()
-  if (window && !window.isDestroyed()) {
-    try {
-      window.contentView.removeChildView(view)
-    } catch {
-      // The view may already be detached.
-    }
-  }
+  detachView(view)
   try {
     if (!view.webContents.isDestroyed()) {
       view.webContents.close()
@@ -57,12 +72,12 @@ function destroyOverlayView(): void {
   }
 }
 
-function ensureOverlayView(): WebContentsView | null {
-  if (overlayView && !overlayView.webContents.isDestroyed()) {
-    return overlayView
+function ensureOverlayView(state: OverlayState): WebContentsView | null {
+  if (state.view && !state.view.webContents.isDestroyed()) {
+    return state.view
   }
-  if (overlayView) {
-    destroyOverlayView()
+  if (state.view) {
+    destroyOverlayState(getCurrentWindowId())
   }
   const window = getMainWindow()
   if (!window || window.isDestroyed()) {
@@ -79,52 +94,54 @@ function ensureOverlayView(): WebContentsView | null {
     }
   })
   created.setBackgroundColor('#00000000')
-  window.contentView.addChildView(created)
+  attachView(created, window)
   created.setVisible(false)
   created.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-  unregisterOverlay = registerRendererContents(created.webContents)
-  overlayView = created
+  state.unregister = registerRendererContents(created.webContents)
+  state.view = created
   getTabManager().setPreviewOverlayView(created)
   loadRendererContents(created.webContents, 'linkpreview')
   return created
 }
 
-function hideOverlay(): void {
-  if (overlayView && !overlayView.webContents.isDestroyed() && overlayVisible) {
-    overlayView.setVisible(false)
+function hideOverlay(state: OverlayState): void {
+  if (state.view && !state.view.webContents.isDestroyed() && state.visible) {
+    state.view.setVisible(false)
   }
-  overlayVisible = false
-  lastOrderKey = ''
+  state.visible = false
+  state.lastOrderKey = ''
 }
 
 function applyOverlayLayout(): void {
   const manager = getTabManager()
+  const state = overlayState()
   const previewId = manager.getActivePreviewId()
   const layout = ctxRef?.layout.compute()
   if (!previewId || !layout || layout.htmlFullScreen || layout.tab.width <= 1 || layout.tab.height <= 1) {
-    hideOverlay()
+    hideOverlay(state)
     return
   }
-  const window = getMainWindow()
+  const window = getWindowById(getCurrentWindowId())
   if (!window || window.isDestroyed()) {
-    hideOverlay()
+    hideOverlay(state)
     return
   }
-  const view = ensureOverlayView()
+  const view = ensureOverlayView(state)
   if (!view) {
-    hideOverlay()
+    hideOverlay(state)
     return
   }
+  attachView(view, window)
   view.setBounds(layout.tab)
   let becameVisible = false
-  if (!overlayVisible) {
+  if (!state.visible) {
     view.setVisible(true)
-    overlayVisible = true
+    state.visible = true
     becameVisible = true
   }
   const orderKey = `${previewId}:${layout.tab.x}:${layout.tab.y}:${layout.tab.width}:${layout.tab.height}`
-  if (becameVisible || orderKey !== lastOrderKey) {
-    lastOrderKey = orderKey
+  if (becameVisible || orderKey !== state.lastOrderKey) {
+    state.lastOrderKey = orderKey
     manager.refreshPreviewOrder()
   }
 }
@@ -283,6 +300,12 @@ export function registerLinkPreview(ctx: FeatureContext): void {
     }
   })
 
+  ctx.events.on('window.closed', (payload) => {
+    const id = (payload as { windowId: number }).windowId
+    if (overlays.has(id)) {
+      destroyOverlayState(id)
+    }
+  })
   ctx.events.on('link-preview.changed', () => {
     applyOverlayLayout()
     ctx.ui.notify()
@@ -329,7 +352,7 @@ export function startLinkPreview(ctx: FeatureContext): void {
   }
   warmupTimer = setTimeout(() => {
     warmupTimer = null
-    ensureOverlayView()
+    ensureOverlayView(overlayState())
   }, 1500)
 }
 
@@ -342,5 +365,7 @@ export function stopLinkPreview(): void {
     unsubscribeSpaces()
     unsubscribeSpaces = null
   }
-  destroyOverlayView()
+  for (const id of [...overlays.keys()]) {
+    destroyOverlayState(id)
+  }
 }

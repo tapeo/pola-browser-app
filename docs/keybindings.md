@@ -43,6 +43,8 @@ The full, current list is the one shown in Settings › Shortcuts (only commands
 
 | Command | Id | Key |
 |---|---|---|
+| New window | `window.new` | ⌘N (Ctrl+N on Windows and Linux) |
+| Close window | `window.close` | ⇧⌘W (Ctrl+Shift+W on Windows and Linux) |
 | New tab | `tabs.new` | ⌘T |
 | New private tab | `private.newTab` | ⇧⌘N (Ctrl+Shift+N on Windows and Linux) |
 | Edit address | `navigation.focusUrl` | ⌘L |

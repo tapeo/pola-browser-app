@@ -1,5 +1,5 @@
 import os from 'node:os'
-import type { BrowserWindow, BrowserWindowConstructorOptions } from 'electron'
+import { app, type BrowserWindow, type BrowserWindowConstructorOptions } from 'electron'
 import { WINDOWS_TITLEBAR_HEIGHT } from '@/shared/common/constants'
 import type { ShellWindowDriver, WindowThemeOverlay } from './platform'
 import { buildTitleBarOverlay, resolveOpaqueWindowBackground } from './platform.titlebar'
@@ -103,6 +103,28 @@ export function createWin32ShellWindowDriver(release: string = os.release()): Sh
     },
     supportsGlobalCursor() {
       return true
+    },
+    installAppActions(actions) {
+      try {
+        void (async () => {
+          try {
+            await app.setUserTasks([
+              {
+                program: process.execPath,
+                arguments: '--new-window',
+                iconPath: process.execPath,
+                iconIndex: 0,
+                title: actions.newWindowLabel,
+                description: actions.newWindowLabel
+              }
+            ])
+          } catch {
+            // jump list is optional
+          }
+        })()
+      } catch {
+        // jump list is optional
+      }
     }
   }
 }

@@ -3,11 +3,14 @@ import { z } from 'zod'
 import type { FeatureContext } from '@/shared/main/feature'
 import type { TabDragEvent } from '@/shared/common/types'
 import {
+  attachView,
+  barePreloadPath,
+  detachView,
   focusMainContent,
+  getCurrentWindowId,
   getMainWindow,
   loadRendererContents,
-  registerRendererContents,
-  barePreloadPath
+  registerRendererContents
 } from '@/features/shell/main'
 import { getTabManager, getTabsSlice } from '@/features/tabs/main'
 import { tabDropBounds, type TabDropZones } from './tabDropBounds'
@@ -22,6 +25,7 @@ let dropView: WebContentsView | null = null
 let unregisterDropContents: (() => void) | null = null
 let dropViewAttached = false
 let dragTabId: string | null = null
+let dragWindowId: number | null = null
 let currentEvent: TabDragEvent | null = null
 let lastKey = ''
 let lastFocusedContents: Electron.WebContents | null = null
@@ -72,14 +76,7 @@ function destroyDropView(): void {
     unregisterDropContents()
     unregisterDropContents = null
   }
-  const window = getMainWindow()
-  if (window && !window.isDestroyed()) {
-    try {
-      window.contentView.removeChildView(view)
-    } catch (error) {
-      console.warn('[pola] tab drop view removal failed', error)
-    }
-  }
+  detachView(view)
   try {
     if (!view.webContents.isDestroyed()) {
       view.webContents.close()
@@ -91,19 +88,14 @@ function destroyDropView(): void {
 
 function detachDropView(): void {
   const view = dropView
-  const window = getMainWindow()
   if (!view || view.webContents.isDestroyed()) {
     dropViewAttached = false
     return
   }
   view.setVisible(false)
   view.setBounds({ x: 0, y: 0, width: 0, height: 0 })
-  if (dropViewAttached && window && !window.isDestroyed()) {
-    try {
-      window.contentView.removeChildView(view)
-    } catch (error) {
-      console.warn('[pola] tab drop view detach failed', error)
-    }
+  if (dropViewAttached) {
+    detachView(view)
   }
   dropViewAttached = false
 }
@@ -130,7 +122,7 @@ function ensureDropView(): WebContentsView | null {
     }
   })
   created.setBackgroundColor('#00000000')
-  window.contentView.addChildView(created)
+  attachView(created, window)
   created.setBounds({ x: 0, y: 0, width: 0, height: 0 })
   created.setVisible(false)
   dropViewAttached = true
@@ -156,6 +148,7 @@ function ensureDropView(): WebContentsView | null {
   })
   unregisterDropContents = registerRendererContents(created.webContents)
   dropView = created
+  dropViewAttached = true
   loadRendererContents(created.webContents, 'tabdrop')
   return created
 }
@@ -222,7 +215,7 @@ function raiseOverlayIfCovered(): void {
   if (top === dropView) {
     return
   }
-  window.contentView.addChildView(dropView)
+  attachView(dropView, window)
 }
 
 function scheduleOverlayRaise(): void {
@@ -240,6 +233,9 @@ function refreshDrag(raise = false): void {
   if (!ctxRef || dragTabId === null) {
     return
   }
+  if (dragWindowId !== null && dragWindowId !== getCurrentWindowId()) {
+    return
+  }
   const zones = tabDropBounds(ctxRef.layout.compute(), ctxRef.layout.getSidebarPosition())
   if (!zones) {
     endTabDrag(true)
@@ -252,7 +248,7 @@ function refreshDrag(raise = false): void {
     return
   }
   if (raise || !dropViewAttached) {
-    window.contentView.addChildView(view)
+    attachView(view, window)
     dropViewAttached = true
   } else {
     scheduleOverlayRaise()
@@ -265,6 +261,7 @@ function refreshDrag(raise = false): void {
 function endTabDrag(restore = false): void {
   const wasActive = dragTabId !== null
   dragTabId = null
+  dragWindowId = null
   currentEvent = null
   lastKey = ''
   detachDragWindow()
@@ -358,6 +355,11 @@ export function setupTabDrop(ctx: FeatureContext, host: TabDropHost): void {
       refreshDrag(false)
     }
   })
+  ctx.events.on('window.closed', (payload) => {
+    if (dragWindowId !== null && dragWindowId === (payload as { windowId: number }).windowId) {
+      endTabDrag()
+    }
+  })
   ctx.events.on('tab.closed', (payload) => {
     const data = payload as { tabId?: string }
     if (dragTabId !== null && data.tabId === dragTabId) {
@@ -383,6 +385,7 @@ export function setupTabDrop(ctx: FeatureContext, host: TabDropHost): void {
       }
       ctx.layout.setSidebarHold('tab-drag', true)
       dragTabId = args.tabId
+      dragWindowId = getCurrentWindowId()
       attachDragWindow()
       refreshDrag(true)
       return dragTabId !== null

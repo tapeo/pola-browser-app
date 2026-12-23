@@ -117,6 +117,7 @@ export interface TabView {
   record: TabRecord
   runtime: TabRuntime
   placement: Placement | null
+  inOtherWindow?: boolean
 }
 
 export type DownloadState = 'progressing' | 'paused' | 'completed' | 'cancelled' | 'interrupted'

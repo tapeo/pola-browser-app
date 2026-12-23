@@ -9,7 +9,7 @@ import type { Placement, Space, SpacesImport, TabKind, TabRecord } from '@/share
 import type { FeatureContext } from '@/shared/main/feature'
 import { showMessage } from '@/shared/main/dialogs'
 import { endPrivateSession, getProfiles, getDefaultProfileId, getProfile } from '@/features/profiles/main'
-import { getMainWindow } from '@/features/shell/main'
+import { focusWindowById, getCurrentWindowId, getMainWindow, withWindow } from '@/features/shell/main'
 import { getTabManager } from '@/features/tabs/main'
 import { getTabsSlice } from '@/features/tabs/main'
 import {
@@ -59,10 +59,87 @@ let handle: {
   get(): SpacesSlice
   update(mutate: (draft: SpacesSlice) => void): void
 } | null = null
-let lastEmittedActive: string | null | undefined = undefined
+interface WindowActiveState {
+  activeSpaceId: string
+  activeTabIdBySpace: Record<string, string | null>
+}
+const windowActive = new Map<number, WindowActiveState>()
+const lastEmittedActiveByWindow = new Map<number, string | null>()
 const closedStack: ClosedTab[] = []
 const MAX_RECENT_TABS = 50
 let recentTabIds: string[] = []
+
+function windowActiveState(): WindowActiveState {
+  const id = getCurrentWindowId()
+  let state = windowActive.get(id)
+  if (!state) {
+    const base = handle?.get() ?? createDefaultSpaces()
+    state = {
+      activeSpaceId: base.activeSpaceId,
+      activeTabIdBySpace: { ...base.activeTabIdBySpace }
+    }
+    windowActive.set(id, state)
+  }
+  return state
+}
+
+function effectiveSliceFor(state: WindowActiveState): SpacesSlice {
+  const base = handle?.get() ?? createDefaultSpaces()
+  return {
+    ...base,
+    activeSpaceId: state.activeSpaceId,
+    activeTabIdBySpace: state.activeTabIdBySpace
+  }
+}
+
+function emitActiveForWindow(windowId: number): void {
+  withWindow(windowId, () => {
+    const next = getActiveTabId()
+    if (lastEmittedActiveByWindow.get(windowId) === next) {
+      return
+    }
+    lastEmittedActiveByWindow.set(windowId, next)
+    if (next !== null) {
+      recentTabIds = pushRecentTab(recentTabIds, next, MAX_RECENT_TABS)
+    }
+    ctxRef?.events.emit('active-tab-changed', { tabId: next, windowId })
+  })
+}
+
+function clearTabFromOtherWindows(tabId: string): void {
+  const changedWindows: number[] = []
+  for (const [id, state] of windowActive) {
+    if (id === getCurrentWindowId()) {
+      continue
+    }
+    let changed = false
+    for (const [spaceId, activeId] of Object.entries(state.activeTabIdBySpace)) {
+      if (activeId === tabId) {
+        state.activeTabIdBySpace[spaceId] = electActiveForSlice(effectiveSliceFor(state), spaceId, tabId)
+        changed = true
+      }
+    }
+    if (changed) {
+      lastEmittedActiveByWindow.delete(id)
+      changedWindows.push(id)
+    }
+  }
+  for (const id of changedWindows) {
+    emitActiveForWindow(id)
+  }
+}
+
+function electActiveForSlice(slice: SpacesSlice, spaceId: string, excludeTabId: string | null): string | null {
+  const manager = getTabManager()
+  return electActiveTab(
+    slice,
+    getTabsSlice().tabs,
+    spaceId,
+    excludeTabId,
+    manager.getDockedTabId(),
+    (tabId) => manager.getRuntime(tabId).loaded
+  )
+}
 
 export async function closePrivateSession(): Promise<boolean> {
   const privateTabIds = Object.entries(getTabsSlice().tabs)
@@ -83,11 +160,21 @@ export function getSpacesSlice(): SpacesSlice {
   if (!handle) {
     return createDefaultSpaces()
   }
-  return handle.get()
+  return effectiveSliceFor(windowActiveState())
 }
 
 function sliceMutate(mutate: (draft: SpacesSlice) => void): void {
-  handle?.update(mutate)
+  if (!handle) {
+    return
+  }
+  const state = windowActiveState()
+  handle.update((draft) => {
+    draft.activeSpaceId = state.activeSpaceId
+    draft.activeTabIdBySpace = { ...state.activeTabIdBySpace }
+    mutate(draft)
+    state.activeSpaceId = draft.activeSpaceId
+    state.activeTabIdBySpace = { ...draft.activeTabIdBySpace }
+  })
 }
 
 function currentSpaceId(): string {
@@ -126,15 +213,16 @@ function getActiveProfileId(): string {
 }
 
 function emitActive(): void {
+  const windowId = getCurrentWindowId()
   const next = getActiveTabId()
-  if (next === lastEmittedActive) {
+  if (next === lastEmittedActiveByWindow.get(windowId)) {
     return
   }
-  lastEmittedActive = next
+  lastEmittedActiveByWindow.set(windowId, next)
   if (next !== null) {
     recentTabIds = pushRecentTab(recentTabIds, next, MAX_RECENT_TABS)
   }
-  ctxRef?.events.emit('active-tab-changed', { tabId: next })
+  ctxRef?.events.emit('active-tab-changed', { tabId: next, windowId })
 }
 
 function electActive(spaceId: string, excludeTabId: string | null): string | null {
@@ -190,7 +278,25 @@ function closeTabInternal(tabId: string, remember: boolean): void {
     void endPrivateSession()
   }
   recentTabIds = recentTabIds.filter((id) => id !== tabId)
-  lastEmittedActive = undefined
+  const clearedWindows: number[] = []
+  for (const [id, state] of windowActive) {
+    let changed = false
+    for (const [spaceId, activeId] of Object.entries(state.activeTabIdBySpace)) {
+      if (activeId === tabId) {
+        state.activeTabIdBySpace[spaceId] = electActiveForSlice(effectiveSliceFor(state), spaceId, tabId)
+        changed = true
+      }
+    }
+    if (changed) {
+      lastEmittedActiveByWindow.delete(id)
+      if (id !== getCurrentWindowId()) {
+        clearedWindows.push(id)
+      }
+    }
+  }
+  for (const id of clearedWindows) {
+    emitActiveForWindow(id)
+  }
   emitActive()
   ctxRef?.events.emit('tab.closed', { tabId })
   ctxRef?.ui.notify()
@@ -300,20 +406,29 @@ export function getSpacesImportState(): { spaceNames: string[]; essentialUrls: s
   return { spaceNames, essentialUrls }
 }
 
-export function activateTab(tabId: string): void {
+export function activateTab(tabId: string, options?: { force?: boolean }): void {
   const slice = getSpacesSlice()
   const placement = slice.placements[tabId]
   if (!placement) {
     return
   }
-  if (getTabManager().getDockedTabId() === tabId) {
-    getTabManager().undockTab()
+  const manager = getTabManager()
+  if (options?.force !== true) {
+    const showingWindow = manager.getWindowIdShowingTab(tabId)
+    if (showingWindow !== null && showingWindow !== getCurrentWindowId()) {
+      focusWindowById(showingWindow)
+      return
+    }
+  }
+  if (manager.getDockedTabId() === tabId) {
+    manager.undockTab()
   }
   const targetSpace = placement.kind === 'essential' ? slice.activeSpaceId : placement.spaceId ?? slice.activeSpaceId
   sliceMutate((draft) => {
     draft.activeSpaceId = targetSpace
     draft.activeTabIdBySpace[targetSpace] = tabId
   })
+  clearTabFromOtherWindows(tabId)
   emitActive()
   ctxRef?.ui.notify()
 }
@@ -408,7 +523,7 @@ async function deleteSpace(spaceId: string): Promise<boolean> {
   for (const tabId of toClose) {
     ctxRef?.events.emit('tab.closed', { tabId })
   }
-  lastEmittedActive = undefined
+  lastEmittedActiveByWindow.delete(getCurrentWindowId())
   emitActive()
   ctxRef?.ui.notify()
   return true
@@ -688,7 +803,7 @@ function reopenTabWithProfile(
     return
   }
   if (wasActive || (placement && placement.kind === 'essential')) {
-    lastEmittedActive = undefined
+    lastEmittedActiveByWindow.delete(getCurrentWindowId())
     emitActive()
   } else if (isLoaded) {
     manager.ensureView(tabId)?.view?.setVisible(false)
@@ -1071,6 +1186,7 @@ function showTabContextMenu(tabId: string): void {
     canSetPinnedUrl: Boolean(record && record.url && record.url !== record.pinnedUrl),
     canReloadIcon: Boolean(record && (record.url || record.pinnedUrl)),
     canOpenSiteSettings: Boolean(record && isWebUrl(record.url)),
+    inOtherWindow: manager.isActiveInOtherWindow(tabId),
     profiles: getProfiles().map((profile) => ({ id: profile.id, name: profile.name })),
     currentProfileId: record?.profileId ?? null,
     privateTabCount: Object.values(getTabsSlice().tabs).filter((item) => isPrivateProfileId(item.profileId)).length,
@@ -1296,6 +1412,34 @@ function registerSpaces(ctx: FeatureContext): void {
     project: projectSpacesForPersistence
   })
   handle = sliceHandle
+  ctx.events.on('window.created', (payload) => {
+    const data = payload as { windowId: number; fromWindowId?: number | null; initial?: boolean }
+    withWindow(data.windowId, () => {
+      const base = handle?.get() ?? createDefaultSpaces()
+      if (data.initial) {
+        windowActive.set(data.windowId, {
+          activeSpaceId: base.activeSpaceId,
+          activeTabIdBySpace: { ...base.activeTabIdBySpace }
+        })
+        lastEmittedActiveByWindow.delete(data.windowId)
+        return
+      }
+      const source = data.fromWindowId !== null && data.fromWindowId !== undefined ? windowActive.get(data.fromWindowId) : undefined
+      const activeTabIdBySpace: Record<string, string | null> = {}
+      for (const space of base.spaces) {
+        activeTabIdBySpace[space.id] = null
+      }
+      const activeSpaceId = source?.activeSpaceId ?? base.activeSpaceId
+      windowActive.set(data.windowId, { activeSpaceId, activeTabIdBySpace })
+      lastEmittedActiveByWindow.delete(data.windowId)
+      emitActive()
+    })
+  })
+  ctx.events.on('window.closed', (payload) => {
+    const data = payload as { windowId: number }
+    windowActive.delete(data.windowId)
+    lastEmittedActiveByWindow.delete(data.windowId)
+  })
 
   ctx.view.register(() => {
     const slice = getSpacesSlice()
@@ -1344,6 +1488,27 @@ function registerSpaces(ctx: FeatureContext): void {
     id: 'tabs.activate',
     title: 'Switch to tab',
     category: 'Tabs',
+    schema: z.object({ tabId: z.string(), force: z.boolean().optional() }),
+    parseArgs: (raw) => {
+      if (!raw || typeof raw !== 'object') {
+        return null
+      }
+      const tabId = (raw as { tabId?: unknown }).tabId
+      const force = (raw as { force?: unknown }).force
+      if (typeof tabId !== 'string') {
+        return null
+      }
+      return typeof force === 'boolean' ? { tabId, force } : { tabId }
+    },
+    run: (args: { tabId: string; force?: boolean }) => {
+      activateTab(args.tabId, { force: args.force })
+      return true
+    }
+  })
+  registerCommand({
+    id: 'tabs.showInWindow',
+    title: 'Show in this window',
+    category: 'Tabs',
     schema: z.object({ tabId: z.string() }),
     parseArgs: (raw) => {
       if (!raw || typeof raw !== 'object') {
@@ -1353,7 +1518,7 @@ function registerSpaces(ctx: FeatureContext): void {
       return typeof tabId === 'string' ? { tabId } : null
     },
     run: (args: { tabId: string }) => {
-      activateTab(args.tabId)
+      activateTab(args.tabId, { force: true })
       return true
     }
   })

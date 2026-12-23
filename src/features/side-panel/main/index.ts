@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { PANEL_MAX_WIDTH, PANEL_MIN_WIDTH } from '@/shared/common/constants'
 import type { PanelState } from '@/shared/common/types'
 import type { FeatureContext } from '@/shared/main/feature'
-import { getMainWindow, getSettings, isHtmlFullScreen } from '@/features/shell/main'
+import { attachView, detachView, getCurrentWindowId, getMainWindow, getSettings, getViewWindow, getWindowById, isHtmlFullScreen } from '@/features/shell/main'
 import { searchHomeUrl } from '@/shared/common/url'
 import { getProfile, getSession, profileIdentityArguments, resolveProfileId } from '@/features/profiles/main'
 import { applyResizerLayout, endResize, setupResizer, startResize } from './resizer'
@@ -20,7 +20,26 @@ let ctxRef: FeatureContext | null = null
 let handle: { get(): PanelState; update(mutate: (draft: PanelState) => void): void } | null = null
 let view: WebContentsView | null = null
 let viewProfileId: string | null = null
-let dockedTabId: string | null = null
+const dockedByWindow = new Map<number, string | null>()
+let panelWindowId: number | null = null
+
+function dockedTabId(): string | null {
+  return dockedByWindow.get(getCurrentWindowId()) ?? null
+}
+
+function panelOwnerId(): number | null {
+  return panelWindowId
+}
+
+function panelOwnerWindow(): Electron.BrowserWindow | null {
+  if (panelWindowId !== null) {
+    const owner = getWindowById(panelWindowId)
+    if (owner) {
+      return owner
+    }
+  }
+  return getMainWindow()
+}
 
 function getPanel(): PanelState {
   if (!handle) {
@@ -46,16 +65,7 @@ function destroyView(): void {
   if (!view) {
     return
   }
-  const window = getMainWindow()
-  if (window && !window.isDestroyed()) {
-    try {
-      window.contentView.removeChildView(view)
-    } catch {
-      view = null
-      viewProfileId = null
-      return
-    }
-  }
+  detachView(view)
   try {
     if (!view.webContents.isDestroyed()) {
       view.webContents.close()
@@ -70,7 +80,7 @@ function destroyView(): void {
 }
 
 function createView(): WebContentsView | null {
-  const window = getMainWindow()
+  const window = panelOwnerWindow()
   if (!window || window.isDestroyed()) {
     return null
   }
@@ -92,7 +102,7 @@ function createView(): WebContentsView | null {
   })
   view = created
   viewProfileId = profileId
-  window.contentView.addChildView(created)
+  attachView(created, window)
   created.setVisible(false)
   created.webContents.setWindowOpenHandler((details) => {
     void ctxRef?.commands.execute('tabs.create', { url: details.url }, { source: 'side-panel' })
@@ -111,7 +121,7 @@ function ensureView(): WebContentsView | null {
     return null
   }
   const desiredProfile = resolveProfileId(panel.profileId ?? undefined)
-  if (view && viewProfileId !== desiredProfile) {
+  if (view && (viewProfileId !== desiredProfile || view.webContents.isDestroyed())) {
     destroyView()
   }
   if (!view) {
@@ -121,28 +131,40 @@ function ensureView(): WebContentsView | null {
 }
 
 function applyLayout(): void {
+  if (panelOwnerId() !== null && panelOwnerId() !== getCurrentWindowId()) {
+    return
+  }
   const layout = ctxRef?.layout.compute()
   if (!layout || !view) {
     return
   }
-  const visible = Boolean(panelUrl()) && !isHtmlFullScreen() && layout.panelView !== null && dockedTabId === null
+  const visible = Boolean(panelUrl()) && !isHtmlFullScreen() && layout.panelView !== null && dockedTabId() === null
   if (visible && layout.panelView) {
+    const owner = panelOwnerWindow()
+    if (owner) {
+      attachView(view, owner)
+    }
     view.setBounds(layout.panelView)
     view.setVisible(true)
     return
   }
-  view.setVisible(false)
+  if (getViewWindow(view)?.id === getCurrentWindowId()) {
+    view.setVisible(false)
+  }
 }
 
 function setOpen(open: boolean, options?: { skipView?: boolean }): void {
   if (!open) {
     endResize()
   }
+  if (open) {
+    panelWindowId = getCurrentWindowId()
+  }
   handle?.update((draft) => {
     draft.open = open
   })
   ctxRef?.layout.refresh({ animate: true })
-  if (open && options?.skipView !== true && dockedTabId === null) {
+  if (open && options?.skipView !== true && dockedTabId() === null) {
     ensureView()
   }
   applyLayout()
@@ -150,7 +172,18 @@ function setOpen(open: boolean, options?: { skipView?: boolean }): void {
 }
 
 function toggle(): boolean {
-  setOpen(!getPanel().open)
+  const panel = getPanel()
+  if (panel.open && panelWindowId !== null && panelWindowId !== getCurrentWindowId()) {
+    panelWindowId = getCurrentWindowId()
+    ctxRef?.layout.refresh({ animate: true })
+    if (dockedTabId() === null) {
+      ensureView()
+    }
+    applyLayout()
+    ctxRef?.ui.notify()
+    return true
+  }
+  setOpen(!panel.open)
   return true
 }
 
@@ -169,7 +202,16 @@ export function registerSidePanel(ctx: FeatureContext): void {
     if (!panel.open || !panelUrl(panel)) {
       return 0
     }
+    if (panelWindowId !== null && panelWindowId !== getCurrentWindowId()) {
+      return 0
+    }
     return clampWidth(panel.width)
+  })
+  ctx.events.on('window.created', (payload) => {
+    if (panelWindowId === null) {
+      panelWindowId = (payload as { windowId: number }).windowId
+    }
+    ctx.layout.refresh()
   })
   ctx.layout.onChange(() => {
     applyLayout()
@@ -177,12 +219,12 @@ export function registerSidePanel(ctx: FeatureContext): void {
   })
   ctx.events.on('tab.docked', (payload) => {
     const data = payload as { tabId: string }
-    dockedTabId = data.tabId
+    dockedByWindow.set(getCurrentWindowId(), data.tabId)
     applyLayout()
     applyResizerLayout()
   })
   ctx.events.on('tab.undocked', () => {
-    dockedTabId = null
+    dockedByWindow.set(getCurrentWindowId(), null)
     if (getPanel().open) {
       ensureView()
     }
@@ -206,8 +248,26 @@ export function registerSidePanel(ctx: FeatureContext): void {
       applyResizerLayout()
     }
   })
-  ctx.view.register(() => ({ panel: getPanel(), panelAnimating: ctx.layout.compute().rightAnimating }))
+  ctx.view.register(() => {
+    const panel = getPanel()
+    const owned = panelWindowId === null || panelWindowId === getCurrentWindowId()
+    return {
+      panel: owned ? panel : { ...panel, open: false },
+      panelAnimating: ctx.layout.compute().rightAnimating
+    }
+  })
 
+  ctx.events.on('window.closed', (payload) => {
+    if (panelWindowId === (payload as { windowId: number }).windowId) {
+      destroyView()
+      handle?.update((draft) => {
+        draft.open = false
+      })
+      panelWindowId = null
+      ctx.layout.refresh()
+      ctxRef?.ui.notify()
+    }
+  })
   ctx.events.on('settings.updated', (payload) => {
     const data = payload as { searchEngine?: string; customSearchUrl?: string }
     if (data.searchEngine === undefined && data.customSearchUrl === undefined) {
@@ -278,7 +338,7 @@ export function registerSidePanel(ctx: FeatureContext): void {
     scope: 'any',
     schema: z.undefined(),
     run: async () => {
-      if (dockedTabId !== null) {
+      if (dockedTabId() !== null) {
         await ctx.commands.execute('tabs.returnFromPanel', undefined, { source: 'side-panel' })
         return true
       }
@@ -303,8 +363,8 @@ export function registerSidePanel(ctx: FeatureContext): void {
     scope: 'any',
     schema: z.undefined(),
     run: async () => {
-      if (dockedTabId !== null) {
-        await ctx.commands.execute('tabs.back', { tabId: dockedTabId }, { source: 'side-panel' })
+      if (dockedTabId() !== null) {
+        await ctx.commands.execute('tabs.back', { tabId: dockedTabId() }, { source: 'side-panel' })
         return true
       }
       if (!view || view.webContents.isDestroyed()) {
@@ -324,8 +384,8 @@ export function registerSidePanel(ctx: FeatureContext): void {
     scope: 'any',
     schema: z.undefined(),
     run: async () => {
-      if (dockedTabId !== null) {
-        await ctx.commands.execute('tabs.reload', { tabId: dockedTabId }, { source: 'side-panel' })
+      if (dockedTabId() !== null) {
+        await ctx.commands.execute('tabs.reload', { tabId: dockedTabId() }, { source: 'side-panel' })
         return true
       }
       if (!view || view.webContents.isDestroyed()) {

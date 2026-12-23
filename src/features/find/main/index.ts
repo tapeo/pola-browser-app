@@ -3,17 +3,28 @@ import { FIND_BAR_HEIGHT } from '@/shared/common/constants'
 import type { FindView } from '@/shared/common/types'
 import type { FeatureContext } from '@/shared/main/feature'
 import { getTabManager } from '@/features/tabs/main'
-import { focusMainContent } from '@/features/shell/main'
+import { focusMainContent, getCurrentWindowId } from '@/features/shell/main'
 
 let ctxRef: FeatureContext | null = null
-let state: FindView = { open: false, query: '', matches: 0, activeMatch: 0 }
+const states = new Map<number, FindView>()
+
+function state(): FindView {
+  const id = getCurrentWindowId()
+  let value = states.get(id)
+  if (!value) {
+    value = { open: false, query: '', matches: 0, activeMatch: 0 }
+    states.set(id, value)
+  }
+  return value
+}
 
 function activeWebContents() {
   return getTabManager().getActiveWebContents()
 }
 
 function setState(patch: Partial<FindView>): void {
-  state = { ...state, ...patch }
+  const id = getCurrentWindowId()
+  states.set(id, { ...state(), ...patch })
   ctxRef?.ui.notify()
 }
 
@@ -22,7 +33,7 @@ function openFind(): boolean {
   if (!wc) {
     return false
   }
-  state = { open: true, query: '', matches: 0, activeMatch: 0 }
+  setState({ open: true, query: '', matches: 0, activeMatch: 0 })
   ctxRef?.layout.refresh()
   focusMainContent()
   ctxRef?.ui.push({ type: 'focus-find' })
@@ -35,14 +46,14 @@ function closeFind(): boolean {
   if (wc && !wc.isDestroyed()) {
     wc.stopFindInPage('clearSelection')
   }
-  state = { open: false, query: '', matches: 0, activeMatch: 0 }
+  setState({ open: false, query: '', matches: 0, activeMatch: 0 })
   ctxRef?.layout.refresh()
   ctxRef?.ui.notify()
   return true
 }
 
 function setQuery(query: string): void {
-  state = { ...state, query, matches: 0, activeMatch: 0 }
+  setState({ query, matches: 0, activeMatch: 0 })
   const wc = activeWebContents()
   if (wc && !wc.isDestroyed()) {
     if (query.length === 0) {
@@ -56,17 +67,17 @@ function setQuery(query: string): void {
 
 function step(forward: boolean): void {
   const wc = activeWebContents()
-  if (!wc || !state.query) {
+  if (!wc || !state().query) {
     return
   }
-  wc.findInPage(state.query, { findNext: true, forward })
+  wc.findInPage(state().query, { findNext: true, forward })
   ctxRef?.ui.notify()
 }
 
 export function registerFind(ctx: FeatureContext): void {
   ctxRef = ctx
   ctx.layout.registerRegion('top', () => {
-    if (!state.open) {
+    if (!state().open) {
       return 0
     }
     if (!getTabManager().getActiveTabId()) {
@@ -74,7 +85,7 @@ export function registerFind(ctx: FeatureContext): void {
     }
     return FIND_BAR_HEIGHT
   })
-  ctx.view.register(() => ({ find: { ...state } }))
+  ctx.view.register(() => ({ find: { ...state() } }))
 
   ctx.commands.register({
     id: 'find.open',
@@ -129,6 +140,9 @@ export function registerFind(ctx: FeatureContext): void {
     }
   })
 
+  ctx.events.on('window.closed', (payload) => {
+    states.delete((payload as { windowId: number }).windowId)
+  })
   ctx.events.on('tab.view-created', (payload) => {
     const data = payload as { tabId: string; webContentsId: number; webContents: Electron.WebContents }
     data.webContents.on('found-in-page', (_event, result) => {
@@ -141,7 +155,7 @@ export function registerFind(ctx: FeatureContext): void {
 
   ctx.events.on('tab.activated', (payload) => {
     const data = payload as { tabId: string | null }
-    if (!state.open) {
+    if (!state().open) {
       return
     }
     if (!data.tabId) {
@@ -149,18 +163,18 @@ export function registerFind(ctx: FeatureContext): void {
       return
     }
     const wc = activeWebContents()
-    if (wc && state.query) {
-      wc.findInPage(state.query, { findNext: false, forward: true })
+    if (wc && state().query) {
+      wc.findInPage(state().query, { findNext: false, forward: true })
     }
   })
 
   ctx.events.on('tab.unloaded', () => {
-    if (state.open && !getTabManager().getActiveTabId()) {
+    if (state().open && !getTabManager().getActiveTabId()) {
       closeFind()
     }
   })
   ctx.events.on('tab.closed', () => {
-    if (state.open && !getTabManager().getActiveTabId()) {
+    if (state().open && !getTabManager().getActiveTabId()) {
       closeFind()
     }
   })

@@ -65,6 +65,11 @@ linux:
   executableName: pola
   syncDesktopName: true
   category: Utility
+  desktop:
+    desktopActions:
+      NewWindow:
+        Name: New window
+        Exec: pola --new-window
   synopsis: Organized browsing for maximum productivity
   maintainer: Matteo Ricupero
   target:

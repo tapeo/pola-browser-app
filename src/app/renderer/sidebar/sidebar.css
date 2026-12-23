@@ -920,7 +920,12 @@
   background: var(--fill-1);
 }
 
-.tab-row.in-panel {
+.tab-row.in-panel,
+.tab-row.in-other-window {
+  opacity: 0.55;
+}
+
+.essential-tile.in-other-window {
   opacity: 0.55;
 }
 

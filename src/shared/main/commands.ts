@@ -19,6 +19,11 @@ export interface CommandDef<A = unknown> {
 
 export class CommandRegistry {
   private defs = new Map<string, CommandDef<unknown>>()
+  private windowRunner: ((windowId: number, fn: () => unknown) => unknown) | null = null
+
+  setWindowRunner(runner: (windowId: number, fn: () => unknown) => unknown): void {
+    this.windowRunner = runner
+  }
 
   register<A>(def: CommandDef<A>): void {
     if (this.defs.has(def.id)) {
@@ -59,7 +64,10 @@ export class CommandRegistry {
       data = parsed.data
     }
     try {
-      const result = await def.run(data as never, ctx)
+      const invoke = () => def.run(data as never, ctx)
+      const result = await (ctx.windowId !== undefined && this.windowRunner
+        ? (this.windowRunner(ctx.windowId, invoke) as Promise<unknown> | unknown)
+        : invoke())
       return { ok: true, result }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)

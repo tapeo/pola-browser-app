@@ -35,6 +35,19 @@ export type WindowInfoProvider = () => WindowInfo
 
 export type SidebarPosition = 'left' | 'right'
 
+export interface LayoutWindowContext {
+  currentId: () => number
+  withWindow: <T>(id: number, fn: () => T) => T
+  ids: () => number[]
+}
+
+interface LayoutWindowState {
+  holds: Set<string>
+  motion: LayoutMotionController
+  cacheEnabled: boolean
+  cachedSnapshot: LayoutSnapshot | null
+}
+
 interface DesiredWidths {
   sidebar: number
   sidebarSpan: number
@@ -43,18 +56,21 @@ interface DesiredWidths {
 
 export class LayoutRegistry {
   private regions = new Map<string, () => number>()
-  private sidebarHolds = new Set<string>()
   private sidebarPosition: SidebarPosition = 'left'
   private windowProvider: WindowInfoProvider = () => ({ width: 1200, height: 800, htmlFullScreen: false, sidebarVisible: true })
   private listeners = new Set<() => void>()
   private beforeGet: (() => void) | null = null
-  private cacheEnabled = false
-  private cachedSnapshot: LayoutSnapshot | null = null
-  private motion = new LayoutMotionController({ onFrame: () => this.emit() })
+  private windowContext: LayoutWindowContext | null = null
+  private states = new Map<number, LayoutWindowState>()
+  private motionOptions: LayoutMotionOptions = {}
   private motionEnabled = false
 
   setWindowProvider(provider: WindowInfoProvider): void {
     this.windowProvider = provider
+  }
+
+  setWindowContext(context: LayoutWindowContext | null): void {
+    this.windowContext = context
   }
 
   setBeforeGet(hook: () => void): void {
@@ -63,16 +79,19 @@ export class LayoutRegistry {
 
   configureMotion(options?: LayoutMotionOptions): void {
     this.motionEnabled = true
-    this.motion.configure({
-      now: options?.now,
-      schedule: options?.schedule,
-      isInstant: options?.isInstant,
-      onFrame: () => this.emit()
-    })
+    this.motionOptions = { ...this.motionOptions, ...options }
+    for (const [id, state] of this.states) {
+      state.motion.configure({
+        ...this.motionOptions,
+        onFrame: () => this.emitFor(id)
+      })
+    }
   }
 
   stopMotion(): void {
-    this.motion.stop()
+    for (const state of this.states.values()) {
+      state.motion.stop()
+    }
   }
 
   registerRegion(name: string, provider: () => number): void {
@@ -84,8 +103,10 @@ export class LayoutRegistry {
       return
     }
     this.sidebarPosition = position
-    this.syncMotion(false, true)
-    this.emit()
+    this.forEachWindow((id) => {
+      this.syncMotionFor(id, false, true)
+      this.emitFor(id)
+    })
   }
 
   getSidebarPosition(): SidebarPosition {
@@ -93,13 +114,14 @@ export class LayoutRegistry {
   }
 
   setSidebarHold(owner: string, held: boolean): void {
+    const state = this.state()
     let changed = false
     if (held) {
-      if (!this.sidebarHolds.has(owner)) {
-        this.sidebarHolds.add(owner)
+      if (!state.holds.has(owner)) {
+        state.holds.add(owner)
         changed = true
       }
-    } else if (this.sidebarHolds.delete(owner)) {
+    } else if (state.holds.delete(owner)) {
       changed = true
     }
     if (changed) {
@@ -108,7 +130,7 @@ export class LayoutRegistry {
   }
 
   isSidebarHeld(): boolean {
-    return this.sidebarHolds.size > 0
+    return this.state().holds.size > 0
   }
 
   onChange(listener: () => void): () => void {
@@ -119,19 +141,64 @@ export class LayoutRegistry {
   }
 
   refresh(options?: { animate?: boolean }): void {
-    this.syncMotion(options?.animate === true, false)
-    this.emit()
+    this.forEachWindow((id) => {
+      this.syncMotionFor(id, options?.animate === true, false)
+      this.emitFor(id)
+    })
   }
 
   compute(): LayoutSnapshot {
-    if (this.cacheEnabled && this.cachedSnapshot) {
-      return this.cachedSnapshot
+    const state = this.state()
+    if (state.cacheEnabled && state.cachedSnapshot) {
+      return state.cachedSnapshot
     }
-    const snapshot = this.computeSnapshot()
-    if (this.cacheEnabled) {
-      this.cachedSnapshot = snapshot
+    return this.computeSnapshot()
+  }
+
+  private get currentId(): number {
+    return this.windowContext?.currentId() ?? 0
+  }
+
+  private windowIds(): number[] {
+    const ids = this.windowContext?.ids() ?? []
+    if (ids.length === 0) {
+      return [this.currentId]
     }
-    return snapshot
+    if (!ids.includes(this.currentId)) {
+      return [...ids, this.currentId]
+    }
+    return ids
+  }
+
+  private withWindow<T>(id: number, fn: () => T): T {
+    if (this.windowContext) {
+      return this.windowContext.withWindow(id, fn)
+    }
+    return fn()
+  }
+
+  private forEachWindow(fn: (id: number) => void): void {
+    for (const id of this.windowIds()) {
+      this.withWindow(id, () => fn(id))
+    }
+  }
+
+  private state(): LayoutWindowState {
+    const id = this.currentId
+    let state = this.states.get(id)
+    if (!state) {
+      state = {
+        holds: new Set(),
+        motion: new LayoutMotionController({
+          ...this.motionOptions,
+          onFrame: () => this.emitFor(id)
+        }),
+        cacheEnabled: false,
+        cachedSnapshot: null
+      }
+      this.states.set(id, state)
+    }
+    return state
   }
 
   private computeSnapshot(): LayoutSnapshot {
@@ -139,11 +206,14 @@ export class LayoutRegistry {
       this.beforeGet()
     }
     const info = this.windowProvider()
+    const state = this.state()
+    const motion = state.motion
+    const holds = state.holds
     const width = info.width
     const height = info.height
     if (info.htmlFullScreen) {
-      this.motion.snap('sidebar', 0, 0)
-      this.motion.snap('panel', 0, 0)
+      motion.snap('sidebar', 0, 0)
+      motion.snap('panel', 0, 0)
       return {
         windowWidth: width,
         windowHeight: height,
@@ -166,18 +236,18 @@ export class LayoutRegistry {
         rightClosing: false
       }
     }
-    const desired = this.desiredWidths(info)
+    const desired = this.desiredWidths(info, holds)
     this.syncTrack('sidebar', desired.sidebar, desired.sidebarSpan, false)
     this.syncTrack('panel', desired.panel, desired.panel, false)
-    const sidebarWidth = this.motion.value('sidebar')
-    const rightWidth = this.motion.value('panel')
-    const panelSpan = this.motion.fullSpan('panel')
+    const sidebarWidth = motion.value('sidebar')
+    const rightWidth = motion.value('panel')
+    const panelSpan = motion.fullSpan('panel')
     const chromeTop = Math.min(this.regionValue('chrome-top'), height)
     const findTop = this.regionValue('top')
     const topInset = Math.min(chromeTop + findTop, height)
     const panelHeight = Math.max(0, height - chromeTop)
     const divider = CONTENT_DIVIDER
-    const motionFields = this.motionFields()
+    const motionFields = this.motionFields(motion)
     if (this.sidebarPosition === 'right') {
       let contentLeft = 0
       let contentRight = width - sidebarWidth
@@ -260,13 +330,13 @@ export class LayoutRegistry {
     }
   }
 
-  private desiredWidths(info: WindowInfo): DesiredWidths {
+  private desiredWidths(info: WindowInfo, holds: Set<string> = this.state().holds): DesiredWidths {
     if (info.htmlFullScreen) {
       return { sidebar: 0, sidebarSpan: 0, panel: 0 }
     }
     const sidebarSpan = this.regionValue('left')
     let sidebar = 0
-    if (info.sidebarVisible || this.sidebarHolds.size > 0) {
+    if (info.sidebarVisible || holds.size > 0) {
       sidebar = sidebarSpan
     }
     const panel = this.regionValue('right')
@@ -274,48 +344,54 @@ export class LayoutRegistry {
   }
 
   private syncMotion(animate: boolean, forceSnap: boolean): void {
+    const state = this.state()
     const info = this.windowProvider()
     if (info.htmlFullScreen || forceSnap) {
-      const desired = this.desiredWidths(info)
-      this.motion.snap('sidebar', desired.sidebar, desired.sidebarSpan)
-      this.motion.snap('panel', desired.panel, desired.panel)
+      const desired = this.desiredWidths(info, state.holds)
+      state.motion.snap('sidebar', desired.sidebar, desired.sidebarSpan)
+      state.motion.snap('panel', desired.panel, desired.panel)
       return
     }
-    const desired = this.desiredWidths(info)
+    const desired = this.desiredWidths(info, state.holds)
     const allow = animate && this.motionEnabled
     this.syncTrack('sidebar', desired.sidebar, desired.sidebarSpan, allow)
     this.syncTrack('panel', desired.panel, desired.panel, allow)
   }
 
+  private syncMotionFor(id: number, animate: boolean, forceSnap: boolean): void {
+    this.withWindow(id, () => this.syncMotion(animate, forceSnap))
+  }
+
   private syncTrack(name: MotionTrackName, target: number, spanHint: number, allow: boolean): void {
-    const current = this.motion.value(name)
-    const currentTarget = this.motion.target(name)
-    if (this.motion.isAnimating(name)) {
+    const motion = this.state().motion
+    const current = motion.value(name)
+    const currentTarget = motion.target(name)
+    if (motion.isAnimating(name)) {
       if (currentTarget !== target) {
         if (allow) {
           const base = target > current ? SIDEBAR_MOTION_OPEN_MS : SIDEBAR_MOTION_CLOSE_MS
-          this.motion.retarget(name, target, spanHint, base)
+          motion.retarget(name, target, spanHint, base)
           return
         }
-        this.motion.snap(name, target, spanHint)
+        motion.snap(name, target, spanHint)
       }
       return
     }
     if (current === target && currentTarget === target) {
       if (spanHint > 0) {
-        this.motion.updateSpan(name, spanHint)
+        motion.updateSpan(name, spanHint)
       }
       return
     }
     if (allow) {
       const base = target > current ? SIDEBAR_MOTION_OPEN_MS : SIDEBAR_MOTION_CLOSE_MS
-      this.motion.retarget(name, target, spanHint, base)
+      motion.retarget(name, target, spanHint, base)
       return
     }
-    this.motion.snap(name, target, spanHint)
+    motion.snap(name, target, spanHint)
   }
 
-  private motionFields(): Pick<
+  private motionFields(motion: LayoutMotionController): Pick<
     LayoutSnapshot,
     | 'targetSidebarWidth'
     | 'sidebarProgress'
@@ -327,30 +403,33 @@ export class LayoutRegistry {
     | 'rightClosing'
   > {
     return {
-      targetSidebarWidth: this.motion.target('sidebar'),
-      sidebarProgress: this.motion.progress('sidebar'),
-      sidebarAnimating: this.motion.isAnimating('sidebar'),
-      sidebarClosing: this.motion.isClosing('sidebar'),
-      targetRightWidth: this.motion.target('panel'),
-      rightProgress: this.motion.progress('panel'),
-      rightAnimating: this.motion.isAnimating('panel'),
-      rightClosing: this.motion.isClosing('panel')
+      targetSidebarWidth: motion.target('sidebar'),
+      sidebarProgress: motion.progress('sidebar'),
+      sidebarAnimating: motion.isAnimating('sidebar'),
+      sidebarClosing: motion.isClosing('sidebar'),
+      targetRightWidth: motion.target('panel'),
+      rightProgress: motion.progress('panel'),
+      rightAnimating: motion.isAnimating('panel'),
+      rightClosing: motion.isClosing('panel')
     }
   }
 
-  private emit(): void {
-    const previousEnabled = this.cacheEnabled
-    const previousSnapshot = this.cachedSnapshot
-    this.cacheEnabled = true
-    this.cachedSnapshot = null
-    try {
-      for (const listener of [...this.listeners]) {
-        listener()
+  private emitFor(id: number): void {
+    this.withWindow(id, () => {
+      const state = this.state()
+      const previousEnabled = state.cacheEnabled
+      const previousSnapshot = state.cachedSnapshot
+      state.cacheEnabled = true
+      state.cachedSnapshot = null
+      try {
+        for (const listener of [...this.listeners]) {
+          listener()
+        }
+      } finally {
+        state.cacheEnabled = previousEnabled
+        state.cachedSnapshot = previousSnapshot
       }
-    } finally {
-      this.cacheEnabled = previousEnabled
-      this.cachedSnapshot = previousSnapshot
-    }
+    })
   }
 
   private regionValue(name: string): number {

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { FeatureContext } from '@/shared/main/feature'
+import { createBrowserWindow, withWindow } from '@/features/shell/main'
 import { projectTabsForPersistence, tabsSchema, type TabsSlice } from './state'
 import { TabManager, setTabManager, getTabManager, type FaviconCacheProvider } from './manager'
 import { toggleDevTools } from './devtools'
@@ -45,6 +46,7 @@ export function registerTabs(ctx: FeatureContext): void {
       const { history: _history, ...viewRecord } = record
       result[tabId] = {
         record: viewRecord,
+        inOtherWindow: manager?.isActiveInOtherWindow(tabId) ?? false,
         runtime: manager?.getRuntime(tabId) ?? {
           loaded: false,
           loading: false,
@@ -65,6 +67,20 @@ export function registerTabs(ctx: FeatureContext): void {
     }
   })
 
+  ctx.commands.register({
+    id: 'tabs.openInNewWindow',
+    title: 'Open in new window',
+    category: 'Tabs',
+    scope: 'any',
+    schema: z.object({ tabId: z.string() }),
+    run: async (args) => {
+      const window = createBrowserWindow(ctx)
+      if (!window) {
+        return false
+      }
+      return await withWindow(window, () => ctx.commands.execute('tabs.activate', { tabId: args.tabId, force: true }, { source: 'ui' }))
+    }
+  })
   ctx.commands.register({
     id: 'tabs.reload',
     title: 'Reload',
