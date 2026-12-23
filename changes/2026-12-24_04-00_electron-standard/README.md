@@ -8,7 +8,7 @@ Pola runs on the standard Electron `45.8.2` instead of the castLabs build `45.5.
 - **Version pinned exactly** in `package.json` and `electron-builder.yml` (`electronVersion`).
 - **Linux/Windows downloads** in `scripts/release-build.mjs` now use the default Electron releases; the `ELECTRON_MIRROR` constant and the `mirrorOptions` line are gone. Checksums still come from `electron/checksums.json`.
 - **`patches/electron-chrome-extensions@4.10.0.patch` untouched** and still applies.
-- No version bump in this change: `package.json` is at 1.4.0, not released yet. The owner decides whether it goes in 1.4.0 or 1.4.1 and adds a line to the release notes.
+- **Ships in 1.4.0.** No version bump in this change: `package.json` was already at 1.4.0, not released yet. The line is in `release-notes/1.4.0.md`.
 
 ## Files
 
