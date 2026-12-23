@@ -10,7 +10,7 @@
   "author": "Matteo Ricupero",
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "build": "node scripts/build-webauthn-native.mjs && electron-vite build",
+    "build": "node scripts/build-webauthn-native.mjs && electron-vite build && node scripts/check-preloads.mjs",
     "lint": "eslint . && node scripts/check-licenses.mjs && node scripts/check-tokens.mjs",
     "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit",
     "test": "vitest run",
@@ -23,6 +23,7 @@
     "postinstall": "electron-builder install-app-deps && node node_modules/electron/install.js && node scripts/patch-dev-app.mjs"
   },
   "dependencies": {
+    "@mozilla/readability": "0.6.0",
     "electron-chrome-extensions": "4.10.0",
     "electron-chrome-web-store": "0.13.0",
     "lucide-react": "^1.93.0",

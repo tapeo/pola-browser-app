@@ -38,6 +38,14 @@ describe('keybindings profiles', () => {
     expect(resolveDefaultKeys('downloads.togglePanel', 'Alt+Cmd+L', 'linux')).toEqual(['Ctrl+J'])
   })
 
+  it('gives the reading view a free shortcut on every platform', () => {
+    expect(resolveDefaultKeys('reader.toggle', 'Alt+Cmd+R', 'darwin')).toEqual(['Alt+Cmd+R'])
+    expect(resolveDefaultKeys('reader.toggle', 'Alt+Cmd+R', 'win32')).toEqual(['F9'])
+    expect(resolveDefaultKeys('reader.toggle', 'Alt+Cmd+R', 'linux')).toEqual(['F9'])
+    expect(isValidKeyString('Alt+Cmd+R', 'darwin')).toBe(true)
+    expect(isValidKeyString('F9', 'win32')).toBe(true)
+  })
+
   it('resolves collision-free idiomatic default shortcuts on Windows', () => {
     const registered: Array<{ id: string; defaultKeys: string | string[] }> = [
       { id: 'tabs.new', defaultKeys: 'Cmd+T' },
@@ -48,6 +56,7 @@ describe('keybindings profiles', () => {
       { id: 'tabs.pinToggle', defaultKeys: 'Cmd+D' },
       { id: 'tabs.reload', defaultKeys: 'Cmd+R' },
       { id: 'tabs.hardReload', defaultKeys: 'Shift+Cmd+R' },
+      { id: 'reader.toggle', defaultKeys: 'Alt+Cmd+R' },
       { id: 'tabs.back', defaultKeys: 'Cmd+[' },
       { id: 'tabs.forward', defaultKeys: 'Cmd+]' },
       { id: 'tabs.switchRecent', defaultKeys: 'Ctrl+Tab' },

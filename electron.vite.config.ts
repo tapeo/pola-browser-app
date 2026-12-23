@@ -35,11 +35,13 @@ export default defineConfig({
     build: {
       minify: true,
       externalizeDeps: false,
+      isolatedEntries: true,
       rollupOptions: {
         input: {
           shell: resolve(__dirname, 'src/app/preload/shell.ts'),
           tab: resolve(__dirname, 'src/app/preload/tab.ts'),
           bare: resolve(__dirname, 'src/app/preload/bare.ts'),
+          reader: resolve(__dirname, 'src/features/reader/preload/article.ts'),
           identity: resolve(__dirname, 'src/features/profiles/preload/identity.ts'),
           extensionsCompat: resolve(__dirname, 'src/features/extensions/preload/compat.ts'),
           webPushWorker: resolve(__dirname, 'src/features/web-push/preload/worker.ts')

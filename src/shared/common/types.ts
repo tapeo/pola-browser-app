@@ -619,6 +619,11 @@ export interface TabBadgeView {
   count: number | null
 }
 
+export interface ReaderView {
+  available: boolean
+  open: boolean
+}
+
 export interface ViewState {
   ready: boolean
   locale: Locale
@@ -652,6 +657,7 @@ export interface ViewState {
   sidebarAnimating: boolean
   panelAnimating: boolean
   find: FindView
+  reader?: ReaderView
   webauthn: WebAuthnView
   drm?: DrmView
   siteSettings?: SiteSettingsView | null

@@ -44,7 +44,8 @@ export const ICON_KEYS = [
   'trash',
   'show',
   'hide',
-  'more'
+  'more',
+  'reader'
 ] as const
 
 export type IconKey = (typeof ICON_KEYS)[number]
@@ -95,7 +96,8 @@ export const DEFAULT_ICONS: Record<IconKey, string> = {
   trash: 'trash-2',
   show: 'eye',
   hide: 'eye-off',
-  more: 'ellipsis'
+  more: 'ellipsis',
+  reader: 'book-open'
 }
 
 /** Lucide component export for each selectable icon id. Keep in sync with Icon.tsx. */
@@ -159,6 +161,7 @@ export const ICON_COMPONENTS: Record<string, string> = {
   'pin': 'Pin',
   'pin-off': 'PinOff',
   'bookmark': 'Bookmark',
+  'book-open': 'BookOpen',
   'copy': 'Copy',
   'clipboard': 'Clipboard',
   'trash-2': 'Trash2',

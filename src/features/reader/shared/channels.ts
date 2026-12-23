@@ -1,0 +1,6 @@
+export const READER_STATE_CHANNEL = 'pola:reader-state'
+export const READER_PREFS_CHANNEL = 'pola:reader-prefs'
+export const READER_SOURCE_CHANNEL = 'pola:reader-source'
+export const READER_OPEN_CHANNEL = 'pola:reader-open'
+export const READER_CLOSE_CHANNEL = 'pola:reader-close'
+export const READER_CHECK_CHANNEL = 'pola:reader-check'

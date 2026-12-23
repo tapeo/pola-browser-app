@@ -5,6 +5,7 @@ The Chromium runtime (Electron) and its dependencies are subject to their own li
 
 | Package | Version | License |
 |---|---|---|
+| @mozilla/readability | 0.6.0 | Apache-2.0 |
 | @types/chrome | 0.0.287 | MIT |
 | @types/filesystem | 0.0.36 | MIT |
 | @types/filewriter | 0.0.33 | MIT |

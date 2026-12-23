@@ -14,6 +14,7 @@ import { registerSpacesFeature, startSpacesFeature, stopSpacesFeature } from '@/
 import { registerNavigation, startNavigation } from '@/features/navigation/main'
 import { registerLinkPreview, startLinkPreview, stopLinkPreview } from '@/features/link-preview/main'
 import { registerFind } from '@/features/find/main'
+import { registerReader } from '@/features/reader/main'
 import { registerMedia, startMedia } from '@/features/media/main'
 import { registerSidePanel } from '@/features/side-panel/main'
 import { registerKeybindings, startKeybindings, stopKeybindings } from '@/features/keybindings/main'
@@ -239,6 +240,7 @@ export function buildFeatures(): Feature[] {
       stop: () => stopLinkPreview()
     },
     { name: 'find', setup: (ctx: FeatureContext) => registerFind(ctx) },
+    { name: 'reader', setup: (ctx: FeatureContext) => registerReader(ctx) },
     { name: 'media', setup: (ctx: FeatureContext) => registerMedia(ctx), start: () => startMedia() },
     { name: 'notifications', setup: (ctx: FeatureContext) => registerNotifications(ctx), start: () => startNotifications(), stop: () => stopNotifications() },
     { name: 'web-push', setup: (ctx: FeatureContext) => registerWebPush(ctx), start: () => startWebPush(), stop: () => stopWebPush() },

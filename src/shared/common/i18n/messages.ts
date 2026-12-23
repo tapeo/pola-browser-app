@@ -11,6 +11,7 @@ import { drmMessages } from './catalog-drm'
 import { permissionsMessages } from './catalog-permissions'
 import { passwordsMessages } from './catalog-passwords'
 import { notificationsMessages } from './catalog-notifications'
+import { readerMessages } from './catalog-reader'
 
 export const MESSAGES = {
   ...commonMessages,
@@ -25,5 +26,6 @@ export const MESSAGES = {
   ...drmMessages,
   ...permissionsMessages,
   ...passwordsMessages,
-  ...notificationsMessages
+  ...notificationsMessages,
+  ...readerMessages
 }

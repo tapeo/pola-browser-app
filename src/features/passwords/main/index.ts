@@ -241,7 +241,7 @@ export function registerPasswords(ctx: FeatureContext): void {
   }))
   registerPasswordsCommands(ctx)
   const applyMenuHook = (manager: ReturnType<typeof getTabManager>): void => {
-    manager.setPageContextMenuHook((webContents, params) => pageContextMenuItems(webContents, params))
+    manager.addPageContextMenuHook((webContents, params) => pageContextMenuItems(webContents, params))
   }
   for (const manager of getTabManagers()) {
     applyMenuHook(manager)

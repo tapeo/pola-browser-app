@@ -53,6 +53,8 @@ The full, current list is the one shown in Settings › Shortcuts (only commands
 | Pin or unpin tab | `tabs.pinToggle` | ⌘D |
 | Reload | `tabs.reload` | ⌘R |
 | Hard reload | `tabs.hardReload` | ⇧⌘R |
+| Reading view | `reader.toggle` | ⌥⌘R |
+| Close reading view | `reader.close` | none |
 | Back | `tabs.back` | ⌘[ |
 | Forward | `tabs.forward` | ⌘] |
 | Switch to last tab | `tabs.switchRecent` | ⌃⇥ |

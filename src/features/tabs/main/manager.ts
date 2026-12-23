@@ -196,7 +196,7 @@ export class TabManager {
   private backgroundAdoptions = new Set<string>()
   private previewByParent = new Map<string, string>()
   private previewOverlayByWindow = new Map<number, WebContentsView | null>()
-  private pageContextMenuHook: PageContextMenuHook | null = null
+  private pageContextMenuHooks: PageContextMenuHook[] = []
   private heldModifiers = new Map<number, Set<string>>()
   private startedAt = Date.now()
   private warmOrder: string[] = []
@@ -936,8 +936,8 @@ export class TabManager {
     this.previewOverlayByWindow.set(getCurrentWindowId(), view)
   }
 
-  setPageContextMenuHook(hook: PageContextMenuHook | null): void {
-    this.pageContextMenuHook = hook
+  addPageContextMenuHook(hook: PageContextMenuHook): void {
+    this.pageContextMenuHooks.push(hook)
   }
 
   getPreviewIdForParent(parentTabId: string): string | null {
@@ -2792,7 +2792,7 @@ export class TabManager {
       }
       template.push({ type: 'separator' })
     }
-    const contextItems = this.pageContextMenuHook?.(webContents, params) ?? []
+    const contextItems = this.pageContextMenuHooks.flatMap((hook) => hook(webContents, params))
     if (contextItems.length > 0) {
       template.push(...contextItems)
       template.push({ type: 'separator' })

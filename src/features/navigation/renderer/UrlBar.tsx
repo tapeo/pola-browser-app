@@ -65,6 +65,18 @@ export function UrlBar({ view }: Props) {
     profileEmojiNode = <Icon name="private" size={14} />
   }
 
+  const reader = view.reader
+  const readerShown = Boolean(activeRecord && (reader?.available || reader?.open))
+  let readerLabel = t('Reading view')
+  if (reader?.open) {
+    readerLabel = t('Exit reading view')
+  }
+  const readerShortcut = shortcutForCommand(view, 'reader.toggle')
+  let readerTitle = readerLabel
+  if (readerShortcut) {
+    readerTitle = `${readerLabel} (${readerShortcut})`
+  }
+
   return (
     <div className="url-bar" data-part="url-bar">
       <input
@@ -83,6 +95,17 @@ export function UrlBar({ view }: Props) {
           }
         }}
       />
+      {readerShown ? (
+        <IconButton
+          icon="reader"
+          label={readerLabel}
+          title={readerTitle}
+          active={reader?.open}
+          small
+          className="url-reader"
+          onClick={() => void invoke('reader.toggle')}
+        />
+      ) : null}
       {activeRecord ? (
         <button
           type="button"

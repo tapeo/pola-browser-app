@@ -333,6 +333,7 @@ function rebuildMenu(): void {
           { type: 'separator' },
           ...findCommands('Navigation', ['tabs.zoomIn', 'tabs.zoomOut', 'tabs.zoomReset']),
           { type: 'separator' },
+          makeItem('reader.toggle'),
           makeItem('shell.toggleSidebar'),
           makeItem('sidePanel.toggle'),
           makeItem('media.pip'),
