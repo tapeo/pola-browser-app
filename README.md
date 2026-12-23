@@ -1,6 +1,6 @@
 # Pola Browser
 
-A minimal Chromium-based browser for Mac, Windows and Linux. It keeps your tabs in a sidebar, organized in spaces and folders, with a separate profile for each account.
+A Chromium-based browser for Mac, Windows and Linux. It keeps your tabs in a sidebar, organized in spaces and folders, with a separate profile for each account.
 
 **[Download Pola](https://polabrowser.com/download)** · [Website](https://polabrowser.com) · [Changelog](https://polabrowser.com/changelog) · [Pricing](https://polabrowser.com/#pricing) · [FAQ](https://polabrowser.com/#faq)
 
