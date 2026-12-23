@@ -400,6 +400,15 @@ export function isRendererContents(contents: Electron.WebContents): boolean {
   return rendererOwners.has(contents)
 }
 
+export function isAuxiliaryContent(contents: Electron.WebContents): boolean {
+  for (const window of auxiliaryWindows) {
+    if (!window.isDestroyed() && window.webContents === contents) {
+      return true
+    }
+  }
+  return false
+}
+
 export function shellPreloadPath(): string {
   return mainOutPath('preload', 'shell.js')
 }
@@ -508,9 +517,9 @@ export function isSettingsSection(section: string): boolean {
   return SECTIONS_WITH_DEEP_LINK.includes(section)
 }
 
-const SECTIONS_WITH_DEEP_LINK = ['general', 'profiles', 'appearance', 'panel', 'keybindings', 'extensions', 'downloads', 'search', 'history', 'sync', 'statistics', 'memory', 'import', 'license', 'about']
+const SECTIONS_WITH_DEEP_LINK = ['general', 'profiles', 'appearance', 'panel', 'keybindings', 'extensions', 'downloads', 'search', 'history', 'passwords', 'sync', 'statistics', 'memory', 'import', 'license', 'about']
 
-export type RendererPage = 'sidebar' | 'settings' | 'downloads' | 'newtab' | 'linkpreview' | 'panelresizer' | 'sidebaredge' | 'tabdrop' | 'welcome' | 'sitesettings'
+export type RendererPage = 'sidebar' | 'settings' | 'downloads' | 'newtab' | 'linkpreview' | 'panelresizer' | 'sidebaredge' | 'tabdrop' | 'welcome' | 'sitesettings' | 'passwords'
 
 export function loadRendererContents(contents: Electron.WebContents, page: RendererPage): void {
   const devUrl = process.env['ELECTRON_RENDERER_URL']

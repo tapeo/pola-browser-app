@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { app, safeStorage } from 'electron'
+import { isSecureStorageAvailable } from '@/shared/main/secure-storage'
 import { licensePlatform } from './platform'
 
 const FALLBACK_BLOB = 'file'
@@ -9,21 +10,7 @@ let memoryKey: string | null = null
 let cachedBlob: string | null = null
 let cachedPlain: string | null = null
 
-function selectedBackendIsBasicText(): boolean {
-  try {
-    return safeStorage.getSelectedStorageBackend() === 'basic_text'
-  } catch {
-    return false
-  }
-}
-
-export function isSecureStorageAvailable(): boolean {
-  try {
-    return safeStorage.isEncryptionAvailable() && !selectedBackendIsBasicText()
-  } catch {
-    return false
-  }
-}
+export { isSecureStorageAvailable }
 
 function fallbackFilePath(): string | null {
   if (licensePlatform !== 'linux') {

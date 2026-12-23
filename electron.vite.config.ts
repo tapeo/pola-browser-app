@@ -63,7 +63,8 @@ export default defineConfig({
           tabdrop: resolve(__dirname, 'src/app/renderer/tabdrop/index.html'),
           welcome: resolve(__dirname, 'src/app/renderer/welcome/index.html'),
           drm: resolve(__dirname, 'src/app/renderer/drm/index.html'),
-          sitesettings: resolve(__dirname, 'src/app/renderer/sitesettings/index.html')
+          sitesettings: resolve(__dirname, 'src/app/renderer/sitesettings/index.html'),
+          passwords: resolve(__dirname, 'src/app/renderer/passwords/index.html')
         }
       }
     }

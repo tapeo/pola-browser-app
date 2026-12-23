@@ -78,6 +78,79 @@ export async function startServer(): Promise<TestServer> {
       res.end(`<!doctype html><html><head><title>Page two</title></head><body><h1>Page two</h1><a id="back" href="/page1">Back</a></body></html>`)
       return
     }
+    if (parsed.pathname === '/login') {
+      const failing = parsed.searchParams.get('fail') === '1'
+      let action = '/welcome'
+      let method = 'post'
+      if (failing) {
+        action = '/login'
+        method = 'get'
+      }
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(`<!doctype html><html><head><title>Login</title></head><body>
+        <form id="login-form" action="${action}" method="${method}">
+          <input id="username" name="username" autocomplete="username">
+          <input id="password" name="password" type="password" autocomplete="current-password">
+          <button id="submit" type="submit">Sign in</button>
+        </form>
+      </body></html>`)
+      return
+    }
+    if (parsed.pathname === '/welcome') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end('<!doctype html><html><head><title>Welcome</title></head><body><h1 id="welcome">Welcome</h1></body></html>')
+      return
+    }
+    if (parsed.pathname === '/signup') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(`<!doctype html><html><head><title>Sign up</title></head><body>
+        <form id="signup-form" action="/welcome" method="post">
+          <input id="signup-username" name="username" autocomplete="username">
+          <input id="newpassword" name="newpassword" type="password" autocomplete="new-password">
+          <input id="confirm" name="confirm" type="password" autocomplete="new-password">
+          <button id="signup-submit" type="submit">Create account</button>
+        </form>
+      </body></html>`)
+      return
+    }
+    if (parsed.pathname === '/open-popup-login') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(`<!doctype html><html><head><title>Open popup login</title></head><body>
+        <button id="open-login-popup" type="button" onclick="window.open('/popup-login-page', '', 'width=520,height=640')">Open login window</button>
+      </body></html>`)
+      return
+    }
+    if (parsed.pathname === '/popup-login-page') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(`<!doctype html><html><head><title>Popup login</title></head><body>
+        <form id="login-form" action="/welcome" method="post">
+          <input id="username" name="username" autocomplete="username">
+          <input id="password" name="password" type="password" autocomplete="current-password">
+          <button id="submit" type="submit">Sign in</button>
+        </form>
+      </body></html>`)
+      return
+    }
+    if (parsed.pathname === '/two-step') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(`<!doctype html><html><head><title>Two step</title></head><body>
+        <form id="step-one" action="/two-step-password" method="get">
+          <input id="step-username" name="username" autocomplete="username">
+          <button id="step-submit" type="submit">Next</button>
+        </form>
+      </body></html>`)
+      return
+    }
+    if (parsed.pathname === '/two-step-password') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(`<!doctype html><html><head><title>Two step password</title></head><body>
+        <form id="step-two" action="/welcome" method="post">
+          <input id="step-password" name="password" type="password" autocomplete="current-password">
+          <button id="step-two-submit" type="submit">Sign in</button>
+        </form>
+      </body></html>`)
+      return
+    }
     if (parsed.pathname === '/popup') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
       res.end(`<!doctype html><html><head><title>Popup</title></head><body><h1>Popup</h1><div id="opener">${parsed.searchParams.get('x') ?? ''}</div><script>document.getElementById('opener').textContent = window.opener ? 'has-opener' : 'no-opener';</script></body></html>`)

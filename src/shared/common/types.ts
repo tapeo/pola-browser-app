@@ -541,6 +541,34 @@ export interface ThemesViewState {
   css: string
 }
 
+export interface PasswordMenuItemView {
+  id: string
+  label: string
+  detail: string
+  kind: 'entry' | 'generate'
+}
+
+export interface PasswordsMenuView {
+  items: PasswordMenuItemView[]
+  selected: number
+}
+
+export interface PasswordsPromptView {
+  variant: 'save' | 'update'
+  site: string
+  username: string
+}
+
+export type PasswordsOverlayView =
+  | { kind: 'menu'; menu: PasswordsMenuView }
+  | { kind: 'prompt'; prompt: PasswordsPromptView }
+
+export interface PasswordsView {
+  enabled: boolean
+  supported: boolean
+  revision: number
+}
+
 export interface ViewState {
   ready: boolean
   locale: Locale
@@ -579,6 +607,8 @@ export interface ViewState {
   screenSharePicker?: ScreenSharePickerView | null
   newTab: NewTabState
   linkPreview: LinkPreviewView
+  passwords?: PasswordsView
+  passwordsOverlay?: PasswordsOverlayView | null
   settingsSection?: string
   settingsSectionRequest?: number
   onboarding?: OnboardingView

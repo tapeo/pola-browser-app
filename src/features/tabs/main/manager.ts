@@ -113,6 +113,10 @@ export interface PopupTabResult {
 export type PopupTabHandler = (request: PopupTabRequest) => PopupTabResult | null
 export type OpenUrlHandler = (url: string, background: boolean, profileId?: string | null) => void
 export type FaviconCacheProvider = (profileId: string, url: string) => string
+export type PageContextMenuHook = (
+  webContents: WebContents,
+  params: ContextMenuParams
+) => Electron.MenuItemConstructorOptions[]
 
 interface RuntimeEntry {
   view: WebContentsView | null
@@ -191,6 +195,7 @@ export class TabManager {
   private backgroundAdoptions = new Set<string>()
   private previewByParent = new Map<string, string>()
   private previewOverlayByWindow = new Map<number, WebContentsView | null>()
+  private pageContextMenuHook: PageContextMenuHook | null = null
   private heldModifiers = new Map<number, Set<string>>()
   private startedAt = Date.now()
   private warmOrder: string[] = []
@@ -940,6 +945,10 @@ export class TabManager {
 
   setPreviewOverlayView(view: WebContentsView | null): void {
     this.previewOverlayByWindow.set(getCurrentWindowId(), view)
+  }
+
+  setPageContextMenuHook(hook: PageContextMenuHook | null): void {
+    this.pageContextMenuHook = hook
   }
 
   getPreviewIdForParent(parentTabId: string): string | null {
@@ -2776,6 +2785,11 @@ export class TabManager {
           }
         })
       }
+      template.push({ type: 'separator' })
+    }
+    const contextItems = this.pageContextMenuHook?.(webContents, params) ?? []
+    if (contextItems.length > 0) {
+      template.push(...contextItems)
       template.push({ type: 'separator' })
     }
     const extensionItems = this.hooks?.getContextMenuItems(webContents, params) ?? []

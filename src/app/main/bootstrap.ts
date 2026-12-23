@@ -12,7 +12,7 @@ import { SiteSettingsRegistry } from '@/shared/main/site-settings'
 import { Store } from '@/shared/main/store'
 import { ViewRegistry } from '@/shared/main/view'
 import { buildFeatures } from '@/app/main/features'
-import { applyLocaleFromSettings, getCurrentWindowId, getMainWindow, getRendererContents, getWindows, isMainContent, isRendererContents, runInContentsWindow, setContentsWindowResolver, windowForContents, withWindow } from '@/features/shell/main'
+import { applyLocaleFromSettings, getCurrentWindowId, getMainWindow, getRendererContents, getWindows, isAuxiliaryContent, isMainContent, isRendererContents, runInContentsWindow, setContentsWindowResolver, windowForContents, withWindow } from '@/features/shell/main'
 import { captureOpenUrls } from '@/features/default-browser/main'
 import { cleanUserAgent } from '@/features/profiles/main'
 import { getTabManager, getTabsSlice, setFaviconCacheProvider } from '@/features/tabs/main'
@@ -31,6 +31,7 @@ import { getActiveTabId, getSpacesSlice, setTabPictureInPictureResolver } from '
 import { faviconForUrl, setTabCandidatesProvider } from '@/features/suggestions/main'
 import type { TabCandidate } from '@/features/suggestions/shared/types'
 import { getWebAuthnMode, getWebAuthnReason } from '@/shared/main/web-authn-mode'
+import { setPasswordsAuthOverride } from '@/features/passwords/main'
 import { resolveRuntimeIdentity } from './runtime-paths'
 import { t } from '@/shared/main/i18n'
 
@@ -221,7 +222,16 @@ async function bootstrap(): Promise<void> {
   }
   store.load()
   applyLocaleFromSettings()
+  const isTrustedCommandSender = (contents: Electron.WebContents): boolean => {
+    if (isMainContent(contents) || isRendererContents(contents) || isAuxiliaryContent(contents)) {
+      return true
+    }
+    return getTabManager().findTabIdByWebContentsId(contents.id) !== null
+  }
   ipcMain.handle('pola:command', async (event, payload: unknown): Promise<CommandResult> => {
+    if (!isTrustedCommandSender(event.sender)) {
+      return { ok: false, error: t('Invalid request') }
+    }
     if (!payload || typeof payload !== 'object') {
       return { ok: false, error: t('Invalid request') }
     }
@@ -296,7 +306,8 @@ async function bootstrap(): Promise<void> {
       clearLicenseTestState,
       setUpdaterTransport,
       setUpdaterCapabilityOverride,
-      clearUpdaterTestState
+      clearUpdaterTestState,
+      setPasswordsAuthOverride
     }
   }
   setTabPictureInPictureResolver(hasPictureInPicture)

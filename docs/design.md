@@ -526,6 +526,14 @@ States usable inside `parts.<name>.states`: `unloaded`, `open`, `hover`, `active
 | `check` | `check` |
 | `remove` | `x` |
 | `private` | `eye-off` |
+| `user` | `user` |
+| `key` | `key` |
+| `copy` | `copy` |
+| `edit` | `pencil` |
+| `trash` | `trash-2` |
+| `show` | `eye` |
+| `hide` | `eye-off` |
+| `more` | `ellipsis` |
 
 Allowed icon ids: `archive`, `arrow-down`, `arrow-left`, `arrow-left-right`, `arrow-right`, `arrow-up`, `arrow-up-right`, `bell`, `bell-off`, `bookmark`, `box`, `boxes`, `camera`, `check`, `chevron-down`, `chevron-left`, `chevron-right`, `chevron-up`, `circle`, `circle-alert`, `circle-check`, `circle-help`, `circle-plus`, `circle-x`, `clipboard`, `clock`, `cloud-download`, `compass`, `copy`, `dot`, `download`, `ellipsis`, `ellipsis-vertical`, `external-link`, `eye`, `eye-off`, `file`, `folder`, `folder-open`, `folder-search`, `globe`, `grid-2x2`, `history`, `home`, `house`, `image`, `inbox`, `info`, `key`, `keyboard`, `layers`, `link`, `list`, `lock`, `lock-open`, `log-in`, `log-out`, `mail`, `maximize-2`, `message-square`, `mic`, `mic-off`, `minimize-2`, `minus`, `monitor`, `moon`, `music`, `panel-left`, `panel-left-close`, `panel-left-open`, `panel-right`, `panel-right-close`, `panel-right-open`, `pause`, `pencil`, `picture-in-picture-2`, `pin`, `pin-off`, `play`, `plus`, `puzzle`, `refresh-cw`, `rotate-ccw`, `rotate-cw`, `search`, `settings`, `share`, `shield`, `shield-check`, `sidebar`, `skip-back`, `skip-forward`, `sliders-horizontal`, `smile`, `square`, `star`, `sun`, `tag`, `trash-2`, `triangle-alert`, `upload`, `user`, `users`, `video`, `volume-2`, `volume-x`, `x`
 
@@ -648,7 +656,7 @@ Root attributes:
 - `:root[data-theme-id='<id>']`, the resolved theme id;
 - `:root[data-sidebar-side='left']` and `:root[data-sidebar-side='right']`;
 - `:root[data-density='comfortable']` and `:root[data-density='compact']`;
-- `:root[data-window='<name>']`, the window name: `sidebar`, `settings`, `downloads`, `newtab`, `link-preview`, `welcome`, `panel-resizer`, `tab-drop`, `drm`, `site-settings`.
+- `:root[data-window='<name>']`, the window name: `sidebar`, `settings`, `downloads`, `newtab`, `link-preview`, `welcome`, `panel-resizer`, `tab-drop`, `drm`, `site-settings`, `passwords`.
 
 Regions (`data-region`): `sidebar`, `content`, `settings-nav`, `settings-content`, `downloads-toolbar`, `downloads-content`, `downloads-footer`, `tab-drop`.
 

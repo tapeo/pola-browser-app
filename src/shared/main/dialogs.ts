@@ -20,6 +20,7 @@ export interface DialogCall {
 interface DialogStub {
   message?: number
   save?: string | null
+  open?: string[] | null
 }
 
 let dialogStub: DialogStub | null = null
@@ -106,6 +107,12 @@ export function showSave(window: BrowserWindow | null, options: SaveDialogOption
 }
 
 export function showOpen(window: BrowserWindow | null, options: OpenDialogOptions): Promise<OpenDialogReturnValue> {
+  if (dialogStub && 'open' in dialogStub) {
+    if (!dialogStub.open || dialogStub.open.length === 0) {
+      return Promise.resolve({ canceled: true, filePaths: [] })
+    }
+    return Promise.resolve({ canceled: false, filePaths: [...dialogStub.open] })
+  }
   if (window && !window.isDestroyed()) {
     return dialog.showOpenDialog(window, options)
   }

@@ -29,6 +29,9 @@ const HistorySection = lazy(() =>
 const MemorySection = lazy(() =>
   import('@/features/memory/renderer').then((mod) => ({ default: mod.MemorySection }))
 )
+const PasswordsSection = lazy(() =>
+  import('@/features/passwords/renderer').then((mod) => ({ default: mod.PasswordsSection }))
+)
 import {
   Button,
   EmojiPicker,
@@ -49,7 +52,7 @@ const LANGUAGE_OPTIONS: { value: LanguageSetting; label: string }[] = [
   { value: 'es', label: 'Spanish' }
 ]
 
-type Section = 'general' | 'profiles' | 'appearance' | 'panel' | 'keybindings' | 'extensions' | 'downloads' | 'search' | 'history' | 'sync' | 'statistics' | 'memory' | 'import' | 'license' | 'about' | 'debug'
+type Section = 'general' | 'profiles' | 'appearance' | 'panel' | 'keybindings' | 'extensions' | 'downloads' | 'search' | 'history' | 'passwords' | 'sync' | 'statistics' | 'memory' | 'import' | 'license' | 'about' | 'debug'
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'general', label: 'General' },
@@ -61,6 +64,7 @@ const SECTIONS: { id: Section; label: string }[] = [
   { id: 'downloads', label: 'Downloads' },
   { id: 'search', label: 'Search' },
   { id: 'history', label: 'History' },
+  { id: 'passwords', label: 'Passwords' },
   { id: 'sync', label: 'Cloud sync' },
   { id: 'statistics', label: 'Statistics' },
   { id: 'memory', label: 'Memory' },
@@ -457,6 +461,7 @@ export function Settings() {
         {section === 'downloads' ? <DownloadsSection view={view} /> : null}
         {section === 'search' ? <SearchSection view={view} /> : null}
         {section === 'history' ? <HistorySection view={view} /> : null}
+        {section === 'passwords' ? <PasswordsSection view={view} /> : null}
         {section === 'sync' ? <CloudSyncSection /> : null}
         {section === 'statistics' ? <StatisticsSection view={view} /> : null}
         {section === 'memory' ? <MemorySection view={view} /> : null}

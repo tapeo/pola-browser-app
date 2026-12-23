@@ -176,6 +176,7 @@ import { registerLicense, startLicense, stopLicense } from '@/features/license/m
 import { registerMemory } from '@/features/memory/main'
 import { registerDrm } from '@/features/drm/main'
 import { registerUpdater, startUpdater, stopUpdater } from '@/features/updater/main'
+import { registerPasswords, startPasswords, stopPasswords } from '@/features/passwords/main'
 
 export function buildFeatures(): Feature[] {
   return [
@@ -212,6 +213,12 @@ export function buildFeatures(): Feature[] {
     { name: 'extensions', setup: (ctx: FeatureContext) => registerExtensions(ctx), start: () => startExtensions() },
     { name: 'tabs', setup: (ctx: FeatureContext) => registerTabs(ctx), start: () => startTabs() },
     { name: 'site-settings', setup: (ctx: FeatureContext) => registerSiteSettings(ctx) },
+    {
+      name: 'passwords',
+      setup: (ctx: FeatureContext) => registerPasswords(ctx),
+      start: () => startPasswords(),
+      stop: () => stopPasswords()
+    },
     {
       name: 'spaces',
       setup: (ctx: FeatureContext) => registerSpacesFeature(ctx),
