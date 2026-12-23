@@ -57,6 +57,18 @@ export function findTabManagerByContentsId(contentsId: number): { manager: TabMa
   return null
 }
 
+// Runs fn for the tab that owns the given webContents, inside that tab's window context.
+// Use it for anything triggered by a page, IPC message or webContents event: those carry no
+// window of their own, so getTabManager() would fall back to the focused window (or throw).
+// Returns null when no tab owns the contents.
+export function withOwnerTab<T>(contentsId: number, fn: (manager: TabManager, tabId: string) => T): T | null {
+  const owner = findTabManagerByContentsId(contentsId)
+  if (!owner) {
+    return null
+  }
+  return runWithWindowContext(owner.manager.windowId, () => fn(owner.manager, owner.tabId))
+}
+
 export function getCloneTabIdMap(targetWindowId: number): Map<string, string> | null {
   return cloneMapsByWindow.get(targetWindowId) ?? null
 }

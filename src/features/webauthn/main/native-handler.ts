@@ -1,5 +1,5 @@
 import { getMainWindow } from '@/features/shell/main'
-import { getTabManager } from '@/features/tabs/main'
+import { withOwnerTab } from '@/features/tabs/main'
 import type { IpcMainEvent, IpcMainInvokeEvent, WebContents } from 'electron'
 import type { WebAuthnMode } from '@/shared/common/types'
 import type { WebAuthnCredentialPayload, WebAuthnErrorPayload, WebAuthnPerformResult } from '../shared/contract'
@@ -34,12 +34,7 @@ function addonError(result: NativeWebAuthnResult): WebAuthnPerformResult {
 }
 
 function activeTabMatchesSender(sender: WebContents): boolean {
-  const manager = getTabManager()
-  const tabId = manager.findTabIdByWebContentsId(sender.id)
-  if (!tabId) {
-    return false
-  }
-  return manager.getActiveTabId() === tabId
+  return withOwnerTab(sender.id, (manager, tabId) => manager.getActiveTabId() === tabId) ?? false
 }
 
 function isPlatformCredentialList(value: unknown): value is PlatformCredentialList {

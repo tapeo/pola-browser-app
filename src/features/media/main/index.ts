@@ -3,7 +3,7 @@ import type { WebFrameMain } from 'electron'
 import { z } from 'zod'
 import type { MediaBarView, MediaInfo } from '@/shared/common/types'
 import type { FeatureContext } from '@/shared/main/feature'
-import { getTabManager } from '@/features/tabs/main'
+import { getTabManager, withOwnerTab } from '@/features/tabs/main'
 import { getTabsSlice } from '@/features/tabs/main'
 import { isPrivateProfileId } from '@/shared/common/profiles'
 import {
@@ -99,12 +99,12 @@ function bestFrameState(tabId: string): TabMediaState | null {
 }
 
 function makeTabSnapshot(tabId: string): MediaTabSnapshot | null {
-  const manager = getTabManager()
   const tabs = getTabsSlice().tabs
   const record = tabs[tabId]
   if (!record) {
     return null
   }
+  const manager = getTabManager()
   const runtime = manager.getRuntime(tabId)
   let audible = audibleByTab.get(tabId)
   if (audible === undefined) {
@@ -486,7 +486,7 @@ export function registerMedia(ctx: FeatureContext): void {
       pictureInPicture: Boolean(raw.pictureInPicture)
     }
     frames.set(key, nextState)
-    syncTabSession(tabId)
+    withOwnerTab(event.sender.id, () => syncTabSession(tabId))
     if (!sameFrameState(previous, nextState)) {
       ctx.ui.notify()
     }

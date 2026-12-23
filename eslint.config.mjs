@@ -212,4 +212,19 @@ configs.push({
   }
 })
 
+// A message from a page carries no window: getTabManager() would pick the focused window, or throw when none is open.
+configs.push({
+  files: ['src/**/*.{ts,tsx}'],
+  ignores: ['src/**/*.test.ts'],
+  rules: {
+    'no-restricted-syntax': [
+      'error',
+      {
+        selector: 'CallExpression[callee.object.name="ipcMain"] CallExpression[callee.name="getTabManager"]',
+        message: 'Dentro un listener IPC usa withOwnerTab(event.sender.id, ...) invece di getTabManager()'
+      }
+    ]
+  }
+})
+
 export default configs

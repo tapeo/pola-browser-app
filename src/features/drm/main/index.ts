@@ -8,7 +8,7 @@ import { isPrivateProfileId } from '@/shared/common/profiles'
 import type { FeatureContext } from '@/shared/main/feature'
 import { t } from '@/shared/main/i18n'
 import type { SliceHandle } from '@/shared/main/store'
-import { getTabManager } from '@/features/tabs/main'
+import { getTabManager, withOwnerTab } from '@/features/tabs/main'
 
 import {
   DRM_REQUEST_CHANNEL,
@@ -150,23 +150,25 @@ function removeOriginalEntry(webContents: WebContents, originalUrl: string): voi
 
 function attachWarningSettled(tabId: string, webContents: WebContents, originalUrl: string): void {
   const onFinishLoad = (): void => {
-    if (webContents.isDestroyed()) {
+    // Returns true when the listener is done (settled, or the tab no longer shows this page).
+    const done = webContents.isDestroyed()
+      ? true
+      : (withOwnerTab(webContents.id, (manager) => {
+          if (manager.getWebContents(tabId) !== webContents) {
+            return true
+          }
+          const currentUrl = webContents.getURL()
+          if (!isDrmWarningUrl(currentUrl)) {
+            return false
+          }
+          removeOriginalEntry(webContents, originalUrl)
+          restoreWarningRecordUrl(tabId, currentUrl)
+          manager.refreshNavigationState(tabId)
+          return true
+        }) ?? true)
+    if (done) {
       webContents.removeListener('did-finish-load', onFinishLoad)
-      return
     }
-    const manager = getTabManager()
-    if (manager.getWebContents(tabId) !== webContents) {
-      webContents.removeListener('did-finish-load', onFinishLoad)
-      return
-    }
-    const currentUrl = webContents.getURL()
-    if (!isDrmWarningUrl(currentUrl)) {
-      return
-    }
-    webContents.removeListener('did-finish-load', onFinishLoad)
-    removeOriginalEntry(webContents, originalUrl)
-    restoreWarningRecordUrl(tabId, currentUrl)
-    manager.refreshNavigationState(tabId)
   }
   webContents.on('did-finish-load', onFinishLoad)
 }
@@ -242,7 +244,7 @@ function registerTabEvents(ctx: FeatureContext): void {
       if (!isDrmWarningUrl(event.url)) {
         return
       }
-      restoreWarningRecordUrl(data.tabId, event.url)
+      withOwnerTab(data.webContents.id, () => restoreWarningRecordUrl(data.tabId, event.url))
     })
   })
   ctx.events.on('tab.navigated', (payload) => {
@@ -382,20 +384,17 @@ export function registerDrm(ctx: FeatureContext): void {
     attachProtocolToSession(ctx, data.session)
   })
   ipcMain.on(DRM_REQUEST_CHANNEL, (event, raw: unknown) => {
-    const manager = getTabManager()
-    const tabId = manager.findTabIdByWebContentsId(event.sender.id)
-    if (!tabId) {
-      return
-    }
-    if (event.sender.isDestroyed()) {
-      return
-    }
-    const currentUrl = event.sender.getURL()
-    const request = resolveDrmRequest(raw, currentUrl)
-    if (!request) {
-      return
-    }
-    showWarningIfNeeded(tabId, currentUrl, 'key-system', request.keySystem)
+    withOwnerTab(event.sender.id, (_manager, tabId) => {
+      if (event.sender.isDestroyed()) {
+        return
+      }
+      const currentUrl = event.sender.getURL()
+      const request = resolveDrmRequest(raw, currentUrl)
+      if (!request) {
+        return
+      }
+      showWarningIfNeeded(tabId, currentUrl, 'key-system', request.keySystem)
+    })
   })
   ctx.view.register(() => ({
     drm: { browsers: selectableBrowsers(drmBrowserDriver) }

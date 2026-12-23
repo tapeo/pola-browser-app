@@ -3,7 +3,7 @@ import type { Rect } from '@/shared/common/types'
 import { isPrivateProfileId } from '@/shared/common/profiles'
 import { isWebUrl } from '@/shared/common/url'
 import { getMainWindow } from '@/features/shell/main'
-import { getTabManager } from '@/features/tabs/main'
+import { getTabManager, withOwnerTab } from '@/features/tabs/main'
 import type { FeatureContext } from '@/shared/main/feature'
 import { previewCardRect } from '@/features/link-preview/shared/bounds'
 import { hostnameOfUrl, isSecureScheme, originForPage, sameSiteUrls } from '../shared/match'
@@ -36,11 +36,8 @@ export function bindPopupProfiles(): void {
       if (window.isDestroyed()) {
         return
       }
-      const tabId = getTabManager().findTabIdByWebContentsId(contents.id)
-      let profileId = popupProfiles.get(contents.id) ?? null
-      if (tabId) {
-        profileId = getTabManager().getRecord(tabId)?.profileId ?? profileId
-      }
+      const tabProfileId = withOwnerTab(contents.id, (manager, tabId) => manager.getRecord(tabId)?.profileId ?? null)
+      const profileId = tabProfileId ?? popupProfiles.get(contents.id) ?? null
       if (profileId) {
         popupProfiles.set(window.webContents.id, profileId)
       }
@@ -73,8 +70,7 @@ export function sameFrame(left: Electron.WebFrameMain | null, right: Electron.We
   }
 }
 
-function viewportForTab(tabId: string, context: FeatureContext): Rect | null {
-  const manager = getTabManager()
+function viewportForTab(manager: ReturnType<typeof getTabManager>, tabId: string, context: FeatureContext): Rect | null {
   const layout = context.layout.compute()
   if (manager.getDockedTabId() === tabId && layout.panelView) {
     return layout.panelView
@@ -89,6 +85,42 @@ function viewportForTab(tabId: string, context: FeatureContext): Rect | null {
   return layout.tab
 }
 
+function contextForTab(
+  manager: ReturnType<typeof getTabManager>,
+  tabId: string,
+  contents: Electron.WebContents,
+  context: FeatureContext
+): PageContext | null {
+  const window = getMainWindow()
+  if (!window || window.isDestroyed()) {
+    return null
+  }
+  const viewport = viewportForTab(manager, tabId, context)
+  if (!viewport) {
+    return null
+  }
+  const record = manager.getRecord(tabId)
+  const pageUrl = record?.url || contents.getURL()
+  const site = hostnameOfUrl(pageUrl)
+  const origin = originForPage(pageUrl)
+  if (!site || !origin) {
+    return null
+  }
+  const profileId = record?.profileId ?? null
+  return {
+    webContents: contents,
+    window,
+    viewport,
+    tabId,
+    profileId,
+    privateBrowsing: isPrivateProfileId(profileId ?? ''),
+    pageUrl,
+    site,
+    origin,
+    secured: isSecureScheme(pageUrl)
+  }
+}
+
 export function contextForContents(
   contents: Electron.WebContents,
   context: FeatureContext
@@ -96,37 +128,12 @@ export function contextForContents(
   if (contents.isDestroyed()) {
     return null
   }
-  const manager = getTabManager()
-  const tabId = manager.findTabIdByWebContentsId(contents.id)
-  if (tabId) {
-    const window = getMainWindow()
-    if (!window || window.isDestroyed()) {
-      return null
-    }
-    const viewport = viewportForTab(tabId, context)
-    if (!viewport) {
-      return null
-    }
-    const record = manager.getRecord(tabId)
-    const pageUrl = record?.url || contents.getURL()
-    const site = hostnameOfUrl(pageUrl)
-    const origin = originForPage(pageUrl)
-    if (!site || !origin) {
-      return null
-    }
-    const profileId = record?.profileId ?? null
-    return {
-      webContents: contents,
-      window,
-      viewport,
-      tabId,
-      profileId,
-      privateBrowsing: isPrivateProfileId(profileId ?? ''),
-      pageUrl,
-      site,
-      origin,
-      secured: isSecureScheme(pageUrl)
-    }
+  // A page of a tab gets its context from the tab's own window; other pages are popups.
+  const tab = withOwnerTab(contents.id, (manager, tabId) => ({
+    context: contextForTab(manager, tabId, contents, context)
+  }))
+  if (tab) {
+    return tab.context
   }
   const window = BrowserWindow.fromWebContents(contents)
   if (!window || window.isDestroyed() || window === getMainWindow()) {

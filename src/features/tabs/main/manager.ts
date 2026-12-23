@@ -862,7 +862,7 @@ export class TabManager {
     }
   }
 
-  private windowId: number
+  readonly windowId: number
   private destroying = false
 
   constructor(

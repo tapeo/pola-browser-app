@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { FIND_BAR_HEIGHT } from '@/shared/common/constants'
 import type { FindView } from '@/shared/common/types'
 import type { FeatureContext } from '@/shared/main/feature'
-import { getTabManager } from '@/features/tabs/main'
+import { getTabManager, withOwnerTab } from '@/features/tabs/main'
 import { focusMainContent, getCurrentWindowId } from '@/features/shell/main'
 
 let ctxRef: FeatureContext | null = null
@@ -146,10 +146,12 @@ export function registerFind(ctx: FeatureContext): void {
   ctx.events.on('tab.view-created', (payload) => {
     const data = payload as { tabId: string; webContentsId: number; webContents: Electron.WebContents }
     data.webContents.on('found-in-page', (_event, result) => {
-      if (getTabManager().getActiveWebContents() !== data.webContents) {
-        return
-      }
-      setState({ matches: result.matches, activeMatch: result.activeMatchOrdinal })
+      withOwnerTab(data.webContents.id, (manager) => {
+        if (manager.getActiveWebContents() !== data.webContents) {
+          return
+        }
+        setState({ matches: result.matches, activeMatch: result.activeMatchOrdinal })
+      })
     })
   })
 

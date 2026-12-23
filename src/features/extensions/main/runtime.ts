@@ -7,7 +7,7 @@ import type { ElectronChromeExtensions as ElectronChromeExtensionsType } from 'e
 import { ensureIdentityReady, partitionFor, getSession as getProfileSession } from '@/features/profiles/main'
 import { mainOutPath } from '@/shared/main/app-paths'
 import { getMainWindow, withWindow } from '@/features/shell/main'
-import { findTabManagerByContentsId, getTabManager, getTabManagers, onTabManagerCreated } from '@/features/tabs/main'
+import { findTabManagerByContentsId, getTabManager, getTabManagers, onTabManagerCreated, withOwnerTab } from '@/features/tabs/main'
 import { showMessage } from '@/shared/main/dialogs'
 import type { FeatureContext } from '@/shared/main/feature'
 import type { SliceHandle } from '@/shared/main/store'
@@ -313,13 +313,11 @@ async function createChromeExtensions(profileId: string, profileSession: Session
         return
       },
       assignTabDetails: (tabDetails, webContents) => {
-        const owner = findTabManagerByContentsId(webContents.id)
-        if (!owner) {
-          return
-        }
-        const runtime = owner.manager.getRuntime(owner.tabId)
-        tabDetails.discarded = !runtime.loaded
-        tabDetails.active = owner.manager.getActiveTabId() === owner.tabId
+        withOwnerTab(webContents.id, (manager, tabId) => {
+          const runtime = manager.getRuntime(tabId)
+          tabDetails.discarded = !runtime.loaded
+          tabDetails.active = manager.getActiveTabId() === tabId
+        })
       },
       requestPermissions: async (extension, permissions) => {
         const window = getMainWindow()

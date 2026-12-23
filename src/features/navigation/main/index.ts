@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { MAX_NEW_TAB_PANEL_HEIGHT, NEW_TAB_PANEL_HEIGHT } from '@/shared/common/constants'
 import { isPrivateProfileId, PRIVATE_PROFILE_ID, profileLabel } from '@/shared/common/profiles'
 import type { FeatureContext } from '@/shared/main/feature'
-import { getTabManager } from '@/features/tabs/main'
+import { getTabManager, withOwnerTab } from '@/features/tabs/main'
 import { getProfile, getProfiles } from '@/features/profiles/main'
 import {
   attachView,
@@ -122,12 +122,7 @@ function applyNewTabLayout(): void {
 }
 
 function tabIsLoading(contents: Electron.WebContents): boolean {
-  const manager = getTabManager()
-  const tabId = manager.findTabIdByWebContentsId(contents.id)
-  if (!tabId) {
-    return false
-  }
-  return manager.getRuntime(tabId).loading
+  return withOwnerTab(contents.id, (manager, tabId) => manager.getRuntime(tabId).loading) ?? false
 }
 
 function focusActiveContent(): void {
@@ -183,33 +178,21 @@ function openNewTabPanel(mode: 'new' | 'edit' = 'new', privateMode = false): voi
   }
 }
 
-function tabIdForWebContents(webContentsId: number): string | null {
-  return getTabManager().findTabIdByWebContentsId(webContentsId)
-}
-
 function handleSwipe(webContentsId: number, rawDirection: unknown): void {
   if (rawDirection !== 'back' && rawDirection !== 'forward') {
     return
   }
-  const tabId = tabIdForWebContents(webContentsId)
-  if (!tabId) {
-    return
-  }
-  const now = Date.now()
-  const previous = lastSwipeByWebContents.get(webContentsId)
-  if (previous && previous.direction === rawDirection && now - previous.at < SWIPE_COOLDOWN_MS) {
-    return
-  }
-  const manager = getTabManager()
-  let navigated = false
-  if (rawDirection === 'back') {
-    navigated = manager.goBack(tabId)
-  } else {
-    navigated = manager.goForward(tabId)
-  }
-  if (navigated) {
-    lastSwipeByWebContents.set(webContentsId, { at: now, direction: rawDirection })
-  }
+  withOwnerTab(webContentsId, (manager, tabId) => {
+    const now = Date.now()
+    const previous = lastSwipeByWebContents.get(webContentsId)
+    if (previous && previous.direction === rawDirection && now - previous.at < SWIPE_COOLDOWN_MS) {
+      return
+    }
+    const navigated = rawDirection === 'back' ? manager.goBack(tabId) : manager.goForward(tabId)
+    if (navigated) {
+      lastSwipeByWebContents.set(webContentsId, { at: now, direction: rawDirection })
+    }
+  })
 }
 
 function closeNewTabPanel(returnFocus = true): void {

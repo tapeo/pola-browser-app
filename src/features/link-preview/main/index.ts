@@ -12,7 +12,7 @@ import {
   registerRendererContents
 } from '@/features/shell/main'
 import { adoptTabRecord, getSpacesSlice, rememberClosedPreview } from '@/features/spaces/main'
-import { getTabManager, getTabManagerForWindow } from '@/features/tabs/main'
+import { getTabManager, getTabManagerForWindow, withOwnerTab } from '@/features/tabs/main'
 import type { LinkPreviewView, TabRecord } from '@/shared/common/types'
 import { previewCardRelativeRect } from '../shared/bounds'
 import {
@@ -161,11 +161,10 @@ function buildLinkPreviewView(): LinkPreviewView {
   }
 }
 
-function tabAllowsPreview(tabId: string | null): boolean {
+function tabAllowsPreview(manager: ReturnType<typeof getTabManager>, tabId: string | null): boolean {
   if (!tabId) {
     return false
   }
-  const manager = getTabManager()
   if (manager.isPreviewTab(tabId) || manager.getDockedTabId() === tabId) {
     return false
   }
@@ -178,11 +177,9 @@ function sendTabPreviewState(contents: Electron.WebContents): void {
     if (contents.isDestroyed()) {
       return
     }
-    const tabId = getTabManager().findTabIdByWebContentsId(contents.id)
-    if (!tabId) {
-      return
-    }
-    contents.send(LINK_PREVIEW_STATE_CHANNEL, tabAllowsPreview(tabId))
+    withOwnerTab(contents.id, (manager, tabId) => {
+      contents.send(LINK_PREVIEW_STATE_CHANNEL, tabAllowsPreview(manager, tabId))
+    })
   } catch {
     // The view may be closing.
   }
@@ -200,8 +197,7 @@ export function registerLinkPreview(ctx: FeatureContext): void {
   ctx.view.register(() => ({ linkPreview: buildLinkPreviewView() }))
 
   ipcMain.on(LINK_PREVIEW_STATE_QUERY, (event) => {
-    const tabId = getTabManager().findTabIdByWebContentsId(event.sender.id)
-    event.returnValue = tabAllowsPreview(tabId)
+    event.returnValue = withOwnerTab(event.sender.id, (manager, tabId) => tabAllowsPreview(manager, tabId)) ?? false
   })
 
   ipcMain.on(LINK_PREVIEW_OPEN_CHANNEL, (event, payload: unknown) => {
@@ -212,32 +208,30 @@ export function registerLinkPreview(ctx: FeatureContext): void {
     if (typeof url !== 'string') {
       return
     }
-    const manager = getTabManager()
-    const tabId = manager.findTabIdByWebContentsId(event.sender.id)
-    if (!tabId) {
-      return
-    }
-    const record = manager.getRecord(tabId)
-    if (!record || !tabAllowsPreview(tabId) || !isExternalAppLink(record.url, url)) {
-      manager.openUrl(tabId, url)
-      return
-    }
-    if (!manager.openPreview(tabId, url)) {
-      manager.openUrl(tabId, url)
-    }
+    withOwnerTab(event.sender.id, (manager, tabId) => {
+      const record = manager.getRecord(tabId)
+      if (!record || !tabAllowsPreview(manager, tabId) || !isExternalAppLink(record.url, url)) {
+        manager.openUrl(tabId, url)
+        return
+      }
+      if (!manager.openPreview(tabId, url)) {
+        manager.openUrl(tabId, url)
+      }
+    })
   })
 
   ipcMain.on(LINK_ESCAPE_CHANNEL, (event) => {
-    const manager = getTabManager()
-    const previewId = manager.getActivePreviewId()
-    if (!previewId) {
-      return
-    }
-    const contents = manager.getWebContents(previewId)
-    if (!contents || contents.isDestroyed() || contents.id !== event.sender.id) {
-      return
-    }
-    manager.closePreview(previewId, { remember: true, focus: true })
+    withOwnerTab(event.sender.id, (manager) => {
+      const previewId = manager.getActivePreviewId()
+      if (!previewId) {
+        return
+      }
+      const contents = manager.getWebContents(previewId)
+      if (!contents || contents.isDestroyed() || contents.id !== event.sender.id) {
+        return
+      }
+      manager.closePreview(previewId, { remember: true, focus: true })
+    })
   })
 
   ctx.commands.register({

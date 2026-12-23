@@ -248,7 +248,7 @@ async function bootstrap(): Promise<void> {
     if (isMainContent(contents) || isRendererContents(contents) || isAuxiliaryContent(contents)) {
       return true
     }
-    return getTabManager().findTabIdByWebContentsId(contents.id) !== null
+    return findTabManagerByContentsId(contents.id) !== null
   }
   ipcMain.handle('pola:command', async (event, payload: unknown): Promise<CommandResult> => {
     if (!isTrustedCommandSender(event.sender)) {
