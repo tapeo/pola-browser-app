@@ -186,7 +186,7 @@ Compact defaults applied by `density: "compact"` before the theme metrics:
 
 <!-- pola:compact-table -->
 
-Layout applies globally. Built-in themes never change the layout of the person choosing them; a user theme can.
+Layout applies globally. Any theme can set it, built-in themes included: Glass moves the Essentials above the address field.
 
 ```json
 {

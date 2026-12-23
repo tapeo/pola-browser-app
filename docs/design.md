@@ -398,7 +398,7 @@ Compact defaults applied by `density: "compact"` before the theme metrics:
 | `chip-height` | `20` | `18` |
 | `essential-size` | `40` | `36` |
 
-Layout applies globally. Built-in themes never change the layout of the person choosing them; a user theme can.
+Layout applies globally. Any theme can set it, built-in themes included: Glass moves the Essentials above the address field.
 
 ```json
 {
