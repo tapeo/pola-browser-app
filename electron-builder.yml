@@ -1,12 +1,12 @@
 appId: com.polabrowser.pola
 productName: Pola
-buildVersion: "1018"
+buildVersion: "1019"
 copyright: Copyright © 2026 Matteo Ricupero
 directories:
   output: release
   buildResources: resources
 electronDist: node_modules/electron/dist
-electronVersion: 45.5.0
+electronVersion: 45.8.2
 files:
   - out/**/*
   - package.json
