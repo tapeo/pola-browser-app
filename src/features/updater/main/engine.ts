@@ -163,6 +163,10 @@ export function setupEngine(featureCtx: FeatureContext): void {
 
 export function checkForUpdates(options?: { interactive?: boolean }): Promise<UpdaterView> {
   const interactive = options?.interactive === true
+  // Before joining a running check: a background one would not open Settings.
+  if (interactive) {
+    void ctx?.commands.execute('shell.openSettings', { section: 'about' }, { source: 'updater' })
+  }
   if (checkPromise) {
     return checkPromise
   }
@@ -173,9 +177,6 @@ export function checkForUpdates(options?: { interactive?: boolean }): Promise<Up
 }
 
 async function runCheck(interactive: boolean): Promise<UpdaterView> {
-  if (interactive) {
-    void ctx?.commands.execute('shell.openSettings', { section: 'about' }, { source: 'updater' })
-  }
   if (capability !== 'ready') {
     notify()
     return buildUpdaterView()

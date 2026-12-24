@@ -34,7 +34,8 @@ export function registerUpdater(ctx: FeatureContext): void {
     category: 'Pola',
     scope: 'any',
     schema: z.object({ interactive: z.boolean().optional() }).optional(),
-    run: (args) => checkForUpdates({ interactive: args?.interactive === true })
+    run: (args, { source }) =>
+      checkForUpdates({ interactive: args?.interactive ?? (source === 'menu' || source === 'keybinding') })
   })
   ctx.commands.register({
     id: 'updater.dismiss',

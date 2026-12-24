@@ -267,6 +267,24 @@ describe('updater engine', () => {
     expect(calls).toEqual([feedUrl])
   })
 
+  it('opens Settings when checking from the menu or a shortcut, even during a background check', async () => {
+    const sections: string[] = []
+    ctx.commands.register({
+      id: 'shell.openSettings',
+      title: 'Open settings',
+      category: 'Pola',
+      schema: z.object({ section: z.string() }),
+      run: ({ section }) => sections.push(section)
+    })
+    setUpdaterTransport(makeTransport().fetchImpl)
+    const background = ctx.commands.execute('updater.check', undefined, { source: 'ui' })
+    expect(sections).toEqual([])
+    const fromMenu = ctx.commands.execute('updater.check', undefined, { source: 'menu' })
+    const fromShortcut = ctx.commands.execute('updater.check', undefined, { source: 'keybinding' })
+    await Promise.all([background, fromMenu, fromShortcut])
+    expect(sections).toEqual(['about', 'about'])
+  })
+
   it('opens the download page in a Pola tab and closes Settings', async () => {
     const opened: string[] = []
     let settingsClosed = false

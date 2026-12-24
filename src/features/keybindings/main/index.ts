@@ -246,9 +246,6 @@ function buildCommandItem(command: EffectiveCommand, labelOverride?: string): El
   if (accelerator) {
     item.accelerator = accelerator
   }
-  if (command.keys.length === 0) {
-    item.enabled = false
-  }
   return item
 }
 

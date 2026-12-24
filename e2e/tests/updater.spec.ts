@@ -84,3 +84,26 @@ test('updater: shows a notice and opens the download page', async () => {
     await cleanupUserData(launched.userDataDir)
   }
 })
+
+test('updater: the app menu item opens Settings', async () => {
+  test.skip(process.platform !== 'darwin', 'only macOS has an application menu')
+  const launched = await launchApp()
+  try {
+    const { app } = launched
+    const enabled = await app.evaluate(({ Menu }) => {
+      const items = Menu.getApplicationMenu()?.items[0]?.submenu?.items ?? []
+      const item = items.find((entry) => entry.label.startsWith('Check for Updates'))
+      if (item?.enabled) {
+        item.click()
+      }
+      return item?.enabled ?? false
+    })
+    expect(enabled).toBe(true)
+
+    const settingsPage = await waitForWindow(app, '/settings/index.html')
+    await expect(settingsPage.getByTestId('updater-status')).toBeVisible()
+  } finally {
+    await launched.app.close()
+    await cleanupUserData(launched.userDataDir)
+  }
+})
