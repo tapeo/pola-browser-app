@@ -4,7 +4,7 @@ A Chromium-based browser for Mac, Windows and Linux. It keeps your tabs in a sid
 
 **[Download Pola](https://polabrowser.com/download)** · [Website](https://polabrowser.com) · [Changelog](https://polabrowser.com/changelog) · [Pricing](https://polabrowser.com/#pricing) · [FAQ](https://polabrowser.com/#faq)
 
-https://github.com/user-attachments/assets/34995080-2724-4938-b1c5-c14177d9253e
+https://github.com/user-attachments/assets/b9c47b28-1ba8-4502-ac26-423faed6c077
 
 ## What you get
 
@@ -22,15 +22,15 @@ https://github.com/user-attachments/assets/34995080-2724-4938-b1c5-c14177d9253e
 ### A space for every project
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://github.com/user-attachments/assets/534df6a4-142f-4512-aef7-bf0bf7be1513">
-  <img alt="Pola with pinned sites and a folder of tabs in the sidebar, and the space switcher at the bottom" src="https://github.com/user-attachments/assets/556ba90c-899f-46e2-b972-fc9940a997e1" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="https://github.com/user-attachments/assets/3f5211fb-47cd-4992-a4c0-cd2e2007f5c5">
+  <img alt="Pola with pinned sites and a folder of tabs in the sidebar, and the space switcher at the bottom" src="https://github.com/user-attachments/assets/3d31e262-cdfb-43b7-b2e1-67c2f5b16fb8" width="100%">
 </picture>
 
 ### A side panel that stays loaded
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://github.com/user-attachments/assets/3123700a-7f28-4228-a23d-2adbaa9be9ab">
-  <img alt="Pola with a Wikipedia article open in the side panel next to the current page" src="https://github.com/user-attachments/assets/7d4baaca-9f87-4cc3-8be3-bbcbeb829ee3" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="https://github.com/user-attachments/assets/f7319f9c-687a-4232-aa91-bfe2169bd270">
+  <img alt="Pola with Perplexity open in the side panel next to the current page" src="https://github.com/user-attachments/assets/0191c4fe-5330-439b-993d-5037718a0e83" width="100%">
 </picture>
 
 ## Requirements
