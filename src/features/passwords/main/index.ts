@@ -9,8 +9,10 @@ import {
   PASSWORDS_FIELD_CHANNEL,
   PASSWORDS_FIELDS_INFO_CHANNEL,
   PASSWORDS_LOGIN_ATTEMPT_CHANNEL,
+  PASSWORDS_LOGIN_CANCEL_CHANNEL,
   PASSWORDS_MENU_KEY_CHANNEL,
-  PASSWORDS_PAGE_INFO_CHANNEL
+  PASSWORDS_PAGE_INFO_CHANNEL,
+  PASSWORDS_USERNAME_CHANNEL
 } from '../shared/channels'
 import type {
   PasswordContextMessage,
@@ -39,6 +41,8 @@ import {
 import {
   handleFieldsInfo,
   handleLoginAttempt,
+  handleLoginCancel,
+  handleUsernameStep,
   handlePageInfoReply
 } from './login'
 import { passwordsOverlayViewState, syncOverlay } from './overlay-sync'
@@ -134,7 +138,8 @@ function parseLoginAttempt(payload: unknown): PasswordLoginAttemptMessage | null
     url: data.url,
     username: data.username,
     password: data.password,
-    hasUsernameField
+    hasUsernameField,
+    weak: data.weak === true
   }
 }
 
@@ -200,6 +205,16 @@ function installIpcHandlers(): () => void {
     }
     handleLoginAttempt(event.sender, event.senderFrame, message)
   }
+  const onUsername = (event: Electron.IpcMainEvent, payload: unknown): void => {
+    const data = asRecord(payload)
+    if (!data || typeof data.url !== 'string' || typeof data.username !== 'string') {
+      return
+    }
+    handleUsernameStep(event.sender, event.senderFrame, { url: data.url, username: data.username })
+  }
+  const onLoginCancel = (event: Electron.IpcMainEvent): void => {
+    handleLoginCancel(event.sender, event.senderFrame)
+  }
   const onPageInfo = (event: Electron.IpcMainEvent, payload: unknown): void => {
     handlePageInfoReply(event.senderFrame, payload)
   }
@@ -215,6 +230,8 @@ function installIpcHandlers(): () => void {
   ipcMain.on(PASSWORDS_MENU_KEY_CHANNEL, onMenuKey)
   ipcMain.on(PASSWORDS_FIELDS_INFO_CHANNEL, onFieldsInfo)
   ipcMain.on(PASSWORDS_LOGIN_ATTEMPT_CHANNEL, onLoginAttempt)
+  ipcMain.on(PASSWORDS_LOGIN_CANCEL_CHANNEL, onLoginCancel)
+  ipcMain.on(PASSWORDS_USERNAME_CHANNEL, onUsername)
   ipcMain.on(PASSWORDS_PAGE_INFO_CHANNEL, onPageInfo)
   ipcMain.on(PASSWORDS_CONTEXT_CHANNEL, onContext)
   return () => {
@@ -223,6 +240,8 @@ function installIpcHandlers(): () => void {
     ipcMain.removeListener(PASSWORDS_MENU_KEY_CHANNEL, onMenuKey)
     ipcMain.removeListener(PASSWORDS_FIELDS_INFO_CHANNEL, onFieldsInfo)
     ipcMain.removeListener(PASSWORDS_LOGIN_ATTEMPT_CHANNEL, onLoginAttempt)
+    ipcMain.removeListener(PASSWORDS_LOGIN_CANCEL_CHANNEL, onLoginCancel)
+    ipcMain.removeListener(PASSWORDS_USERNAME_CHANNEL, onUsername)
     ipcMain.removeListener(PASSWORDS_PAGE_INFO_CHANNEL, onPageInfo)
     ipcMain.removeListener(PASSWORDS_CONTEXT_CHANNEL, onContext)
   }

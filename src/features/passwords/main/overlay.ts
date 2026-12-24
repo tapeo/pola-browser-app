@@ -129,6 +129,7 @@ export function showOverlay(window: BrowserWindow, bounds: Rect): void {
   attach(window)
   view.setBounds(bounds)
   if (!visible) {
+    window.contentView.addChildView(view)
     view.setVisible(true)
     visible = true
   }

@@ -16,6 +16,8 @@ import {
 } from './settings-ops'
 import { moveSelection, uiClose, uiPick } from './menu'
 
+const promptTargetSchema = z.object({ id: z.number().int().optional() }).optional()
+
 export function registerPasswordsCommands(ctx: FeatureContext): void {
   ctx.commands.register({
     id: 'passwords.list',
@@ -140,23 +142,23 @@ export function registerPasswordsCommands(ctx: FeatureContext): void {
     title: 'Save',
     category: 'Passwords',
     scope: 'any',
-    schema: z.object({ username: z.string() }),
-    run: (args) => promptSave(args.username)
+    schema: z.object({ username: z.string(), id: z.number().int().optional() }),
+    run: (args) => promptSave(args.username, args.id)
   })
   ctx.commands.register({
     id: 'passwords.promptDismiss',
     title: 'Not now',
     category: 'Passwords',
     scope: 'any',
-    schema: z.undefined(),
-    run: () => promptDismiss()
+    schema: promptTargetSchema,
+    run: (args) => promptDismiss(args?.id)
   })
   ctx.commands.register({
     id: 'passwords.promptNever',
     title: 'Never for this site',
     category: 'Passwords',
     scope: 'any',
-    schema: z.undefined(),
-    run: () => promptNever()
+    schema: promptTargetSchema,
+    run: (args) => promptNever(args?.id)
   })
 }

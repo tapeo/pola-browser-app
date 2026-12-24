@@ -1,14 +1,35 @@
 import { ipcRenderer } from 'electron'
 import { PASSWORDS_FIELDS_INFO_CHANNEL } from '../shared/channels'
 import type { PasswordFieldKind, PasswordFieldMessage, PasswordFillMessage, PasswordPageInfo } from '../shared/types'
+import { closestForm, comesBefore, deepActiveElement, forgetInputs, inputsIn } from './dom'
 import { isElementVisible } from './frame'
 
 let lastFocusedInput: HTMLInputElement | null = null
 let lastContextTarget: Element | null = null
 let passwordWatchTimer: number | null = null
+let usedPassword: { input: HTMLInputElement; name: string; id: string } | null = null
 
-export function rememberFocusedInput(input: HTMLInputElement | null): void {
+export function rememberPassword(input: HTMLInputElement): void {
+  if (inputTypeOf(input) !== 'password') {
+    return
+  }
+  usedPassword = { input, name: input.name, id: input.id }
+}
+
+function isRevealedPassword(input: HTMLInputElement): boolean {
+  if (!usedPassword || usedPassword.input !== input || inputTypeOf(input) !== 'text') {
+    return false
+  }
+  return usedPassword.name === input.name && usedPassword.id === input.id
+}
+
+export function isPasswordInput(input: HTMLInputElement): boolean {
+  return inputTypeOf(input) === 'password' || isRevealedPassword(input)
+}
+
+export function rememberFocusedInput(input: HTMLInputElement): void {
   lastFocusedInput = input
+  rememberPassword(input)
 }
 
 export function focusedInput(): HTMLInputElement | null {
@@ -31,8 +52,8 @@ export function inputTypeOf(input: HTMLInputElement): string {
   return (input.getAttribute('type') ?? 'text').toLowerCase()
 }
 
-function isTextInput(input: HTMLInputElement): boolean {
-  if (input.disabled || input.readOnly) {
+function isVisibleTextEntry(input: HTMLInputElement): boolean {
+  if (isPasswordInput(input)) {
     return false
   }
   const type = inputTypeOf(input)
@@ -42,75 +63,60 @@ function isTextInput(input: HTMLInputElement): boolean {
   return isElementVisible(input)
 }
 
-export function visiblePasswordInputs(scope: ParentNode): HTMLInputElement[] {
-  const result: HTMLInputElement[] = []
-  for (const item of Array.from(scope.querySelectorAll('input'))) {
-    if (!(item instanceof HTMLInputElement)) {
-      continue
-    }
-    if (inputTypeOf(item) !== 'password') {
-      continue
-    }
-    if (item.disabled || item.readOnly) {
-      continue
-    }
-    if (!isElementVisible(item)) {
-      continue
-    }
-    result.push(item)
-  }
-  return result
-}
-
-function comesBefore(first: Node, second: Node): boolean {
-  if (first === second) {
+function isTextInput(input: HTMLInputElement): boolean {
+  if (input.disabled || input.readOnly) {
     return false
   }
-  return (first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+  return isVisibleTextEntry(input)
 }
 
-export function textCandidates(scope: ParentNode): HTMLInputElement[] {
-  const result: HTMLInputElement[] = []
-  for (const item of Array.from(scope.querySelectorAll('input'))) {
-    if (!(item instanceof HTMLInputElement)) {
-      continue
+export function visiblePasswordInputs(form: HTMLFormElement | null): HTMLInputElement[] {
+  return inputsIn(form).filter((input) => {
+    if (!isPasswordInput(input) || input.disabled || input.readOnly) {
+      return false
     }
-    if (!isTextInput(item)) {
-      continue
-    }
-    result.push(item)
-  }
-  return result
+    return isElementVisible(input)
+  })
+}
+
+function showsPasswordField(): boolean {
+  return inputsIn(null).some((input) => isPasswordInput(input) && isElementVisible(input))
+}
+
+export function textCandidates(form: HTMLFormElement | null): HTMLInputElement[] {
+  return inputsIn(form).filter(isTextInput)
+}
+
+function hasUsernameToken(input: HTMLInputElement): boolean {
+  return autocompleteTokens(input).includes('username')
 }
 
 export function findUsernameFieldFor(passwordInput: HTMLInputElement): HTMLInputElement | null {
-  const form = passwordInput.closest('form')
-  let scope: ParentNode = document
-  if (form) {
-    scope = form
+  const candidates = textCandidates(closestForm(passwordInput))
+  const preceding = candidates.filter((candidate) => comesBefore(candidate, passwordInput))
+  return preceding.find(hasUsernameToken) ?? preceding[0] ?? candidates.find(hasUsernameToken) ?? candidates[0] ?? null
+}
+
+function isSavedUsernameCandidate(input: HTMLInputElement): boolean {
+  if (!isVisibleTextEntry(input)) {
+    return false
   }
-  const candidates = textCandidates(scope)
-  if (candidates.length === 0) {
-    return null
+  if (input.disabled || input.readOnly) {
+    return input.value.length > 0
   }
-  for (const candidate of candidates) {
-    const tokens = autocompleteTokens(candidate)
-    if (tokens.includes('username') && comesBefore(candidate, passwordInput)) {
-      return candidate
-    }
-  }
-  for (const candidate of candidates) {
-    if (comesBefore(candidate, passwordInput)) {
-      return candidate
-    }
-  }
-  for (const candidate of candidates) {
-    const tokens = autocompleteTokens(candidate)
-    if (tokens.includes('username')) {
-      return candidate
-    }
-  }
-  return candidates[0]
+  return true
+}
+
+export function usernameForSave(passwordInput: HTMLInputElement): HTMLInputElement | null {
+  const candidates = inputsIn(closestForm(passwordInput)).filter(isSavedUsernameCandidate)
+  const nearestFirst = candidates.filter((candidate) => comesBefore(candidate, passwordInput)).reverse()
+  return (
+    nearestFirst.find(hasUsernameToken) ??
+    nearestFirst[0] ??
+    candidates.find(hasUsernameToken) ??
+    candidates[0] ??
+    null
+  )
 }
 
 function formHasSubmitButton(form: HTMLFormElement): boolean {
@@ -137,12 +143,8 @@ export function isUsernameInput(input: HTMLInputElement): boolean {
     return false
   }
   const tokens = autocompleteTokens(input)
-  const form = input.closest('form')
-  let scope: ParentNode = document
-  if (form) {
-    scope = form
-  }
-  const passwords = visiblePasswordInputs(scope)
+  const form = closestForm(input)
+  const passwords = visiblePasswordInputs(form)
   if (passwords.length > 0) {
     const chosen = findUsernameFieldFor(passwords[0])
     if (chosen === input) {
@@ -159,7 +161,7 @@ export function isUsernameInput(input: HTMLInputElement): boolean {
   if (!form) {
     return false
   }
-  if (form.querySelector('input[type="search"]')) {
+  if (inputsIn(form).some((other) => inputTypeOf(other) === 'search')) {
     return false
   }
   if (form.getAttribute('role') === 'search') {
@@ -182,7 +184,7 @@ export function isUsernameInput(input: HTMLInputElement): boolean {
   return false
 }
 
-function classifyNewPassword(input: HTMLInputElement, scope: ParentNode): boolean {
+function classifyNewPassword(input: HTMLInputElement): boolean {
   const tokens = autocompleteTokens(input)
   if (tokens.includes('new-password')) {
     return true
@@ -191,7 +193,7 @@ function classifyNewPassword(input: HTMLInputElement, scope: ParentNode): boolea
   if (/new.?password|confirm.?password|repeat.?password|retype.?password/.test(identifier)) {
     return true
   }
-  if (visiblePasswordInputs(scope).length >= 2) {
+  if (visiblePasswordInputs(closestForm(input)).length >= 2) {
     return true
   }
   return false
@@ -204,18 +206,13 @@ export function classifyInput(input: HTMLInputElement): PasswordFieldKind | null
   if (!isElementVisible(input)) {
     return null
   }
-  const type = inputTypeOf(input)
-  if (type === 'password') {
-    const form = input.closest('form')
-    let scope: ParentNode = document
-    if (form) {
-      scope = form
-    }
-    if (classifyNewPassword(input, scope)) {
+  if (isPasswordInput(input)) {
+    if (classifyNewPassword(input)) {
       return 'new-password'
     }
     return 'password'
   }
+  const type = inputTypeOf(input)
   if (type === 'text' || type === 'email' || type === 'tel') {
     if (isUsernameInput(input)) {
       return 'username'
@@ -250,12 +247,7 @@ export function buildFieldMessage(
   input: HTMLInputElement,
   kind: PasswordFieldKind
 ): Omit<PasswordFieldMessage, 'rect'> | null {
-  const form = input.closest('form')
-  let scope: ParentNode = document
-  if (form) {
-    scope = form
-  }
-  const passwords = visiblePasswordInputs(scope)
+  const passwords = visiblePasswordInputs(closestForm(input))
   const usernameField = usernameFieldForInput(input, kind)
   let usernameValue = ''
   if (usernameField) {
@@ -290,7 +282,7 @@ function startPasswordWatch(): void {
       resetWatch()
       return
     }
-    if (visiblePasswordInputs(document).length > 0) {
+    if (visiblePasswordInputs(null).length > 0) {
       resetWatch()
       sendFieldsInfo()
     }
@@ -298,9 +290,9 @@ function startPasswordWatch(): void {
 }
 
 export function sendFieldsInfo(): void {
-  const hasPasswordField = visiblePasswordInputs(document).length > 0
+  const hasPasswordField = visiblePasswordInputs(null).length > 0
   let hasUsernameField = false
-  for (const candidate of textCandidates(document)) {
+  for (const candidate of textCandidates(null)) {
     if (isUsernameInput(candidate)) {
       hasUsernameField = true
       break
@@ -310,19 +302,19 @@ export function sendFieldsInfo(): void {
 }
 
 function currentPasswordTarget(): HTMLInputElement | null {
-  const active = document.activeElement
-  if (active instanceof HTMLInputElement && inputTypeOf(active) === 'password' && isElementVisible(active)) {
+  const active = deepActiveElement()
+  if (active instanceof HTMLInputElement && isPasswordInput(active) && isElementVisible(active)) {
     return active
   }
-  if (lastContextTarget instanceof HTMLInputElement && inputTypeOf(lastContextTarget) === 'password') {
+  if (lastContextTarget instanceof HTMLInputElement && isPasswordInput(lastContextTarget)) {
     if (isElementVisible(lastContextTarget)) {
       return lastContextTarget
     }
   }
-  if (lastFocusedInput && inputTypeOf(lastFocusedInput) === 'password' && isElementVisible(lastFocusedInput)) {
+  if (lastFocusedInput && isPasswordInput(lastFocusedInput) && isElementVisible(lastFocusedInput)) {
     return lastFocusedInput
   }
-  const all = visiblePasswordInputs(document)
+  const all = visiblePasswordInputs(null)
   if (all.length > 0) {
     return all[0]
   }
@@ -345,7 +337,7 @@ function currentUsernameTarget(): HTMLInputElement | null {
       return username
     }
   }
-  for (const candidate of textCandidates(document)) {
+  for (const candidate of textCandidates(null)) {
     if (isUsernameInput(candidate)) {
       return candidate
     }
@@ -360,8 +352,9 @@ function setInputValue(input: HTMLInputElement, value: string): void {
   } else {
     input.value = value
   }
-  input.dispatchEvent(new Event('input', { bubbles: true }))
+  input.dispatchEvent(new Event('input', { bubbles: true, composed: true }))
   input.dispatchEvent(new Event('change', { bubbles: true }))
+  forgetInputs()
 }
 
 export function applyFill(message: PasswordFillMessage): void {
@@ -371,7 +364,7 @@ export function applyFill(message: PasswordFillMessage): void {
       setInputValue(usernameTarget, message.username)
     }
     if (message.mode === 'username') {
-      if (visiblePasswordInputs(document).length === 0) {
+      if (visiblePasswordInputs(null).length === 0) {
         startPasswordWatch()
       }
       return
@@ -398,7 +391,7 @@ export function applyFill(message: PasswordFillMessage): void {
     return
   }
   setInputValue(passwordTarget, message.password)
-  const form = passwordTarget.closest('form')
+  const form = closestForm(passwordTarget)
   if (form) {
     for (const other of visiblePasswordInputs(form)) {
       if (other !== passwordTarget) {
@@ -415,7 +408,7 @@ export function classifyContextKind(element: Element): PasswordFieldKind | 'none
     if (classified) {
       return classified
     }
-    if (inputTypeOf(element) === 'password') {
+    if (isPasswordInput(element)) {
       return 'password'
     }
     return 'none'
@@ -423,9 +416,9 @@ export function classifyContextKind(element: Element): PasswordFieldKind | 'none
   return 'none'
 }
 
-export function pageInfo(): PasswordPageInfo {
+export function pageInfo(): Omit<PasswordPageInfo, 'requested'> {
   let hasUsernameField = false
-  for (const candidate of textCandidates(document)) {
+  for (const candidate of textCandidates(null)) {
     if (isUsernameInput(candidate)) {
       hasUsernameField = true
       break
@@ -433,7 +426,7 @@ export function pageInfo(): PasswordPageInfo {
   }
   return {
     url: location.href,
-    hasPasswordField: visiblePasswordInputs(document).length > 0,
+    hasPasswordField: showsPasswordField(),
     hasUsernameField
   }
 }

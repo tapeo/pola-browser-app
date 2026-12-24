@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import type { AddressInfo } from 'node:net'
+import { serveLoginPage } from './login-pages'
 import { serveReaderPage } from './reader-pages'
 
 function buildIco(red: number, green: number, blue: number): Buffer {
@@ -50,6 +51,9 @@ export async function startServer(): Promise<TestServer> {
     const parsed = new URL(req.url ?? '/', 'http://127.0.0.1')
     requests.push(parsed.pathname + parsed.search)
     if (serveReaderPage(parsed.pathname, res)) {
+      return
+    }
+    if (serveLoginPage(parsed.pathname, res)) {
       return
     }
     if (parsed.pathname === '/redirect') {

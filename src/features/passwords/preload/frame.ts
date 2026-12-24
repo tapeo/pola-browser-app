@@ -19,7 +19,7 @@ export function installFrameListener(): void {
   window.addEventListener('message', handleFrameMessage, true)
 }
 
-function isTopFrame(): boolean {
+export function isTopFrame(): boolean {
   try {
     return window.top === window
   } catch {

@@ -4,35 +4,33 @@ import {
   PASSWORDS_DISMISS_CHANNEL,
   PASSWORDS_FIELD_CHANNEL,
   PASSWORDS_FILL_CHANNEL,
-  PASSWORDS_LOGIN_ATTEMPT_CHANNEL,
   PASSWORDS_MENU_KEY_CHANNEL,
   PASSWORDS_PAGE_INFO_CHANNEL,
   PASSWORDS_PAGE_INFO_REQUEST_CHANNEL,
   PASSWORDS_SESSION_CHANNEL
 } from '../shared/channels'
 import type { PasswordContextMessage, PasswordFieldKind, PasswordFieldMessage, PasswordFillMessage } from '../shared/types'
+import { handleClick, handlePointerUp, reportLoginAttempt, sawRequest } from './attempts'
+import { closestForm, deepActiveElement, eventOrigin } from './dom'
 import {
   applyFill,
   buildFieldMessage,
   classifyContextKind,
   classifyInput,
-  findUsernameFieldFor,
   focusedInput,
-  inputTypeOf,
   isEditableTarget,
+  isPasswordInput,
+  isUsernameInput,
   pageInfo,
   rememberContextTarget,
   rememberFocusedInput,
   resetWatch,
-  sendFieldsInfo,
-  visiblePasswordInputs
+  sendFieldsInfo
 } from './fields'
 import { installFrameListener, rectInTopFrame } from './frame'
 
 let menuOpen = false
 let fieldSequence = 0
-let lastAttemptKey = ''
-let lastAttemptAt = 0
 let lastScrollNotice = 0
 let lastTrustedInput: HTMLInputElement | null = null
 let lastTrustedInputAt = 0
@@ -68,7 +66,7 @@ function reportField(input: HTMLInputElement, kind: PasswordFieldKind): void {
 }
 
 function handleFocusIn(event: FocusEvent): void {
-  const target = event.target
+  const target = eventOrigin(event)
   if (!(target instanceof HTMLInputElement)) {
     return
   }
@@ -84,17 +82,18 @@ function handleFocusIn(event: FocusEvent): void {
 }
 
 function handlePointerDown(event: PointerEvent): void {
-  if (event.isTrusted && event.target instanceof Element) {
+  const target = eventOrigin(event)
+  if (event.isTrusted && target instanceof Element) {
     let input: HTMLInputElement | null = null
-    if (event.target instanceof HTMLInputElement) {
-      input = event.target
-    } else if (event.target instanceof HTMLLabelElement && event.target.control instanceof HTMLInputElement) {
-      input = event.target.control
+    if (target instanceof HTMLInputElement) {
+      input = target
+    } else if (target instanceof HTMLLabelElement && target.control instanceof HTMLInputElement) {
+      input = target.control
     }
     if (input) {
       lastTrustedInput = input
       lastTrustedInputAt = performance.now()
-      if (!menuOpen && document.activeElement === input) {
+      if (!menuOpen && deepActiveElement() === input) {
         const kind = classifyInput(input)
         if (kind) {
           reportField(input, kind)
@@ -105,7 +104,6 @@ function handlePointerDown(event: PointerEvent): void {
   if (!menuOpen) {
     return
   }
-  const target = event.target
   const active = focusedInput()
   if (active && target instanceof Node && target === active) {
     return
@@ -147,89 +145,26 @@ function handleKeyDown(event: KeyboardEvent): void {
   if (event.key !== 'Enter') {
     return
   }
-  const target = event.target
+  const target = eventOrigin(event)
   if (!(target instanceof HTMLInputElement)) {
     return
   }
-  if (inputTypeOf(target) !== 'password') {
+  if (!isPasswordInput(target) && !isUsernameInput(target)) {
     return
   }
   if (event.metaKey || event.ctrlKey || event.altKey) {
     return
   }
-  window.setTimeout(() => {
-    reportLoginAttempt(target.closest('form') ?? document)
-  }, 0)
-}
-
-function handleClick(event: MouseEvent): void {
-  const target = event.target
-  if (!(target instanceof Element)) {
-    return
-  }
-  const button = target.closest('button, input')
-  if (!button) {
-    return
-  }
-  if (button instanceof HTMLButtonElement) {
-    const type = (button.getAttribute('type') ?? 'submit').toLowerCase()
-    if (type !== 'submit') {
-      return
-    }
-  } else if (button instanceof HTMLInputElement) {
-    const type = inputTypeOf(button)
-    if (type !== 'submit' && type !== 'image') {
-      return
-    }
-  } else {
-    return
-  }
-  const form = button.closest('form')
-  let scope: ParentNode = document
-  if (form) {
-    scope = form
-  }
-  window.setTimeout(() => {
-    reportLoginAttempt(scope)
-  }, 0)
+  reportLoginAttempt(closestForm(target), false)
 }
 
 function handleSubmit(event: SubmitEvent): void {
-  const target = event.target
+  const target = eventOrigin(event)
   if (target instanceof HTMLFormElement) {
-    reportLoginAttempt(target)
+    reportLoginAttempt(target, false)
     return
   }
-  reportLoginAttempt(document)
-}
-
-function reportLoginAttempt(scope: ParentNode): void {
-  const passwords = visiblePasswordInputs(scope).filter((input) => input.value.length > 0)
-  if (passwords.length === 0) {
-    return
-  }
-  const passwordInput = passwords[0]
-  const usernameField = findUsernameFieldFor(passwordInput)
-  let username = ''
-  let hasUsernameField = false
-  if (usernameField) {
-    username = usernameField.value
-    hasUsernameField = true
-  }
-  const password = passwordInput.value
-  const key = `${username}\u0000${password}`
-  const now = Date.now()
-  if (key === lastAttemptKey && now - lastAttemptAt < 2000) {
-    return
-  }
-  lastAttemptKey = key
-  lastAttemptAt = now
-  ipcRenderer.send(PASSWORDS_LOGIN_ATTEMPT_CHANNEL, {
-    url: location.href,
-    username,
-    password,
-    hasUsernameField
-  })
+  reportLoginAttempt(null, false)
 }
 
 function sendContextMessage(element: Element): void {
@@ -241,7 +176,7 @@ function sendContextMessage(element: Element): void {
 }
 
 function handleContextMenu(event: MouseEvent): void {
-  const target = event.target
+  const target = eventOrigin(event)
   let element: Element | null = null
   if (target instanceof Element) {
     element = target
@@ -262,6 +197,7 @@ function installListeners(): void {
   installFrameListener()
   window.addEventListener('focusin', handleFocusIn, true)
   window.addEventListener('pointerdown', handlePointerDown, true)
+  window.addEventListener('pointerup', handlePointerUp, true)
   window.addEventListener('keydown', handleKeyDown, true)
   window.addEventListener('click', handleClick, true)
   window.addEventListener('submit', handleSubmit, true)
@@ -313,7 +249,7 @@ function installListeners(): void {
     }
     ipcRenderer.send(PASSWORDS_PAGE_INFO_CHANNEL, {
       requestId: data.requestId,
-      info: pageInfo()
+      info: { ...pageInfo(), requested: sawRequest() }
     })
   })
   const onReady = (): void => {

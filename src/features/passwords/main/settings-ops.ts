@@ -11,7 +11,7 @@ import type {
   PasswordListResult
 } from '../shared/types'
 import { hideOverlay } from './overlay'
-import { clearPrompts, closeMenu, removePrompt, selectPrompt } from './overlay-sync'
+import { clearPrompts, closeMenu, promptById, removePrompt } from './overlay-sync'
 import { verifyUser } from './platform'
 import {
   bumpRevision,
@@ -324,8 +324,8 @@ export async function importPasswords(): Promise<PasswordImportResult | null> {
   return { imported: saved.imported, skipped: normalized.skipped, trashed }
 }
 
-export async function promptSave(username: string): Promise<boolean> {
-  const prompt = selectPrompt()
+export async function promptSave(username: string, id?: number): Promise<boolean> {
+  const prompt = promptById(id)
   if (!prompt) {
     return false
   }
@@ -350,8 +350,8 @@ export async function promptSave(username: string): Promise<boolean> {
   return true
 }
 
-export function promptDismiss(): boolean {
-  const prompt = selectPrompt()
+export function promptDismiss(id?: number): boolean {
+  const prompt = promptById(id)
   if (!prompt) {
     return false
   }
@@ -359,8 +359,8 @@ export function promptDismiss(): boolean {
   return true
 }
 
-export async function promptNever(): Promise<boolean> {
-  const prompt = selectPrompt()
+export async function promptNever(id?: number): Promise<boolean> {
+  const prompt = promptById(id)
   if (!prompt) {
     return false
   }

@@ -66,12 +66,19 @@ export interface PasswordLoginAttemptMessage {
   username: string
   password: string
   hasUsernameField: boolean
+  weak: boolean
 }
 
 export interface PasswordPageInfo {
   url: string
   hasPasswordField: boolean
   hasUsernameField: boolean
+  requested: boolean
+}
+
+export interface PasswordUsernameMessage {
+  url: string
+  username: string
 }
 
 export interface PasswordListResult {
@@ -86,6 +93,8 @@ export interface PasswordImportResult {
   skipped: number
   trashed: boolean
 }
+
+export const LOGIN_WAIT_LIMIT_MS = 15000
 
 export const VAULT_CORRUPTED_ERROR = 'vault-corrupted'
 export const VAULT_DUPLICATE_ERROR = 'vault-duplicate'

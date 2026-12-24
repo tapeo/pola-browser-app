@@ -40,6 +40,9 @@ export interface SavePrompt {
   password: string
   profileId: string | null
   variant: 'save' | 'update'
+  loginUrl: string
+  landingUrl: string
+  shownAt: number
 }
 
 export interface PendingLogin {
@@ -47,6 +50,7 @@ export interface PendingLogin {
   contents: WebContents
   contentsId: number
   attemptKey: string
+  reachedUrl: string
   pageUrl: string
   site: string
   url: string
@@ -54,6 +58,11 @@ export interface PendingLogin {
   username: string
   password: string
   profileId: string | null
+  weak: boolean
+  deadline: number
+  fullLoad: boolean
+  waited: boolean
+  confirming: boolean
   timer: ReturnType<typeof setTimeout> | null
   requestId: number | null
 }
@@ -62,6 +71,12 @@ export interface PendingChoice {
   pageUrl: string
   username: string
   password: string
+  expiresAt: number
+}
+
+export interface RememberedUsername {
+  domain: string
+  username: string
   expiresAt: number
 }
 
@@ -91,6 +106,7 @@ export interface RuntimeState {
   prompts: Map<number, SavePrompt>
   pendingLogins: Map<number, PendingLogin>
   pendingChoices: Map<number, PendingChoice>
+  usernames: Map<number, RememberedUsername>
   pageInfoWaiters: Map<number, PageInfoWaiter>
   contextTargets: Map<number, ContextTarget>
   watchedContents: WeakSet<WebContents>
@@ -111,6 +127,7 @@ export const runtime: RuntimeState = {
   prompts: new Map(),
   pendingLogins: new Map(),
   pendingChoices: new Map(),
+  usernames: new Map(),
   pageInfoWaiters: new Map(),
   contextTargets: new Map(),
   watchedContents: new WeakSet(),

@@ -2,7 +2,7 @@ import { BrowserWindow, type WebContents } from 'electron'
 import type { PasswordsOverlayView } from '@/shared/common/types'
 import { t } from '@/shared/main/i18n'
 import { getMainWindow } from '@/features/shell/main'
-import { getTabManagerForWindow } from '@/features/tabs/main'
+import { withOwnerTab } from '@/features/tabs/main'
 import { menuBounds, promptBounds } from '../shared/bounds'
 import { PASSWORDS_SESSION_CHANNEL } from '../shared/channels'
 import { hideOverlay, showOverlay } from './overlay'
@@ -23,38 +23,44 @@ function menuViewState(menu: ActiveMenu): PasswordsOverlayView {
   return { kind: 'menu', menu: { items, selected: menu.selected } }
 }
 
+function windowShowingPrompt(prompt: SavePrompt): BrowserWindow | null {
+  const tab = withOwnerTab(prompt.contentsId, (manager, tabId) => {
+    const shown = [manager.getActiveTabId(), manager.getDockedTabId(), manager.getActivePreviewId()]
+    if (!shown.includes(tabId)) {
+      return { window: null }
+    }
+    return { window: getMainWindow() }
+  })
+  if (tab) {
+    return tab.window
+  }
+  if (prompt.contents.isDestroyed()) {
+    return null
+  }
+  return BrowserWindow.fromWebContents(prompt.contents)
+}
+
 export function selectPrompt(): SavePrompt | null {
   const focused = BrowserWindow.getFocusedWindow()
-  const alive = focused && !focused.isDestroyed() ? focused : null
-  // Windows without tabs (settings and other auxiliary windows) have no manager: only their prompts count.
-  const manager = alive ? getTabManagerForWindow(alive.id) : null
-  if (alive) {
-    if (alive === getMainWindow()) {
-      const active = manager?.getActiveWebContents()
-      if (active) {
-        const prompt = runtime.prompts.get(active.id)
-        if (prompt) {
-          return prompt
-        }
-      }
-    } else {
-      const prompt = runtime.prompts.get(alive.webContents.id)
-      if (prompt) {
-        return prompt
-      }
+  let fallback: SavePrompt | null = null
+  for (const prompt of runtime.prompts.values()) {
+    const window = windowShowingPrompt(prompt)
+    if (!window || window.isDestroyed()) {
+      continue
     }
-  }
-  const active = manager?.getActiveWebContents()
-  if (active) {
-    const prompt = runtime.prompts.get(active.id)
-    if (prompt) {
+    if (window === focused) {
       return prompt
     }
+    fallback ??= prompt
   }
-  for (const prompt of runtime.prompts.values()) {
-    return prompt
+  return fallback
+}
+
+export function promptById(id: number | undefined): SavePrompt | null {
+  if (id === undefined) {
+    return selectPrompt()
   }
-  return null
+  return [...runtime.prompts.values()].find((prompt) => prompt.id === id) ?? null
 }
 
 export function passwordsOverlayViewState(): PasswordsOverlayView | null {
@@ -67,7 +73,7 @@ export function passwordsOverlayViewState(): PasswordsOverlayView | null {
   }
   return {
     kind: 'prompt',
-    prompt: { variant: prompt.variant, site: prompt.site, username: prompt.username }
+    prompt: { id: prompt.id, variant: prompt.variant, site: prompt.site, username: prompt.username }
   }
 }
 
@@ -113,10 +119,6 @@ export function syncOverlay(): void {
   const prompt = selectPrompt()
   if (!prompt) {
     hideOverlay()
-    return
-  }
-  if (prompt.contents.isDestroyed()) {
-    removePrompt(prompt.contentsId)
     return
   }
   const page = contextForContents(prompt.contents, context)
@@ -166,6 +168,15 @@ export function clearPrompts(): void {
     return
   }
   runtime.prompts.clear()
+  syncOverlay()
+  runtime.ctx?.ui.notify()
+}
+
+export function refreshPrompt(): void {
+  if (runtime.activeMenu || runtime.prompts.size === 0) {
+    return
+  }
+  hideOverlay()
   syncOverlay()
   runtime.ctx?.ui.notify()
 }

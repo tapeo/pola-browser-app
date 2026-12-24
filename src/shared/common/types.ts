@@ -600,6 +600,7 @@ export interface PasswordsMenuView {
 }
 
 export interface PasswordsPromptView {
+  id: number
   variant: 'save' | 'update'
   site: string
   username: string

@@ -1,27 +1,35 @@
 import type { WebContents } from 'electron'
 import { isWebUrl } from '@/shared/common/url'
 import { PASSWORDS_FILL_CHANNEL, PASSWORDS_PAGE_INFO_REQUEST_CHANNEL } from '../shared/channels'
+import { loginOutcome, pathKey } from '../shared/login-outcome'
+import { LOGIN_WAIT_LIMIT_MS } from '../shared/types'
 import type {
   PasswordFillMessage,
   PasswordLoginAttemptMessage,
-  PasswordPageInfo
+  PasswordPageInfo,
+  PasswordUsernameMessage
 } from '../shared/types'
-import { sameSiteUrls } from '../shared/match'
+import { registrableDomain, sameSiteUrls } from '../shared/match'
 import { syncOverlay } from './overlay-sync'
 import { ensureVault, isActive, notify, runtime, type PendingLogin, type SavePrompt } from './runtime'
 import { contextForContents, frameContextFor, sameFrame } from './sites'
 
 const LOGIN_CHECK_DELAY_MS = 2500
 const LOGIN_NAVIGATION_DELAY_MS = 350
+const LOGIN_RECHECK_DELAY_MS = 1000
 const PAGE_INFO_TIMEOUT_MS = 1200
+const USERNAME_MEMORY_MS = 10 * 60 * 1000
 
-export function normalizePathKey(url: string): string {
-  try {
-    const parsed = new URL(url)
-    return `${parsed.origin}${parsed.pathname}`
-  } catch {
-    return ''
+function cancelPageInfoRequest(pending: PendingLogin): void {
+  if (pending.requestId === null) {
+    return
   }
+  const waiter = runtime.pageInfoWaiters.get(pending.requestId)
+  if (waiter) {
+    clearTimeout(waiter.timer)
+    runtime.pageInfoWaiters.delete(pending.requestId)
+  }
+  pending.requestId = null
 }
 
 export function clearPendingLogin(contentsId: number): void {
@@ -33,13 +41,7 @@ export function clearPendingLogin(contentsId: number): void {
     clearTimeout(pending.timer)
     pending.timer = null
   }
-  if (pending.requestId !== null) {
-    const waiter = runtime.pageInfoWaiters.get(pending.requestId)
-    if (waiter) {
-      clearTimeout(waiter.timer)
-      runtime.pageInfoWaiters.delete(pending.requestId)
-    }
-  }
+  cancelPageInfoRequest(pending)
   runtime.pendingLogins.delete(contentsId)
 }
 
@@ -47,6 +49,7 @@ export function scheduleLoginCheck(pending: PendingLogin, delay: number): void {
   if (pending.timer) {
     clearTimeout(pending.timer)
   }
+  cancelPageInfoRequest(pending)
   pending.timer = setTimeout(() => {
     pending.timer = null
     void requestPageInfo(pending)
@@ -68,8 +71,17 @@ async function requestPageInfo(pending: PendingLogin): Promise<void> {
     clearPendingLogin(pending.contentsId)
     return
   }
-  if (frame.isDestroyed() || !isWebUrl(frame.url)) {
+  if (frame.isDestroyed()) {
     finishLoginCheck(pending, null)
+    return
+  }
+  if (!isWebUrl(frame.url)) {
+    finishLoginCheck(pending, {
+      url: pending.reachedUrl,
+      hasPasswordField: false,
+      hasUsernameField: false,
+      requested: false
+    })
     return
   }
   const requestId = ++runtime.pageInfoSeq
@@ -119,7 +131,7 @@ export function handlePageInfoReply(frame: Electron.WebFrameMain | null, payload
     finishLoginCheck(waiter.pending, null)
     return
   }
-  const raw = data.info as { url?: unknown; hasPasswordField?: unknown; hasUsernameField?: unknown }
+  const raw = data.info as Record<string, unknown>
   if (typeof raw.url !== 'string' || typeof raw.hasPasswordField !== 'boolean') {
     finishLoginCheck(waiter.pending, null)
     return
@@ -127,9 +139,18 @@ export function handlePageInfoReply(frame: Electron.WebFrameMain | null, payload
   const info: PasswordPageInfo = {
     url: raw.url,
     hasPasswordField: raw.hasPasswordField,
-    hasUsernameField: raw.hasUsernameField === true
+    hasUsernameField: raw.hasUsernameField === true,
+    requested: raw.requested === true
   }
   finishLoginCheck(waiter.pending, info)
+}
+
+function recheckOrDrop(pending: PendingLogin): void {
+  if (Date.now() >= pending.deadline) {
+    clearPendingLogin(pending.contentsId)
+    return
+  }
+  scheduleLoginCheck(pending, LOGIN_RECHECK_DELAY_MS)
 }
 
 function finishLoginCheck(pending: PendingLogin, info: PasswordPageInfo | null): void {
@@ -137,20 +158,35 @@ function finishLoginCheck(pending: PendingLogin, info: PasswordPageInfo | null):
     return
   }
   pending.requestId = null
-  runtime.pendingLogins.delete(pending.contentsId)
-  if (!info) {
+  if (!info || !isWebUrl(info.url)) {
+    recheckOrDrop(pending)
     return
   }
-  if (!isWebUrl(info.url)) {
+  const outcome = loginOutcome({
+    attemptUrl: pending.attemptKey,
+    info,
+    weak: pending.weak,
+    waited: pending.waited,
+    fullLoad: pending.fullLoad,
+    confirmed: pending.confirming
+  })
+  pending.confirming = outcome === 'confirm'
+  if (outcome === 'confirm') {
+    scheduleLoginCheck(pending, LOGIN_RECHECK_DELAY_MS)
     return
   }
-  const differentPage = normalizePathKey(pending.attemptKey) !== normalizePathKey(info.url)
-  if (differentPage || !info.hasPasswordField) {
-    void handleLoginSuccess(pending)
+  if (outcome === 'wait') {
+    pending.waited = true
+    recheckOrDrop(pending)
+    return
+  }
+  clearPendingLogin(pending.contentsId)
+  if (outcome === 'success') {
+    void handleLoginSuccess(pending, info.url)
   }
 }
 
-async function handleLoginSuccess(pending: PendingLogin): Promise<void> {
+async function handleLoginSuccess(pending: PendingLogin, landingUrl: string): Promise<void> {
   if (!isActive() || !runtime.ctx) {
     return
   }
@@ -162,9 +198,12 @@ async function handleLoginSuccess(pending: PendingLogin): Promise<void> {
   if (!current || current.isCorrupted) {
     return
   }
-  const existing = current.entries().find(
-    (entry) => entry.site === pending.site && entry.username === pending.username
-  )
+  const accounts = current.entries().filter((entry) => entry.site === pending.site)
+  let username = pending.username
+  if (!username && accounts.length === 1) {
+    username = accounts[0].username
+  }
+  const existing = accounts.find((entry) => entry.username === username)
   if (existing && existing.password === pending.password) {
     current.recordUsage(existing.id)
     return
@@ -183,10 +222,13 @@ async function handleLoginSuccess(pending: PendingLogin): Promise<void> {
     site: pending.site,
     url: pending.url,
     secured: pending.secured,
-    username: pending.username,
+    username,
     password: pending.password,
     profileId: page.profileId,
-    variant
+    variant,
+    loginUrl: pending.pageUrl,
+    landingUrl,
+    shownAt: Date.now()
   }
   runtime.prompts.set(pending.contentsId, prompt)
   syncOverlay()
@@ -219,24 +261,74 @@ export function handleLoginAttempt(
   if (!sameSiteUrls(page.pageUrl, message.url)) {
     return
   }
+  const username = message.username || rememberedUsername(contents.id, page.site)
+  const current = runtime.pendingLogins.get(contents.id)
+  if (message.weak && current && current.username === username && current.password === message.password) {
+    if (current.weak) {
+      current.deadline = Date.now() + LOGIN_WAIT_LIMIT_MS
+    }
+    return
+  }
   clearPendingLogin(contents.id)
   const pending: PendingLogin = {
     id: ++runtime.loginSeq,
     contents,
     contentsId: contents.id,
-    attemptKey: normalizePathKey(message.url),
+    attemptKey: pathKey(message.url),
+    reachedUrl: message.url,
     pageUrl: page.pageUrl,
     site: page.site,
     url: page.origin,
     secured: page.secured,
-    username: message.username,
+    username,
     password: message.password,
     profileId: page.profileId,
+    weak: message.weak,
+    deadline: Date.now() + LOGIN_WAIT_LIMIT_MS,
+    fullLoad: false,
+    waited: false,
+    confirming: false,
     timer: null,
     requestId: null
   }
   runtime.pendingLogins.set(contents.id, pending)
   scheduleLoginCheck(pending, LOGIN_CHECK_DELAY_MS)
+}
+
+function rememberedUsername(contentsId: number, site: string): string {
+  const remembered = runtime.usernames.get(contentsId)
+  if (!remembered || remembered.expiresAt <= Date.now() || remembered.domain !== registrableDomain(site)) {
+    return ''
+  }
+  return remembered.username
+}
+
+export function handleUsernameStep(
+  contents: WebContents,
+  frame: Electron.WebFrameMain | null,
+  message: PasswordUsernameMessage
+): void {
+  const context = runtime.ctx
+  if (!context || !isActive()) {
+    return
+  }
+  const frameCtx = frameContextFor(contents, frame, context)
+  if (!frameCtx || frameCtx.page.privateBrowsing || !sameSiteUrls(frameCtx.page.pageUrl, message.url)) {
+    return
+  }
+  runtime.usernames.set(contents.id, {
+    domain: registrableDomain(frameCtx.page.site),
+    username: message.username,
+    expiresAt: Date.now() + USERNAME_MEMORY_MS
+  })
+}
+
+export function handleLoginCancel(contents: WebContents, frame: Electron.WebFrameMain | null): void {
+  const context = runtime.ctx
+  if (!context || !frameContextFor(contents, frame, context)) {
+    return
+  }
+  clearPendingLogin(contents.id)
 }
 
 export function handleFieldsInfo(

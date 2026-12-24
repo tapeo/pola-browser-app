@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
 import type { PasswordsOverlayView } from '@/shared/common/types'
 import { invoke, usePolaView } from '@/shared/renderer/pola'
@@ -78,31 +78,18 @@ function siteBadge(site: string): string {
 function PromptOverlay({ overlay }: { overlay: Extract<PasswordsOverlayView, { kind: 'prompt' }> }) {
   const prompt = overlay.prompt
   const [username, setUsername] = useState(prompt.username)
-  const identity = `${prompt.variant}:${prompt.site}:${prompt.username}`
-  const identityRef = useRef(identity)
-  useEffect(() => {
-    if (identityRef.current !== identity) {
-      identityRef.current = identity
-      setUsername(prompt.username)
-    }
-  }, [identity, prompt.username])
   let title = t('Save the password?')
   if (prompt.variant === 'update') {
     title = t('Update the password?')
   }
   const save = (): void => {
-    void invoke('passwords.promptSave', { username })
+    void invoke('passwords.promptSave', { username, id: prompt.id })
+  }
+  const dismiss = (): void => {
+    void invoke('passwords.promptDismiss', { id: prompt.id })
   }
   return (
-    <div
-      className="password-overlay ui-overlay-fade"
-      style={overlayStyle()}
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) {
-          void invoke('passwords.promptDismiss')
-        }
-      }}
-    >
+    <div className="password-overlay ui-overlay-fade" style={overlayStyle()}>
       <div className="password-prompt">
         <div className="password-prompt-header">
           <span className="password-prompt-badge" aria-hidden="true">
@@ -126,16 +113,16 @@ function PromptOverlay({ overlay }: { overlay: Extract<PasswordsOverlayView, { k
             }
             if (event.key === 'Escape') {
               event.preventDefault()
-              void invoke('passwords.promptDismiss')
+              dismiss()
             }
           }}
         />
         <div className="password-prompt-actions">
-          <Button small variant="plain" onClick={() => void invoke('passwords.promptNever')}>
+          <Button small variant="plain" onClick={() => void invoke('passwords.promptNever', { id: prompt.id })}>
             {t('Never for this site')}
           </Button>
           <div className="password-prompt-buttons">
-            <Button small onClick={() => void invoke('passwords.promptDismiss')}>
+            <Button small onClick={dismiss}>
               {t('Not now')}
             </Button>
             <Button small variant="primary" onClick={save}>
@@ -153,8 +140,12 @@ export function PasswordsOverlay() {
   useThemeStyles(view)
   const overlay = view?.passwordsOverlay ?? null
   let overlayKind: string | null = null
+  let promptId: number | undefined
   if (overlay) {
     overlayKind = overlay.kind
+  }
+  if (overlay?.kind === 'prompt') {
+    promptId = overlay.prompt.id
   }
   useEffect(() => {
     if (overlayKind !== 'menu') {
@@ -193,19 +184,19 @@ export function PasswordsOverlay() {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (event.key === 'Escape') {
         event.preventDefault()
-        void invoke('passwords.promptDismiss')
+        void invoke('passwords.promptDismiss', { id: promptId })
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => {
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [overlayKind])
+  }, [overlayKind, promptId])
   if (!view || !overlay) {
     return null
   }
   if (overlay.kind === 'menu') {
     return <MenuOverlay overlay={overlay} />
   }
-  return <PromptOverlay overlay={overlay} />
+  return <PromptOverlay key={overlay.prompt.id} overlay={overlay} />
 }
