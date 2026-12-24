@@ -96,7 +96,7 @@ export POLA_BUILD_VERSION="1010"                                 # must match el
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on every push and pull request, on macOS (Apple Silicon), Windows and Linux: install, typecheck, lint, unit tests, build and an unsigned package. It uses no secrets and uploads nothing. E2E tests are not included.
+`.github/workflows/ci.yml` runs on every push to `main`, on macOS (Apple Silicon), Windows and Linux: install, typecheck, lint, unit tests, build and an unsigned package. It uses no secrets and uploads nothing. E2E tests are not included.
 
 ## Publishing a release
 
