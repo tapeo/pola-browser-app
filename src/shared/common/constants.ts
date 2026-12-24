@@ -49,4 +49,5 @@ export const NEW_TAB_SHADOW_INSET = {
   bottom: 64,
   left: 48
 } as const
+export const NEW_TAB_SHADOW_FADE = 24
 export const MAX_NEW_TAB_PANEL_HEIGHT = 600

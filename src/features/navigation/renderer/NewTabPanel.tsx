@@ -1,5 +1,10 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
-import { MAX_NEW_TAB_PANEL_HEIGHT, NEW_TAB_PANEL_HEIGHT, NEW_TAB_SHADOW_INSET } from '@/shared/common/constants'
+import {
+  MAX_NEW_TAB_PANEL_HEIGHT,
+  NEW_TAB_PANEL_HEIGHT,
+  NEW_TAB_SHADOW_FADE,
+  NEW_TAB_SHADOW_INSET
+} from '@/shared/common/constants'
 import { isPrivateProfileId, PRIVATE_PROFILE_ID } from '@/shared/common/profiles'
 import { hasAllowedScheme, looksLikeHost, looksLikeLocalhost, resolveInput, siteKey, toSearchUrl } from '@/shared/common/url'
 import type { UiEvent, ViewState } from '@/shared/common/types'
@@ -21,9 +26,10 @@ interface Props {
   view: ViewState
 }
 
-const OVERLAY_STYLE: CSSProperties = {
-  padding: `${NEW_TAB_SHADOW_INSET.top}px ${NEW_TAB_SHADOW_INSET.right}px ${NEW_TAB_SHADOW_INSET.bottom}px ${NEW_TAB_SHADOW_INSET.left}px`
-}
+const OVERLAY_STYLE = {
+  padding: `${NEW_TAB_SHADOW_INSET.top}px ${NEW_TAB_SHADOW_INSET.right}px ${NEW_TAB_SHADOW_INSET.bottom}px ${NEW_TAB_SHADOW_INSET.left}px`,
+  '--overlay-fade': `${NEW_TAB_SHADOW_FADE}px`
+} as CSSProperties
 
 const PANEL_STYLE: CSSProperties = {
   maxHeight: MAX_NEW_TAB_PANEL_HEIGHT
@@ -424,7 +430,7 @@ export function NewTabPanel({ view }: Props) {
 
   return (
     <div
-      className="new-tab-overlay"
+      className="new-tab-overlay ui-overlay-fade"
       style={OVERLAY_STYLE}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {

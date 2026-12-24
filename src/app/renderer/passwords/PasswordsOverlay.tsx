@@ -9,17 +9,21 @@ import { Icon } from '@/shared/renderer/ui/Icon'
 import {
   MENU_PADDING,
   MENU_ROW_HEIGHT,
+  OVERLAY_SHADOW_INSET,
   overlayFramePadding
 } from '@/features/passwords/shared/bounds'
 
 function overlayStyle(): CSSProperties {
-  return { padding: overlayFramePadding() }
+  return {
+    padding: overlayFramePadding(),
+    '--overlay-fade': `${OVERLAY_SHADOW_INSET.top}px`
+  } as CSSProperties
 }
 
 function MenuOverlay({ overlay }: { overlay: Extract<PasswordsOverlayView, { kind: 'menu' }> }) {
   return (
     <div
-      className="password-overlay"
+      className="password-overlay ui-overlay-fade"
       style={overlayStyle()}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
@@ -91,7 +95,7 @@ function PromptOverlay({ overlay }: { overlay: Extract<PasswordsOverlayView, { k
   }
   return (
     <div
-      className="password-overlay"
+      className="password-overlay ui-overlay-fade"
       style={overlayStyle()}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {

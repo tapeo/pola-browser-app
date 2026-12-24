@@ -10,9 +10,9 @@ export const PROMPT_MARGIN = 16
 export const EDGE_MARGIN = 4
 export const OVERLAY_SHADOW_INSET = {
   top: 16,
-  right: 28,
-  bottom: 40,
-  left: 28
+  right: 40,
+  bottom: 56,
+  left: 40
 } as const
 
 function clamp(value: number, minimum: number, maximum: number): number {
@@ -60,7 +60,7 @@ export function promptBounds(viewport: Rect): Rect {
   const inset = OVERLAY_SHADOW_INSET
   const fullWidth = PROMPT_WIDTH + inset.left + inset.right
   const fullHeight = PROMPT_HEIGHT + inset.top + inset.bottom
-  const width = Math.min(fullWidth, Math.max(0, viewport.width - PROMPT_MARGIN * 2))
+  const width = Math.min(fullWidth, viewport.width)
   const height = Math.min(fullHeight, Math.max(0, viewport.height - PROMPT_MARGIN * 2))
   const x = viewport.x + Math.round((viewport.width - width) / 2)
   const y = viewport.y + PROMPT_MARGIN

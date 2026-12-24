@@ -639,3 +639,10 @@
     transform: none;
   }
 }
+
+.ui-overlay-fade {
+  mask-image:
+    linear-gradient(to right, transparent, black var(--overlay-fade), black calc(100% - var(--overlay-fade)), transparent),
+    linear-gradient(to bottom, transparent, black var(--overlay-fade), black calc(100% - var(--overlay-fade)), transparent);
+  mask-composite: intersect;
+}

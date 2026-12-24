@@ -46,4 +46,11 @@ describe('password overlay bounds', () => {
     expect(bounds.width).toBe(PROMPT_WIDTH + OVERLAY_SHADOW_INSET.left + OVERLAY_SHADOW_INSET.right)
     expect(bounds.height).toBe(PROMPT_HEIGHT + OVERLAY_SHADOW_INSET.top + OVERLAY_SHADOW_INSET.bottom)
   })
+
+  it('keeps the full shadow inset of the save prompt in a narrow tab area', () => {
+    const viewport = { x: 268, y: 0, width: 400, height: 800 }
+    const bounds = promptBounds(viewport)
+    expect(bounds.width).toBe(400)
+    expect(bounds.x).toBe(viewport.x)
+  })
 })
