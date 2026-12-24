@@ -338,10 +338,10 @@ test('themes: slider applies a theme as soon as it is chosen', async () => {
     await expect(settings.locator('.theme-preview')).toHaveCount(7)
 
     await settings.getByRole('button', { name: 'Next theme' }).click()
-    await expect.poll(async () => (await view()).themes?.lightId).toBe('haze')
-    await expect.poll(async () => (await view()).themes?.darkId).toBe('haze')
-    await expect(slider.getByRole('radio', { name: 'Haze, In use' })).toBeChecked()
-    await expect(settings.getByText('In light mode: Haze. In dark mode: Haze.')).toBeVisible()
+    await expect.poll(async () => (await view()).themes?.lightId).toBe('glass')
+    await expect.poll(async () => (await view()).themes?.darkId).toBe('glass')
+    await expect(slider.getByRole('radio', { name: 'Glass, In use' })).toBeChecked()
+    await expect(settings.getByText('In light mode: Glass. In dark mode: Glass.')).toBeVisible()
 
     await slider.locator('input[name="theme"][value="terminal-paper"]').click({ force: true })
     await expect.poll(async () => (await view()).themes?.lightId).toBe('terminal-paper')
@@ -389,11 +389,11 @@ test('themes: a single-mode theme switches the appearance and a both-mode theme 
     await expect(slider.getByRole('radio', { name: 'Night Only, In use' })).toBeChecked()
 
     await settings.getByRole('button', { name: 'Next theme' }).click()
-    await expect.poll(async () => (await view()).themes?.lightId).toBe('haze')
+    await expect.poll(async () => (await view()).themes?.lightId).toBe('glass')
     await expect.poll(async () => (await view()).themes?.mode).toBe('light')
     expect((await view()).themes?.modeForced).toBe(false)
     await expect.poll(async () => app.evaluate(({ nativeTheme }) => nativeTheme.themeSource)).toBe('light')
-    await expect(settings.getByText('In light mode: Haze. In dark mode: Haze.')).toBeVisible()
+    await expect(settings.getByText('In light mode: Glass. In dark mode: Glass.')).toBeVisible()
   } finally {
     await launched.app.close()
     await cleanupUserData(userDataDir)
