@@ -34,7 +34,7 @@ A theme that follows the system and keeps the window vibrancy:
 ## Files, ids and limits
 
 - One theme is one file named `<id>.json`. The file name is the theme id: lowercase letters, digits and hyphens, up to 48 characters. The `name` key inside the file is the name shown in Settings.
-- These ids are reserved for the built-in themes: `system`, `haze`, `terminal-paper`, `high-contrast`, `dusk`, `dune`, `glass`, `slack`, `snapshot`, `nier-automata`, `classic-blue`. A user file with a reserved id is shown as an error: rename the file to load it again.
+- These ids are reserved for the built-in themes: `system`, `glass`, `haze`, `terminal-paper`, `high-contrast`, `dusk`, `dune`, `slack`, `snapshot`, `nier-automata`, `classic-blue`. A user file with a reserved id is shown as an error: rename the file to load it again.
 - The ids `slack`, `snapshot`, `nier-automata` and `classic-blue` are retired ids: they stay reserved, and a saved selection that still uses one switches to Haze, System, Terminal Paper and Haze at startup.
 - Fjord, Gallery, Graphite, Paper, Plum, Dossier, Blueprint and Risograph are former built-in themes, now in the theme gallery at polabrowser.com/themes. Their ids are free for user files: a saved selection switches to Terminal Paper, Haze or System at startup, unless a user file with that id exists.
 - At most 100 theme files are read, each at most 256 KiB. The CSS string is limited to 64 KiB. Theme ids match `^[a-z0-9][a-z0-9-]{0,47}$`.
@@ -915,20 +915,20 @@ The `full` level also requires every token and all 8 `profile-*` colors to be de
 | Id | Name | Appearance | Light slot | Dark slot | Vibrancy |
 | --- | --- | --- | --- | --- | --- |
 | `system` | System | `system` | yes | yes | yes |
+| `glass` | Glass | `system` | yes | yes | no |
 | `haze` | Haze | `system` | yes | yes | no |
 | `terminal-paper` | Terminal Paper | `system` | yes | yes | no |
 | `high-contrast` | High contrast | `system` | yes | yes | no |
 | `dusk` | Dusk | `system` | yes | yes | no |
 | `dune` | Dune | `system` | yes | yes | no |
-| `glass` | Glass | `system` | yes | yes | no |
 
 - **System** is the default for new installations, follows the system appearance and colors with accessible fallback colors, and supports both slots. It is not a file and cannot be duplicated or edited.
+- **Glass** supports both slots with flat neutral gray surfaces (`#e8eaed` in light mode, `#202124` in dark mode), a graphite accent, system fonts, capsule shapes and no tint beyond the grays. Its `css` turns the address field and the bottom bar into refracting liquid glass with an SVG displacement filter (refraction 0.70, blur 1.0, specular opacity 0.20, saturation 4), so tabs scrolling underneath bend at the edges; the active tab, the active pinned tab and the New tab panel share a lighter glass. It sets `layout.sidebar-order` so the tab list scrolls under the address field, and needs Custom theme CSS to show the glass; page contents are not refracted. With reduced transparency the glass becomes opaque.
 - **Haze** supports both slots with soft gray-lavender chrome in light mode and deep ink-violet chrome in dark mode, opaque surfaces, matching sidebar and panel header surfaces, rounded controls and an SF-style system font. Its `css` paints a grainy gradient over the sidebar, settings navigation and downloads toolbar and footer with an inline SVG noise texture, gives the active tab and active settings item a translucent pill, softens hover states, and uses `panel-blur` 20 on a translucent `panel-bg` for floating menus. Its unloaded tab favicons are easier to see in dark mode through `tab-unloaded-opacity` 0.72. No motion beyond short color transitions, disabled with reduced motion.
 - **Terminal Paper** supports both slots with warm paper and ink tones, a green accent, monospaced typography, square corners, flat surfaces without shadows and compact controls, and `icon-stroke-width` 1.5. It uses `icons` to replace back and forward with `arrow-left` and `arrow-right`.
 - **High contrast** supports both slots with black text on white or white text on black, opaque surfaces, darker borders, outlined raised elements, a solid focus ring, slightly larger text, an accent border around the active sidebar row and Settings item, and `tab-unloaded-opacity` 0.65. Thicker accessibility metrics: `icon-stroke-width` 2.25, `border-hairline` 1, `focus-ring-width` 4, `ring-width` 2, `selection-ring-width` 3 and `scrollbar-thickness` 10.
 - **Dusk** supports both slots with warm clay and rose surfaces, a burnt orange accent, soft rounded corners, system fonts, opaque light and dark palettes, a clearer active row through `fill-1` and no custom CSS or grain. The error red is distinct from the orange accent.
 - **Dune** supports both slots with ivory and slate surfaces, a clay accent (darker in light mode to keep contrast), serif titles and a paper-cut landscape painted by its `css`: clay hills at the bottom of the sidebar and settings navigation, a sun or moon on the empty window, Essentials shaped like pebbles with their own tint, a raised active tab and a round send button on the New tab panel. It needs Custom theme CSS to show the landscape and pebbles.
-- **Glass** supports both slots with flat neutral gray surfaces (`#e8eaed` in light mode, `#202124` in dark mode), a graphite accent, system fonts, capsule shapes and no tint beyond the grays. Its `css` turns the address field and the bottom bar into refracting liquid glass with an SVG displacement filter (refraction 0.70, blur 1.0, specular opacity 0.20, saturation 4), so tabs scrolling underneath bend at the edges; the active tab, the active pinned tab and the New tab panel share a lighter glass. It sets `layout.sidebar-order` so the tab list scrolls under the address field, and needs Custom theme CSS to show the glass; page contents are not refracted. With reduced transparency the glass becomes opaque.
 
 ## Complete examples
 

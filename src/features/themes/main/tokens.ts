@@ -10,7 +10,7 @@ export const COLOR_TOKENS: TokenDefinition[] = TOKEN_DEFINITIONS.filter((token) 
 export const METRIC_TOKENS: TokenDefinition[] = TOKEN_DEFINITIONS.filter((token) => !isColorKind(token.kind))
 
 export const SYSTEM_THEME_ID = 'system'
-export const BUILTIN_THEME_IDS = ['haze', 'terminal-paper', 'high-contrast', 'dusk', 'dune', 'glass']
+export const BUILTIN_THEME_IDS = ['glass', 'haze', 'terminal-paper', 'high-contrast', 'dusk', 'dune']
 export const RETIRED_THEME_IDS: Record<string, string> = {
   slack: 'haze',
   snapshot: 'system',

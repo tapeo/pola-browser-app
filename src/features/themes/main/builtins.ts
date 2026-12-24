@@ -13,12 +13,12 @@ import { PART_STATE_ORDER, SYSTEM_THEME_ID } from './tokens'
 import type { ThemePartStateKey } from './tokens'
 
 const BUILTIN_SOURCES: [string, Record<string, unknown>][] = [
+  ['glass', GLASS_RAW],
   ['haze', HAZE_RAW],
   ['terminal-paper', TERMINAL_PAPER_RAW],
   ['high-contrast', HIGH_CONTRAST_RAW],
   ['dusk', DUSK_RAW],
-  ['dune', DUNE_RAW],
-  ['glass', GLASS_RAW]
+  ['dune', DUNE_RAW]
 ]
 
 const BUILTIN_THEMES: ParsedTheme[] = BUILTIN_SOURCES.map(([id, raw]) => parseThemeObject(id, raw, 'builtin'))
