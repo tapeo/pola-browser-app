@@ -466,6 +466,10 @@
   margin-bottom: var(--space-8);
 }
 
+.theme-picker:focus {
+  outline: none;
+}
+
 .theme-picker > .settings-hint {
   margin-bottom: var(--space-5);
 }
@@ -578,6 +582,10 @@
 .theme-details-summary {
   color: var(--label-2);
   font-size: var(--text-secondary);
+}
+
+.theme-details + .theme-details {
+  margin-top: var(--space-5);
 }
 
 .theme-details .settings-error {

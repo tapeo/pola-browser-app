@@ -8,6 +8,7 @@ export interface ThemeCommandHandlers {
   setThemeMode: (next: ThemeMode) => ThemeMode
   createTheme: () => string
   duplicateTheme: (id: string) => string
+  removeTheme: (id: string) => Promise<boolean>
   openThemeFile: (id: string) => boolean
   openThemesFolder: () => boolean
   themeGuide: () => string
@@ -55,6 +56,14 @@ export function registerThemeCommands(ctx: FeatureContext, handlers: ThemeComman
     scope: 'any',
     schema: z.object({ id: z.string() }),
     run: (args) => handlers.duplicateTheme(args.id)
+  })
+  ctx.commands.register({
+    id: 'themes.remove',
+    title: 'Remove theme',
+    category: 'Themes',
+    scope: 'any',
+    schema: z.object({ id: z.string() }),
+    run: (args) => handlers.removeTheme(args.id)
   })
   ctx.commands.register({
     id: 'themes.openFile',

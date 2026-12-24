@@ -37,6 +37,36 @@ export function modeAfterSelection(current: ModeSelection, slot: ThemeSlot, supp
   return { mode: supports[0], restoreMode: current.restoreMode ?? current.mode }
 }
 
+export interface ThemeSelection extends ModeSelection {
+  lightId: string
+  darkId: string
+}
+
+function idAfterRemoval(current: string, removed: string): string {
+  if (current === removed) {
+    return SYSTEM_THEME_ID
+  }
+  return current
+}
+
+export function selectionAfterRemoval(current: ThemeSelection, id: string): ThemeSelection {
+  const next: ThemeSelection = {
+    mode: current.mode,
+    lightId: idAfterRemoval(current.lightId, id),
+    darkId: idAfterRemoval(current.darkId, id)
+  }
+  if (current.restoreMode === undefined) {
+    return next
+  }
+  const forcedByRemoved = (current.mode === 'light' && current.lightId === id) || (current.mode === 'dark' && current.darkId === id)
+  if (forcedByRemoved) {
+    next.mode = current.restoreMode
+  } else {
+    next.restoreMode = current.restoreMode
+  }
+  return next
+}
+
 export const DEFAULT_THEME_ID = SYSTEM_THEME_ID
 
 export const DEFAULT_THEMES_SLICE: ThemesSlice = {

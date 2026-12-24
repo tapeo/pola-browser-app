@@ -4,7 +4,7 @@ import path from 'node:path'
 
 import { expect, test } from '@playwright/test'
 
-import { cleanupUserData, invokeFromPage, launchApp, waitFor, waitForWindow } from '../harness/app'
+import { cleanupUserData, invokeFromPage, launchApp, waitFor, waitForWindow, type LaunchedApp } from '../harness/app'
 
 async function readVar(page: import('@playwright/test').Page, name: string): Promise<string> {
   return page.evaluate((variable) => {
@@ -422,6 +422,62 @@ test('themes: a right sidebar theme survives a restart', async () => {
     const second = await launchApp({ userDataDir })
     try {
       await expect.poll(async () => second.page.evaluate(() => document.documentElement.dataset.sidebarSide)).toBe('right')
+    } finally {
+      await second.app.close()
+    }
+  } finally {
+    await cleanupUserData(userDataDir)
+  }
+})
+
+test('themes: removing a user theme asks first and falls back to System', async () => {
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pola-themes-remove-'))
+  const themesDir = path.join(userDataDir, 'themes')
+  fs.mkdirSync(themesDir, { recursive: true })
+  fs.writeFileSync(path.join(themesDir, 'night.json'), JSON.stringify({ version: 1, name: 'Night', appearance: 'dark' }), 'utf8')
+  fs.writeFileSync(path.join(themesDir, 'broken.json'), '{ not json', 'utf8')
+  const answer = async (launched: LaunchedApp, response: number): Promise<void> => {
+    await launched.app.evaluate((_electron, message) => {
+      const hook = (globalThis as Record<string, unknown>).__polaE2E as { setDialogStub: (stub: { message: number }) => void }
+      hook.setDialogStub({ message })
+    }, response)
+  }
+  try {
+    const first = await launchApp({ userDataDir })
+    try {
+      const { page, view, app } = first
+      await invokeFromPage(page, 'themes.setMode', { mode: 'light' })
+      await invokeFromPage(page, 'themes.select', { id: 'night' })
+      await expect.poll(async () => (await view()).themes?.mode).toBe('dark')
+      await invokeFromPage(page, 'shell.openSettings', { section: 'appearance' })
+      const settings = await waitForWindow(app, '/settings/index.html')
+      const details = (name: string) => settings.locator('.theme-details').filter({ has: settings.getByRole('heading', { name }) })
+
+      await answer(first, 1)
+      await details('Night').getByRole('button', { name: 'Remove' }).click()
+      expect(fs.existsSync(path.join(themesDir, 'night.json'))).toBe(true)
+      expect((await view()).themes?.darkId).toBe('night')
+
+      await answer(first, 0)
+      await details('broken').getByRole('button', { name: 'Remove' }).click()
+      await expect.poll(() => fs.existsSync(path.join(themesDir, 'broken.json'))).toBe(false)
+      await expect(details('broken')).toHaveCount(0)
+
+      await details('Night').getByRole('button', { name: 'Remove' }).click()
+      await expect.poll(() => fs.existsSync(path.join(themesDir, 'night.json'))).toBe(false)
+      await expect.poll(async () => (await view()).themes?.darkId).toBe('system')
+      expect((await view()).themes?.mode).toBe('light')
+      await expect(details('Night')).toHaveCount(0)
+      await expect(details('System').getByRole('button', { name: 'Remove' })).toHaveCount(0)
+      const builtin = await invokeFromPage(page, 'themes.remove', { id: 'haze' })
+      expect((builtin as { ok: boolean }).ok).toBe(false)
+    } finally {
+      await first.app.close()
+    }
+    const second = await launchApp({ userDataDir })
+    try {
+      const themes = (await second.view()).themes
+      expect([themes?.mode, themes?.lightId, themes?.darkId]).toEqual(['light', 'system', 'system'])
     } finally {
       await second.app.close()
     }

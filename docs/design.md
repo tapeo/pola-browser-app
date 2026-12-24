@@ -8,6 +8,8 @@ A Pola theme is one JSON file. This guide documents every key, token, default an
 
 Install a theme from Settings › Appearance: open **Paste JSON**, paste the theme file contents and choose **Add theme**. You can also save the file as `<id>.json` in the themes folder (`~/Library/Application Support/Pola/themes/`, opened with **Open themes folder** in Settings). Saving a file in the folder applies it right away, without a restart.
 
+To remove a theme, choose **Remove** in Settings › Appearance: after a confirmation the file is moved to the Trash, and each slot that used it switches to System.
+
 Pola has two slots, light and dark, and each slot has its own selected theme. A theme supports both slots when its `appearance` is `"system"`, or when it defines a `variants` entry for the other mode.
 
 ## Quick start

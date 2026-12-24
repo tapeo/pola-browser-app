@@ -108,6 +108,16 @@ describe('ThemeLinkRequests', () => {
     expect(selected).toEqual(['fjord-2'])
   })
 
+  it('writes the theme again when the saved copy was removed before the click', async () => {
+    fs.writeFileSync(path.join(dir, 'mine.json'), JSON.stringify(THEME))
+    const requests = build()
+    await requests.open('fjord')
+    fs.rmSync(path.join(dir, 'mine.json'))
+    expect(requests.apply(undefined)).toMatchObject({ status: 'added', id: 'fjord' })
+    expect(fs.readdirSync(dir)).toEqual(['fjord.json'])
+    expect(selected).toEqual(['fjord'])
+  })
+
   it('reports a different file with the same name before any click and honors Replace and Keep both', async () => {
     fs.writeFileSync(path.join(dir, 'fjord.json'), '{"version":1,"name":"Mine"}\n')
     const requests = build()

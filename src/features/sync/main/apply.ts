@@ -8,10 +8,12 @@ import { syncFilesSchema } from '../shared/schema'
 import { SYNCED_SLICES, isValidThemeFile, syncsKeybindingsFile } from '../shared/scope'
 import { syncTextsFor } from '../shared/texts'
 import { mainLocale } from '@/shared/main/i18n'
+import { readSyncedFiles } from './payload'
 import type { RemoteSliceData, SyncEnvelope, SyncFiles } from '../shared/types'
 
 export const PENDING_FILE = 'state.pending-sync.json'
 export const PRE_SYNC_BACKUP = 'state.pre-sync.json'
+export const PRE_SYNC_THEMES_DIR = 'themes.pre-sync'
 
 const pendingSchema = z.object({
   version: z.literal(1),
@@ -26,6 +28,19 @@ function removeIfExists(filePath: string): void {
     fs.rmSync(filePath, { force: true })
   } catch {
     // nothing to clean up
+  }
+}
+
+function setAsideAbsentThemes(dir: string, incoming: Record<string, string>, platform: PolaPlatform): void {
+  const backupDir = path.join(dir, PRE_SYNC_THEMES_DIR)
+  const local = Object.keys(readSyncedFiles(dir, platform).themes)
+  for (const name of local.filter((item) => !Object.hasOwn(incoming, item))) {
+    try {
+      fs.mkdirSync(backupDir, { recursive: true })
+      fs.renameSync(path.join(dir, 'themes', name), path.join(backupDir, name))
+    } catch (error) {
+      console.error('[pola] could not set aside a local theme', error)
+    }
   }
 }
 
@@ -137,6 +152,7 @@ export function applyPending(
   } catch {
     // themes folder could not be created
   }
+  setAsideAbsentThemes(dir, parsed.data.files.themes, platform)
   for (const [name, text] of Object.entries(parsed.data.files.themes)) {
     if (!isValidThemeFile(name, text)) {
       continue

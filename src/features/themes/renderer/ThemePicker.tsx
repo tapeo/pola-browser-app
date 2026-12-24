@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import type { ReactNode } from 'react'
 import type { ThemeSlot, ThemesViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
@@ -44,6 +45,7 @@ function forcedModeNotice(themesView: ThemesViewState): string | null {
 }
 
 export function ThemePicker({ themesView }: { themesView: ThemesViewState }): ReactNode {
+  const pickerRef = useRef<HTMLDivElement>(null)
   const themes = orderThemes(themesView.themes)
   const theme = shownTheme(themes, themesView, themesView.slot) ?? themes[0]
   if (!theme) {
@@ -53,8 +55,10 @@ export function ThemePicker({ themesView }: { themesView: ThemesViewState }): Re
     void invoke('themes.select', { id })
   }
   const notice = forcedModeNotice(themesView)
+  const broken = themes.filter((item) => item.source === 'user' && item.status === 'error' && item.id !== theme.id)
+  const focusPicker = (): void => pickerRef.current?.focus()
   return (
-    <div className="theme-picker">
+    <div className="theme-picker" ref={pickerRef} tabIndex={-1}>
       {notice ? (
         <p className="settings-hint" role="status">
           {notice}
@@ -70,7 +74,10 @@ export function ThemePicker({ themesView }: { themesView: ThemesViewState }): Re
       <SlotProblem themesView={themesView} slot="light" />
       <SlotProblem themesView={themesView} slot="dark" />
       <ThemeSlider themes={themes} themesView={themesView} selectedId={theme.id} onSelect={apply} />
-      <ThemeDetails theme={theme} themesView={themesView} />
+      <ThemeDetails theme={theme} themesView={themesView} onRemoved={focusPicker} />
+      {broken.map((item) => (
+        <ThemeDetails key={item.id} theme={item} themesView={themesView} onRemoved={focusPicker} />
+      ))}
       <div className="theme-gallery-row">
         <Button variant="plain" onClick={() => void invoke('themes.openGallery')}>
           {t('More themes')}

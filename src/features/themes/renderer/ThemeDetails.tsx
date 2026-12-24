@@ -45,7 +45,14 @@ function CssBadge({ customCss }: { customCss: boolean }): ReactNode {
   )
 }
 
-function ThemeActions({ theme }: { theme: ThemeSummary }): ReactNode {
+async function removeTheme(id: string, onRemoved: () => void): Promise<void> {
+  const result = await invoke('themes.remove', { id })
+  if (result.ok && result.result === true) {
+    onRemoved()
+  }
+}
+
+function ThemeActions({ theme, onRemoved }: { theme: ThemeSummary; onRemoved: () => void }): ReactNode {
   const canEdit = theme.source === 'user' && Boolean(theme.fileName)
   const canDuplicate = theme.source !== 'system' && theme.status !== 'error'
   if (!canEdit && !canDuplicate) {
@@ -57,11 +64,18 @@ function ThemeActions({ theme }: { theme: ThemeSummary }): ReactNode {
       {canDuplicate && (
         <Button onClick={() => void invoke('themes.duplicate', { id: theme.id })}>{t('Duplicate')}</Button>
       )}
+      {canEdit && <Button onClick={() => void removeTheme(theme.id, onRemoved)}>{t('Remove')}</Button>}
     </div>
   )
 }
 
-export function ThemeDetails({ theme, themesView }: { theme: ThemeSummary; themesView: ThemesViewState }): ReactNode {
+interface ThemeDetailsProps {
+  theme: ThemeSummary
+  themesView: ThemesViewState
+  onRemoved: () => void
+}
+
+export function ThemeDetails({ theme, themesView, onRemoved }: ThemeDetailsProps): ReactNode {
   return (
     <div className="theme-details">
       <div className="theme-details-header">
@@ -72,7 +86,7 @@ export function ThemeDetails({ theme, themesView }: { theme: ThemeSummary; theme
           </h3>
           <span className="theme-details-summary">{summaryLine(theme)}</span>
         </div>
-        <ThemeActions theme={theme} />
+        <ThemeActions theme={theme} onRemoved={onRemoved} />
       </div>
       {theme.issues.map((issue, index) => (
         <div key={index} className="settings-error">

@@ -41,6 +41,18 @@ export function duplicateThemeFile(dir: string, source: ParsedTheme): CreatedThe
   return { id: fileName.slice(0, -5), filePath }
 }
 
+export async function trashThemeFile(dir: string, fileName: string): Promise<void> {
+  const filePath = path.join(dir, fileName)
+  if (!fs.existsSync(filePath)) {
+    return
+  }
+  if (process.env.POLA_E2E === '1') {
+    fs.rmSync(filePath)
+    return
+  }
+  await shell.trashItem(filePath)
+}
+
 export function openCreatedFile(filePath: string): void {
   if (process.env.POLA_E2E === '1') {
     return

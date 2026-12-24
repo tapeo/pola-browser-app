@@ -125,6 +125,7 @@ export const mainMessages = {
   '{count} tab': { en: '1 tab', it: '1 scheda', fr: '1 onglet', de: '1 Tab', es: '1 pestaña' },
   '{count} tabs': { en: '{count} tabs', it: '{count} schede', fr: '{count} onglets', de: '{count} Tabs', es: '{count} pestañas' },
   'space "{name}"': { en: 'space "{name}"', it: 'spazio "{name}"', fr: 'espace « {name} »', de: 'Bereich „{name}“', es: 'espacio "{name}"' },
+  'Remove theme': { en: 'Remove theme', it: 'Rimuovi tema', fr: 'Retirer le thème', de: 'Design entfernen', es: 'Quitar tema' },
   'Remove extension': { en: 'Remove extension', it: 'Rimuovi estensione', fr: 'Retirer l’extension', de: 'Erweiterung entfernen', es: 'Quitar extensión' },
   'Load extension from folder': { en: 'Load extension from folder', it: 'Carica estensione da cartella', fr: 'Charger une extension depuis un dossier', de: 'Erweiterung aus Ordner laden', es: 'Cargar extensión desde carpeta' },
   'Turn extension on or off in a profile': { en: 'Turn extension on or off in a profile', it: 'Attiva o disattiva l’estensione in un profilo', fr: 'Activer ou désactiver l’extension dans un profil', de: 'Erweiterung in einem Profil ein- oder ausschalten', es: 'Activar o desactivar la extensión en un perfil' },

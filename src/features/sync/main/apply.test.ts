@@ -6,7 +6,7 @@ import { z } from 'zod'
 import type { SliceRegistration } from '@/shared/main/store'
 import { SYNCED_SLICES } from '../shared/scope'
 import type { RemoteSliceData, SyncEnvelope } from '../shared/types'
-import { applyPending, PENDING_FILE, PRE_SYNC_BACKUP, stagePending } from './apply'
+import { applyPending, PENDING_FILE, PRE_SYNC_BACKUP, PRE_SYNC_THEMES_DIR, stagePending } from './apply'
 
 function tempDir(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'pola-sync-apply-'))
@@ -83,6 +83,18 @@ describe('sync apply', () => {
     expect((state.slices.settings.data as { downloadDir: string }).downloadDir).toBe('/Users/me/Downloads')
     expect(fs.readFileSync(path.join(dir, 'themes', 'mine.json'), 'utf8')).toBe('{"name":"Mine"}')
     expect(fs.readFileSync(path.join(dir, 'keybindings.json'), 'utf8')).toBe('{"tabs.reload":["Cmd+K"]}')
+  })
+
+  it('sets aside the local themes that the Drive copy does not have', () => {
+    const dir = tempDir()
+    fs.mkdirSync(path.join(dir, 'themes'))
+    fs.writeFileSync(path.join(dir, 'themes', 'removed.json'), '{"name":"Removed"}')
+    fs.writeFileSync(path.join(dir, 'themes', 'broken.json'), '{ not json')
+    const regs = registrations()
+    stagePending(dir, { envelope, repaired: repairedData(), files: envelope.files, registrations: regs, remoteModifiedAt: 1, remoteHash: 'hash' })
+    expect(applyPending(dir, regs).status).toBe('applied')
+    expect(fs.readdirSync(path.join(dir, 'themes')).sort()).toEqual(['broken.json', 'mine.json'])
+    expect(fs.readFileSync(path.join(dir, PRE_SYNC_THEMES_DIR, 'removed.json'), 'utf8')).toBe('{"name":"Removed"}')
   })
 
   it('does nothing without a pending file', () => {

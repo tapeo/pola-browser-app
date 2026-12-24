@@ -146,6 +146,9 @@ export class ThemeLinkRequests {
       return { status: 'invalid', issues: ['No theme is waiting to be added'] }
     }
     const { view } = pending
+    if (pending.installedId !== null && !this.deps.userThemeFiles().includes(`${pending.installedId}.json`)) {
+      pending.installedId = null
+    }
     if (pending.builtin || pending.installedId !== null) {
       let target = pending.id
       if (pending.installedId !== null) {

@@ -33,9 +33,10 @@ import type { CssRecipe } from './guide'
 import { createErrorTheme, parseThemeFile } from './parse'
 import type { ParsedTheme } from './parse'
 import type { ThemesSlice } from './slots'
+import { confirmAndTrashTheme } from './remove'
 import { resolveTheme } from './resolve'
 import { buildThemeJsonSchema } from './schema'
-import { DEFAULT_THEME_ID, DEFAULT_THEMES_SLICE, currentThemeId, legacySelection, migrateThemesSlice, modeAfterSelection, pickSlotTheme } from './slots'
+import { DEFAULT_THEME_ID, DEFAULT_THEMES_SLICE, currentThemeId, legacySelection, migrateThemesSlice, modeAfterSelection, pickSlotTheme, selectionAfterRemoval } from './slots'
 import { buildSummaries } from './summaries'
 import { RETIRED_THEME_IDS, SYSTEM_THEME_ID } from './tokens'
 
@@ -376,6 +377,29 @@ function duplicateTheme(sourceId: string): string {
   return created.filePath
 }
 
+async function removeTheme(id: string): Promise<boolean> {
+  const summary = findSummary(id)
+  if (!summary) {
+    throw new Error(t('Unknown theme: {id}', { id }))
+  }
+  if (summary.source !== 'user' || summary.fileName === undefined) {
+    throw new Error(t('Only user themes have a file'))
+  }
+  const inUse = lightId === id || darkId === id
+  const removed = await confirmAndTrashTheme(themesDir, { name: summary.name, fileName: summary.fileName, inUse })
+  if (!removed) {
+    return false
+  }
+  const next = selectionAfterRemoval({ mode, restoreMode, lightId, darkId }, id)
+  mode = next.mode
+  restoreMode = next.restoreMode
+  lightId = next.lightId
+  darkId = next.darkId
+  persistSelection()
+  rescan()
+  return true
+}
+
 function openThemeFileCommand(id: string): boolean {
   const summary = findSummary(id)
   if (!summary) {
@@ -536,6 +560,7 @@ export function registerThemes(ctx: FeatureContext): void {
     setThemeMode,
     createTheme,
     duplicateTheme,
+    removeTheme,
     openThemeFile: openThemeFileCommand,
     openThemesFolder: openThemesFolderCommand,
     openGallery: openThemeGalleryCommand,

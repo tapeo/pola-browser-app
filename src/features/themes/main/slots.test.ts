@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { SYSTEM_THEME, getBuiltinThemes } from './builtins'
 import { createErrorTheme, parseThemeObject } from './parse'
 import type { ParsedTheme } from './parse'
-import { DEFAULT_THEMES_SLICE, currentThemeId, legacySelection, migrateThemesSlice, modeAfterSelection, pickSlotTheme } from './slots'
+import { DEFAULT_THEMES_SLICE, currentThemeId, legacySelection, migrateThemesSlice, modeAfterSelection, pickSlotTheme, selectionAfterRemoval } from './slots'
 
 function findBuiltin(id: string): ParsedTheme {
   const theme = getBuiltinThemes().find((item) => item.id === id)
@@ -168,5 +168,23 @@ describe('modeAfterSelection', () => {
   it('leaves the mode alone when the theme supports no mode', () => {
     const current = { mode: 'light' as const }
     expect(modeAfterSelection(current, 'light', [])).toBe(current)
+  })
+})
+
+describe('selectionAfterRemoval', () => {
+  it('moves every slot that used the removed theme to System', () => {
+    expect(selectionAfterRemoval({ mode: 'system', lightId: 'mine', darkId: 'mine' }, 'mine')).toEqual({ mode: 'system', lightId: 'system', darkId: 'system' })
+    expect(selectionAfterRemoval({ mode: 'light', lightId: 'haze', darkId: 'mine' }, 'mine')).toEqual({ mode: 'light', lightId: 'haze', darkId: 'system' })
+    expect(selectionAfterRemoval({ mode: 'system', lightId: 'haze', darkId: 'dune' }, 'mine')).toEqual({ mode: 'system', lightId: 'haze', darkId: 'dune' })
+  })
+
+  it('restores the mode the removed theme had forced', () => {
+    const forced = { mode: 'dark' as const, restoreMode: 'light' as const, lightId: 'haze', darkId: 'mine' }
+    expect(selectionAfterRemoval(forced, 'mine')).toEqual({ mode: 'light', lightId: 'haze', darkId: 'system' })
+  })
+
+  it('keeps a mode forced by another theme', () => {
+    const forced = { mode: 'dark' as const, restoreMode: 'light' as const, lightId: 'mine', darkId: 'night' }
+    expect(selectionAfterRemoval(forced, 'mine')).toEqual({ mode: 'dark', restoreMode: 'light', lightId: 'system', darkId: 'night' })
   })
 })
