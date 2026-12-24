@@ -5,7 +5,7 @@ import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import type { AddressInfo } from 'node:net'
-import { cleanupUserData, invokeFromPage } from '../harness/app'
+import { cleanupUserData, deferEvaluate, invokeFromPage } from '../harness/app'
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -48,6 +48,7 @@ test('quit: pages still navigating raise no uncaught exception', async () => {
       ELECTRON_ENABLE_LOGGING: '0'
     }
   })
+  deferEvaluate(app)
   try {
     const page = await sidebarPage(app)
     await page.waitForLoadState('domcontentloaded')

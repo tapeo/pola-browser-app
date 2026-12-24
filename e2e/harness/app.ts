@@ -43,6 +43,21 @@ function backgroundWindowsEnabled(options?: LaunchOptions): boolean {
   return process.env.POLA_E2E_HEADED !== '1' && !process.env.PWDEBUG
 }
 
+// Playwright runs evaluated code through the inspector, which can interrupt `new URL()` halfway
+// and leave it with another URL's offsets. Running the code in its own task avoids that.
+export function deferEvaluate(app: ElectronApplication): ElectronApplication {
+  const evaluate = app.evaluate.bind(app) as (fn: unknown, arg?: unknown) => Promise<unknown>
+  const deferred = (fn: unknown, arg?: unknown): Promise<unknown> => {
+    const source = `async (electron, arg) => {
+      await new Promise((resolve) => setImmediate(resolve))
+      return (${String(fn)})(electron, arg)
+    }`
+    return evaluate(Object.assign(() => undefined, { toString: () => source }), arg)
+  }
+  app.evaluate = deferred as ElectronApplication['evaluate']
+  return app
+}
+
 export async function launchApp(options?: LaunchOptions): Promise<LaunchedApp> {
   const userDataDir = options?.userDataDir ?? fs.mkdtempSync(path.join(os.tmpdir(), 'pola-e2e-'))
   const projectRoot = path.resolve(__dirname, '../..')
@@ -76,6 +91,7 @@ export async function launchApp(options?: LaunchOptions): Promise<LaunchedApp> {
       ELECTRON_ENABLE_LOGGING: '0'
     }
   })
+  deferEvaluate(app)
   const page = await launchMainPage(app)
   const view = async (): Promise<ViewState> => {
     return (await app.evaluate(() => {

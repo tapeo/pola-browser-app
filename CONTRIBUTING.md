@@ -21,7 +21,7 @@ You confirm that you have the right to grant this license and that your contribu
 - The dependency graph between features is in `docs/architecture.md` and is enforced by ESLint (`eslint.config.mjs`). To add a dependency, update `docs/architecture.md` first, then the table in `eslint.config.mjs` and the `buildFeatures` function in `src/app/main/features.ts`.
 - `src/shared/` imports no feature. `src/app/` composes the features and holds no domain logic.
 - Commands are registered in the feature that owns them, with an id, a zod schema and a handler; the renderer invokes them with `window.pola.invoke(id, args)`.
-- Unit tests sit next to the code (`*.test.ts`); Playwright tests are in `e2e/tests/`, with the harness in `e2e/harness/`.
+- Unit tests sit next to the code (`*.test.ts`); Playwright tests are in `e2e/tests/`, with the harness in `e2e/harness/`. A test that starts Electron without `launchApp` must pass the app to `deferEvaluate`, or evaluated code can corrupt URLs in the main process.
 
 ## Commits
 

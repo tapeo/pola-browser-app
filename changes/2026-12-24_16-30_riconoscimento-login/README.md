@@ -20,4 +20,4 @@ Pola riconosce più tipi di login (shadow DOM, pulsanti non submit, invio al ril
 - `e2e/harness/{login-pages,passwords}.ts`, `e2e/tests/{passwords-detection,passwords-flow}.spec.ts` (created), `e2e/harness/server.ts` (modified)
 - `docs/{features,architecture}.md` (modified)
 - Dopo il nuovo flusso: 1284 test unitari, spec password 299/300 con `--repeat-each=10`, suite e2e 168 passati e gli stessi 3 falliti.
-- Circa 1 volta su 150, nel test dei campi in shadow root, `frameContextFor` scarta il tentativo. Causa non accertata.
+- Nel test dei campi in shadow root il tentativo veniva scartato circa 1 volta su 150. Causa: il codice che Playwright esegue nel processo principale tramite l'inspector può interrompere `new URL()` a metà e lasciargli le posizioni di un altro URL. L'harness ora lo esegue in un task a parte (`deferEvaluate` in `e2e/harness/app.ts`). Il codice di Pola non cambia: nell'uso normale non c'è un inspector collegato.
