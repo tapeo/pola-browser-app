@@ -24,6 +24,24 @@ describe('shell window drivers', () => {
     expect(driver.auxiliaryWindowChromeOptions()).toEqual(driver.mainWindowChromeOptions())
   })
 
+  it('moves the macOS traffic lights to the side of the sidebar', () => {
+    const setWindowButtonPosition = vi.fn()
+    const fakeWindow = {
+      isDestroyed: () => false,
+      isFullScreen: () => false,
+      setWindowButtonVisibility: vi.fn(),
+      setWindowButtonPosition
+    } as unknown as BrowserWindow
+    const apply = (side: 'left' | 'right'): void => {
+      darwinShellWindowDriver.applySidebarTrafficLights(fakeWindow, { shown: true, side, windowWidth: 1000 })
+    }
+    apply('left')
+    apply('right')
+    apply('right')
+    apply('left')
+    expect(setWindowButtonPosition.mock.calls).toEqual([[{ x: 16, y: 15 }], [{ x: 924, y: 15 }], [{ x: 16, y: 15 }]])
+  })
+
   it('selects the linux driver with an opaque hidden title bar', () => {
     const driver = shellWindowDriverFor('linux')
     expect(driver.topChromeHeight()).toBe(WINDOWS_TITLEBAR_HEIGHT)

@@ -403,10 +403,11 @@ export function ExtensionsMenu({ view }: Props) {
     if (!rect) {
       return
     }
+    const sidebarLeft = buttonRef.current?.closest('.sidebar')?.getBoundingClientRect().left ?? 0
     setPosition({
       top: rect.bottom + 4,
       right: window.innerWidth - rect.right,
-      maxWidth: Math.max(0, rect.right - 10),
+      maxWidth: Math.max(0, rect.right - sidebarLeft - 10),
       maxHeight: Math.max(0, window.innerHeight - rect.bottom - 4 - 10)
     })
     setActiveIndex(0)

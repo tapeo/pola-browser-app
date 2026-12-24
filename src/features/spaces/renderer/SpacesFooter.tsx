@@ -203,16 +203,22 @@ export function SpacesFooter({ view }: Props) {
       return
     }
     const element = floatingRef.current
-    if (!element) {
+    const sidebar = element?.closest('.sidebar')
+    if (!element || !sidebar) {
       return
     }
+    const bounds = sidebar.getBoundingClientRect()
     const width = element.offsetWidth
     const height = element.offsetHeight
     const centered = floatAnchor.left + floatAnchor.width / 2 - width / 2
-    const maxLeft = Math.max(EDGE_INSET, window.innerWidth - EDGE_INSET - width)
-    const left = Math.min(Math.max(EDGE_INSET, centered), maxLeft)
-    const top = floatAnchor.top - height - TIP_GAP
-    setPos({ left, top })
+    const minLeft = bounds.left + EDGE_INSET
+    const maxLeft = Math.max(minLeft, bounds.right - EDGE_INSET - width)
+    const left = Math.min(Math.max(minLeft, centered), maxLeft)
+    let top = floatAnchor.top - height - TIP_GAP
+    if (top < bounds.top + EDGE_INSET) {
+      top = floatAnchor.top + floatAnchor.height + TIP_GAP
+    }
+    setPos({ left: left - bounds.left, top: top - bounds.top })
   }, [floatingKey, floatAnchor])
 
   const dropOnSpace = (spaceId: string) => {

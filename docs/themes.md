@@ -446,7 +446,7 @@ Pola generates `:root [data-part='<name>']` rules for `parts`, appended after re
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `sidebar-position` | `"left"`, `"right"` | `"left"` | Side on which the sidebar sits. `"right"` moves the sidebar to the right edge and the side panel next to it on its left; tabs follow the new tab area; the New tab panel stays centered on the window and never covers the sidebar |
+| `sidebar-position` | `"left"`, `"right"` | `"left"` | Side on which the sidebar sits. `"right"` moves the sidebar to the right edge and the side panel next to it on its left; tabs follow the new tab area; the New tab panel stays centered on the window and never covers the sidebar. On macOS the traffic lights follow the sidebar to the top right corner. Hiding `nav-row` removes back, forward, reload, the sidebar toggle, extensions and the side panel button. |
 | `density` | `"comfortable"`, `"compact"` | `"comfortable"` | `"compact"` applies tighter metric defaults (row height, controls, icons, some spacing and the essential tile) before the theme metrics; any metric in the theme still wins |
 | `sidebar-order` | array of blocks | all blocks in default order | Order of the sidebar blocks from top to bottom: `nav-row`, `url-bar`, `essentials`, `tab-list`, `media-bar`, `download-bar`, `sidebar-footer`. Omitted blocks are appended in the default order |
 | `hidden-parts` | array of parts | `[]` | Optional sidebar blocks to hide: `nav-row`, `url-bar`, `essentials`, `media-bar`, `download-bar`, `sidebar-footer`. `tab-list` is always shown |

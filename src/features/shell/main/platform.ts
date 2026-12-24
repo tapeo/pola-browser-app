@@ -1,5 +1,6 @@
 import type { BrowserWindow, BrowserWindowConstructorOptions } from 'electron'
 import { resolvePlatform, type PolaPlatform } from '@/shared/common/platform'
+import type { SidebarPosition } from '@/shared/common/types'
 import { darwinShellWindowDriver } from './platform.darwin'
 import { linuxShellWindowDriver } from './platform.linux'
 import { win32ShellWindowDriver } from './platform.win32'
@@ -7,6 +8,12 @@ import { win32ShellWindowDriver } from './platform.win32'
 export interface TrafficLightPosition {
   x: number
   y: number
+}
+
+export interface SidebarTrafficLights {
+  shown: boolean
+  side: SidebarPosition
+  windowWidth: number
 }
 
 export interface WindowThemeOverlay {
@@ -25,7 +32,7 @@ export interface ShellWindowDriver {
   supportsNativeBackdrop(): boolean
   configureWindow(window: BrowserWindow): void
   applyWindowTheme(window: BrowserWindow, theme: WindowThemeOverlay): void
-  applySidebarTrafficLights(window: BrowserWindow, shown: boolean): void
+  applySidebarTrafficLights(window: BrowserWindow, lights: SidebarTrafficLights): void
   supportsWindowPosition(): boolean
   supportsGlobalCursor(): boolean
   installAppActions(actions: { newWindowLabel: string; newWindow: () => void }): void

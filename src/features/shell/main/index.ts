@@ -907,11 +907,13 @@ export function createBrowserWindow(ctx: FeatureContext, options?: CreateBrowser
     if (getCurrentWindowId() !== window.id) {
       return
     }
-    let shown = readSettings().sidebarVisible || ctx.layout.isSidebarHeld()
-    if (ctx.layout.getSidebarPosition() === 'left') {
-      shown = shown && ctx.layout.compute().sidebarWidth >= SIDEBAR_TRAFFIC_LIGHTS_MIN_WIDTH
-    }
-    shellWindowDriver.applySidebarTrafficLights(window, shown)
+    const { sidebarWidth, windowWidth } = ctx.layout.compute()
+    const sidebarOpen = readSettings().sidebarVisible || ctx.layout.isSidebarHeld()
+    shellWindowDriver.applySidebarTrafficLights(window, {
+      shown: sidebarOpen && sidebarWidth >= SIDEBAR_TRAFFIC_LIGHTS_MIN_WIDTH,
+      side: ctx.layout.getSidebarPosition(),
+      windowWidth
+    })
   })
   ctx.layout.onChange(syncTrafficLights)
   syncTrafficLights()
