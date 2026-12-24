@@ -60,7 +60,7 @@ interface BitmapRow {
   iconId: number
   image: Buffer | null
   width: number
-  lastUpdated: number
+  lastUpdated: number | bigint
 }
 
 function createFaviconsDb(profileDir: string, mappings: MappingRow[], bitmaps: BitmapRow[]): void {
@@ -125,6 +125,18 @@ describe('Chrome favicons', () => {
     expect(chromeFaviconFor(emptyChromeFavicons(), 'https://exact.test/page')).toBe('')
     expect(chromeFaviconFor(undefined, 'https://exact.test/page')).toBe('')
     expect(tempChromeDirs()).toEqual(before)
+  })
+
+  it('reads bitmaps dated with Chrome microsecond timestamps beyond the safe integer range', () => {
+    const dir = tempDir()
+    const icon = buildPng('dated')
+    createFaviconsDb(
+      dir,
+      [{ pageUrl: 'https://dated.test/', iconId: 1 }],
+      [{ iconId: 1, image: icon, width: 32, lastUpdated: 13442431687434191n }]
+    )
+    const favicons = loadChromeIcons(dir, ['https://dated.test/'])
+    expect(favicons.byUrl.get('https://dated.test/')).toBe(chromeFaviconDataUrl(icon))
   })
 
   it('returns an empty index for missing or corrupt databases and for no URLs', () => {

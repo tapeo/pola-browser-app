@@ -119,7 +119,7 @@ function bitmapRowsFor(db: DatabaseSync, iconIds: number[]): Map<number, string 
   for (let start = 0; start < iconIds.length; start += BITMAP_CHUNK) {
     const chunk = iconIds.slice(start, start + BITMAP_CHUNK)
     const placeholders = chunk.map(() => '?').join(', ')
-    const query = `SELECT icon_id, image_data, width, last_updated FROM favicon_bitmaps WHERE icon_id IN (${placeholders}) AND image_data IS NOT NULL ORDER BY CASE WHEN width BETWEEN 32 AND 64 THEN 0 ELSE 1 END, width DESC, last_updated DESC`
+    const query = `SELECT icon_id, image_data FROM favicon_bitmaps WHERE icon_id IN (${placeholders}) AND image_data IS NOT NULL ORDER BY CASE WHEN width BETWEEN 32 AND 64 THEN 0 ELSE 1 END, width DESC, last_updated DESC`
     let rows: unknown[]
     try {
       rows = db.prepare(query).all(...chunk)
