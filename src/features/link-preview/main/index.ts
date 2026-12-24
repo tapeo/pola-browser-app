@@ -110,7 +110,10 @@ function hideOverlay(state: OverlayState): void {
 }
 
 function applyOverlayLayout(): void {
-  const manager = getTabManager()
+  const manager = getTabManagerForWindow(getCurrentWindowId())
+  if (!manager) {
+    return
+  }
   const state = overlayState()
   const previewId = manager.getActivePreviewId()
   const layout = ctxRef?.layout.compute()

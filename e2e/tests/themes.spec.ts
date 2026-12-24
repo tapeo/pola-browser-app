@@ -399,3 +399,33 @@ test('themes: a single-mode theme switches the appearance and a both-mode theme 
     await cleanupUserData(userDataDir)
   }
 })
+
+test('themes: a right sidebar theme survives a restart', async () => {
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pola-themes-right-'))
+  const themesDir = path.join(userDataDir, 'themes')
+  fs.mkdirSync(themesDir, { recursive: true })
+  fs.writeFileSync(
+    path.join(themesDir, 'right.json'),
+    JSON.stringify({ version: 1, name: 'Right', layout: { 'sidebar-position': 'right' } }),
+    'utf8'
+  )
+  try {
+    const first = await launchApp({ userDataDir })
+    try {
+      for (const slot of ['light', 'dark']) {
+        const selected = await invokeFromPage(first.page, 'themes.select', { id: 'right', slot })
+        expect((selected as { ok: boolean }).ok).toBe(true)
+      }
+    } finally {
+      await first.app.close()
+    }
+    const second = await launchApp({ userDataDir })
+    try {
+      await expect.poll(async () => second.page.evaluate(() => document.documentElement.dataset.sidebarSide)).toBe('right')
+    } finally {
+      await second.app.close()
+    }
+  } finally {
+    await cleanupUserData(userDataDir)
+  }
+})
