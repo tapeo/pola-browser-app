@@ -1,6 +1,6 @@
 import { realpath } from 'node:fs/promises'
 
-import { app, ipcMain, nativeImage, protocol } from 'electron'
+import { app, components, ipcMain, nativeImage, protocol } from 'electron'
 import type { Session, WebContents } from 'electron'
 import { z } from 'zod'
 
@@ -23,7 +23,7 @@ import {
 import { loadBrowserIcons, openWarningUrlInOtherBrowser, selectableBrowsers } from './actions'
 import { resolveDrmRequest } from './detection'
 import { isKnownStreamingDomain } from './domains'
-import { drmBrowserDriver } from './platform'
+import { drmBrowserDriver, drmHostPlatform } from './platform'
 import { handleDrmProtocolRequest } from './protocol'
 import {
   addSiteException,
@@ -35,6 +35,8 @@ import {
   removeSiteException,
   type DrmSitePreference
 } from './site-preference'
+import { createWaitingTabs } from './waiting-tabs'
+import { createWidevine, type Widevine } from './widevine'
 
 interface WarningEntry {
   originalUrl: string
@@ -46,6 +48,8 @@ let sitePreferenceHandle: SliceHandle<DrmSitePreference> | null = null
 const privateRememberedSites = new Set<string>()
 const warningByTab = new Map<string, WarningEntry>()
 const suppressedByTab = new Map<string, string>()
+const waitingTabs = createWaitingTabs()
+let widevineHandle: Widevine | null = null
 
 function isSiteRemembered(profileId: string, site: string): boolean {
   if (isPrivateProfileId(profileId)) {
@@ -179,7 +183,7 @@ function showWarningIfNeeded(
   reason: DrmWarningReason,
   keySystem = ''
 ): boolean {
-  if (!isWebUrl(originalUrl)) {
+  if (!isWebUrl(originalUrl) || widevineHandle?.state() === 'ready') {
     return false
   }
   if (suppressedByTab.get(tabId) === originalUrl) {
@@ -190,12 +194,16 @@ function showWarningIfNeeded(
   if (!record) {
     return false
   }
-  const site = drmSiteKey(originalUrl)
-  if (site && isSiteRemembered(record.profileId, site)) {
-    return false
-  }
   const webContents = manager.getWebContents(tabId)
   if (!webContents || webContents.isDestroyed()) {
+    return false
+  }
+  if (widevineHandle?.state() === 'installing') {
+    waitingTabs.add(tabId, { webContents, url: originalUrl, reason, keySystem })
+    return false
+  }
+  const site = drmSiteKey(originalUrl)
+  if (site && isSiteRemembered(record.profileId, site)) {
     return false
   }
   if (isDrmWarningUrl(webContents.getURL())) {
@@ -232,6 +240,31 @@ function warningTargetForTab(tabId: string): DrmWarningTarget | null {
 function clearTabState(tabId: string): void {
   warningByTab.delete(tabId)
   suppressedByTab.delete(tabId)
+  waitingTabs.remove(tabId)
+}
+
+function resumeWaitingTabs(): void {
+  waitingTabs.release((tabId, tab) => {
+    if (widevineHandle?.state() === 'ready') {
+      tab.webContents.reload()
+      return
+    }
+    showWarningIfNeeded(tabId, tab.url, tab.reason, tab.keySystem)
+  })
+}
+
+function startWidevine(ctx: FeatureContext): Widevine {
+  let available: typeof components | null = null
+  if (process.env.POLA_E2E !== '1' && !process.argv.includes('--webauthn-self-check')) {
+    available = components ?? null
+  }
+  return createWidevine({
+    components: available,
+    platform: drmHostPlatform,
+    execPath: process.execPath,
+    userDataDir: app.getPath('userData'),
+    log: (message) => ctx.log(message)
+  })
 }
 
 function registerTabEvents(ctx: FeatureContext): void {
@@ -317,7 +350,12 @@ async function loadAppIcon(appPath: string): Promise<string> {
   return icon.toDataURL()
 }
 
-export function registerDrm(ctx: FeatureContext): void {
+export function registerDrm(ctx: FeatureContext, widevine: Widevine = startWidevine(ctx)): void {
+  widevineHandle = widevine
+  void widevine.whenSettled().then(() => {
+    resumeWaitingTabs()
+    ctx.ui.notify()
+  })
   const sitePreference = ctx.store.register<DrmSitePreference>('drm', {
     version: 1,
     schema: drmSitePreferenceSchema,
@@ -337,7 +375,7 @@ export function registerDrm(ctx: FeatureContext): void {
   ctx.siteSettings.register('drm', {
     section: (target) => {
       const site = drmSiteKey(target.url)
-      if (!site) {
+      if (!site || widevine.state() === 'ready') {
         return null
       }
       let note = t('Skip the DRM warning for this site.')
@@ -397,7 +435,10 @@ export function registerDrm(ctx: FeatureContext): void {
     })
   })
   ctx.view.register(() => ({
-    drm: { browsers: selectableBrowsers(drmBrowserDriver) }
+    drm: {
+      browsers: selectableBrowsers(drmBrowserDriver),
+      restartRequired: widevine.state() === 'restart'
+    }
   }))
   ctx.commands.register({
     id: 'drm.openInBrowser',

@@ -35,11 +35,15 @@ describe('release command line', () => {
   it('asks each step only for the secrets it uses', () => {
     expect(requiredVariables(parseCommand(['verify']))).toEqual(['GITHUB_TOKEN'])
     expect(requiredVariables(parseCommand(['publish']))).toEqual(['POLA_UPDATE_SIGNING_KEY', 'GITHUB_TOKEN'])
-    for (const platform of ['win', 'linux']) {
-      expect(requiredVariables(parseCommand(['build', platform]))).toEqual(['POLA_PUSH_SERVER_URL'])
-    }
+    expect(requiredVariables(parseCommand(['build', 'linux']))).toEqual(['POLA_PUSH_SERVER_URL'])
+    expect(requiredVariables(parseCommand(['build', 'win']))).toEqual([
+      'POLA_PUSH_SERVER_URL',
+      'EVS_ACCOUNT_NAME',
+      'EVS_PASSWD'
+    ])
     const mac = requiredVariables(parseCommand(['build', 'mac']))
     expect(mac).toContain('APPLE_API_KEY')
+    expect(mac).toContain('EVS_PASSWD')
     expect(mac).toContain('POLA_PUSH_SERVER_URL')
     expect(mac).not.toContain('POLA_UPDATE_SIGNING_KEY')
     expect(mac).not.toContain('GITHUB_TOKEN')

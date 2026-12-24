@@ -41,7 +41,7 @@ https://github.com/user-attachments/assets/b9c47b28-1ba8-4502-ac26-423faed6c077
 | Windows | 64-bit Intel or AMD PC, Windows 10 version 2004 or later |
 | Linux | 64-bit Intel or AMD PC, Ubuntu 22.04 or later, Debian 12 or later, or current Fedora |
 
-DRM-protected video does not play in Pola, and some Chrome extensions do not work: see [compatibility](docs/compatibility.md). Installation steps and known limits for each system are on the [download page](https://polabrowser.com/download).
+DRM-protected video uses Widevine in the official macOS and Windows builds, not every service accepts Pola, and some Chrome extensions do not work: see [compatibility](docs/compatibility.md). Installation steps and known limits for each system are on the [download page](https://polabrowser.com/download).
 
 ## Trial and license
 

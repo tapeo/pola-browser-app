@@ -6,7 +6,7 @@ directories:
   output: release
   buildResources: resources
 electronDist: node_modules/electron/dist
-electronVersion: 45.8.2
+electronVersion: 45.5.0
 files:
   - out/**/*
   - package.json
@@ -129,3 +129,4 @@ nsis:
   artifactName: Pola-${version}-${arch}-Setup.${ext}
   include: resources/installer.nsh
 afterPack: scripts/after-pack.mjs
+afterSign: scripts/after-sign.mjs

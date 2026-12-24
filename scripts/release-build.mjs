@@ -7,9 +7,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 import { buildDistArgs } from './dist.mjs'
 import { resolveCommand } from './run-command.mjs'
+import { verifyVmp } from './vmp.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const FEED_URL = 'https://polabrowser.com/updates/v1'
+const ELECTRON_MIRROR = 'https://github.com/castlabs/electron-releases/releases/download/'
 export const SYNC_AUTH_URL = 'https://polabrowser.com/api/oauth/google'
 const CREDENTIAL_MARKERS = ['GOCSPX-', '.apps.googleusercontent.com']
 
@@ -80,6 +82,7 @@ async function downloadElectronFor(platform) {
     artifactName: 'electron',
     platform,
     arch: 'x64',
+    mirrorOptions: { mirror: ELECTRON_MIRROR },
     checksums: electronRequire('./checksums.json')
   })
 }
@@ -101,6 +104,7 @@ export async function buildWindows({ version, buildVersion, publicKey, outputDir
     throw new Error(`electron-builder did not create ${installer}`)
   }
   assertReleaseBundle(path.join(outputDir, 'win-unpacked', 'resources', 'app.asar'), 'win-x64', publicKey)
+  verifyVmp(path.join(outputDir, 'win-unpacked'))
   return plan.signingMode
 }
 
@@ -211,6 +215,7 @@ export function buildMac({ version, buildVersion, publicKey, outputDir }) {
   bundle('mac-arm64', { buildVersion, publicKey })
   const app = packMacApp(outputDir)
   assertReleaseBundle(path.join(app, 'Contents', 'Resources', 'app.asar'), 'mac-arm64', publicKey)
+  verifyVmp(path.dirname(app))
 
   archiveApp(app, zip)
   notarize(zip)

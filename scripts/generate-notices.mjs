@@ -63,7 +63,7 @@ for (const name of Object.keys(rootPkg.dependencies || {})) {
 const rows = [...seen.entries()].sort((a, b) => a[0].localeCompare(b[0]))
 let output = '# Third-party notices\n\n'
 output += 'Pola is source-available under the PolyForm Shield 1.0.0 license. Official binaries are distributed under a separate commercial license (see EULA.md). The third-party libraries included in the package are listed below.\n'
-output += 'The Chromium runtime (Electron) and its dependencies are subject to their own licenses (MIT, BSD, Apache-2.0, LGPL and others).\n\n'
+output += 'The Chromium runtime (Electron, castLabs build) and its dependencies are subject to their own licenses (MIT, BSD, Apache-2.0, LGPL and others).\n\n'
 output += '| Package | Version | License |\n|---|---|---|\n'
 for (const [name, info] of rows) {
   output += `| ${name} | ${info.version} | ${info.license} |\n`

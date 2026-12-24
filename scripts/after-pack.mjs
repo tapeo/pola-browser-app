@@ -1,6 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
+import { signVmp } from './vmp.mjs'
+
 export const ELECTRON_FUSES = {
   version: '1',
   0: false,
@@ -17,7 +19,7 @@ export async function applyElectronFuses(context) {
   }
 }
 
-export default async function afterPack(context) {
+export default async function afterPack(context, options = {}) {
   const { electronPlatformName, appOutDir, packager } = context
   if (electronPlatformName === 'darwin') {
     const appName = `${packager.appInfo.productFilename}.app`
@@ -29,4 +31,7 @@ export default async function afterPack(context) {
     }
   }
   await applyElectronFuses(context)
+  if (electronPlatformName === 'darwin') {
+    signVmp(appOutDir, options)
+  }
 }

@@ -210,8 +210,8 @@ importers:
         specifier: ^6.3.1
         version: 6.3.1(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0))
       electron:
-        specifier: 45.8.2
-        version: 45.8.2(supports-color@7.2.0)
+        specifier: github:castlabs/electron-releases#v45.5.0+wvcus
+        version: https://codeload.github.com/castlabs/electron-releases/tar.gz/8e5ec3a25bf03b02c8bb6a67712b7982e9affaca(supports-color@7.2.0)
       electron-builder:
         specifier: ^26.18.0
         version: 26.18.0(electron-builder-squirrel-windows@26.18.0)(supports-color@7.2.0)
@@ -1193,8 +1193,9 @@ packages:
     resolution: {integrity: sha512-bO3y10YikuUwUuDUQRM4KfwNkKhnpVO7IPdbsrejwN9/AABJzzTQ4GeHwyzNSrVO+tEH3/Np255a3sVZpZDjvg==}
     engines: {node: '>=8.0.0'}
 
-  electron@45.8.2:
-    resolution: {integrity: sha512-m8Nk0X0bvjDBzMiFaOAW55ZuL/Bd8E76RpWfKCLDnQSNck+pVjAVybLfSAd5ju6boPpZsetOKpTs/7/RND9mTQ==}
+  electron@https://codeload.github.com/castlabs/electron-releases/tar.gz/8e5ec3a25bf03b02c8bb6a67712b7982e9affaca:
+    resolution: {gitHosted: true, integrity: sha512-xazE78HSxlM3wpHuaJcmaVEN0yugD1+QdS02BcQD2Pk4YdA+QChAhtjLhKj6QotI5XTb3DRq1NBEX979qg8+Hw==, tarball: https://codeload.github.com/castlabs/electron-releases/tar.gz/8e5ec3a25bf03b02c8bb6a67712b7982e9affaca}
+    version: 45.5.0+wvcus
     engines: {node: '>= 22.12.0'}
     hasBin: true
 
@@ -3403,7 +3404,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  electron@45.8.2(supports-color@7.2.0):
+  electron@https://codeload.github.com/castlabs/electron-releases/tar.gz/8e5ec3a25bf03b02c8bb6a67712b7982e9affaca(supports-color@7.2.0):
     dependencies:
       '@electron-internal/extract-zip': 1.0.11
       '@electron/get': 5.1.0(supports-color@7.2.0)

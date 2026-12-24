@@ -111,7 +111,7 @@ GitHub builds Windows and Linux, the vendor's Mac (Apple Silicon) builds and sig
 
 If the workflow failed or its files are older than 7 days, run it again from the Actions page. If a commit after the notes must be released, start it there with Run workflow.
 
-The workflow needs no repository secrets. The update public key and the push server address are public and written in the workflow: changing the update key means changing them there too.
+The Windows job signs with castLabs VMP and needs two secrets, `EVS_ACCOUNT_NAME` and `EVS_PASSWD`, in a GitHub environment named `release`; limit that environment to the `main` branch (Settings › Environments). They are passed only to the Windows build step. The update public key and the push server address are public and written in the workflow: changing the update key means changing them there too.
 
 Do not start a release by creating a GitHub release or a tag: the site and the app read the newest entry of the releases feed, which would have no `latest.json`.
 
@@ -129,8 +129,8 @@ The release can also run one step at a time. Each step asks only for the variabl
 | Command | What it does | Variables |
 | --- | --- | --- |
 | `pnpm release verify` | Checks version, build number, notes and commit | `GITHUB_TOKEN`, update public key |
-| `pnpm release build mac` | Builds, signs and notarizes the macOS app, on a Mac only | Apple signing and notary, push server, update public key |
-| `pnpm release build win` / `build linux` | Builds one platform | Push server, update public key |
+| `pnpm release build mac` | Builds, signs and notarizes the macOS app, on a Mac only | Apple signing and notary, push server, update public key, EVS credentials |
+| `pnpm release build win` / `build linux` | Builds one platform | Push server, update public key, and EVS credentials for `win` |
 | `node scripts/release.mjs publish` | Checks the three builds, signs `latest.json`, uploads and publishes; needs no `node_modules` | `GITHUB_TOKEN`, `POLA_UPDATE_SIGNING_KEY` |
 
 `build` does not run typecheck, lint or tests. It writes `release/Pola-<version>-build-<platform>.json` with the commit, the update public key and the file hashes. `publish` refuses a build made from another commit, with another key or changed afterwards, so copy the artifacts and these records into `release/` before running it. It accepts `--draft` and `--prerelease`. The update public key is `POLA_UPDATE_PUBLIC_KEY` (not a secret); where `POLA_UPDATE_SIGNING_KEY` is set it is derived from it, and the two must match.
@@ -156,6 +156,7 @@ Configuration is read from the environment and from `~/.config/pola/release.env`
 - `APPLE_API_KEY` (path to the `.p8` file), `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`
 - `POLA_UPDATE_SIGNING_KEY`: path to the private key made by `node scripts/update-manifest.mjs keygen --out <dir>`. It must be the key that signed the published manifest, otherwise installed copies reject the update
 - `POLA_PUSH_SERVER_URL`: `wss://push.services.mozilla.com/`
+- `EVS_ACCOUNT_NAME`, `EVS_PASSWD`, and `EVS_PYTHON` when `castlabs-evs` is in a virtualenv: see [DRM](#drm)
 
 The Windows installer built by the workflow is not signed. With `--local`, it is unsigned unless the PFX variables above are set. Azure Trusted Signing needs Windows and does not work from the Mac. Linux packages are unsigned; building the `.rpm` needs `rpmbuild` (`brew install rpm` on the Mac).
 
@@ -181,7 +182,21 @@ A packaged build has no push server unless one is given: run it with `POLA_PUSH_
 
 ## DRM
 
-DRM playback is not supported in this release. Pola uses the standard Electron build, which has no Widevine component and no VMP signing; pages that request Widevine or PlayReady show the in-tab warning page described in [compatibility.md](compatibility.md#drm). Packaging still applies the Electron fuses in `scripts/after-pack.mjs` during `afterPack`, before signing on macOS and Windows.
+Pola uses the [castLabs Electron build](https://github.com/castlabs/electron-releases) (`+wvcus`), which downloads Widevine at runtime. Protected video plays on macOS and Windows only when the package is VMP-signed with castLabs EVS, a free service that needs an account.
+
+```bash
+python3 -m venv ~/.venvs/evs && ~/.venvs/evs/bin/pip install castlabs-evs==1.3.4
+~/.venvs/evs/bin/python -m castlabs_evs.account signup   # or reauth
+export EVS_ACCOUNT_NAME="..." EVS_PASSWD="..." EVS_PYTHON="$HOME/.venvs/evs/bin/python"
+```
+
+- **macOS**: `scripts/after-pack.mjs` flips the Electron fuses, then signs, before Apple `codesign`.
+- **Windows**: `scripts/after-sign.mjs` signs in `afterSign`, after the executable's resources and any Authenticode signature are written.
+- **Linux**: nothing to sign.
+
+Without `EVS_ACCOUNT_NAME` and `EVS_PASSWD`, packaging skips the signature with a message. `pnpm release` requires them for macOS and Windows and fails when `verify-pkg` rejects the built app. EVS accepts only the fuse set in `ELECTRON_FUSES` and official castLabs builds. For `pnpm dev`, sign the development copy once after each install with `python -m castlabs_evs.vmp sign-pkg node_modules/electron/dist`.
+
+Upgrading Electron means taking the next castLabs release, which follows the official one with a delay, then updating `package.json`, the lockfile and `electronVersion` together.
 
 ## Official build differences
 
@@ -203,7 +218,7 @@ See [bench/README.md](../bench/README.md) for requirements, suites and fairness 
 
 | Component | Version |
 |---|---|
-| Electron | 45.8.2 |
+| Electron (castLabs ECS) | `v45.5.0+wvcus` (Electron 45.5.0) |
 | electron-chrome-extensions | 4.10.0 |
 | electron-chrome-web-store | 0.13.0 |
 | electron-vite / vite | 6.0.0 / 8.4.4 |

@@ -382,6 +382,7 @@ export interface DrmBrowserOption {
 
 export interface DrmView {
   browsers: DrmBrowserOption[]
+  restartRequired: boolean
 }
 
 export type SiteSettingChoice = 'ask' | 'allow' | 'block'

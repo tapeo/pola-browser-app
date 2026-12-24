@@ -142,5 +142,6 @@ export function drmBrowserDriverFor(platform: PolaPlatform): DrmBrowserDriver {
   return DRIVERS[platform]
 }
 
-export const drmBrowserDriver = drmBrowserDriverFor(resolvePlatform(process.platform))
+export const drmHostPlatform: NodeJS.Platform = process.platform
+export const drmBrowserDriver = drmBrowserDriverFor(resolvePlatform(drmHostPlatform))
 

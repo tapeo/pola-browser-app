@@ -36,7 +36,7 @@ describe('afterPack packaging hook', () => {
       const staleProfile = path.join(contents, 'embedded.provisionprofile')
       fs.writeFileSync(staleProfile, 'stale')
       const { context, fuseCalls } = makeContext('darwin', appOutDir)
-      await afterPack(context)
+      await afterPack(context, { env: {} })
       expect(fuseCalls).toEqual([ELECTRON_FUSES])
       expect(fs.existsSync(staleProfile)).toBe(false)
     } finally {
@@ -52,7 +52,7 @@ describe('afterPack packaging hook', () => {
       const profile = path.join(contents, 'embedded.provisionprofile')
       fs.writeFileSync(profile, 'signed')
       const { context, fuseCalls } = makeContext('darwin', appOutDir, '/tmp/profile.provisionprofile')
-      await afterPack(context)
+      await afterPack(context, { env: {} })
       expect(fuseCalls).toEqual([ELECTRON_FUSES])
       expect(fs.existsSync(profile)).toBe(true)
     } finally {
@@ -62,11 +62,11 @@ describe('afterPack packaging hook', () => {
 
   it('applies fuses on Windows and Linux', async () => {
     const { context, fuseCalls } = makeContext('win32', '/tmp/pola-out')
-    await afterPack(context)
+    await afterPack(context, { env: {} })
     expect(fuseCalls).toEqual([ELECTRON_FUSES])
 
     const linux = makeContext('linux', '/tmp/pola-out')
-    await afterPack(linux.context)
+    await afterPack(linux.context, { env: {} })
     expect(linux.fuseCalls).toEqual([ELECTRON_FUSES])
   })
 })

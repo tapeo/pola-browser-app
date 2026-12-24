@@ -40,6 +40,12 @@ export function DrmWarningPage({ view }: { view: ViewState }) {
   if (view.drm) {
     browsers = view.drm.browsers
   }
+  let title = t('DRM is not supported in this build of Pola')
+  let explanation = explanationFor(target)
+  if (view.drm?.restartRequired) {
+    title = t('Restart Pola to play protected content')
+    explanation = t('Pola has downloaded Widevine, which this page needs. Quit Pola and open it again.')
+  }
 
   const openInBrowser = async (browser: DrmBrowserOption): Promise<void> => {
     setBusy(browser.id)
@@ -114,8 +120,8 @@ export function DrmWarningPage({ view }: { view: ViewState }) {
             <Icon name="warning" size={20} />
           </span>
           <div className="drm-heading">
-            <h1 className="drm-title">{t('DRM is not supported in this build of Pola')}</h1>
-            <p className="drm-body">{explanationFor(target)}</p>
+            <h1 className="drm-title">{title}</h1>
+            <p className="drm-body">{explanation}</p>
             <p className="drm-address" title={target.url}>{target.url}</p>
           </div>
         </header>

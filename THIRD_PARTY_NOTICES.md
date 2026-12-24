@@ -1,7 +1,7 @@
 # Third-party notices
 
 Pola is source-available under the PolyForm Shield 1.0.0 license. Official binaries are distributed under a separate commercial license (see EULA.md). The third-party libraries included in the package are listed below.
-The Chromium runtime (Electron) and its dependencies are subject to their own licenses (MIT, BSD, Apache-2.0, LGPL and others).
+The Chromium runtime (Electron, castLabs build) and its dependencies are subject to their own licenses (MIT, BSD, Apache-2.0, LGPL and others).
 
 | Package | Version | License |
 |---|---|---|
