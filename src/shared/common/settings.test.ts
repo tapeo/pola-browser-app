@@ -182,4 +182,14 @@ describe('settings migration', () => {
     expect(parsed.historyEnabled).toBe(true)
     expect(parsed.language).toBe('system')
   })
+
+  it('accepts settings saved before the optional appearance switches', () => {
+    const parsed = settingsSchema.parse(migrateSettingsSlice(1, { searchEngine: 'google', customSearchUrl: '', downloadDir: '', sidebarWidth: 268 }))
+    expect(parsed.essentialsSiteColors).toBeUndefined()
+    expect(parsed.launchGlow).toBeUndefined()
+    expect(settingsSchema.parse({ ...parsed, essentialsSiteColors: true, launchGlow: false })).toMatchObject({
+      essentialsSiteColors: true,
+      launchGlow: false
+    })
+  })
 })

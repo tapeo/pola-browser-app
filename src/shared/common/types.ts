@@ -149,6 +149,8 @@ export interface Settings {
   suggestionsEnabled: boolean
   statisticsEnabled: boolean
   historyEnabled: boolean
+  essentialsSiteColors?: boolean
+  launchGlow?: boolean
 }
 
 export type StatsRange = 'today' | 'week' | 'month'

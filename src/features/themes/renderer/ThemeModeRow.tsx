@@ -37,6 +37,13 @@ export function ThemeModeRow({ view }: { view: ViewState }): ReactNode {
           onChange={(next) => void invoke('themes.setCustomCss', { enabled: next })}
         />
       </FormRow>
+      <FormRow label={t('Site colors on essentials')} sub={t('The open essential takes the ring colors of its icon.')}>
+        <Switch
+          label={t('Site colors on essentials')}
+          checked={view.settings.essentialsSiteColors === true}
+          onChange={(next) => void invoke('shell.updateSettings', { patch: { essentialsSiteColors: next } })}
+        />
+      </FormRow>
     </FormGroup>
   )
 }

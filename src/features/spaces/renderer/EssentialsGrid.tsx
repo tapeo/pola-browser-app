@@ -5,6 +5,7 @@ import { siteLabel } from '@/shared/common/url'
 import { invoke } from '@/shared/renderer/pola'
 import { t } from '@/shared/renderer/i18n'
 import { TabIcon } from './TabIcon'
+import { SiteRing } from './SiteRing'
 import { TabAudioBadge, TabCountBadge, TabProfileEmoji, tabBadge, tabProfile } from './TabBadges'
 import { useListMotion } from '@/shared/renderer/ui/useListMotion'
 import { essentialsOverflow } from './essentialsLayout'
@@ -336,6 +337,7 @@ export function EssentialsGrid({ view }: Props) {
           if (tabbableId === id) {
             tabIndex = 0
           }
+          const showSiteRing = view.settings.essentialsSiteColors === true && active && !runtime.crashed
           return (
             <div
               key={id}
@@ -440,6 +442,7 @@ export function EssentialsGrid({ view }: Props) {
                   <TabIcon tab={previewTab} />
                 </span>
               ) : null}
+              {showSiteRing ? <SiteRing favicon={tab.record.favicon} /> : null}
               <TabCountBadge badge={tabBadge(view, tab)} variant="tile" />
               <TabAudioBadge view={view} tab={tab} variant="tile" />
               <TabProfileEmoji profile={profile} show={showProfile} />

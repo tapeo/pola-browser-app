@@ -512,6 +512,24 @@
     transform 80ms var(--ease-swift);
 }
 
+.essential-site-ring {
+  position: absolute;
+  inset: calc(var(--essential-border-width) * -1);
+  padding: max(var(--essential-border-width), calc(var(--space-0-5) * 1.5));
+  border-radius: inherit;
+  corner-shape: inherit;
+  pointer-events: none;
+  -webkit-mask:
+    linear-gradient(black 0 0) content-box,
+    linear-gradient(black 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+.essential-tile:has(> .essential-site-ring) {
+  border-color: transparent !important;
+}
+
 .essential-avatar {
   display: flex;
   align-items: center;

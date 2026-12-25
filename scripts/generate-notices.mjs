@@ -5,6 +5,27 @@ import { createRequire } from 'node:module'
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..')
 const rootPkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
 const seen = new Map()
+const CRA_LICENSE = `MIT License
+
+Copyright (c) 2026 Victor Kildahl
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.`
 
 function findPackage(name, fromDir) {
   const base = fs.realpathSync(fromDir)
@@ -68,5 +89,14 @@ output += '| Package | Version | License |\n|---|---|---|\n'
 for (const [name, info] of rows) {
   output += `| ${name} | ${info.version} | ${info.license} |\n`
 }
+output += `
+## Adapted code
+
+The essential ring colors in \`src/features/spaces/renderer/siteColors.ts\` are adapted from [Cra](https://github.com/crabrowser/cra), under the MIT License:
+
+\`\`\`
+${CRA_LICENSE}
+\`\`\`
+`
 fs.writeFileSync(path.join(root, 'THIRD_PARTY_NOTICES.md'), output)
 console.log(`THIRD_PARTY_NOTICES.md updated: ${rows.length} packages`)

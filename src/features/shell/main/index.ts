@@ -719,7 +719,9 @@ export function registerShell(ctx: FeatureContext): void {
         sidebarVisible: z.boolean().optional(),
         suggestionsEnabled: z.boolean().optional(),
         statisticsEnabled: z.boolean().optional(),
-        historyEnabled: z.boolean().optional()
+        historyEnabled: z.boolean().optional(),
+        essentialsSiteColors: z.boolean().optional(),
+        launchGlow: z.boolean().optional()
       })
     }),
     run: (args) => {
