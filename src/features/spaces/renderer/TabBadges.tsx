@@ -25,6 +25,22 @@ export function TabProfileEmoji({ profile, show }: ProfileEmojiProps) {
   )
 }
 
+function AudioGlyph({ muted, size }: { muted: boolean; size: number }) {
+  if (muted) {
+    return <Icon name="muted" size={size} />
+  }
+  return (
+    <>
+      <span className="audio-bars" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+      </span>
+      <Icon name="audio" size={size} className="audio-icon" />
+    </>
+  )
+}
+
 interface AudioBadgeProps {
   view: ViewState
   tab: TabView
@@ -37,10 +53,8 @@ export function TabAudioBadge({ view, tab, variant }: AudioBadgeProps) {
   if (!audible && !muted) {
     return null
   }
-  let icon: 'audio' | 'muted' = 'audio'
   let label = t('Mute')
   if (muted) {
-    icon = 'muted'
     label = t('Unmute')
   }
   const toggle = () => void invoke('media.muteToggle', { tabId: tab.record.id })
@@ -57,7 +71,7 @@ export function TabAudioBadge({ view, tab, variant }: AudioBadgeProps) {
           toggle()
         }}
       >
-        <Icon name={icon} size={10} />
+        <AudioGlyph muted={muted} size={10} />
       </button>
     )
   }
@@ -68,7 +82,9 @@ export function TabAudioBadge({ view, tab, variant }: AudioBadgeProps) {
         event.stopPropagation()
       }}
     >
-      <IconButton small icon={icon} label={label} onClick={toggle} />
+      <IconButton small icon="audio" label={label} onClick={toggle}>
+        <AudioGlyph muted={muted} size={14} />
+      </IconButton>
     </span>
   )
 }

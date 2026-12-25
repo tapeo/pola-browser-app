@@ -28,9 +28,10 @@ interface IconButtonProps {
   expanded?: boolean
   hasPopup?: 'menu'
   controls?: string
+  children?: ReactNode
 }
 
-export function IconButton({ icon, label, title, onClick, disabled, active, small, className, ref, expanded, hasPopup, controls }: IconButtonProps) {
+export function IconButton({ icon, label, title, onClick, disabled, active, small, className, ref, expanded, hasPopup, controls, children }: IconButtonProps) {
   let classes = 'ui-icon-button'
   if (small) {
     classes += ' ui-icon-button-sm'
@@ -63,7 +64,7 @@ export function IconButton({ icon, label, title, onClick, disabled, active, smal
         onClick?.()
       }}
     >
-      <Icon name={icon} size={small ? 14 : 16} />
+      {children ?? <Icon name={icon} size={small ? 14 : 16} />}
     </button>
   )
 }
