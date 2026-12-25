@@ -3,7 +3,7 @@ import { BrowserWindow, screen } from 'electron'
 import { z } from 'zod'
 import type { FeatureContext } from '@/shared/main/feature'
 import type { SliceHandle } from '@/shared/main/store'
-import { createAuxiliaryWindow, getMainWindow, getSettings, isMainWindowClosing } from '@/features/shell/main'
+import { cancelLaunchGlow, createAuxiliaryWindow, getMainWindow, getSettings, isMainWindowClosing } from '@/features/shell/main'
 import { showStartSurface } from '@/features/navigation/main'
 import type { OnboardingOutcome, OnboardingState, OnboardingStatus } from '../shared/types'
 import { welcomeBounds } from './bounds'
@@ -159,6 +159,7 @@ export function startOnboarding(ctx: FeatureContext): void {
   if (!shouldAutoOpen(resolved, process.env)) {
     return
   }
+  cancelLaunchGlow()
   const main = getMainWindow()
   if (!main || main.isDestroyed()) {
     return

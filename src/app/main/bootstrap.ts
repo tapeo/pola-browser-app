@@ -14,7 +14,7 @@ import { ViewRegistry } from '@/shared/main/view'
 import { flushWindowsFile, initWindowsFile } from '@/shared/main/windows-file'
 import { buildFeatures } from '@/app/main/features'
 import { buildViewStateForWindow } from './view-state'
-import { applyLocaleFromSettings, getCurrentWindowId, getMainWindow, getRendererContents, getWindows, isAuxiliaryContent, isMainContent, isRendererContents, restoreSecondaryWindows, runInContentsWindow, setContentsWindowResolver, windowForContents, withWindow } from '@/features/shell/main'
+import { applyLocaleFromSettings, getCurrentWindowId, getMainWindow, launchGlowPhase, getRendererContents, getWindows, isAuxiliaryContent, isMainContent, isRendererContents, restoreSecondaryWindows, runInContentsWindow, setContentsWindowResolver, windowForContents, withWindow } from '@/features/shell/main'
 import { captureOpenUrls } from '@/features/default-browser/main'
 import { cleanUserAgent } from '@/features/profiles/main'
 import { findTabManagerByContentsId, getTabManager, getTabManagerForWindow, getTabsSlice, setFaviconCacheProvider } from '@/features/tabs/main'
@@ -332,6 +332,7 @@ async function bootstrap(): Promise<void> {
       getTabManager,
       getTabManagerForWindow,
       getMainWindow,
+      launchGlowPhase,
       getUserData: () => app.getPath('userData'),
       setDialogStub,
       getDialogCalls,

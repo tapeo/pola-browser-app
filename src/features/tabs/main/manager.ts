@@ -21,7 +21,7 @@ import {
   siteProfileFor
 } from '@/features/profiles/main'
 import { mainOutPath } from '@/shared/main/app-paths'
-import { getCurrentWindowId, getMainWindow, getWindowById, isHtmlFullScreen, isAppQuitting, runWithWindowContext, setHtmlFullScreen, setWindowTitle } from '@/features/shell/main'
+import { getCurrentWindowId, getMainWindow, getWindowById, isHtmlFullScreen, isAppQuitting, raiseLaunchGlow, runWithWindowContext, setHtmlFullScreen, setWindowTitle } from '@/features/shell/main'
 import { WEBAUTHN_MODE_ARGUMENT } from '@/features/webauthn/shared/contract'
 import { createTabRecord, trimHistory, type TabsSlice } from './state'
 import { decodeFavicon } from './favicon'
@@ -306,6 +306,7 @@ export class TabManager {
       }
     }
     window.contentView.addChildView(view)
+    raiseLaunchGlow(window)
     this.tabOwner.set(tabId, window.id)
     const entry = this.runtimes.get(tabId)
     if (entry) {
@@ -427,6 +428,7 @@ export class TabManager {
       for (const view of order) {
         contentView.addChildView(view)
       }
+      raiseLaunchGlow(window)
     } catch {
       // z-order is an optimization
     }

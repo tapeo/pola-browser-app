@@ -44,6 +44,13 @@ export function ThemeModeRow({ view }: { view: ViewState }): ReactNode {
           onChange={(next) => void invoke('shell.updateSettings', { patch: { essentialsSiteColors: next } })}
         />
       </FormRow>
+      <FormRow label={t('Launch glow')} sub={t('A band of light crosses the window when Pola starts.')}>
+        <Switch
+          label={t('Launch glow')}
+          checked={view.settings.launchGlow !== false}
+          onChange={(next) => void invoke('shell.updateSettings', { patch: { launchGlow: next } })}
+        />
+      </FormRow>
     </FormGroup>
   )
 }

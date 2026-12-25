@@ -11,6 +11,7 @@ import { mainOutPath } from '@/shared/main/app-paths'
 import { backgroundWindowOptions, isBackgroundWindows, presentWindow } from '@/shared/main/background-windows'
 import type { FeatureContext } from '@/shared/main/feature'
 import type { SliceHandle } from '@/shared/main/store'
+import { playLaunchGlow, raiseLaunchGlow } from './launchGlow'
 import { registerSidebar } from './sidebar'
 import { shellWindowDriver, type WindowThemeOverlay } from './platform'
 import { isSidebarPeeking, onSidebarPeekSettingsChange, setupSidebarPeek } from './sidebarPeek'
@@ -54,6 +55,7 @@ let windowStateHandle: SliceHandle<WindowState> | null = null
 let quitting = false
 let closingApp = false
 let windowTheme: WindowThemeOverlay = { dark: false }
+let themeAccent: string | undefined
 
 function entryFor(window: BrowserWindow): ShellWindowEntry {
   let entry = windowEntries.get(window.id)
@@ -205,6 +207,7 @@ export function attachView(view: Electron.View, window: BrowserWindow | null = g
     // ignore
   }
   viewOwners.set(view, window)
+  raiseLaunchGlow(window)
   // Shared overlays move between windows: their page must follow, or it keeps the state and events of the old one.
   const contents = (view as Partial<Electron.WebContentsView>).webContents
   if (contents && rendererOwners.has(contents)) {
@@ -592,6 +595,7 @@ function updateWindowThemeFromEvent(payload: unknown): void {
     backgroundColor = data.material.backgroundColor
   }
   windowTheme = { dark, symbolColor, backgroundColor }
+  themeAccent = data.vars?.accent
   syncAllWindowThemes()
 }
 
@@ -801,6 +805,16 @@ export function registerShell(ctx: FeatureContext): void {
   })
 }
 
+function startLaunchGlow(window: BrowserWindow): void {
+  const instantForTests = process.env.POLA_E2E === '1' && process.env.POLA_E2E_MOTION !== '1'
+  if (readSettings().launchGlow === false || instantForTests) {
+    return
+  }
+  playLaunchGlow(window, { dark: windowTheme.dark, accent: themeAccent })
+}
+
+export { cancelLaunchGlow, launchGlowPhase, raiseLaunchGlow } from './launchGlow'
+
 export interface CreateBrowserWindowOptions {
   url?: string
   background?: boolean
@@ -933,6 +947,9 @@ export function createBrowserWindow(ctx: FeatureContext, options?: CreateBrowser
         return
       }
       if (isPrimarySlot && isFirst) {
+        if (!savedState.fullScreen) {
+          setImmediate(() => startLaunchGlow(window))
+        }
         if (savedState.fullScreen) {
           window.setFullScreen(true)
         } else if (savedState.maximized) {
