@@ -12,7 +12,7 @@ import { newId } from '@/shared/common/ids'
 import type { Profile } from '@/shared/common/types'
 import type { FeatureContext } from '@/shared/main/feature'
 import { mainOutPath } from '@/shared/main/app-paths'
-import { buildChromeIdentity, lowEntropyClientHintHeaders, type ChromeIdentity } from './identity'
+import { buildChromeIdentity, type ChromeIdentity } from './identity'
 import { loadIdentityExtension } from './identity-extension'
 import { getSiteProfiles, pruneSiteProfiles, registerSiteProfiles } from './site-profiles'
 
@@ -41,7 +41,6 @@ let profilesHandle: { get(): ProfilesSlice; update(fn: (draft: ProfilesSlice) =>
 const sessions = new Map<string, Session>()
 const identityReady = new Map<string, Promise<void>>()
 const identityDone = new Set<string>()
-const identityHeadersNative = new Set<string>()
 
 export const PROFILE_IDENTITY_ARGUMENT = '--pola-profile-identity='
 
@@ -149,48 +148,14 @@ function alignChromeIdentity(profileSession: Session): void {
   })
 }
 
-const IDENTITY_SECURE_ORIGIN = /^(https:\/\/|http:\/\/(localhost|127\.0\.0\.1|\[::1\])([:/]|$))/
-
-function installTemporaryClientHints(profileId: string, profileSession: Session): void {
-  const headers = lowEntropyClientHintHeaders(getChromeIdentity())
-  profileSession.webRequest.onBeforeSendHeaders((details, callback) => {
-    if (identityHeadersNative.has(profileId) || !IDENTITY_SECURE_ORIGIN.test(details.url)) {
-      callback({ requestHeaders: details.requestHeaders })
-      return
-    }
-    const next: Record<string, string> = { ...details.requestHeaders }
-    for (const [name, value] of Object.entries(headers)) {
-      for (const existing of Object.keys(next)) {
-        if (existing.toLowerCase() === name) {
-          delete next[existing]
-        }
-      }
-      next[name] = value
-    }
-    callback({ requestHeaders: next })
-  })
-}
-
-function clearTemporaryClientHints(profileSession: Session): void {
-  try {
-    profileSession.webRequest.onBeforeSendHeaders(null)
-  } catch {
-    // The session may be closing.
-  }
-}
-
 function startIdentityExtension(profileId: string, profileSession: Session): void {
   if (identityReady.has(profileId)) {
     return
   }
-  installTemporaryClientHints(profileId, profileSession)
+  // No webRequest listener stands in while this loads: removing one can leave a request
+  // that never starts. Pages wait for the identity before their first load instead.
   const ready = loadIdentityExtension(profileSession, getChromeIdentity())
-    .then(({ rulesReady }) => {
-      if (rulesReady) {
-        identityHeadersNative.add(profileId)
-        clearTemporaryClientHints(profileSession)
-      }
-    })
+    .then(() => undefined)
     .catch((error) => {
       console.error('[pola] identity extension not loaded', error)
     })
@@ -198,6 +163,10 @@ function startIdentityExtension(profileId: string, profileSession: Session): voi
       identityDone.add(profileId)
     })
   identityReady.set(profileId, ready)
+}
+
+export function isIdentityReady(profileId: string): boolean {
+  return identityDone.has(profileId)
 }
 
 export async function ensureIdentityReady(profileId: string): Promise<void> {
@@ -231,7 +200,6 @@ export function endPrivateSession(): Promise<void> {
   sessions.delete(PRIVATE_PROFILE_ID)
   identityReady.delete(PRIVATE_PROFILE_ID)
   identityDone.delete(PRIVATE_PROFILE_ID)
-  identityHeadersNative.delete(PRIVATE_PROFILE_ID)
   privatePartition = null
   const cleanup = (async () => {
     try {
@@ -354,7 +322,6 @@ export function deleteProfile(profileId: string): void {
   }
   identityReady.delete(profileId)
   identityDone.delete(profileId)
-  identityHeadersNative.delete(profileId)
   profilesHandle.update((draft) => {
     draft.profiles = draft.profiles.filter((profile) => profile.id !== profileId)
   })

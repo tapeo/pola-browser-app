@@ -8,7 +8,14 @@ import { attachView, detachView, getCurrentWindowId, getMainWindow, getSettings,
 import { getSavedWindow, saveWindowRecord } from '@/shared/main/windows-file'
 import { searchHomeUrl } from '@/shared/common/url'
 import { registrableSite } from '@/shared/common/site'
-import { getProfile, getSession, profileIdentityArguments, resolveProfileId } from '@/features/profiles/main'
+import {
+  ensureIdentityReady,
+  getProfile,
+  getSession,
+  isIdentityReady,
+  profileIdentityArguments,
+  resolveProfileId
+} from '@/features/profiles/main'
 import { applyResizerLayout, endResize, setupResizer, startResize } from './resizer'
 
 const panelSchema = z.object({
@@ -113,9 +120,19 @@ function createView(): WebContentsView | null {
     void ctxRef?.commands.execute('tabs.create', { url: details.url }, { source: 'side-panel' })
     return { action: 'deny' }
   })
-  void created.webContents.loadURL(url).catch(() => {
-    return undefined
-  })
+  const load = (): void => {
+    if (state.view !== created || created.webContents.isDestroyed()) {
+      return
+    }
+    void created.webContents.loadURL(panelUrl(state.handle?.get() ?? panel)).catch(() => {
+      return undefined
+    })
+  }
+  if (isIdentityReady(profileId)) {
+    load()
+  } else {
+    void ensureIdentityReady(profileId).then(load)
+  }
   applyResizerLayout()
   return created
 }

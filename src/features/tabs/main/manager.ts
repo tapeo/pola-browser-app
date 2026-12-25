@@ -12,8 +12,10 @@ import { backgroundWindowOptions, isBackgroundWindows, presentWindow } from '@/s
 import type { FeatureContext } from '@/shared/main/feature'
 import { getWebAuthnMode } from '@/shared/main/web-authn-mode'
 import {
+  ensureIdentityReady,
   getProfile,
   getSession,
+  isIdentityReady,
   profileIdentityArguments,
   resolveProfileId,
   siteProfileFor
@@ -150,6 +152,8 @@ interface RuntimeEntry {
   liveFavicon: string
   pendingNav: 'reload' | 'history' | null
   restoring: boolean
+  /** The view waits for the profile identity and has not loaded the record yet. */
+  initialLoadPending: boolean
   beforeNavigation: { favicon: string; liveFavicon: string; faviconUrls: string[] } | null
   lastNavIndex: number | null
   lastNavUrl: string | null
@@ -1083,6 +1087,7 @@ export class TabManager {
       liveFavicon: '',
       pendingNav: null,
       restoring: false,
+      initialLoadPending: false,
       beforeNavigation: null,
       lastNavIndex: null,
       lastNavUrl: null,
@@ -1287,7 +1292,10 @@ export class TabManager {
     this.ctx.ui.notify()
     if (entry.view) {
       entry.crashed = false
-      void entry.view.webContents.loadURL(url).catch(() => undefined)
+      // A pending first load reads the record, which already has the new URL.
+      if (!entry.initialLoadPending) {
+        void entry.view.webContents.loadURL(url).catch(() => undefined)
+      }
       return
     }
     this.ensureView(tabId)
@@ -1573,16 +1581,27 @@ export class TabManager {
     view.setVisible(false)
     view.webContents.setAudioMuted(this.isMuted(tabId))
     const restoring = Boolean(record.history && record.history.entries.length > 0) || record.lastActiveAt < this.startedAt
+    entry.restoring = restoring
     const begin = () => {
       if (entry.view !== view || view.webContents.isDestroyed()) {
         return
       }
-      this.loadInitial(tabId, view.webContents, record.history, record.url, restoring)
+      entry.initialLoadPending = false
+      const current = this.getRecord(tabId)
+      if (current) {
+        this.loadInitial(tabId, view.webContents, current.history, current.url, entry.restoring)
+      }
     }
     if (!spare && !privateTab && Object.keys(this.tabsHandle.get().tabs).length >= 2) {
       this.scheduleSpareView(record.profileId, profileSession)
     }
-    begin()
+    const identityReady = isIdentityReady(record.profileId)
+    entry.initialLoadPending = !identityReady
+    if (identityReady) {
+      begin()
+    } else {
+      void ensureIdentityReady(record.profileId).then(this.bound(begin))
+    }
     return entry
   }
 
@@ -1621,6 +1640,7 @@ export class TabManager {
     const entry = this.runtime(tabId)
     entry.view = view
     entry.crashed = false
+    entry.initialLoadPending = false
     this.attachTabView(tabId, view, window)
     view.setVisible(false)
     this.attachWebContents(tabId, view)
@@ -2429,7 +2449,7 @@ export class TabManager {
     const webContents = view.webContents
     const webContentsId = entry.webContentsId
     const dead = this.isWebContentsDestroyed(webContents)
-    if (!dead && !entry.crashed && !options?.discardHistory && webContents) {
+    if (!dead && !entry.crashed && !entry.initialLoadPending && !options?.discardHistory && webContents) {
       this.captureHistory(tabId, webContents)
     }
     this.detachTabView(tabId, view)
