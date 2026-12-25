@@ -1,16 +1,29 @@
-import { describe, expect, it, vi } from 'vitest'
-import { launchGlowColor } from './launchGlow'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('electron', () => ({ systemPreferences: {}, WebContentsView: class {} }))
+async function load() {
+  return import('./launchGlow')
+}
 
-describe('launchGlowColor', () => {
-  it('is white on dark themes and tinted with the accent on light ones', () => {
-    expect(launchGlowColor({ dark: true, accent: '#2b63d8' })).toBe('white')
-    expect(launchGlowColor({ dark: false, accent: '#2b63d8' })).toBe('color-mix(in srgb, #2b63d8 55%, white)')
+describe('launch glow claim', () => {
+  beforeEach(() => vi.resetModules())
+
+  it('is granted once per launch', async () => {
+    const { claimLaunchGlow, launchGlowPhase } = await load()
+    expect(claimLaunchGlow(true)).toBe(true)
+    expect(claimLaunchGlow(true)).toBe(false)
+    expect(launchGlowPhase()).toBe('played')
   })
 
-  it('falls back to white without a usable accent', () => {
-    expect(launchGlowColor({ dark: false })).toBe('white')
-    expect(launchGlowColor({ dark: false, accent: 'red</style><script>' })).toBe('white')
+  it('is used up by a launch that is not eligible', async () => {
+    const { claimLaunchGlow, launchGlowPhase } = await load()
+    expect(claimLaunchGlow(false)).toBe(false)
+    expect(claimLaunchGlow(true)).toBe(false)
+    expect(launchGlowPhase()).toBe('skipped')
+  })
+
+  it('is not granted after being cancelled', async () => {
+    const { cancelLaunchGlow, claimLaunchGlow } = await load()
+    cancelLaunchGlow()
+    expect(claimLaunchGlow(true)).toBe(false)
   })
 })

@@ -297,10 +297,11 @@
 }
 
 .ui-progress-bar-fill {
+  width: 100%;
   height: 100%;
   border-radius: var(--radius-capsule);
   background: var(--accent);
-  transition: width var(--duration-medium) var(--ease-swift);
+  transition: transform 500ms linear;
 }
 
 .ui-progress-bar.paused .ui-progress-bar-fill {
@@ -333,7 +334,7 @@
 }
 
 .ui-progress-ring-fill {
-  transition: stroke-dashoffset var(--duration-medium) var(--ease-swift);
+  transition: stroke-dashoffset 500ms linear;
 }
 
 .ui-keycap {

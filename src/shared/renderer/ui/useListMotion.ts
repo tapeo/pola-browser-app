@@ -97,7 +97,7 @@ export function documentOffset(element: HTMLElement): Offset {
   return { x, y }
 }
 
-function visualTranslation(element: HTMLElement): Offset {
+export function visualTranslation(element: HTMLElement): Offset {
   const style = getComputedStyle(element)
   const transform = style.transform
   if (!transform || transform === 'none') {

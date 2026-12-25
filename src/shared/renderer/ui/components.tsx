@@ -251,7 +251,7 @@ export function ProgressBar({ percent, paused, indeterminate, label }: ProgressB
       aria-valuenow={indeterminate ? undefined : Math.round(clamped)}
       aria-label={label}
     >
-      <div className="ui-progress-bar-fill" style={indeterminate ? undefined : { width: `${clamped}%` }} />
+      <div className="ui-progress-bar-fill" style={indeterminate ? undefined : { transform: `translateX(${clamped - 100}%)` }} />
     </div>
   )
 }

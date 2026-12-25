@@ -88,6 +88,7 @@ export const mainMessages = {
   'Close settings': { en: 'Close settings', it: 'Chiudi impostazioni', fr: 'Fermer les réglages', de: 'Einstellungen schließen', es: 'Cerrar ajustes' },
   'Update settings': { en: 'Update settings', it: 'Aggiorna impostazioni', fr: 'Mettre à jour les réglages', de: 'Einstellungen aktualisieren', es: 'Actualizar ajustes' },
   'Choose download folder': { en: 'Choose download folder', it: 'Scegli cartella download', fr: 'Choisir le dossier de téléchargement', de: 'Download-Ordner wählen', es: 'Elegir carpeta de descargas' },
+  'Claim launch glow': { en: 'Claim launch glow', it: 'Richiedi il bagliore di avvio', fr: 'Demander la lueur de démarrage', de: 'Startleuchten anfordern', es: 'Solicitar el resplandor de inicio' },
   'Set sidebar width': { en: 'Set sidebar width', it: 'Imposta larghezza barra laterale', fr: 'Définir la largeur de la barre latérale', de: 'Breite der Seitenleiste festlegen', es: 'Establecer ancho de la barra lateral' },
   'Pola settings': { en: 'Pola settings', it: 'Impostazioni di Pola', fr: 'Réglages de Pola', de: 'Pola-Einstellungen', es: 'Ajustes de Pola' },
   'Show or hide sidebar': { en: 'Show or hide sidebar', it: 'Mostra o nascondi barra laterale', fr: 'Afficher ou masquer la barre latérale', de: 'Seitenleiste ein- oder ausblenden', es: 'Mostrar u ocultar barra lateral' },

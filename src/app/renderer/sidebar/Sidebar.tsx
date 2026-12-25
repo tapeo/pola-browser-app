@@ -20,6 +20,7 @@ import { WebAuthnAccountChooser } from '@/features/webauthn/renderer'
 import { EmptyMemoryHint } from '@/features/memory/renderer'
 import { LicenseNotice } from '@/features/license/renderer'
 import { UpdateNotice } from '@/features/updater/renderer'
+import { useLaunchGlow } from './useLaunchGlow'
 import { useLayoutMotion } from './useLayoutMotion'
 
 function startSidebarResize(event: React.MouseEvent<HTMLDivElement>, width: number, side: 'left' | 'right'): void {
@@ -239,6 +240,7 @@ function SidebarContent({ view }: { view: ViewState }) {
   const activeTab = view.activeTabId ? view.tabs[view.activeTabId] : null
   const privateBrowsing = Boolean(activeTab && isPrivateProfileId(activeTab.record.profileId))
   const motion = useLayoutMotion(view)
+  const launchGlow = useLaunchGlow()
   useUiEvents((event) => {
     if (event.type === 'tab-drag' && event.active === false) {
       clearDraggingTabLocal()
@@ -338,6 +340,7 @@ function SidebarContent({ view }: { view: ViewState }) {
     }
     sidebarAside = (
       <aside className="sidebar" data-region="sidebar">
+        {launchGlow.playing ? <div className="launch-glow" aria-hidden="true" onAnimationEnd={launchGlow.finish} /> : null}
         <div className="sidebar-inner">
           {!hasTopTitleBar ? <div className="titlebar-drag" /> : null}
           {blocks}

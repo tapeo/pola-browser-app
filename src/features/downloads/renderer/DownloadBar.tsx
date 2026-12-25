@@ -14,6 +14,7 @@ interface Props {
 }
 
 const FINISHED_VISIBLE_MS = 8000
+const DONE_VISIBLE_MS = 1400
 
 function activeBar(view: ViewState) {
   const active = view.downloads.filter(isActive)
@@ -67,7 +68,9 @@ function activeBar(view: ViewState) {
           </span>
         </button>
       </div>
-      <ProgressBar percent={progress} />
+      <div className="download-bar-progress">
+        <ProgressBar percent={progress} />
+      </div>
     </div>
   )
 }
@@ -110,8 +113,12 @@ function recentTerminalBar(view: ViewState, now: number, dismissed: string[], di
   }
   const folder = folderNameFromPath(latest.path)
   let stateText = t('Saved to {folder}', { folder })
+  let progressClass = 'download-bar-progress download-bar-progress-done'
+  let progress = 100
   if (latest.state === 'interrupted') {
     stateText = t('Download failed')
+    progressClass = 'download-bar-progress download-bar-progress-empty'
+    progress = 0
   }
   return (
     <div className="download-bar" data-testid="download-bar" data-part="download-bar">
@@ -137,6 +144,9 @@ function recentTerminalBar(view: ViewState, now: number, dismissed: string[], di
           />
           <IconButton small icon="close" label={t('Dismiss')} onClick={() => dismiss(latest.id)} />
         </div>
+      </div>
+      <div className={progressClass} aria-hidden="true">
+        <ProgressBar percent={progress} />
       </div>
     </div>
   )
@@ -179,28 +189,32 @@ export function DownloadBar({ view }: Props) {
   return recentTerminalBar(view, now, dismissed, dismiss)
 }
 
-function useLandingDownload(items: DownloadItemView[]) {
+function useDownloadDone(items: DownloadItemView[]): boolean {
   const [since] = useState(() => Date.now())
-  const [landing, setLanding] = useState<DownloadItemView | null>(null)
+  const [doneAt, setDoneAt] = useState(0)
   const seen = useRef<Set<string>>(new Set())
 
   useEffect(() => {
-    const [fresh] = newlyCompleted(seen.current, items, since)
+    const fresh = newlyCompleted(seen.current, items, since)
     seen.current = completedIds(items)
-    if (fresh) {
-      setLanding((current) => current ?? fresh)
+    if (fresh.length > 0) {
+      setDoneAt(Date.now())
     }
   }, [items, since])
 
-  return { landing, clearLanding: () => setLanding(null) }
+  useEffect(() => {
+    if (doneAt === 0) {
+      return
+    }
+    const timer = setTimeout(() => setDoneAt(0), DONE_VISIBLE_MS)
+    return () => clearTimeout(timer)
+  }, [doneAt])
+
+  return doneAt !== 0
 }
 
 export function DownloadsButton({ view }: Props) {
-  const { landing, clearLanding } = useLandingDownload(view.downloads)
-  let wrapClass = 'downloads-button-wrap'
-  if (landing) {
-    wrapClass += ' downloads-landing'
-  }
+  const done = useDownloadDone(view.downloads)
   const active = view.downloads.filter(isActive)
   let progress = 0
   let total = 0
@@ -212,6 +226,18 @@ export function DownloadsButton({ view }: Props) {
   if (total > 0) {
     percent = Math.round((progress / total) * 100)
   }
+  let wrapClass = 'downloads-button-wrap'
+  let ringClass = 'downloads-ring'
+  if (active.length > 0) {
+    ringClass += ' visible'
+  }
+  if (done) {
+    wrapClass += ' downloads-done'
+  }
+  if (done && active.length === 0) {
+    ringClass += ' visible done'
+    percent = 100
+  }
   return (
     <span className={wrapClass}>
       <IconButton
@@ -219,17 +245,15 @@ export function DownloadsButton({ view }: Props) {
         label={t('Downloads')}
         title={withShortcutTitle(t('Downloads'), shortcutForCommand(view, 'downloads.togglePanel'))}
         onClick={() => void invoke('downloads.togglePanel')}
-      />
-      {active.length > 0 && (
-        <span className="downloads-ring">
-          <ProgressRing percent={percent} size={28} />
+      >
+        <span className="downloads-glyph">
+          <Icon name="download" size={16} className="downloads-arrow" />
+          <Icon name="check" size={16} className="downloads-check" />
         </span>
-      )}
-      {landing && (
-        <span key={landing.id} className="downloads-drop" aria-hidden="true" onAnimationEnd={clearLanding}>
-          {itemIcon(landing, 16)}
-        </span>
-      )}
+      </IconButton>
+      <span className={ringClass}>
+        <ProgressRing percent={percent} size={28} />
+      </span>
     </span>
   )
 }

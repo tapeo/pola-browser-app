@@ -896,7 +896,7 @@
   background: transparent !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
-  transition: none !important;
+  transition: background-color var(--duration-fast) linear !important;
 }
 
 .tab-row[data-selection-arriving]::before,
@@ -1464,72 +1464,92 @@
   align-items: center;
   justify-content: center;
   pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--duration-medium) linear;
 }
 
-.downloads-drop {
+.downloads-ring.visible {
+  opacity: 1;
+}
+
+.downloads-ring:not(.visible) .ui-progress-ring-fill {
+  transition: stroke-dashoffset 0s linear var(--duration-medium);
+}
+
+.downloads-ring.done .ui-progress-ring-fill {
+  transition-duration: 200ms;
+}
+
+.downloads-glyph {
+  position: relative;
+  display: inline-flex;
+}
+
+.downloads-arrow,
+.downloads-check {
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease;
+}
+
+.downloads-check {
   position: absolute;
   inset: 0;
-  display: none;
-  align-items: center;
-  justify-content: center;
   color: var(--accent);
-  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.85);
 }
 
-.downloads-drop img {
-  width: var(--icon-size);
-  height: var(--icon-size);
-  object-fit: contain;
+.downloads-done .downloads-arrow {
+  opacity: 0;
+  transform: scale(0.85);
+}
+
+.downloads-done .downloads-check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.download-bar-progress-done {
+  opacity: 0;
+  transition: opacity 200ms linear;
+}
+
+.download-bar-progress-empty {
+  visibility: hidden;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .downloads-drop {
-    display: flex;
-    animation: download-drop 400ms ease-in both;
+  .downloads-done .downloads-check {
+    transition-delay: 120ms;
   }
 
-  .downloads-landing > .ui-icon-button {
-    animation: download-catch 400ms ease-out;
+  .download-bar-progress-done {
+    transition-delay: 500ms;
   }
 }
 
-@keyframes download-drop {
-  from {
-    transform: translateY(-100%);
-    opacity: 0;
-  }
-  20% {
-    opacity: 1;
-  }
-  55% {
-    transform: translateY(0);
-  }
-  70% {
-    transform: translateY(var(--space-3));
-    opacity: 1;
-  }
-  85% {
-    transform: translateY(calc(var(--space-1) * -1));
-  }
-  to {
-    transform: translateY(0);
-    opacity: 0;
-  }
+.launch-glow {
+  --launch-glow-light: color-mix(in srgb, white 70%, transparent);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(120% 70% at 50% 100%, var(--launch-glow-light), transparent 75%);
+  animation: launch-glow 1000ms ease-in-out both;
 }
 
-@keyframes download-catch {
+:root[data-theme='dark'] .launch-glow {
+  --launch-glow-light: color-mix(in srgb, white 10%, transparent);
+}
+
+@keyframes launch-glow {
   from,
-  55% {
-    transform: translateY(0);
-  }
-  70% {
-    transform: translateY(var(--space-3));
-  }
-  85% {
-    transform: translateY(calc(var(--space-1) * -1));
-  }
   to {
-    transform: translateY(0);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
   }
 }
 
