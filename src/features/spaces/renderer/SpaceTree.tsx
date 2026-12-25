@@ -12,6 +12,7 @@ import type { DropMark } from '../shared/sidebarDrop'
 import { FolderItem, type FolderDnd, type NewFolderState } from './FolderItem'
 import { FolderNewInput } from './FolderNewInput'
 import { TabRow, type DropTarget } from './TabRow'
+import { useSelectionSlide } from './useSelectionSlide'
 import { getDraggingFolder, getDraggingTab, setDraggingFolder, setDraggingTab, subscribeDragging } from './drag'
 import { resolvePinnedDropPlan, sameDropPlan, type DropPlanState } from './pinnedDrop'
 import { nextSiblingId, sortedTabs } from './tabList'
@@ -80,8 +81,8 @@ export function SpaceTree({ view }: Props) {
     parts.sort()
     return parts.join('|')
   }, [spaceFolders, spaceId])
-  const layoutSignature = useMemo(() => {
-    const parts: string[] = [spaceId, view.activeTabId ?? '']
+  const structureSignature = useMemo(() => {
+    const parts: string[] = [spaceId]
     for (const folder of spaceFolders) {
       parts.push(`f:${folder.id}:${folder.parentId ?? ''}:${folder.order}:${folder.collapsed ? '1' : '0'}`)
     }
@@ -93,7 +94,9 @@ export function SpaceTree({ view }: Props) {
     }
     parts.sort()
     return parts.join('|')
-  }, [spaceId, spaceFolders, view.activeTabId, view.placements, view.tabs])
+  }, [spaceId, spaceFolders, view.placements, view.tabs])
+  useSelectionSlide(treeRef, view.activeTabId, structureSignature)
+  const layoutSignature = `${structureSignature}|${view.activeTabId ?? ''}`
   useListMotion(treeRef, { axis: 'y', signature: layoutSignature, resetKey: folderResetKey })
   useLayoutEffect(() => {
     const index = view.spaces.findIndex((item) => item.id === spaceId)

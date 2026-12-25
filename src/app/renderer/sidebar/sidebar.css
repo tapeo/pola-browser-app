@@ -854,8 +854,36 @@
 }
 
 .space-tree {
+  position: relative;
   display: flex;
   flex-direction: column;
+  isolation: isolate;
+}
+
+.tab-selection-ghost {
+  position: absolute !important;
+  z-index: -1;
+  margin: 0 !important;
+  pointer-events: none;
+  transition: none !important;
+}
+
+.tab-row[data-selection-settling] {
+  transition: none !important;
+}
+
+.tab-row[data-selection-arriving] {
+  border-color: transparent !important;
+  outline-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  transition: none !important;
+}
+
+.tab-row[data-selection-arriving]::before,
+.tab-row[data-selection-arriving]::after {
+  visibility: hidden !important;
 }
 
 .inline-input {

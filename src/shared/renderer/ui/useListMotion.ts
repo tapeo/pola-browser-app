@@ -85,7 +85,7 @@ function playRemovedTabGhost(element: HTMLElement, rect: Rect, duration: number)
   window.setTimeout(cleanup, duration + 80)
 }
 
-function documentOffset(element: HTMLElement): Offset {
+export function documentOffset(element: HTMLElement): Offset {
   let x = 0
   let y = 0
   let node: HTMLElement | null = element
