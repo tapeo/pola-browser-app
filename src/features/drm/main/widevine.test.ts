@@ -37,7 +37,8 @@ describe('Widevine state', () => {
 
   it('looks for the VMP signature beside the signed binary', () => {
     expect(vmpSignaturePath('darwin', '/Applications/Pola.app/Contents/MacOS/Pola')).toBe(
-      '/Applications/Pola.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Resources/Electron Framework.sig'
+      // Joined by the host, so the separators match when the tests run on Windows.
+      path.join('/Applications/Pola.app/Contents/Frameworks/Electron Framework.framework/Versions/A/Resources/Electron Framework.sig')
     )
     expect(vmpSignaturePath('win32', 'C:\\Pola\\Pola.exe')).toBe('C:\\Pola\\Pola.exe.sig')
     expect(vmpSignaturePath('linux', '/opt/Pola/pola')).toBeNull()
