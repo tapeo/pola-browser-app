@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { folderNameFromPath, formatBytes } from '@/shared/common/format'
 import type { DownloadItemView, ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
@@ -7,6 +7,7 @@ import { currentPlatformCopy, shortcutForCommand, withShortcutTitle } from '@/sh
 import { Icon } from '@/shared/renderer/ui/Icon'
 import { IconButton, ProgressBar, ProgressRing } from '@/shared/renderer/ui/components'
 import { isActive, itemIcon, progressPercent } from './downloadItem'
+import { completedIds, newlyCompleted } from './downloadModel'
 
 interface Props {
   view: ViewState
@@ -178,7 +179,28 @@ export function DownloadBar({ view }: Props) {
   return recentTerminalBar(view, now, dismissed, dismiss)
 }
 
+function useLandingDownload(items: DownloadItemView[]) {
+  const [since] = useState(() => Date.now())
+  const [landing, setLanding] = useState<DownloadItemView | null>(null)
+  const seen = useRef<Set<string>>(new Set())
+
+  useEffect(() => {
+    const [fresh] = newlyCompleted(seen.current, items, since)
+    seen.current = completedIds(items)
+    if (fresh) {
+      setLanding((current) => current ?? fresh)
+    }
+  }, [items, since])
+
+  return { landing, clearLanding: () => setLanding(null) }
+}
+
 export function DownloadsButton({ view }: Props) {
+  const { landing, clearLanding } = useLandingDownload(view.downloads)
+  let wrapClass = 'downloads-button-wrap'
+  if (landing) {
+    wrapClass += ' downloads-landing'
+  }
   const active = view.downloads.filter(isActive)
   let progress = 0
   let total = 0
@@ -191,7 +213,7 @@ export function DownloadsButton({ view }: Props) {
     percent = Math.round((progress / total) * 100)
   }
   return (
-    <span className="downloads-button-wrap">
+    <span className={wrapClass}>
       <IconButton
         icon="download"
         label={t('Downloads')}
@@ -201,6 +223,11 @@ export function DownloadsButton({ view }: Props) {
       {active.length > 0 && (
         <span className="downloads-ring">
           <ProgressRing percent={percent} size={28} />
+        </span>
+      )}
+      {landing && (
+        <span key={landing.id} className="downloads-drop" aria-hidden="true" onAnimationEnd={clearLanding}>
+          {itemIcon(landing, 16)}
         </span>
       )}
     </span>

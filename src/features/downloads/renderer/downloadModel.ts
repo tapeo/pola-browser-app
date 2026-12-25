@@ -58,6 +58,16 @@ function normalizeDir(path: string): string {
   return trimmed || '/'
 }
 
+export function completedIds(items: DownloadItemView[]): Set<string> {
+  return new Set(items.filter((item) => item.state === 'completed').map((item) => item.id))
+}
+
+export function newlyCompleted(seen: ReadonlySet<string>, items: DownloadItemView[], since: number): DownloadItemView[] {
+  return items.filter(
+    (item) => item.state === 'completed' && item.endedAt !== null && item.endedAt >= since && !seen.has(item.id)
+  )
+}
+
 export function groupDownloads(items: DownloadItemView[], now: number = Date.now(), locale: Locale = 'en'): DownloadSection[] {
   const buckets: Record<DownloadBucket, DownloadItemView[]> = {
     inProgress: [],

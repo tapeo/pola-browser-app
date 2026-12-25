@@ -1420,6 +1420,73 @@
   pointer-events: none;
 }
 
+.downloads-drop {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  pointer-events: none;
+}
+
+.downloads-drop img {
+  width: var(--icon-size);
+  height: var(--icon-size);
+  object-fit: contain;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .downloads-drop {
+    display: flex;
+    animation: download-drop 400ms ease-in both;
+  }
+
+  .downloads-landing > .ui-icon-button {
+    animation: download-catch 400ms ease-out;
+  }
+}
+
+@keyframes download-drop {
+  from {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  55% {
+    transform: translateY(0);
+  }
+  70% {
+    transform: translateY(var(--space-3));
+    opacity: 1;
+  }
+  85% {
+    transform: translateY(calc(var(--space-1) * -1));
+  }
+  to {
+    transform: translateY(0);
+    opacity: 0;
+  }
+}
+
+@keyframes download-catch {
+  from,
+  55% {
+    transform: translateY(0);
+  }
+  70% {
+    transform: translateY(var(--space-3));
+  }
+  85% {
+    transform: translateY(calc(var(--space-1) * -1));
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
 .spaces-row {
   display: flex;
   align-items: center;

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { DownloadItemView } from '@/shared/common/types'
 import {
+  completedIds,
   customFolderLabel,
   downloadMetaParts,
   formatDownloadTime,
   groupDownloads,
+  newlyCompleted,
   sourceHost,
   summaryText
 } from './downloadModel'
@@ -233,5 +235,26 @@ describe('downloadMetaParts', () => {
     const parts = downloadMetaParts(interrupted, DEFAULT_DIR, 'earlier', NOW)
     expect(parts[0]).toEqual({ text: 'Interrupted', tone: 'error', icon: 'warning' })
     expect(parts.slice(1).map((part) => part.text)).toEqual(['github.com', 'Dec 10'])
+  })
+})
+
+describe('newlyCompleted', () => {
+  const since = new Date(2026, 11, 17, 14, 0, 0).getTime()
+
+  it('reports a download that finished, even one never seen in progress', () => {
+    const running = item({ id: 'a', state: 'progressing', endedAt: null })
+    const seen = completedIds([running])
+    const done = [item({ id: 'a' }), item({ id: 'b' })]
+    expect(newlyCompleted(seen, done, since).map((entry) => entry.id)).toEqual(['a', 'b'])
+  })
+
+  it('ignores downloads already seen, older than the window, or not completed', () => {
+    const items = [
+      item({ id: 'seen' }),
+      item({ id: 'old', endedAt: since - 1 }),
+      item({ id: 'canceled', state: 'cancelled' }),
+      item({ id: 'failed', state: 'interrupted' })
+    ]
+    expect(newlyCompleted(new Set(['seen']), items, since)).toEqual([])
   })
 })
