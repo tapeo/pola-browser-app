@@ -100,16 +100,18 @@ export POLA_BUILD_VERSION="1010"                                 # must match el
 
 ## Publishing a release
 
-GitHub builds Windows and Linux, the vendor's Mac (Apple Silicon) builds and signs macOS and publishes one GitHub Release for all three. The Developer ID certificate, the Apple API key and the update signing key stay on the Mac.
+The vendor's Mac (Apple Silicon) builds all three platforms, signs macOS and publishes one GitHub Release for them. Building Windows and Linux on GitHub is a manual alternative. The Developer ID certificate, the Apple API key and the update signing key stay on the Mac.
 
 1. Bump `version` in `package.json` and `buildVersion` in `electron-builder.yml`.
 2. Write `release-notes/<version>.md`. The whole file becomes the GitHub release text; its `- ` lines are the notes shown in the app.
-3. Commit and push to `main`. The new notes start `.github/workflows/release.yml`, which runs typecheck, lint, unit tests and `verify`, then builds Windows and Linux.
-4. On the Mac, with a clean copy on the release commit, run `pnpm release` in Terminal with the login keychain unlocked. It does not work over SSH while the keychain is locked.
+3. Commit and push to `main`. The push runs only `ci.yml` and starts no release build.
+4. On the Mac, with a clean copy on the release commit, the same as `main` on GitHub, run `pnpm release --local` in Terminal with the login keychain unlocked. It does not work over SSH while the keychain is locked. Do not push to `main` until it finishes.
 
-`pnpm release` stops before building if the configuration, the signing identity, the Apple credentials, the version or the commit is wrong. The version is compared with the latest published release in the GitHub releases Atom feed, including pre-releases, using that release's `latest.json`. Then it waits for the workflow run of this commit, downloads and checks its Windows and Linux files, builds, signs and notarizes the macOS app and DMG, signs `latest.json`, uploads everything to a draft and publishes it. A stable release waits until GitHub and polabrowser.com serve the new manifest; a pre-release waits until its `latest.json` asset is downloadable from its tag. A later push to `main` does not stop it, as long as `main` still contains the commit. E2E tests are not included: run `pnpm e2e` before a release.
+To build Windows and Linux on GitHub instead, start `.github/workflows/release.yml` with **Run workflow** on `main` in the Actions page and approve the `release` environment, then run `pnpm release` on the Mac. The workflow runs typecheck, lint, unit tests and `verify`, then builds Windows and Linux. It needs the two EVS secrets described below.
 
-If the workflow failed or its files are older than 7 days, run it again from the Actions page. If a commit after the notes must be released, start it there with Run workflow.
+`pnpm release` stops before building if the configuration, the signing identity, the Apple credentials, the version or the commit is wrong. The version is compared with the latest published release in the GitHub releases Atom feed, including pre-releases, using that release's `latest.json`. With `--local` it runs typecheck, lint and unit tests and builds Windows and Linux itself; without it, it waits for the workflow run of this commit and downloads and checks its Windows and Linux files. Then it builds, signs and notarizes the macOS app and DMG, signs `latest.json`, uploads everything to a draft and publishes it. A stable release waits until GitHub and polabrowser.com serve the new manifest; a pre-release waits until its `latest.json` asset is downloadable from its tag. Without `--local`, a later push to `main` does not stop it, as long as `main` still contains the commit. E2E tests are not included: run `pnpm e2e` before a release.
+
+If the workflow failed or its files are older than 7 days, run it again from the Actions page.
 
 The Windows job signs with castLabs VMP and needs two secrets, `EVS_ACCOUNT_NAME` and `EVS_PASSWD`, in a GitHub environment named `release`; limit that environment to the `main` branch (Settings › Environments). They are passed only to the Windows build step. The update public key and the push server address are public and written in the workflow: changing the update key means changing them there too.
 
