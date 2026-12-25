@@ -260,8 +260,10 @@ test('web push: the page can show notifications through its registration and a w
     // With the tab out of view, a notification of the site counts on its badge.
     const other = await openTab(launched, `${site.url}/another`)
     expect(other).not.toBe(tabId)
+    // "From page" counts too when the test window never had the focus.
+    const seen = (await launched.view()).tabBadges[tabId]?.count ?? 0
     await execInTab(launched.app, tabId, `window.ready.then((r) => r.showNotification('Unseen', { tag: 'u' })).then(() => 1)`)
-    await waitFor(async () => (await launched.view()).tabBadges[tabId]?.count === 1)
+    await waitFor(async () => (await launched.view()).tabBadges[tabId]?.count === seen + 1)
   } finally {
     await env.close()
   }

@@ -82,3 +82,77 @@ test('profiles: browser identity matches Chrome in headers and JavaScript', asyn
     await new Promise<void>((resolve) => server.close(() => resolve()))
   }
 })
+
+/** A page that is never cached, so a restored tab has to ask the server again. */
+async function startPages(): Promise<{ url: string; documents: { path: string; hints: string }[]; close: () => Promise<void> }> {
+  const documents: { path: string; hints: string }[] = []
+  const server = http.createServer((req, res) => {
+    const path = req.url ?? '/'
+    if (path === '/old' || path === '/new') {
+      documents.push({ path, hints: String(req.headers['sec-ch-ua'] ?? '') })
+    }
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
+    res.end(`<!doctype html><html><head><title>${path.slice(1)}</title></head><body></body></html>`)
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()))
+  return {
+    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    documents,
+    close: () => new Promise<void>((resolve) => server.close(() => resolve()))
+  }
+}
+
+/** Opens /old in a tab and quits, so the next launch restores it. */
+async function saveOldTab(siteUrl: string): Promise<{ userDataDir: string; tabId: string }> {
+  const first = await launchApp()
+  try {
+    await invokeFromPage(first.page, 'tabs.create', { url: `${siteUrl}/old` })
+    await waitFor(async () => {
+      const current = await first.view()
+      const tab = current.activeTabId ? current.tabs[current.activeTabId] : null
+      return Boolean(tab && tab.record.title === 'old' && !tab.runtime.loading)
+    })
+    return { userDataDir: first.userDataDir, tabId: (await first.view()).activeTabId as string }
+  } finally {
+    await first.app.close()
+  }
+}
+
+test('profiles: a restored tab finishes loading and sends the identity headers', async () => {
+  const site = await startPages()
+  const { userDataDir, tabId } = await saveOldTab(site.url)
+  site.documents.length = 0
+  const second = await launchApp({ userDataDir })
+  try {
+    await waitFor(async () => {
+      const tab = (await second.view()).tabs[tabId]
+      return Boolean(site.documents.length > 0 && tab?.runtime.loaded && !tab.runtime.loading)
+    }, 15000)
+    expect(site.documents[0].hints).toContain('Google Chrome')
+  } finally {
+    await second.app.close()
+    await cleanupUserData(userDataDir)
+    await site.close()
+  }
+})
+
+test('profiles: an address opened right after startup wins over the restored page', async () => {
+  const site = await startPages()
+  const { userDataDir, tabId } = await saveOldTab(site.url)
+  const second = await launchApp({ userDataDir })
+  try {
+    await waitFor(async () => (await second.view()).activeTabId === tabId)
+    await invokeFromPage(second.page, 'navigation.navigate', { url: `${site.url}/new` })
+    await waitFor(async () => {
+      const tab = (await second.view()).tabs[tabId]
+      return Boolean(tab && tab.record.title === 'new' && !tab.runtime.loading)
+    }, 15000)
+    // A late first load of the restored page would take the tab back.
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    expect((await second.view()).tabs[tabId].record.url).toBe(`${site.url}/new`)
+  } finally {
+    await second.app.close()
+    await cleanupUserData(userDataDir)
+    await site.close()
+  }
+})
