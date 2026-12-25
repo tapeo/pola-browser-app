@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   MAX_NEW_TAB_PANEL_HEIGHT,
   NEW_TAB_PANEL_HEIGHT,
@@ -124,7 +124,8 @@ export function NewTabPanel({ view }: Props) {
     }
   }, [draggingTab])
 
-  useEffect(() => {
+  // A layout effect: text typed once the panel is on screen must not be cleared afterwards.
+  useLayoutEffect(() => {
     if (!view.newTab.open) {
       lastOpenKeyRef.current = ''
       pendingSelectRef.current = 0
@@ -137,6 +138,8 @@ export function NewTabPanel({ view }: Props) {
     if (openKey === lastOpenKeyRef.current) {
       return
     }
+    // On a fresh opening the field is already empty, and may hold what was just typed.
+    const keepTyped = lastOpenKeyRef.current === '' && view.newTab.mode === 'new'
     lastOpenKeyRef.current = openKey
     let nextValue = ''
     let nextProfileId = defaultProfileId
@@ -146,8 +149,10 @@ export function NewTabPanel({ view }: Props) {
         nextProfileId = activeRecord.profileId
       }
     }
-    setValue(nextValue)
-    setDirty(false)
+    if (!keepTyped) {
+      setValue(nextValue)
+      setDirty(false)
+    }
     setProfileId(nextProfileId)
     setChosenByUser(false)
     if (view.newTab.mode === 'edit') {
@@ -171,7 +176,8 @@ export function NewTabPanel({ view }: Props) {
       requestAnimationFrame(selectWhenApplied)
       return
     }
-    focusInput(true)
+    // Selecting typed text would let the next key replace it.
+    focusInput(!keepTyped)
   }, [view.newTab.open, view.newTab.mode, view.newTab.url, view.newTab.requestId, defaultProfileId, activeRecord])
 
   const suggestionProfileId = editing && activeRecord ? activeRecord.profileId : profileId

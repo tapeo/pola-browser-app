@@ -7,7 +7,8 @@ import {
   pressEscapeInNewTabPanel,
   pressKey,
   submitNewTabPanel,
-  waitFor
+  waitFor,
+  type LaunchedApp
 } from '../harness/app'
 import { startServer } from '../harness/server'
 
@@ -325,6 +326,89 @@ test('new tab: the empty panel lists open tabs, switches with the keyboard and y
     await pressEscapeInNewTabPanel(app)
     await waitFor(async () => (await view()).newTab.open === false)
     expect((await view()).activeTabId).toBe(pageTwoTab)
+  } finally {
+    await launched.app.close()
+    await cleanupUserData(launched.userDataDir)
+    await server.close()
+  }
+})
+
+/** Opens the panel once and closes it, so the next opening finds it loaded. */
+async function loadNewTabPanel(launched: LaunchedApp, url: string): Promise<void> {
+  const { page, view, app } = launched
+  await invokeFromPage(page, 'tabs.create', { url })
+  await waitFor(async () => {
+    const state = await view()
+    const id = state.activeTabId
+    return Boolean(id && state.tabs[id].runtime.loaded)
+  })
+  await pressKey(app, { keyCode: 'T', modifiers: ['meta'] })
+  await waitFor(async () => (await view()).newTab.open === true)
+  await waitFor(async () => (await execInNewTab(app, `Boolean(document.querySelector('.new-tab-panel.is-open'))`)) === true)
+  await pressKey(app, { keyCode: 'T', modifiers: ['meta'] })
+  await waitFor(async () => (await execInNewTab(app, `Boolean(document.querySelector('.new-tab-panel.is-open'))`)) === false)
+}
+
+test('new tab: Enter sent as soon as the panel appears opens the tab', async () => {
+  const server = await startServer()
+  const launched = await launchApp()
+  try {
+    const { view, app } = launched
+    await loadNewTabPanel(launched, `${server.url}/page1`)
+    await execInNewTab(
+      app,
+      `(() => {
+        const observer = new MutationObserver(() => {
+          if (!document.querySelector('.new-tab-panel.is-open')) return
+          observer.disconnect()
+          const input = document.querySelector('.new-tab-input')
+          const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+          setter.call(input, ${JSON.stringify(`${server.url}/page2`)})
+          input.dispatchEvent(new Event('input', { bubbles: true }))
+          input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+        })
+        observer.observe(document.body, { subtree: true, childList: true, attributes: true })
+        return true
+      })()`
+    )
+    await pressKey(app, { keyCode: 'T', modifiers: ['meta'] })
+    await waitFor(async () => Object.values((await view()).tabs).some((tab) => tab.record.url.endsWith('/page2')))
+  } finally {
+    await launched.app.close()
+    await cleanupUserData(launched.userDataDir)
+    await server.close()
+  }
+})
+
+test('new tab: text typed as soon as the panel opens is kept', async () => {
+  const server = await startServer()
+  const launched = await launchApp()
+  try {
+    const { app } = launched
+    await loadNewTabPanel(launched, `${server.url}/page1`)
+    // Keys and typing go out in one call: a round trip between them would hide the gap.
+    await app.evaluate(async (electronModule, text: string) => {
+      const hook = (globalThis as Record<string, unknown>).__polaE2E as { getView: () => { newTab: { open: boolean } } }
+      const target = electronModule.webContents.getFocusedWebContents() ?? electronModule.BrowserWindow.getAllWindows()[0].webContents
+      target.sendInputEvent({ type: 'keyDown', keyCode: 'T', modifiers: ['meta'] })
+      target.sendInputEvent({ type: 'keyUp', keyCode: 'T', modifiers: ['meta'] })
+      const deadline = Date.now() + 5000
+      while (!hook.getView().newTab.open) {
+        if (Date.now() > deadline) {
+          throw new Error('new tab panel did not open')
+        }
+        await new Promise((resolve) => setTimeout(resolve, 1))
+      }
+      const panel = electronModule.webContents.getAllWebContents().find((contents) => contents.getURL().includes('/newtab/index.html'))
+      for (const keyCode of text) {
+        panel?.sendInputEvent({ type: 'keyDown', keyCode })
+        panel?.sendInputEvent({ type: 'char', keyCode })
+        panel?.sendInputEvent({ type: 'keyUp', keyCode })
+        // Spreads the keys over the frame in which the panel appears, as quick typing does.
+        await new Promise((resolve) => setTimeout(resolve, 10))
+      }
+    }, 'hello')
+    await waitFor(async () => (await execInNewTab(app, `document.querySelector('.new-tab-input').value`)) === 'hello', 5000)
   } finally {
     await launched.app.close()
     await cleanupUserData(launched.userDataDir)
