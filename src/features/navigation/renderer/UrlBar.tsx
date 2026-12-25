@@ -7,6 +7,7 @@ import { t } from '@/shared/renderer/i18n'
 import { shortcutForCommand } from '@/shared/renderer/platform'
 import { IconButton } from '@/shared/renderer/ui/components'
 import { Icon } from '@/shared/renderer/ui/Icon'
+import { CopyAddressButton } from './CopyAddressButton'
 
 interface Props {
   view: ViewState
@@ -95,6 +96,7 @@ export function UrlBar({ view }: Props) {
           }
         }}
       />
+      {activeRecord?.url ? <CopyAddressButton view={view} /> : null}
       {readerShown ? (
         <IconButton
           icon="reader"

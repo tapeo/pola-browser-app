@@ -48,6 +48,7 @@ The full, current list is the one shown in Settings › Shortcuts (only commands
 | New tab | `tabs.new` | ⌘T |
 | New private tab | `private.newTab` | ⇧⌘N (Ctrl+Shift+N on Windows and Linux) |
 | Edit address | `navigation.focusUrl` | ⌘L |
+| Copy address | `navigation.copyUrl` | ⇧⌘C (Ctrl+Shift+C on Windows and Linux) |
 | Close or unload tab | `tabs.closeOrUnload` | ⌘W |
 | Reopen closed tab | `tabs.reopenClosed` | ⇧⌘T |
 | Pin or unpin tab | `tabs.pinToggle` | ⌘D |

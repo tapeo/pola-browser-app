@@ -81,6 +81,8 @@ export const commonMessages = {
   'This tab crashed': { en: 'This tab crashed', it: 'Questa scheda si è bloccata', fr: 'Cet onglet a planté', de: 'Dieser Tab ist abgestürzt', es: 'Esta pestaña se bloqueó' },
   'Shown in side panel': { en: 'Shown in side panel', it: 'Mostrata nel pannello laterale', fr: 'Affiché dans le panneau latéral', de: 'In der Seitenleiste angezeigt', es: 'Mostrada en el panel lateral' },
   'Unload tab': { en: 'Unload tab', it: 'Scarica scheda', fr: "Décharger l'onglet", de: 'Tab entladen', es: 'Descargar pestaña' },
+  'Copy address': { en: 'Copy address', it: 'Copia indirizzo', fr: "Copier l'adresse", de: 'Adresse kopieren', es: 'Copiar dirección' },
+  'Address copied': { en: 'Address copied', it: 'Indirizzo copiato', fr: 'Adresse copiée', de: 'Adresse kopiert', es: 'Dirección copiada' },
   'Close tab': { en: 'Close tab', it: 'Chiudi scheda', fr: "Fermer l'onglet", de: 'Tab schließen', es: 'Cerrar pestaña' },
   'Close all unpinned tabs in this space': { en: 'Close all unpinned tabs in this space', it: 'Chiudi tutte le schede non fissate in questo spazio', fr: 'Fermer tous les onglets non épinglés dans cet espace', de: 'Alle nicht angehefteten Tabs in diesem Bereich schließen', es: 'Cerrar todas las pestañas no fijadas de este espacio' },
   'Folder name': { en: 'Folder name', it: 'Nome cartella', fr: 'Nom du dossier', de: 'Ordnername', es: 'Nombre de carpeta' },

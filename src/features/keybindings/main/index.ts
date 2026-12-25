@@ -317,6 +317,7 @@ function rebuildMenu(): void {
           { type: 'separator' },
           { role: 'cut', label: t('Cut') },
           { role: 'copy', label: t('Copy') },
+          makeItem('navigation.copyUrl'),
           { role: 'paste', label: t('Paste') },
           { role: 'selectAll', label: t('Select all') },
           { type: 'separator' },

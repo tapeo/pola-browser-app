@@ -340,6 +340,39 @@
   box-shadow: none;
 }
 
+.url-copy {
+  display: none;
+  flex-shrink: 0;
+}
+
+.url-bar:hover .url-copy,
+.url-bar:focus-within .url-copy,
+.url-copy.url-copy-done {
+  display: inline-flex;
+}
+
+.url-copy-glyph {
+  display: inline-flex;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .url-copy-pop {
+    animation: url-copy-pop var(--duration-medium) var(--ease-swift);
+  }
+}
+
+@keyframes url-copy-pop {
+  from {
+    transform: scale(0.3);
+  }
+  70% {
+    transform: scale(1.2);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
 .profile-chip {
   flex-shrink: 0;
 }

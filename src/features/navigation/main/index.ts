@@ -19,6 +19,7 @@ import {
   registerRendererContents,
   withWindow
 } from '@/features/shell/main'
+import { registerCopyUrl } from './copyUrl'
 import { newTabPanelBounds, newTabRegion } from './panelBounds'
 import { SWIPE_CHANNEL } from '../shared/swipe'
 import type { SwipeDirection } from '../shared/swipe'
@@ -226,6 +227,8 @@ export function registerNavigation(ctx: FeatureContext): void {
       newTab: { open: isNewTabOpenHere(), mode: newTabMode, url: newTabUrl, requestId: newTabRequestId, private: newTabPrivate }
     }
   })
+
+  registerCopyUrl(ctx)
 
   ipcMain.on(SWIPE_CHANNEL, (event, rawDirection: unknown) => {
     handleSwipe(event.sender.id, rawDirection)

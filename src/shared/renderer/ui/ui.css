@@ -646,3 +646,12 @@
     linear-gradient(to bottom, transparent, black var(--overlay-fade), black calc(100% - var(--overlay-fade)), transparent);
   mask-composite: intersect;
 }
+
+.ui-visually-hidden {
+  position: absolute;
+  width: var(--space-0-5);
+  height: var(--space-0-5);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
