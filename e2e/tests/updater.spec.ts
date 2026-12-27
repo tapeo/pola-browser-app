@@ -33,7 +33,7 @@ function makeUpdate(): { publicKey: string; envelope: string } {
   return { publicKey: rawPublic, envelope }
 }
 
-test('updater: shows a notice and opens the download page', async () => {
+async function noticeFlow(themeId: string): Promise<void> {
   const update = makeUpdate()
   const launched = await launchApp({
     env: {
@@ -44,6 +44,11 @@ test('updater: shows a notice and opens the download page', async () => {
   })
   try {
     const { app, page, view } = launched
+    await invokeFromPage(page, 'themes.select', { id: themeId })
+    await waitFor(async () => (await view()).themes?.resolvedId === themeId)
+    for (let index = 0; index < 30; index += 1) {
+      await invokeFromPage(page, 'tabs.create', { url: 'about:blank' })
+    }
     await app.evaluate(
       async (_electron, payload: { feedUrl: string; envelope: string }) => {
         const hook = (globalThis as Record<string, unknown>).__polaE2E as {
@@ -83,6 +88,14 @@ test('updater: shows a notice and opens the download page', async () => {
     await launched.app.close()
     await cleanupUserData(launched.userDataDir)
   }
+}
+
+test('updater: shows a notice and opens the download page', async () => {
+  await noticeFlow('system')
+})
+
+test('updater: the notice stays clickable over the tab list in Glass', async () => {
+  await noticeFlow('glass')
 })
 
 test('updater: the app menu item opens Settings', async () => {
