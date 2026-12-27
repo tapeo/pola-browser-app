@@ -70,6 +70,8 @@ linux:
   syncDesktopName: true
   category: Utility
   desktop:
+    entry:
+      Actions: NewWindow;
     desktopActions:
       NewWindow:
         Name: New window
