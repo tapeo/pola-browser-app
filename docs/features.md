@@ -6,7 +6,8 @@ How each Pola feature behaves, with its limits and where it stores data. For ext
 
 - **macOS**: Apple Silicon, macOS 13 or later.
 - **Windows**: x64, Windows 10 (build 19041) or later.
-- **Linux**: x64, Ubuntu 22.04 or later, Debian 12 or later and current Fedora, with GNOME or KDE on Wayland or X11. Packages are `.deb` and `.rpm`; there is no AppImage.
+- **Linux**: x64, Ubuntu 22.04 or later, Debian 12 or later and current Fedora, with GNOME or KDE on Wayland or X11. Packages are `.deb`, `.rpm` and an AppImage that runs without being installed.
+- **AppImage**: its launcher never adds `--no-sandbox` and never blocks the start, so Chromium decides whether it can run. Where AppArmor restricts user namespaces (Ubuntu 24.04 or later), the first launch explains why and asks for an administrator password to add the profile `/etc/apparmor.d/pola-appimage` for that file; moving or renaming the file asks again. A profile already installed for that file is not asked for again. If the profile is refused, or the system has user namespaces turned off, Pola shows a warning and still tries to start. Choosing Pola as the default browser adds a menu entry in `~/.local/share/applications`. To remove Pola, delete the file, that entry and the profile.
 - **Linux limits**: without a keyring available to Electron (`basic_text` safeStorage backend) Pola does not store passwords, Cloud sync does not save the Google sign-in or passphrase and the license key is stored in `license.key` with `0600` permissions. Linux packages cannot be VMP-signed, which some DRM services require, and after the first Widevine download Pola must be restarted once.
 - **Window chrome**: macOS uses traffic lights and sidebar vibrancy; Windows and Linux use a hidden title bar with native window controls that follow the desktop layout (left or right side). Themes with `vibrancy: false`, opaque window materials and `--backdrop: opaque` apply the opaque background.
 

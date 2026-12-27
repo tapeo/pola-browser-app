@@ -14,7 +14,7 @@ const TOKEN = 'test-token'
 const REPOSITORY_PATH = '/repos/owner/app'
 const NAMES = {
   win: ['Pola-1.2.0-x64-Setup.exe', 'Pola-1.2.0-build-win.json'],
-  linux: ['Pola-1.2.0-x64.deb', 'Pola-1.2.0-x64.rpm', 'Pola-1.2.0-build-linux.json']
+  linux: ['Pola-1.2.0-x64.deb', 'Pola-1.2.0-x64.rpm', 'Pola-1.2.0-x64.AppImage', 'Pola-1.2.0-build-linux.json']
 }
 
 interface FakeRun {

@@ -11,7 +11,8 @@ vi.mock('electron', () => ({
 }))
 
 import { defaultBrowserDriverFor } from './platform'
-import { LINUX_DESKTOP_FILE, createLinuxDefaultBrowserDriver, desktopFileFromXdgOutput, type LinuxDefaultBrowserDeps } from './platform.linux'
+import { LINUX_DESKTOP_FILE } from './desktop-entry.linux'
+import { createLinuxDefaultBrowserDriver, desktopFileFromXdgOutput, type LinuxDefaultBrowserDeps } from './platform.linux'
 import {
   WINDOWS_DEFAULT_APPS_APP_URL,
   WINDOWS_DEFAULT_APPS_FALLBACK_URL,
@@ -47,7 +48,11 @@ describe('createLinuxDefaultBrowserDriver', () => {
         return { ok: true, stdout: '' }
       },
       setProtocolClient: () => true,
-      isDefaultProtocolClient: () => false
+      isDefaultProtocolClient: () => false,
+      installDesktopEntry: async () => {
+        calls.push(['install-desktop-entry'])
+      },
+      refreshDesktopEntry: () => undefined
     }
   }
 
@@ -82,6 +87,7 @@ describe('createLinuxDefaultBrowserDriver', () => {
     await expect(driver.setAsDefaultProtocols()).resolves.toBe(true)
     expect(protocols).toEqual(['http', 'https'])
     expect(deps.calls).toEqual([
+      ['install-desktop-entry'],
       ['xdg-settings', 'set', 'default-web-browser', LINUX_DESKTOP_FILE],
       ['xdg-mime', 'default', LINUX_DESKTOP_FILE, 'text/html'],
       ['xdg-mime', 'default', LINUX_DESKTOP_FILE, 'x-scheme-handler/http'],
@@ -93,9 +99,20 @@ describe('createLinuxDefaultBrowserDriver', () => {
     const driver = createLinuxDefaultBrowserDriver({
       run: async () => ({ ok: false, stdout: '' }),
       setProtocolClient: () => false,
-      isDefaultProtocolClient: () => false
+      isDefaultProtocolClient: () => false,
+      installDesktopEntry: async () => undefined,
+      refreshDesktopEntry: () => undefined
     })
     await expect(driver.setAsDefaultProtocols()).resolves.toBe(false)
+  })
+
+  it('changes no system setting when the AppImage desktop entry cannot be added', async () => {
+    const deps = makeDeps()
+    deps.installDesktopEntry = async () => {
+      throw new Error('read-only home')
+    }
+    await expect(createLinuxDefaultBrowserDriver(deps).setAsDefaultProtocols()).resolves.toBe(false)
+    expect(deps.calls).toEqual([])
   })
 })
 

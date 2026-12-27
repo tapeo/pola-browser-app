@@ -82,6 +82,7 @@ jobs:
             release/Pola-*-x64-Setup.exe
             release/Pola-*-x64.deb
             release/Pola-*-x64.rpm
+            release/Pola-*-x64.AppImage
             release/Pola-*-build-${{ matrix.platform }}.json
           if-no-files-found: error
           retention-days: 7

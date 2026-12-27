@@ -15,6 +15,7 @@ describe('release build record', () => {
     build = { outputDir, version: '1.2.0', platform: 'linux', publicKey: 'key' }
     fs.writeFileSync(path.join(outputDir, 'Pola-1.2.0-x64.deb'), 'deb')
     fs.writeFileSync(path.join(outputDir, 'Pola-1.2.0-x64.rpm'), 'rpm')
+    fs.writeFileSync(path.join(outputDir, 'Pola-1.2.0-x64.AppImage'), 'appimage')
   })
 
   afterEach(() => {
@@ -24,7 +25,7 @@ describe('release build record', () => {
   it('gives back the files of a finished build of the same commit and key', () => {
     writeBuildRecord({ ...build, commit: COMMIT })
     const artifacts = readBuild({ ...build, commit: COMMIT })
-    expect(Object.keys(artifacts)).toEqual(['deb', 'rpm'])
+    expect(Object.keys(artifacts)).toEqual(['deb', 'rpm', 'appImage'])
     expect(artifacts.deb).toMatchObject({ name: 'Pola-1.2.0-x64.deb', size: 3 })
   })
 

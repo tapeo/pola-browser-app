@@ -63,7 +63,7 @@ export function openManifest(text, publicKeyBase64) {
   return JSON.parse(payload.toString('utf8'))
 }
 
-export function createManifestPayload({ version, buildVersion, releasedAt, notes, downloadUrl, zip, dmg, windows, deb, rpm }) {
+export function createManifestPayload({ version, buildVersion, releasedAt, notes, downloadUrl, zip, dmg, windows, deb, rpm, appImage }) {
   const describeAsset = (asset) => ({
     url: `${downloadUrl}/${asset.name}`,
     sha256: asset.sha256,
@@ -87,7 +87,8 @@ export function createManifestPayload({ version, buildVersion, releasedAt, notes
     dmg: describeAsset(dmg),
     windows: describeAsset(windows),
     linux: describeAsset(deb),
-    linuxRpm: describeAsset(rpm)
+    linuxRpm: describeAsset(rpm),
+    linuxAppImage: describeAsset(appImage)
   }
 }
 

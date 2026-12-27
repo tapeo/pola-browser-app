@@ -83,6 +83,9 @@ linux:
     - target: rpm
       arch:
         - x64
+    - target: AppImage
+      arch:
+        - x64
 deb:
   artifactName: Pola-${version}-x64.${ext}
   depends:
@@ -118,6 +121,10 @@ rpm:
     - (libuuid or libuuid1)
     - libsecret
     - alsa-lib
+appImage:
+  artifactName: Pola-${version}-x64.${ext}
+toolsets:
+  appimage: 1.0.3
 nsis:
   oneClick: false
   perMachine: false

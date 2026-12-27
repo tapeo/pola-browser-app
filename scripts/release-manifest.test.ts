@@ -50,7 +50,8 @@ describe('release manifest', () => {
       dmg: asset('Pola-1.2.0-arm64.dmg', 'b'),
       windows: asset('Pola-1.2.0-x64-Setup.exe', 'c'),
       deb: asset('Pola-1.2.0-x64.deb', 'd'),
-      rpm: asset('Pola-1.2.0-x64.rpm', 'e')
+      rpm: asset('Pola-1.2.0-x64.rpm', 'e'),
+      appImage: asset('Pola-x64.AppImage', 'f')
     })
     const input = path.join(dir, 'payload.json')
     const out = path.join(dir, 'latest.json')
@@ -70,7 +71,8 @@ describe('release manifest', () => {
       artifact: { url: `${downloadUrl}/Pola-1.2.0-arm64-mac.zip`, sha256: 'a'.repeat(64), size: 10 },
       windows: { url: `${downloadUrl}/Pola-1.2.0-x64-Setup.exe`, sha256: 'c'.repeat(64), size: 10 },
       linux: { url: `${downloadUrl}/Pola-1.2.0-x64.deb`, sha256: 'd'.repeat(64), size: 10 },
-      linuxRpm: { url: `${downloadUrl}/Pola-1.2.0-x64.rpm`, sha256: 'e'.repeat(64), size: 10 }
+      linuxRpm: { url: `${downloadUrl}/Pola-1.2.0-x64.rpm`, sha256: 'e'.repeat(64), size: 10 },
+      linuxAppImage: { url: `${downloadUrl}/Pola-x64.AppImage`, sha256: 'f'.repeat(64), size: 10 }
     })
     expect(() => openManifest(text, derivePublicKey(createKey('other')))).toThrow('did not sign the published manifest')
   })

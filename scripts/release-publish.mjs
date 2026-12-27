@@ -18,8 +18,13 @@ const RELEASES_FEED_URL = `${RELEASES_URL}.atom`
 const LATEST_MANIFEST_URL = `${RELEASES_URL}/latest/download/latest.json`
 const SITE_FEED_URL = 'https://polabrowser.com/updates/v1/mac-arm64/latest.json'
 const STABLE_DMG_NAME = 'Pola-arm64.dmg'
+const STABLE_APPIMAGE_NAME = 'Pola-x64.AppImage'
 const FEED_ATTEMPTS = 12
 const FEED_RETRY_MS = 5000
+
+function publishedAppImage(artifacts) {
+  return { ...artifacts.appImage, name: STABLE_APPIMAGE_NAME }
+}
 
 export async function assertNewerThanPublished(release, publicKey) {
   const feed = await fetch(RELEASES_FEED_URL)
@@ -45,6 +50,7 @@ export function signManifest({ release, notes, artifacts, publicKey, outputDir }
     windows: artifacts.windows,
     deb: artifacts.deb,
     rpm: artifacts.rpm,
+    appImage: publishedAppImage(artifacts),
     notes: notes.items,
     releasedAt: new Date().toISOString(),
     downloadUrl: `${RELEASES_URL}/download/${release.tag}`
@@ -83,6 +89,7 @@ export async function uploadRelease({ github, release, notes, commit, artifacts,
     artifacts.windows,
     artifacts.deb,
     artifacts.rpm,
+    publishedAppImage(artifacts),
     manifest
   ]
   for (const asset of assets) {

@@ -41,7 +41,11 @@ export function platformArtifactNames(version) {
   return {
     mac: { zip: `Pola-${version}-arm64-mac.zip`, dmg: `Pola-${version}-arm64.dmg` },
     win: { windows: `Pola-${version}-x64-Setup.exe` },
-    linux: { deb: `Pola-${version}-x64.deb`, rpm: `Pola-${version}-x64.rpm` }
+    linux: {
+      deb: `Pola-${version}-x64.deb`,
+      rpm: `Pola-${version}-x64.rpm`,
+      appImage: `Pola-${version}-x64.AppImage`
+    }
   }
 }
 
@@ -109,11 +113,10 @@ export async function buildWindows({ version, buildVersion, publicKey, outputDir
 }
 
 export async function buildLinux({ version, buildVersion, publicKey, outputDir }) {
-  const names = artifactNames(version)
-  const deb = path.join(outputDir, names.deb)
-  const rpm = path.join(outputDir, names.rpm)
-  fs.rmSync(deb, { force: true })
-  fs.rmSync(rpm, { force: true })
+  const packages = Object.values(platformArtifactNames(version).linux).map((name) => path.join(outputDir, name))
+  for (const file of packages) {
+    fs.rmSync(file, { force: true })
+  }
   const electronZip = await downloadElectronFor('linux')
   bundle('linux-x64', { buildVersion, publicKey })
   const plan = buildDistArgs({ argv: ['--linux'] })
@@ -124,8 +127,9 @@ export async function buildLinux({ version, buildVersion, publicKey, outputDir }
     `-c.electronDist=${electronZip}`,
     `-c.directories.output=${outputDir}`
   ])
-  if (!fs.existsSync(deb) || !fs.existsSync(rpm)) {
-    throw new Error(`electron-builder did not create ${deb} and ${rpm}`)
+  const missing = packages.filter((file) => !fs.existsSync(file))
+  if (missing.length > 0) {
+    throw new Error(`electron-builder did not create ${missing.join(', ')}`)
   }
   assertReleaseBundle(path.join(outputDir, 'linux-unpacked', 'resources', 'app.asar'), 'linux-x64', publicKey)
   return plan.signingMode

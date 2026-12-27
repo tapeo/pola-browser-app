@@ -7,6 +7,7 @@ export interface DefaultBrowserDriver {
   isInApplicationsFolder(): boolean
   isDefaultBrowser(): boolean | Promise<boolean>
   setAsDefaultProtocols(): boolean | Promise<boolean>
+  refreshRegistration?(): void
 }
 
 const DRIVERS: Record<PolaPlatform, DefaultBrowserDriver> = {

@@ -1,9 +1,9 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { app } from 'electron'
+import { runningAppImage } from '@/shared/main/app-image'
+import { LINUX_DESKTOP_FILE, applicationsDir, installDesktopEntry, refreshDesktopEntry, userDataHome } from './desktop-entry.linux'
 import type { DefaultBrowserDriver } from './platform'
-
-export const LINUX_DESKTOP_FILE = 'com.polabrowser.pola.desktop'
 
 const MIME_TYPES = ['text/html', 'x-scheme-handler/http', 'x-scheme-handler/https']
 
@@ -16,6 +16,8 @@ export interface LinuxDefaultBrowserDeps {
   run(command: string, args: string[]): Promise<CommandResult>
   setProtocolClient(scheme: 'http' | 'https'): boolean
   isDefaultProtocolClient(scheme: 'http' | 'https'): boolean
+  installDesktopEntry(): Promise<void>
+  refreshDesktopEntry(): void
 }
 
 const execFileAsync = promisify(execFile)
@@ -29,11 +31,30 @@ async function runCommand(command: string, args: string[]): Promise<CommandResul
   }
 }
 
+async function installAppImageEntry(): Promise<void> {
+  const appImage = runningAppImage()
+  if (!appImage) {
+    return
+  }
+  const dataHome = userDataHome()
+  installDesktopEntry(appImage, dataHome)
+  await runCommand('update-desktop-database', [applicationsDir(dataHome)])
+}
+
+function refreshAppImageEntry(): void {
+  const appImage = runningAppImage()
+  if (appImage) {
+    refreshDesktopEntry(appImage, userDataHome())
+  }
+}
+
 function defaultDeps(): LinuxDefaultBrowserDeps {
   return {
     run: runCommand,
     setProtocolClient: (scheme) => app.setAsDefaultProtocolClient(scheme),
-    isDefaultProtocolClient: (scheme) => app.isDefaultProtocolClient(scheme)
+    isDefaultProtocolClient: (scheme) => app.isDefaultProtocolClient(scheme),
+    installDesktopEntry: installAppImageEntry,
+    refreshDesktopEntry: refreshAppImageEntry
   }
 }
 
@@ -68,7 +89,20 @@ export function createLinuxDefaultBrowserDriver(
       }
       return protocolsSet()
     },
+    refreshRegistration() {
+      try {
+        deps.refreshDesktopEntry()
+      } catch (error) {
+        console.error('[pola] could not update the desktop entry', error)
+      }
+    },
     async setAsDefaultProtocols() {
+      try {
+        await deps.installDesktopEntry()
+      } catch (error) {
+        console.error('[pola] could not add the desktop entry', error)
+        return false
+      }
       let protocols = false
       try {
         protocols = deps.setProtocolClient('http') && deps.setProtocolClient('https')

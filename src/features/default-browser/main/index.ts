@@ -148,5 +148,6 @@ export function registerDefaultBrowser(ctx: FeatureContext): void {
 }
 
 export function startDefaultBrowser(): void {
+  defaultBrowserDriver.refreshRegistration?.()
   launchQueue.markReady(openIncomingUrl)
 }

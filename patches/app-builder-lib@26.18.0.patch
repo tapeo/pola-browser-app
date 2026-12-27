@@ -1,0 +1,44 @@
+diff --git a/out/targets/appimage/AppImageTarget.js b/out/targets/appimage/AppImageTarget.js
+index 1c5c47e..72b8d6d 100644
+--- a/out/targets/appimage/AppImageTarget.js
++++ b/out/targets/appimage/AppImageTarget.js
+@@ -63,6 +63,10 @@ class AppImageTarget extends core_1.Target {
+             await stageDir.cleanup();
+             return;
+         }
++        const appRun = await packager.getResource(undefined, exports.APP_RUN_ENTRYPOINT);
++        if (appRun == null) {
++            throw new Error(`the AppImage needs its launcher: add ${exports.APP_RUN_ENTRYPOINT} to the build resources`);
++        }
+         let updateInfo;
+         try {
+             const appimageTool = (_a = this.packager.config.toolsets) === null || _a === void 0 ? void 0 : _a.appimage;
+@@ -81,6 +85,7 @@ class AppImageTarget extends core_1.Target {
+                         icons,
+                         fileAssociations: packager.fileAssociations,
+                         desktopBaseName,
++                        appRun,
+                         compression: (() => {
+                             const c = options.compression;
+                             if (c === "xz" || c === "gzip") {
+@@ -109,6 +114,7 @@ class AppImageTarget extends core_1.Target {
+                         icons,
+                         fileAssociations: packager.fileAssociations,
+                         desktopBaseName,
++                        appRun,
+                         compression: (() => {
+                             const c = options.compression;
+                             if (c === "gzip" || c === "zstd") {
+diff --git a/out/targets/appimage/appImageUtil.js b/out/targets/appimage/appImageUtil.js
+index 401e5f8..9c58e0f 100644
+--- a/out/targets/appimage/appImageUtil.js
++++ b/out/targets/appimage/appImageUtil.js
+@@ -157,7 +157,7 @@ async function writeAppLauncherAndRelatedFiles(opts) {
+             IsHtmlEula: ext === ".html",
+         };
+     }
+-    const appRunContent = generateAppRunScript(finalConfig);
++    const appRunContent = await fs.readFile(opts.options.appRun, "utf8");
+     await fs.writeFile(path.join(stageDir, AppImageTarget_1.APP_RUN_ENTRYPOINT), appRunContent, { mode: 0o755 });
+ }
+ function hasEula(config) {

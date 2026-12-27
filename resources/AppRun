@@ -1,0 +1,156 @@
+#!/bin/sh
+proc_dir=/proc
+profile_file=/etc/apparmor.d/pola-appimage
+profile_name=pola-appimage
+
+app_dir=$(dirname "$(readlink -f "$0")")
+
+case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in
+  it*)
+    ask_text="Pola isola ogni pagina web in un'area protetta, la sandbox. Questo sistema la permette solo alle app autorizzate.
+
+Pola chiederà una volta la password di amministratore per aggiungere il suo profilo di sicurezza ($profile_file). La chiederà di nuovo solo se sposti o rinomini questo file."
+    denied_text="Il profilo di sicurezza non è stato aggiunto. Pola proverà ad avviarsi, ma questo sistema potrebbe impedirlo. Se non si apre, riaprila per riprovare oppure installa il pacchetto .deb da polabrowser.com/download."
+    disabled_text="Questo sistema ha disattivato gli user namespace, che servono a proteggerti dalle pagine web pericolose. Pola proverà ad avviarsi, ma potrebbe non aprirsi."
+    continue_label=Continua
+    cancel_label=Annulla
+    ;;
+  fr*)
+    ask_text="Pola isole chaque page web dans une zone protégée, la sandbox. Ce système ne l'autorise que pour les applications approuvées.
+
+Pola demandera une fois le mot de passe administrateur pour ajouter son profil de sécurité ($profile_file). Il ne sera redemandé que si vous déplacez ou renommez ce fichier."
+    denied_text="Le profil de sécurité n'a pas été ajouté. Pola va essayer de démarrer, mais ce système pourrait l'en empêcher. Si rien ne s'ouvre, relancez Pola pour réessayer, ou installez le paquet .deb depuis polabrowser.com/download."
+    disabled_text="Ce système a désactivé les espaces de noms utilisateur, qui vous protègent des pages web dangereuses. Pola va essayer de démarrer, mais pourrait ne pas s'ouvrir."
+    continue_label=Continuer
+    cancel_label=Annuler
+    ;;
+  de*)
+    ask_text="Pola isoliert jede Webseite in einem geschützten Bereich, der Sandbox. Dieses System erlaubt sie nur für freigegebene Apps.
+
+Pola fragt einmal nach dem Administratorpasswort, um sein Sicherheitsprofil hinzuzufügen ($profile_file). Erneut gefragt wird nur, wenn du diese Datei verschiebst oder umbenennst."
+    denied_text="Das Sicherheitsprofil wurde nicht hinzugefügt. Pola versucht zu starten, aber dieses System könnte das verhindern. Falls sich nichts öffnet, starte Pola erneut oder installiere das .deb-Paket von polabrowser.com/download."
+    disabled_text="Dieses System hat User-Namespaces deaktiviert, die dich vor gefährlichen Webseiten schützen. Pola versucht zu starten, öffnet sich aber möglicherweise nicht."
+    continue_label=Weiter
+    cancel_label=Abbrechen
+    ;;
+  es*)
+    ask_text="Pola aísla cada página web en una zona protegida, la sandbox. Este sistema solo la permite a las aplicaciones autorizadas.
+
+Pola pedirá una vez la contraseña de administrador para añadir su perfil de seguridad ($profile_file). Solo volverá a pedirla si mueves o cambias el nombre de este archivo."
+    denied_text="No se añadió el perfil de seguridad. Pola intentará iniciarse, pero este sistema podría impedirlo. Si no se abre, vuelve a abrir Pola para reintentarlo o instala el paquete .deb desde polabrowser.com/download."
+    disabled_text="Este sistema tiene desactivados los espacios de nombres de usuario, que te protegen de páginas web peligrosas. Pola intentará iniciarse, pero puede que no se abra."
+    continue_label=Continuar
+    cancel_label=Cancelar
+    ;;
+  *)
+    ask_text="Pola isolates every web page in a protected area, the sandbox. This system allows it only for approved apps.
+
+Pola will ask for an administrator password once to add its security profile ($profile_file). It will ask again only if you move or rename this file."
+    denied_text="The security profile was not added. Pola will try to start, but this system may prevent it. If it does not open, open it again to retry, or install the .deb package from polabrowser.com/download."
+    disabled_text="This system has turned off user namespaces, which protect you from harmful web pages. Pola will try to start, but it may not open."
+    continue_label=Continue
+    cancel_label=Cancel
+    ;;
+esac
+
+has_command() {
+  command -v "$1" >/dev/null 2>&1
+}
+
+has_dialog() {
+  [ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] && has_command "$1"
+}
+
+is_zero() {
+  [ -r "$1" ] && [ "$(cat "$1")" = 0 ]
+}
+
+is_nonzero() {
+  [ -r "$1" ] && [ "$(cat "$1")" != 0 ]
+}
+
+namespaces_are_disabled() {
+  is_zero "$proc_dir/sys/kernel/unprivileged_userns_clone" || is_zero "$proc_dir/sys/user/max_user_namespaces"
+}
+
+has_profile() {
+  label=
+  read -r label 2>/dev/null <"$proc_dir/self/attr/apparmor/current"
+  case "$label" in
+    "$profile_name" | "$profile_name "*) return 0 ;;
+  esac
+  return 1
+}
+
+is_restricted() {
+  is_nonzero "$proc_dir/sys/kernel/apparmor_restrict_unprivileged_userns"
+}
+
+warn() {
+  echo "$1" >&2
+  if has_dialog zenity; then
+    zenity --warning --title=Pola --width=440 --text="$1" >/dev/null 2>&1
+  elif has_dialog kdialog; then
+    kdialog --title Pola --sorry "$1" >/dev/null 2>&1
+  fi
+}
+
+confirm() {
+  if has_dialog zenity; then
+    zenity --question --title=Pola --width=440 --text="$ask_text" \
+      --ok-label="$continue_label" --cancel-label="$cancel_label" >/dev/null 2>&1
+  elif has_dialog kdialog; then
+    kdialog --title Pola --warningcontinuecancel "$ask_text" >/dev/null 2>&1
+  else
+    echo "$ask_text" >&2
+  fi
+}
+
+print_profile() {
+  escaped_path=$(printf '%s' "$appimage_path" | sed 's/[][\\"*?{}^@]/\\&/g')
+  cat <<PROFILE
+abi <abi/4.0>,
+include <tunables/global>
+
+profile $profile_name "$escaped_path" flags=(default_allow) {
+  userns,
+
+  include if exists <local/$profile_name>
+}
+PROFILE
+}
+
+add_profile() {
+  install_script='umask 022
+cat >"$1" && apparmor_parser --replace "$1" && exit 0
+rm -f "$1"
+exit 1'
+  if has_command pkexec; then
+    print_profile | pkexec /bin/sh -c "$install_script" pola "$profile_file"
+  elif has_command sudo; then
+    print_profile | sudo /bin/sh -c "$install_script" pola "$profile_file"
+  else
+    return 1
+  fi
+}
+
+profile_is_installed() {
+  [ -r "$profile_file" ] && [ "$(print_profile)" = "$(cat "$profile_file")" ]
+}
+
+if namespaces_are_disabled; then
+  warn "$disabled_text"
+elif [ -n "${APPIMAGE:-}" ] && [ "${POLA_PROFILE_ADDED:-}" != 1 ] && is_restricted && ! has_profile; then
+  appimage_path=$(readlink -f "$APPIMAGE")
+  if ! profile_is_installed; then
+    if confirm && add_profile; then
+      export POLA_PROFILE_ADDED=1
+      exec "$appimage_path" "$@"
+    fi
+    warn "$denied_text"
+  fi
+fi
+
+unset POLA_PROFILE_ADDED
+export LD_LIBRARY_PATH="$app_dir/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+exec "$app_dir/pola" "$@"

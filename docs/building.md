@@ -57,7 +57,9 @@ Without signing credentials, `scripts/dist.mjs` builds an unsigned local NSIS in
 
 ### Linux packaging
 
-On Linux x64, run `pnpm build && node scripts/dist.mjs --linux` to produce `release/Pola-<version>-x64.deb` and `release/Pola-<version>-x64.rpm`. The packages install under `/opt/Pola`, add the `pola` launcher in `/usr/bin`, a desktop entry named `com.polabrowser.pola.desktop`, icons, `http`/`https` and `text/html` handlers, and on Ubuntu 24+ an AppArmor profile that allows user namespaces so Chromium keeps its sandbox. Building the `.rpm` target needs `rpmbuild` (`rpm` on Debian/Ubuntu, `rpm-build` on Fedora); on the Mac install it with `brew install rpm`. Building from source on the Mac for Linux is done by `pnpm release --local`, which downloads the Linux Electron build for the selected feed.
+On Linux x64, run `pnpm build && node scripts/dist.mjs --linux` to produce `release/Pola-<version>-x64.deb`, `release/Pola-<version>-x64.rpm` and `release/Pola-<version>-x64.AppImage`. The `.deb` and `.rpm` packages install under `/opt/Pola`, add the `pola` launcher in `/usr/bin`, a desktop entry named `com.polabrowser.pola.desktop`, icons, `http`/`https` and `text/html` handlers, and on Ubuntu 24+ an AppArmor profile that allows user namespaces so Chromium keeps its sandbox. Building the `.rpm` target needs `rpmbuild` (`rpm` on Debian/Ubuntu, `rpm-build` on Fedora); on the Mac install it with `brew install rpm`. Building from source on the Mac for Linux is done by `pnpm release --local`, which downloads the Linux Electron build for the selected feed.
+
+The AppImage starts from `resources/AppRun`, not from electron-builder's own launcher, which adds `--no-sandbox` by itself when user namespaces are restricted. `patches/app-builder-lib@26.18.0.patch` puts it in the package and fails the build if it is missing: carry the patch over when updating electron-builder. `toolsets.appimage` selects the static runtime, which does not need `libfuse2`.
 
 ## Cloud Sync (Google Drive)
 
@@ -147,6 +149,7 @@ An interrupted run leaves a draft at most: the next run empties it and uploads a
 | `Pola-<version>-x64-Setup.exe` | Download page (`windows`) |
 | `Pola-<version>-x64.deb` | Download page and `linux` in the manifest |
 | `Pola-<version>-x64.rpm` | Download page and `linuxRpm` in the manifest |
+| `Pola-x64.AppImage` | Download page and `linuxAppImage` in the manifest. The name has no version, so an update keeps the path that the AppArmor profile allows |
 | `latest.json` | Update feed and download page, uploaded last |
 
 The feeds on polabrowser.com serve the `latest.json` of the newest GitHub release, pre-releases included (`app/updates` in the landing site), so never publish a GitHub Release by hand without `latest.json`.

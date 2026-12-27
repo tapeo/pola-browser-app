@@ -34,7 +34,7 @@ function installHint(): string {
     return t('Download the installer, quit Pola and run it. Your data stays in place.')
   }
   if (platform === 'linux') {
-    return t('Download the .deb or .rpm package, quit Pola and install it. Your data stays in place.')
+    return t('Download the .deb, .rpm or AppImage, quit Pola and replace the installed version. Your data stays in place.')
   }
   return t('Download the DMG, quit Pola and drag the new version to Applications. Your data stays in place.')
 }

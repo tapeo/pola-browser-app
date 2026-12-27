@@ -3,6 +3,7 @@ import path from 'node:path'
 import { app, shell } from 'electron'
 import { platformCopy } from '@/shared/common/platform'
 import type { Settings, SyncStatus, SyncView } from '@/shared/common/types'
+import { restartApp } from '@/shared/main/app-image'
 import { showMessage } from '@/shared/main/dialogs'
 import type { FeatureContext } from '@/shared/main/feature'
 import { AUTH_TIMEOUT_MS, resolveSyncAuthUrl } from '../shared/config'
@@ -428,8 +429,7 @@ async function downloadLocal(
   repo.flush()
   ctx.store.flush()
   setStatus('success', null)
-  app.relaunch()
-  app.exit(0)
+  restartApp()
 }
 
 async function handleConflict(
