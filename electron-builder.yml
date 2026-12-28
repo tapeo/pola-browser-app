@@ -1,6 +1,6 @@
 appId: com.polabrowser.pola
 productName: Pola
-buildVersion: "1025"
+buildVersion: "1026"
 copyright: Copyright © 2026 Matteo Ricupero
 directories:
   output: release
