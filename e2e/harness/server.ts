@@ -46,6 +46,7 @@ export interface TestServer {
 
 export async function startServer(): Promise<TestServer> {
   const requests: string[] = []
+  const pendingSlow = new Set<() => void>()
   let serveRootFavicon = true
   const server = http.createServer((req, res) => {
     const parsed = new URL(req.url ?? '/', 'http://127.0.0.1')
@@ -80,6 +81,8 @@ export async function startServer(): Promise<TestServer> {
         <h1 id="title">Page one</h1>
         <a id="next" href="/page2">Go to page 2</a>
         <a id="download" href="/file.bin" download>Download</a>
+        <a id="slow" href="/slow.bin" download>Slow download</a>
+        <a id="fail" href="/fail.bin" download>Failing download</a>
         <a id="popup" href="/popup" target="_blank">Open popup</a>
         <button id="openwindow" onclick="window.open('/page2','','width=400,height=300')">Window</button>
         <button id="blank" onclick="window.open('/page2')">No size</button>
@@ -190,6 +193,70 @@ export async function startServer(): Promise<TestServer> {
         'content-length': String(size)
       })
       res.end(Buffer.alloc(size, 7))
+      return
+    }
+    if (parsed.pathname === '/slow.bin') {
+      const size = 800000
+      const chunks = 16
+      res.writeHead(200, {
+        'content-type': 'application/octet-stream',
+        'content-disposition': 'attachment; filename="slow-download.bin"',
+        'content-length': String(size)
+      })
+      const chunk = Buffer.alloc(size / chunks, 7)
+      let sent = 0
+      const timer = setInterval(() => {
+        if (res.destroyed) {
+          stop()
+          return
+        }
+        if (sent >= chunks) {
+          res.end()
+          stop()
+          return
+        }
+        res.write(chunk)
+        sent += 1
+      }, 120)
+      const stop = () => {
+        clearInterval(timer)
+        pendingSlow.delete(stop)
+        if (!res.writableEnded && !res.destroyed) {
+          res.destroy()
+        }
+      }
+      pendingSlow.add(stop)
+      res.on('close', () => {
+        clearInterval(timer)
+        pendingSlow.delete(stop)
+      })
+      return
+    }
+    if (parsed.pathname === '/fail.bin') {
+      const size = 800000
+      res.writeHead(200, {
+        'content-type': 'application/octet-stream',
+        'content-disposition': 'attachment; filename="fail-download.bin"',
+        'content-length': String(size),
+        connection: 'close'
+      })
+      res.write(Buffer.alloc(50000, 7))
+      const timer = setTimeout(() => {
+        pendingSlow.delete(stop)
+        res.socket?.resetAndDestroy()
+      }, 1500)
+      const stop = () => {
+        clearTimeout(timer)
+        pendingSlow.delete(stop)
+        if (!res.writableEnded && !res.destroyed) {
+          res.destroy()
+        }
+      }
+      pendingSlow.add(stop)
+      res.on('close', () => {
+        clearTimeout(timer)
+        pendingSlow.delete(stop)
+      })
       return
     }
     if (parsed.pathname === '/media') {
@@ -460,6 +527,9 @@ export async function startServer(): Promise<TestServer> {
     requests,
     close: () =>
       new Promise<void>((resolve) => {
+        for (const stop of [...pendingSlow]) {
+          stop()
+        }
         server.close(() => resolve())
       })
   }

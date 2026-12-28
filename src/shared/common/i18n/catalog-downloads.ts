@@ -10,6 +10,7 @@ export const downloadsMessages = {
   Interrupted: { en: 'Interrupted', it: 'Interrotto', fr: 'Interrompu', de: 'Unterbrochen', es: 'Interrumpido' },
   'Download failed': { en: 'Download failed', it: 'Download non riuscito', fr: 'Échec du téléchargement', de: 'Download fehlgeschlagen', es: 'Error de descarga' },
   Dismiss: { en: 'Dismiss', it: 'Chiudi', fr: 'Fermer', de: 'Ausblenden', es: 'Descartar' },
+  'Hide, the download continues': { en: 'Hide, the download continues', it: 'Nascondi, il download continua', fr: 'Masquer, le téléchargement continue', de: 'Ausblenden, der Download läuft weiter', es: 'Ocultar, la descarga continúa' },
   'No downloads': { en: 'No downloads', it: 'Nessun download', fr: 'Aucun téléchargement', de: 'Keine Downloads', es: 'No hay descargas' },
   'Files you download appear here.': { en: 'Files you download appear here.', it: 'I file scaricati compaiono qui.', fr: 'Les fichiers téléchargés apparaissent ici.', de: 'Heruntergeladene Dateien erscheinen hier.', es: 'Los archivos descargados aparecen aquí.' },
   'Clear list': { en: 'Clear list', it: 'Svuota elenco', fr: 'Effacer la liste', de: 'Liste leeren', es: 'Borrar lista' },

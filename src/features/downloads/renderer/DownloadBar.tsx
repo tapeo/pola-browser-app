@@ -16,8 +16,7 @@ interface Props {
 const FINISHED_VISIBLE_MS = 8000
 const DONE_VISIBLE_MS = 1400
 
-function activeBar(view: ViewState) {
-  const active = view.downloads.filter(isActive)
+function activeBar(view: ViewState, active: DownloadItemView[], hide: (ids: string[]) => void) {
   let icon = <Icon name="download" size={20} />
   let title = ''
   let stateText = ''
@@ -32,9 +31,9 @@ function activeBar(view: ViewState) {
     if (item.state === 'paused') {
       stateText = t('Paused · {folder}', { folder })
     } else if (item.totalBytes > 0) {
-      stateText = `${t('{received} of {total}', { received: formatBytes(item.receivedBytes, currentLocale()), total: formatBytes(item.totalBytes, currentLocale()) })} · ${folder}`
+      stateText = t('{received} of {total}', { received: formatBytes(item.receivedBytes, currentLocale()), total: formatBytes(item.totalBytes, currentLocale()) })
     } else {
-      stateText = `${formatBytes(item.receivedBytes, currentLocale())} · ${folder}`
+      stateText = formatBytes(item.receivedBytes, currentLocale())
     }
     progress = progressPercent(item)
   } else {
@@ -67,6 +66,14 @@ function activeBar(view: ViewState) {
             {stateText}
           </span>
         </button>
+        <div className="download-bar-actions">
+          <IconButton
+            small
+            icon="close"
+            label={t('Hide, the download continues')}
+            onClick={() => hide(active.map((item) => item.id))}
+          />
+        </div>
       </div>
       <div className="download-bar-progress">
         <ProgressBar percent={progress} />
@@ -75,10 +82,19 @@ function activeBar(view: ViewState) {
   )
 }
 
-function recentTerminalBar(view: ViewState, now: number, dismissed: string[], dismiss: (id: string) => void) {
+function recentTerminalBar(
+  view: ViewState,
+  now: number,
+  dismissed: string[],
+  hiddenActive: string[],
+  dismiss: (id: string) => void
+) {
   let latest: DownloadItemView | null = null
   for (const item of view.downloads) {
     if (dismissed.includes(item.id)) {
+      continue
+    }
+    if (hiddenActive.includes(item.id) && item.state !== 'interrupted') {
       continue
     }
     let eligible = false
@@ -155,6 +171,7 @@ function recentTerminalBar(view: ViewState, now: number, dismissed: string[], di
 export function DownloadBar({ view }: Props) {
   const [now, setNow] = useState(() => Date.now())
   const [dismissed, setDismissed] = useState<string[]>([])
+  const [hiddenActive, setHiddenActive] = useState<string[]>([])
 
   useEffect(() => {
     let latestEndedAt = 0
@@ -174,9 +191,20 @@ export function DownloadBar({ view }: Props) {
     return () => clearTimeout(timer)
   }, [view.downloads])
 
-  const hasActive = view.downloads.some(isActive)
-  if (hasActive) {
-    return activeBar(view)
+  const hide = (ids: string[]) => {
+    setHiddenActive((current) => {
+      const next = [...current]
+      for (const id of ids) {
+        if (!next.includes(id)) {
+          next.push(id)
+        }
+      }
+      return next
+    })
+  }
+  const active = view.downloads.filter((item) => isActive(item) && !hiddenActive.includes(item.id))
+  if (active.length > 0) {
+    return activeBar(view, active, hide)
   }
   const dismiss = (id: string) => {
     setDismissed((ids) => {
@@ -186,7 +214,7 @@ export function DownloadBar({ view }: Props) {
       return [...ids, id]
     })
   }
-  return recentTerminalBar(view, now, dismissed, dismiss)
+  return recentTerminalBar(view, now, dismissed, hiddenActive, dismiss)
 }
 
 function useDownloadDone(items: DownloadItemView[]): boolean {
