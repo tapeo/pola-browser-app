@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { MediaInfo } from '@/shared/common/types'
 import {
   emptyMediaInfo,
+  isAudioOnly,
   pickFrameState,
   playbackCanOpenSession,
   sameMediaInfo,
@@ -71,6 +72,7 @@ describe('sameMediaInfo', () => {
     expect(sameMediaInfo(mediaInfo(), mediaInfo({ artist: 'Artist' }))).toBe(false)
     expect(sameMediaInfo(mediaInfo(), mediaInfo({ playing: true }))).toBe(false)
     expect(sameMediaInfo(mediaInfo(), mediaInfo({ hasVideo: true }))).toBe(false)
+    expect(sameMediaInfo(mediaInfo(), mediaInfo({ canPlayPause: true }))).toBe(false)
     expect(sameMediaInfo(mediaInfo(), mediaInfo({ canPrev: true }))).toBe(false)
     expect(sameMediaInfo(mediaInfo(), mediaInfo({ canNext: true }))).toBe(false)
     expect(sameMediaInfo(mediaInfo(), mediaInfo({ artwork: 'art' }))).toBe(false)
@@ -131,6 +133,23 @@ describe('session opening', () => {
     })
     expect(tabPlayingWithSound(fallback)).toBe(true)
     expect(playbackCanOpenSession(fallback)).toBe(true)
+  })
+})
+
+describe('isAudioOnly', () => {
+  it('is true only when no frame has a media element', () => {
+    const audioOnly = tab('audio', {
+      frames: [frame({ hasElement: false, hasMedia: false, info: mediaInfo({ playing: false }) })]
+    })
+    expect(isAudioOnly(audioOnly)).toBe(true)
+    expect(isAudioOnly(tab('media'))).toBe(false)
+    const mixed = tab('mixed', {
+      frames: [
+        frame({ hasElement: false, hasMedia: false, info: mediaInfo({ playing: false }) }),
+        frame()
+      ]
+    })
+    expect(isAudioOnly(mixed)).toBe(false)
   })
 })
 
@@ -204,6 +223,19 @@ describe('selectMediaBarTab', () => {
       frames: [frame({ info: mediaInfo({ playing: true }) })]
     })
     expect(selectMediaBarTab([resumed], 1000)).toBeNull()
+  })
+
+  it('keeps playing stable across audible changes when canPlayPause is reported', () => {
+    const silent = tab('media', {
+      audible: false,
+      frames: [frame({ hasElement: false, hasMedia: false, info: mediaInfo({ playing: true, canPlayPause: true }), sound: false })]
+    })
+    const loud = tab('media', {
+      audible: true,
+      frames: [frame({ hasElement: false, hasMedia: false, info: mediaInfo({ playing: true, canPlayPause: true }), sound: false })]
+    })
+    expect(selectMediaBarTab([silent], 1000)?.playing).toBe(true)
+    expect(selectMediaBarTab([loud], 1000)?.playing).toBe(true)
   })
 
   it('uses the audible fallback for metadata-free sessions', () => {

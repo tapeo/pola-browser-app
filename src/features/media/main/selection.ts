@@ -43,6 +43,7 @@ export function emptyMediaInfo(): MediaInfo {
     artwork: '',
     playing: false,
     hasVideo: false,
+    canPlayPause: false,
     canPrev: false,
     canNext: false
   }
@@ -55,6 +56,7 @@ export function sameMediaInfo(left: MediaInfo, right: MediaInfo): boolean {
     left.artwork === right.artwork &&
     left.playing === right.playing &&
     left.hasVideo === right.hasVideo &&
+    left.canPlayPause === right.canPlayPause &&
     left.canPrev === right.canPrev &&
     left.canNext === right.canNext
   )
@@ -131,6 +133,10 @@ export function playbackCanOpenSession(tab: MediaTabSnapshot): boolean {
   return !isShortMedia(frame.duration)
 }
 
+export function isAudioOnly(tab: MediaTabSnapshot): boolean {
+  return !tab.frames.some((frame) => frame.hasElement)
+}
+
 export function tabKeepsSession(tab: MediaTabSnapshot): boolean {
   if (tab.audible) {
     return true
@@ -160,7 +166,7 @@ export function selectMediaBarTab(tabs: readonly MediaTabSnapshot[], now: number
       info = frame.info
     }
     let playing = false
-    if (frame && frame.hasElement) {
+    if (frame && (frame.hasElement || frame.info.canPlayPause)) {
       playing = frame.info.playing
     } else if (tab.audible) {
       playing = true

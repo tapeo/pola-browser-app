@@ -34,6 +34,7 @@ test('media: bar when the playing tab is not visible, play/pause, mute', async (
       return Boolean(current.mediaBar && current.mediaBar.title === 'Test track' && current.mediaBar.artist === 'Test artist')
     }, 10000)
     const bar = (await view()).mediaBar
+    expect(bar?.canPlayPause).toBe(true)
     expect(bar?.canPrev).toBe(true)
     expect(bar?.canNext).toBe(true)
     expect(bar?.playing).toBe(true)
@@ -81,6 +82,50 @@ test('media: bar when the playing tab is not visible, play/pause, mute', async (
     await waitFor(async () => (await view()).mediaBar === null)
     const pipResult = await invokeFromPage(page, 'media.pip', { tabId: mediaTab })
     expect((pipResult as { ok: boolean }).ok).toBe(true)
+  } finally {
+    await launched.app.close()
+    await cleanupUserData(launched.userDataDir)
+    await server.close()
+  }
+})
+
+test('media: call without media elements has no play/pause and stays dismissed', async () => {
+  const server = await startServer()
+  const launched = await launchApp()
+  try {
+    const { page, view, app } = launched
+    await invokeFromPage(page, 'tabs.create', { url: `${server.url}/call` })
+    await waitFor(async () => {
+      const current = await view()
+      const id = current.activeTabId
+      return Boolean(id && current.tabs[id].runtime.loaded && current.tabs[id].record.url.includes('/call'))
+    })
+    const callTab = (await view()).activeTabId as string
+    await execInTab(app, callTab, 'window.setSound(true)')
+    await waitFor(async () => (await view()).tabs[callTab].runtime.audible === true, 10000)
+
+    await invokeFromPage(page, 'tabs.create', { url: `${server.url}/page1` })
+    const otherTab = (await view()).activeTabId as string
+    await waitFor(async () => {
+      const current = await view()
+      return current.activeTabId !== null && current.activeTabId !== callTab && Boolean(current.mediaBar)
+    }, 15000)
+    const bar = (await view()).mediaBar
+    expect(bar?.canPlayPause).toBe(false)
+
+    await execInTab(app, callTab, 'window.setSound(false)')
+    await waitFor(async () => (await view()).tabs[callTab].runtime.audible === false, 5000)
+    await new Promise((resolve) => setTimeout(resolve, 6000))
+    expect((await view()).mediaBar).not.toBeNull()
+
+    await invokeFromPage(page, 'media.dismiss', { tabId: callTab })
+    await waitFor(async () => (await view()).mediaBar === null)
+    await new Promise((resolve) => setTimeout(resolve, 6000))
+    await execInTab(app, callTab, 'window.setSound(true)')
+    await waitFor(async () => (await view()).tabs[callTab].runtime.audible === true, 5000)
+    await new Promise((resolve) => setTimeout(resolve, 6500))
+    expect((await view()).mediaBar).toBeNull()
+    expect((await view()).activeTabId).toBe(otherTab)
   } finally {
     await launched.app.close()
     await cleanupUserData(launched.userDataDir)

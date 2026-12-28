@@ -54,6 +54,19 @@ export const MEDIA_SHIM = `(function () {
           }
         });
       }
+      var playbackDescriptor = Object.getOwnPropertyDescriptor(MediaSession.prototype, 'playbackState');
+      if (playbackDescriptor && playbackDescriptor.set) {
+        Object.defineProperty(session, 'playbackState', {
+          configurable: true,
+          get: function () {
+            return playbackDescriptor.get ? playbackDescriptor.get.call(session) : 'none';
+          },
+          set: function (value) {
+            playbackDescriptor.set.call(session, value);
+            report();
+          }
+        });
+      }
     }
   } catch (e) {}
   function allMedia() {
@@ -88,6 +101,15 @@ export const MEDIA_SHIM = `(function () {
   function isPlaying(el) {
     return !!el && !el.paused && !el.ended;
   }
+  function isStream(el) {
+    try { return !!el && el.srcObject instanceof MediaStream; } catch (e) { return false; }
+  }
+  function playbackState() {
+    try {
+      var session = navigator.mediaSession;
+      return session ? String(session.playbackState || 'none') : 'none';
+    } catch (e) { return 'none'; }
+  }
   function report() {
     var el = primary({ videoOnly: false, playingOnly: true });
     if (el) { lastActive = el; }
@@ -95,6 +117,14 @@ export const MEDIA_SHIM = `(function () {
     var playing = isPlaying(el);
     var hasVideo = false;
     if (el && el.tagName === 'VIDEO') { hasVideo = true; }
+    var canPlayPause = false;
+    if (el) {
+      canPlayPause = !isStream(el);
+    } else {
+      var state = playbackState();
+      canPlayPause = !!(handlers.play && handlers.pause) && state !== 'none';
+      if (canPlayPause) { playing = state === 'playing'; }
+    }
     var duration = null;
     if (el) {
       try {
@@ -118,6 +148,7 @@ export const MEDIA_SHIM = `(function () {
       artwork: meta.artwork || '',
       playing: playing,
       hasVideo: hasVideo,
+      canPlayPause: canPlayPause,
       canPrev: !!handlers.previoustrack,
       canNext: !!handlers.nexttrack,
       hasElement: !!el,
@@ -130,6 +161,7 @@ export const MEDIA_SHIM = `(function () {
   function pauseAll() {
     var list = allMedia();
     for (var i = 0; i < list.length; i++) {
+      if (isStream(list[i])) { continue; }
       if (!list[i].paused) { try { list[i].pause(); } catch (e) {} }
     }
   }
@@ -148,15 +180,21 @@ export const MEDIA_SHIM = `(function () {
       var playingEl = primary({ videoOnly: false, playingOnly: true });
       if (playingEl) {
         lastActive = playingEl;
+        if (isStream(playingEl)) { return; }
         pauseAll();
         return;
       }
       var any = primary({ videoOnly: false, playingOnly: false });
       if (any) {
+        if (isStream(any)) { return; }
         playPrimary();
         return;
       }
-      if (handlers.play) { try { handlers.play(); } catch (e) {} }
+      if (playbackState() === 'playing') {
+        if (handlers.pause) { try { handlers.pause(); } catch (e) {} }
+      } else if (handlers.play) {
+        try { handlers.play(); } catch (e) {}
+      }
       return;
     }
     if (cmd === 'pause') {

@@ -55,13 +55,15 @@ export function MediaBar({ view }: Props) {
           {bar.canPrev ? (
             <IconButton small icon="prev" label={t('Previous')} onClick={() => void invoke('media.prev', { tabId: bar.tabId })} />
           ) : null}
-          <IconButton
-            small
-            className="media-play"
-            icon={bar.playing ? 'pause' : 'play'}
-            label={bar.playing ? t('Pause') : t('Play')}
-            onClick={() => void invoke('media.playPause', { tabId: bar.tabId })}
-          />
+          {bar.canPlayPause ? (
+            <IconButton
+              small
+              className="media-play"
+              icon={bar.playing ? 'pause' : 'play'}
+              label={bar.playing ? t('Pause') : t('Play')}
+              onClick={() => void invoke('media.playPause', { tabId: bar.tabId })}
+            />
+          ) : null}
           {bar.canNext ? (
             <IconButton small icon="next" label={t('Next')} onClick={() => void invoke('media.next', { tabId: bar.tabId })} />
           ) : null}

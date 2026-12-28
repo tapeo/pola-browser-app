@@ -246,6 +246,7 @@ export interface MediaInfo {
   artwork: string
   playing: boolean
   hasVideo: boolean
+  canPlayPause: boolean
   canPrev: boolean
   canNext: boolean
 }

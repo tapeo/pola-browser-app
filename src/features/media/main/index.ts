@@ -7,6 +7,7 @@ import { getTabManager, withOwnerTab } from '@/features/tabs/main'
 import { getTabsSlice } from '@/features/tabs/main'
 import { isPrivateProfileId } from '@/shared/common/profiles'
 import {
+  isAudioOnly,
   pickFrameState,
   playbackCanOpenSession,
   sameMediaInfo,
@@ -33,6 +34,7 @@ interface TabMediaState extends MediaFrameSnapshot {
 interface SessionState {
   opened: boolean
   dismissed: boolean
+  audioOnly: boolean
   activityAt: number
   visibleAfter: number
   wasPlaying: boolean
@@ -44,6 +46,8 @@ interface SessionState {
 
 const SESSION_OPEN_DELAY_MS = 1000
 const SESSION_MISSING_GRACE_MS = 3000
+const SESSION_OPEN_DELAY_AUDIO_ONLY_MS = 5000
+const SESSION_MISSING_GRACE_AUDIO_ONLY_MS = 30000
 const TAB_SWITCH_SHOW_DELAY_MS = 500
 
 const PIP_SCRIPT = `(function () {
@@ -167,6 +171,7 @@ function createSessionState(): SessionState {
   return {
     opened: false,
     dismissed: false,
+    audioOnly: false,
     activityAt: 0,
     visibleAfter: 0,
     wasPlaying: false,
@@ -197,8 +202,11 @@ function syncTabSession(tabId: string): void {
   }
   const existing = sessions.get(tabId)
   if (existing && existing.opened) {
+    if (existing.dismissed) {
+      return
+    }
     const nowPlaying = tabPlayingWithSound(snapshot)
-    if (nowPlaying && !existing.wasPlaying) {
+    if (nowPlaying && !existing.wasPlaying && !existing.audioOnly) {
       existing.activityAt = Date.now()
     }
     existing.wasPlaying = nowPlaying
@@ -220,7 +228,7 @@ function syncTabSession(tabId: string): void {
           endSession(tabId)
         }
         ctxRef?.ui.notify()
-      }, SESSION_MISSING_GRACE_MS)
+      }, existing.audioOnly ? SESSION_MISSING_GRACE_AUDIO_ONLY_MS : SESSION_MISSING_GRACE_MS)
     }
     return
   }
@@ -252,11 +260,12 @@ function syncTabSession(tabId: string): void {
     }
     current.opened = true
     current.pendingSince = null
+    current.audioOnly = isAudioOnly(latest)
     current.activityAt = Date.now()
     current.wasPlaying = true
     current.dismissed = false
     ctxRef?.ui.notify()
-  }, SESSION_OPEN_DELAY_MS)
+  }, isAudioOnly(snapshot) ? SESSION_OPEN_DELAY_AUDIO_ONLY_MS : SESSION_OPEN_DELAY_MS)
 }
 
 function scheduleVisibleAfter(tabId: string, state: SessionState): void {
@@ -320,6 +329,7 @@ function getMediaBarView(): MediaBarView | null {
     artwork,
     playing: selected.playing,
     hasVideo: info.hasVideo,
+    canPlayPause: info.canPlayPause,
     canPrev: info.canPrev,
     canNext: info.canNext
   }
@@ -461,6 +471,7 @@ export function registerMedia(ctx: FeatureContext): void {
       artwork: typeof raw.artwork === 'string' ? raw.artwork : '',
       playing: Boolean(raw.playing),
       hasVideo: Boolean(raw.hasVideo),
+      canPlayPause: Boolean(raw.canPlayPause),
       canPrev: Boolean(raw.canPrev),
       canNext: Boolean(raw.canNext)
     }
@@ -642,6 +653,10 @@ export function registerMedia(ctx: FeatureContext): void {
       const state = sessions.get(args.tabId)
       if (state && state.opened) {
         state.dismissed = true
+        if (state.missingTimer !== null) {
+          clearTimeout(state.missingTimer)
+          state.missingTimer = null
+        }
       }
       ctx.ui.notify()
       return true

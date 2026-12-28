@@ -212,6 +212,25 @@ export async function startServer(): Promise<TestServer> {
       </body></html>`)
       return
     }
+    if (parsed.pathname === '/call') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(`<!doctype html><html><head><title>Call Test</title></head><body>
+        <script>
+          window.ctx = new AudioContext();
+          window.osc = window.ctx.createOscillator();
+          window.gain = window.ctx.createGain();
+          window.gain.gain.value = 0;
+          window.osc.connect(window.gain);
+          window.gain.connect(window.ctx.destination);
+          window.osc.start();
+          window.setSound = function (on) {
+            if (window.ctx.state === 'suspended') { window.ctx.resume(); }
+            window.gain.gain.value = on ? 0.2 : 0;
+          };
+        </script>
+      </body></html>`)
+      return
+    }
     if (parsed.pathname === '/video.webm') {
       const file = path.join(__dirname, 'fixtures', 'video.webm')
       const data = fs.readFileSync(file)

@@ -35,6 +35,7 @@ window.addEventListener('message', (event) => {
       artwork: typeof payload.artwork === 'string' && payload.artwork.length < 2000 ? payload.artwork : '',
       playing: Boolean(payload.playing),
       hasVideo: Boolean(payload.hasVideo),
+      canPlayPause: Boolean(payload.canPlayPause),
       canPrev: Boolean(payload.canPrev),
       canNext: Boolean(payload.canNext),
       hasElement: Boolean(payload.hasElement),
