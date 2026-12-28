@@ -125,9 +125,6 @@ rpm:
     - alsa-lib
 appImage:
   artifactName: Pola-${version}-x64.${ext}
-  desktop:
-    entry:
-      X-AppImage-Homepage: https://polabrowser.com
 toolsets:
   appimage: 1.0.3
 nsis:

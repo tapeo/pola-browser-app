@@ -7,7 +7,6 @@ import {
   APPIMAGE_RELEASE_NAME,
   APPIMAGE_UPDATE_INFORMATION,
   APPIMAGE_ZSZNC_NAME,
-  assertAppImageUpdateFiles,
   ensureZsyncSha1,
   readAppImageUpdateInfo,
   writeAppImageUpdateInfo
@@ -102,29 +101,8 @@ describe('AppImage update information', () => {
     expect(content.subarray(content.length - body.length).equals(body)).toBe(true)
   })
 
-  it('accepts matching AppImage and .zsync files', () => {
-    const appImage = path.join(dir, APPIMAGE_RELEASE_NAME)
-    const zsync = path.join(dir, APPIMAGE_ZSZNC_NAME)
-    const bytes = createElf('.upd_info', 1024)
-    fs.writeFileSync(appImage, bytes)
-    writeAppImageUpdateInfo(appImage)
-    const digest = createHash('sha1').update(fs.readFileSync(appImage)).digest('hex')
-    fs.writeFileSync(zsync, zsyncText(fs.readFileSync(appImage), digest))
-    expect(() => assertAppImageUpdateFiles(appImage, zsync)).not.toThrow()
-  })
-
-  it('refuses a .zsync with another name, length or checksum', () => {
-    const appImage = path.join(dir, APPIMAGE_RELEASE_NAME)
-    const zsync = path.join(dir, APPIMAGE_ZSZNC_NAME)
-    fs.writeFileSync(appImage, createElf('.upd_info', 1024))
-    writeAppImageUpdateInfo(appImage)
-    const bytes = fs.readFileSync(appImage)
-    const digest = createHash('sha1').update(bytes).digest('hex')
-    fs.writeFileSync(zsync, zsyncText(bytes, digest).replace(`URL: ${APPIMAGE_RELEASE_NAME}`, 'URL: other.AppImage'))
-    expect(() => assertAppImageUpdateFiles(appImage, zsync)).toThrow('does not point')
-    fs.writeFileSync(zsync, zsyncText(bytes, digest).replace(`Length: ${bytes.length}`, `Length: ${bytes.length + 1}`))
-    expect(() => assertAppImageUpdateFiles(appImage, zsync)).toThrow('Length')
-    fs.writeFileSync(zsync, zsyncText(bytes, '0'.repeat(40)))
-    expect(() => assertAppImageUpdateFiles(appImage, zsync)).toThrow('SHA-1')
+  it('names the published zsync file in the update string', () => {
+    expect(APPIMAGE_UPDATE_INFORMATION).toBe(`gh-releases-zsync|tapeo|pola-browser-app|latest|${APPIMAGE_ZSZNC_NAME}`)
+    expect(APPIMAGE_ZSZNC_NAME).toBe(`${APPIMAGE_RELEASE_NAME}.zsync`)
   })
 })

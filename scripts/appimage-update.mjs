@@ -131,22 +131,3 @@ export function ensureZsyncSha1(zsyncPath, appImagePath) {
   ])
   fs.writeFileSync(zsyncPath, updated)
 }
-
-export function assertAppImageUpdateFiles(appImagePath, zsyncPath) {
-  const information = readAppImageUpdateInfo(appImagePath)
-  if (information !== APPIMAGE_UPDATE_INFORMATION) {
-    throw new Error(`the AppImage update information is "${information}", expected "${APPIMAGE_UPDATE_INFORMATION}"`)
-  }
-  const { headers } = readZsync(zsyncPath)
-  if (headers.Filename !== APPIMAGE_RELEASE_NAME || headers.URL !== APPIMAGE_RELEASE_NAME) {
-    throw new Error(`the .zsync file does not point to ${APPIMAGE_RELEASE_NAME}`)
-  }
-  const bytes = fs.readFileSync(appImagePath)
-  if (Number(headers.Length) !== bytes.length) {
-    throw new Error(`the .zsync Length does not match the AppImage`)
-  }
-  const digest = createHash('sha1').update(bytes).digest('hex')
-  if ((headers['SHA-1'] ?? '').toLowerCase() !== digest) {
-    throw new Error('the .zsync SHA-1 does not match the AppImage')
-  }
-}

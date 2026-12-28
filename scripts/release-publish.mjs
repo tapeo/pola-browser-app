@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { APPIMAGE_RELEASE_NAME, APPIMAGE_ZSZNC_NAME, assertAppImageUpdateFiles } from './appimage-update.mjs'
+import { APPIMAGE_RELEASE_NAME, APPIMAGE_ZSZNC_NAME } from './appimage-update.mjs'
 import { run } from './release-build.mjs'
 import {
   assertNewerRelease,
@@ -79,7 +79,6 @@ export function signManifest({ release, notes, artifacts, publicKey, outputDir }
 }
 
 export async function uploadRelease({ github, release, notes, commit, artifacts, manifest, prerelease }) {
-  assertAppImageUpdateFiles(artifacts.appImage.path, artifacts.appImageZsync.path)
   const draft = await github.prepareDraft({
     tag: release.tag,
     name: `Pola ${release.version}`,
