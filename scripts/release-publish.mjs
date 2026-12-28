@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { APPIMAGE_RELEASE_NAME, APPIMAGE_ZSZNC_NAME } from './appimage-update.mjs'
+import { APPIMAGE_RELEASE_NAME, APPIMAGE_ZSYNC_NAME } from './appimage-update.mjs'
 import { run } from './release-build.mjs'
 import {
   assertNewerRelease,
@@ -27,7 +27,7 @@ function publishedAppImage(artifacts) {
 }
 
 function publishedAppImageZsync(artifacts) {
-  return { ...artifacts.appImageZsync, name: APPIMAGE_ZSZNC_NAME }
+  return { ...artifacts.appImageZsync, name: APPIMAGE_ZSYNC_NAME }
 }
 
 export async function assertNewerThanPublished(release, publicKey) {

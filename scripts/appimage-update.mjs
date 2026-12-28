@@ -2,8 +2,8 @@ import fs from 'node:fs'
 import { createHash } from 'node:crypto'
 
 export const APPIMAGE_RELEASE_NAME = 'Pola-x64.AppImage'
-export const APPIMAGE_ZSZNC_NAME = 'Pola-x64.AppImage.zsync'
-export const APPIMAGE_UPDATE_INFORMATION = `gh-releases-zsync|tapeo|pola-browser-app|latest|${APPIMAGE_ZSZNC_NAME}`
+export const APPIMAGE_ZSYNC_NAME = 'Pola-x64.AppImage.zsync'
+export const APPIMAGE_UPDATE_INFORMATION = `gh-releases-zsync|tapeo|pola-browser-app|latest|${APPIMAGE_ZSYNC_NAME}`
 
 const ELF_MAGIC = Buffer.from([0x7f, 0x45, 0x4c, 0x46])
 const ELF_HEADER_SIZE = 64

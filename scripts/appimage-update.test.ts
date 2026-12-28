@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   APPIMAGE_RELEASE_NAME,
   APPIMAGE_UPDATE_INFORMATION,
-  APPIMAGE_ZSZNC_NAME,
+  APPIMAGE_ZSYNC_NAME,
   ensureZsyncSha1,
   readAppImageUpdateInfo,
   writeAppImageUpdateInfo
@@ -89,7 +89,7 @@ describe('AppImage update information', () => {
 
   it('adds the legacy SHA-1 header to a .zsync without one', () => {
     const appImage = path.join(dir, APPIMAGE_RELEASE_NAME)
-    const zsync = path.join(dir, APPIMAGE_ZSZNC_NAME)
+    const zsync = path.join(dir, APPIMAGE_ZSYNC_NAME)
     const bytes = createElf('.upd_info', 1024)
     fs.writeFileSync(appImage, bytes)
     const body = Buffer.from([0, 1, 2, 3])
@@ -102,7 +102,7 @@ describe('AppImage update information', () => {
   })
 
   it('names the published zsync file in the update string', () => {
-    expect(APPIMAGE_UPDATE_INFORMATION).toBe(`gh-releases-zsync|tapeo|pola-browser-app|latest|${APPIMAGE_ZSZNC_NAME}`)
-    expect(APPIMAGE_ZSZNC_NAME).toBe(`${APPIMAGE_RELEASE_NAME}.zsync`)
+    expect(APPIMAGE_UPDATE_INFORMATION).toBe(`gh-releases-zsync|tapeo|pola-browser-app|latest|${APPIMAGE_ZSYNC_NAME}`)
+    expect(APPIMAGE_ZSYNC_NAME).toBe(`${APPIMAGE_RELEASE_NAME}.zsync`)
   })
 })
