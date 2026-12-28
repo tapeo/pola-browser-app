@@ -149,7 +149,8 @@ An interrupted run leaves a draft at most: the next run empties it and uploads a
 | `Pola-<version>-x64-Setup.exe` | Download page (`windows`) |
 | `Pola-<version>-x64.deb` | Download page and `linux` in the manifest |
 | `Pola-<version>-x64.rpm` | Download page and `linuxRpm` in the manifest |
-| `Pola-x64.AppImage` | Download page and `linuxAppImage` in the manifest. The name has no version, so an update keeps the path that the AppArmor profile allows |
+| `Pola-x64.AppImage` | Download page and `linuxAppImage` in the manifest. The name has no version, so an update keeps the path that the AppArmor profile allows. Carries the AppImage update information in `.upd_info` |
+| `Pola-x64.AppImage.zsync` | AppManager and AppImageUpdate, published beside the stable AppImage |
 | `latest.json` | Update feed and download page, uploaded last |
 
 The feeds on polabrowser.com serve the `latest.json` of the newest GitHub release, pre-releases included (`app/updates` in the landing site), so never publish a GitHub Release by hand without `latest.json`.
@@ -163,7 +164,7 @@ Configuration is read from the environment and from `~/.config/pola/release.env`
 - `POLA_PUSH_SERVER_URL`: `wss://push.services.mozilla.com/`
 - `EVS_ACCOUNT_NAME`, `EVS_PASSWD`, and `EVS_PYTHON` when `castlabs-evs` is in a virtualenv: see [DRM](#drm)
 
-The Windows installer built by the workflow is not signed. With `--local`, it is unsigned unless the PFX variables above are set. Azure Trusted Signing needs Windows and does not work from the Mac. Linux packages are unsigned; building the `.rpm` needs `rpmbuild` (`brew install rpm` on the Mac).
+The Windows installer built by the workflow is not signed. With `--local`, it is unsigned unless the PFX variables above are set. Azure Trusted Signing needs Windows and does not work from the Mac. Linux packages are unsigned; building the `.rpm` needs `rpmbuild` (`brew install rpm` on the Mac) and the AppImage `.zsync` needs `zsyncmake` (`brew install zsync` on the Mac).
 
 ## Native passkeys and iCloud Passwords in development
 

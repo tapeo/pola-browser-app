@@ -63,9 +63,9 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
-      - name: Install rpmbuild
+      - name: Install rpmbuild and zsync
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install --yes rpm
+        run: sudo apt-get update && sudo apt-get install --yes rpm zsync
       - run: pnpm install --frozen-lockfile
       - name: Install the castLabs signing client
         if: matrix.platform == 'win'
@@ -83,6 +83,7 @@ jobs:
             release/Pola-*-x64.deb
             release/Pola-*-x64.rpm
             release/Pola-*-x64.AppImage
+            release/Pola-*-x64.AppImage.zsync
             release/Pola-*-build-${{ matrix.platform }}.json
           if-no-files-found: error
           retention-days: 7

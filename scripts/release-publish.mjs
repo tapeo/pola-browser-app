@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { APPIMAGE_RELEASE_NAME, APPIMAGE_ZSZNC_NAME, assertAppImageUpdateFiles } from './appimage-update.mjs'
 import { run } from './release-build.mjs'
 import {
   assertNewerRelease,
@@ -18,12 +19,15 @@ const RELEASES_FEED_URL = `${RELEASES_URL}.atom`
 const LATEST_MANIFEST_URL = `${RELEASES_URL}/latest/download/latest.json`
 const SITE_FEED_URL = 'https://polabrowser.com/updates/v1/mac-arm64/latest.json'
 const STABLE_DMG_NAME = 'Pola-arm64.dmg'
-const STABLE_APPIMAGE_NAME = 'Pola-x64.AppImage'
 const FEED_ATTEMPTS = 12
 const FEED_RETRY_MS = 5000
 
 function publishedAppImage(artifacts) {
-  return { ...artifacts.appImage, name: STABLE_APPIMAGE_NAME }
+  return { ...artifacts.appImage, name: APPIMAGE_RELEASE_NAME }
+}
+
+function publishedAppImageZsync(artifacts) {
+  return { ...artifacts.appImageZsync, name: APPIMAGE_ZSZNC_NAME }
 }
 
 export async function assertNewerThanPublished(release, publicKey) {
@@ -75,6 +79,7 @@ export function signManifest({ release, notes, artifacts, publicKey, outputDir }
 }
 
 export async function uploadRelease({ github, release, notes, commit, artifacts, manifest, prerelease }) {
+  assertAppImageUpdateFiles(artifacts.appImage.path, artifacts.appImageZsync.path)
   const draft = await github.prepareDraft({
     tag: release.tag,
     name: `Pola ${release.version}`,
@@ -90,6 +95,7 @@ export async function uploadRelease({ github, release, notes, commit, artifacts,
     artifacts.deb,
     artifacts.rpm,
     publishedAppImage(artifacts),
+    publishedAppImageZsync(artifacts),
     manifest
   ]
   for (const asset of assets) {

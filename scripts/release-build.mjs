@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
+import { APPIMAGE_RELEASE_NAME, ensureZsyncSha1, writeAppImageUpdateInfo } from './appimage-update.mjs'
 import { buildDistArgs } from './dist.mjs'
 import { resolveCommand } from './run-command.mjs'
 import { verifyVmp } from './vmp.mjs'
@@ -44,7 +45,8 @@ export function platformArtifactNames(version) {
     linux: {
       deb: `Pola-${version}-x64.deb`,
       rpm: `Pola-${version}-x64.rpm`,
-      appImage: `Pola-${version}-x64.AppImage`
+      appImage: `Pola-${version}-x64.AppImage`,
+      appImageZsync: `Pola-${version}-x64.AppImage.zsync`
     }
   }
 }
@@ -113,8 +115,9 @@ export async function buildWindows({ version, buildVersion, publicKey, outputDir
 }
 
 export async function buildLinux({ version, buildVersion, publicKey, outputDir }) {
-  const packages = Object.values(platformArtifactNames(version).linux).map((name) => path.join(outputDir, name))
-  for (const file of packages) {
+  const names = platformArtifactNames(version).linux
+  const files = Object.values(names).map((name) => path.join(outputDir, name))
+  for (const file of files) {
     fs.rmSync(file, { force: true })
   }
   const electronZip = await downloadElectronFor('linux')
@@ -127,11 +130,17 @@ export async function buildLinux({ version, buildVersion, publicKey, outputDir }
     `-c.electronDist=${electronZip}`,
     `-c.directories.output=${outputDir}`
   ])
+  const packages = [names.deb, names.rpm, names.appImage].map((name) => path.join(outputDir, name))
   const missing = packages.filter((file) => !fs.existsSync(file))
   if (missing.length > 0) {
     throw new Error(`electron-builder did not create ${missing.join(', ')}`)
   }
   assertReleaseBundle(path.join(outputDir, 'linux-unpacked', 'resources', 'app.asar'), 'linux-x64', publicKey)
+  const appImage = path.join(outputDir, names.appImage)
+  const zsync = path.join(outputDir, names.appImageZsync)
+  writeAppImageUpdateInfo(appImage)
+  run('zsyncmake', ['-u', APPIMAGE_RELEASE_NAME, '-f', APPIMAGE_RELEASE_NAME, '-o', zsync, appImage])
+  ensureZsyncSha1(zsync, appImage)
   return plan.signingMode
 }
 

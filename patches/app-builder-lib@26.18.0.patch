@@ -2,6 +2,15 @@ diff --git a/out/targets/appimage/AppImageTarget.js b/out/targets/appimage/AppIm
 index 1c5c47e..72b8d6d 100644
 --- a/out/targets/appimage/AppImageTarget.js
 +++ b/out/targets/appimage/AppImageTarget.js
+@@ -28,7 +28,7 @@ class AppImageTarget extends core_1.Target {
+             const args = (_b = this.options.executableArgs) !== null && _b !== void 0 ? _b : defaultArgs;
+             const exec = [exports.APP_RUN_ENTRYPOINT, (0, LinuxTargetHelper_1.buildExecArgs)(args), "%U"].filter(Boolean).join(" ");
+             return helper.computeDesktopEntry(this.options, exec, {
+-                "X-AppImage-Version": `${packager.appInfo.buildVersion}`,
++                "X-AppImage-Version": `${packager.appInfo.version}`,
+             });
+         });
+     }
 @@ -63,6 +63,10 @@ class AppImageTarget extends core_1.Target {
              await stageDir.cleanup();
              return;
