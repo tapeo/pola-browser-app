@@ -14,14 +14,22 @@ const VERTICAL_PAD = NEW_TAB_SHADOW_INSET.top + NEW_TAB_SHADOW_INSET.bottom
 const WINDOW_WIDTH = 1830
 
 function snapshot(overrides: Partial<LayoutSnapshot> = {}): LayoutSnapshot {
+  const sidebarWidth = overrides.sidebarWidth ?? 269
+  let sidebarInset = 0
+  if (sidebarWidth > 0) {
+    sidebarInset = sidebarWidth + (overrides.divider ?? 1)
+  }
   return {
     windowWidth: WINDOW_WIDTH,
     windowHeight: 1000,
-    sidebarWidth: 269,
+    sidebarWidth,
     rightWidth: 0,
     chromeTop: 0,
     topInset: 0,
     divider: 1,
+    gutter: 0,
+    contentRadius: 0,
+    sidebarInset,
     tab: { x: 270, y: 0, width: 1560, height: 1000 },
     panel: null,
     panelView: null,

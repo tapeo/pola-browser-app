@@ -3,6 +3,7 @@ import path from 'node:path'
 import { tmpdir } from 'node:os'
 import { app, BrowserWindow, ipcMain } from 'electron'
 import type { CommandResult, LayoutFrameEvent, UiEvent, ViewState } from '@/shared/common/types'
+import { contentFrame } from '@/shared/common/contentFrame'
 import { isBackgroundWindows } from '@/shared/main/background-windows'
 import { CommandRegistry } from '@/shared/main/commands'
 import { EventBus } from '@/shared/main/events'
@@ -179,12 +180,19 @@ async function bootstrap(): Promise<void> {
     left.rightClosing === right.rightClosing &&
     left.tabLeft === right.tabLeft &&
     left.tabRight === right.tabRight &&
+    left.tabTop === right.tabTop &&
+    left.tabBottom === right.tabBottom &&
+    left.panelRight === right.panelRight &&
+    left.panelGap === right.panelGap &&
+    left.resizerLine === right.resizerLine &&
+    left.sidebarInset === right.sidebarInset &&
+    left.gutter === right.gutter &&
+    left.contentRadius === right.contentRadius &&
     left.divider === right.divider
   layout.onChange(() => {
     const windowId = getCurrentWindowId()
     const snapshot = layout.compute()
-    const tabLeft = snapshot.tab.x
-    const tabRight = snapshot.windowWidth - snapshot.tab.x - snapshot.tab.width
+    const geometry = contentFrame(snapshot)
     const frame: LayoutFrameEvent = {
       type: 'layout-frame',
       sidebarWidth: snapshot.sidebarWidth,
@@ -197,8 +205,16 @@ async function bootstrap(): Promise<void> {
       rightProgress: snapshot.rightProgress,
       rightAnimating: snapshot.rightAnimating,
       rightClosing: snapshot.rightClosing,
-      tabLeft,
-      tabRight,
+      tabLeft: geometry.tabLeft,
+      tabRight: geometry.tabRight,
+      tabTop: geometry.tabTop,
+      tabBottom: geometry.tabBottom,
+      panelRight: geometry.panelRight,
+      panelGap: geometry.panelGap,
+      resizerLine: geometry.resizerLine,
+      sidebarInset: geometry.sidebarInset,
+      gutter: geometry.gutter,
+      contentRadius: geometry.contentRadius,
       divider: snapshot.divider
     }
     const lastFrame = lastFrameByWindow.get(windowId) ?? null

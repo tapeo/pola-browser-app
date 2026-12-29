@@ -175,6 +175,7 @@ interface RuntimeEntry {
   lastNavIndex: number | null
   lastNavUrl: string | null
   bounds: { x: number; y: number; width: number; height: number } | null
+  radius: number | null
   faviconUrls: string[]
   faviconPreviousUrls: string[]
   faviconCache: Map<string, string>
@@ -477,7 +478,8 @@ export class TabManager {
       const visible = previewId === activePreviewId && parentTabId === this.activeTabId && !entry.crashed && pageViewVisible(entry.pageLoad)
       if (visible) {
         const bounds = layout.htmlFullScreen ? layout.tab : previewCardRect(layout.tab)
-        this.setViewBounds(entry, bounds)
+        const radius = layout.htmlFullScreen ? 0 : PREVIEW_CORNER_RADIUS
+        this.setViewBounds(entry, bounds, radius)
         if (!entry.view.getVisible()) {
           entry.view.setVisible(true)
         }
@@ -570,17 +572,6 @@ export class TabManager {
     )
   }
 
-  private stylePreviewView(tabId: string, view: WebContentsView): void {
-    if (!this.isPreviewTab(tabId)) {
-      return
-    }
-    try {
-      view.setBorderRadius(PREVIEW_CORNER_RADIUS)
-    } catch {
-      // border radius is visual only
-    }
-  }
-
   private finishOpenPreview(previewId: string, parentTabId: string): void {
     this.syncPreviewViews()
     this.restack(this.activeTabId ? this.runtimes.get(this.activeTabId)?.view ?? null : null)
@@ -625,7 +616,6 @@ export class TabManager {
       this.inheritSiteExemptions(parentTabId, previewId)
       this.exemptSite(previewId, url)
       this.adoptView(previewId, options.view, !options.guest)
-      this.stylePreviewView(previewId, options.view)
       if (!options.guest) {
         const loadOptions: Electron.LoadURLOptions = {}
         if (details?.referrer) {
@@ -648,7 +638,6 @@ export class TabManager {
     } else {
       const entry = this.ensureView(previewId)
       if (entry?.view) {
-        this.stylePreviewView(previewId, entry.view)
         this.watchPreviewWebContents(previewId, entry.view.webContents)
       }
     }
@@ -698,14 +687,6 @@ export class TabManager {
     this.updateRecord(previewId, (draft) => {
       delete draft.previewOf
     })
-    const entry = this.runtimes.get(previewId)
-    if (entry?.view) {
-      try {
-        entry.view.setBorderRadius(0)
-      } catch {
-        // border radius is visual only
-      }
-    }
     this.ctx.events.emit('link-preview.changed', { previewTabId: previewId, parentTabId, promoted: true })
     this.syncPreviewViews()
     this.restack(this.activeTabId ? this.runtimes.get(this.activeTabId)?.view ?? null : null)
@@ -722,7 +703,6 @@ export class TabManager {
     this.ensureView(tabId)
     const entry = this.runtimes.get(tabId)
     if (entry?.view) {
-      this.stylePreviewView(tabId, entry.view)
       this.watchPreviewWebContents(tabId, entry.view.webContents)
     }
     this.syncPreviewViews()
@@ -808,23 +788,36 @@ export class TabManager {
     return true
   }
 
-  private setViewBounds(entry: RuntimeEntry, rect: { x: number; y: number; width: number; height: number }): void {
+  private setViewBounds(
+    entry: RuntimeEntry,
+    rect: { x: number; y: number; width: number; height: number },
+    radius: number
+  ): void {
     if (!entry.view) {
       return
     }
     const current = entry.bounds
-    if (
+    const sameBounds = Boolean(
       current &&
       current.x === rect.x &&
       current.y === rect.y &&
       current.width === rect.width &&
       current.height === rect.height
-    ) {
+    )
+    const sameRadius = entry.radius === radius
+    if (sameBounds && sameRadius) {
       return
     }
+    const firstRadius = entry.radius === null
     entry.bounds = { ...rect }
+    entry.radius = radius
     try {
-      entry.view.setBounds(rect)
+      if (!sameBounds) {
+        entry.view.setBounds(rect)
+      }
+      if (!sameRadius && !(firstRadius && radius === 0)) {
+        entry.view.setBorderRadius(radius)
+      }
     } catch {
       // view may be closing
     }
@@ -1122,6 +1115,7 @@ export class TabManager {
       lastNavIndex: null,
       lastNavUrl: null,
       bounds: null,
+      radius: null,
       faviconUrls: [],
       faviconPreviousUrls: [],
       faviconCache: new Map(),
@@ -1207,7 +1201,7 @@ export class TabManager {
             activeEntry.bounds = null
             view.setBounds({ ...layout.tab, width: layout.tab.width - 1 })
           }
-          this.setViewBounds(activeEntry, layout.tab)
+          this.setViewBounds(activeEntry, layout.tab, layout.contentRadius)
           try {
             view.webContents.invalidate()
           } catch {
@@ -1226,7 +1220,7 @@ export class TabManager {
           if (!view.getVisible()) {
             view.setVisible(true)
           }
-          this.setViewBounds(dockedEntry, layout.panelView)
+          this.setViewBounds(dockedEntry, layout.panelView, layout.contentRadius)
           try {
             view.webContents.invalidate()
           } catch {
@@ -1263,7 +1257,7 @@ export class TabManager {
     this.dockedTabId = tabId
     this.clearWarm(tabId)
     if (layout.panelView) {
-      this.setViewBounds(entry, layout.panelView)
+      this.setViewBounds(entry, layout.panelView, layout.contentRadius)
       if (pageViewVisible(entry.pageLoad)) {
         if (!entry.view.getVisible()) {
           entry.view.setVisible(true)
@@ -1412,7 +1406,7 @@ export class TabManager {
     const layout = this.ctx.layout.compute()
     this.syncPreviewViews()
     this.restack(view)
-    this.setViewBounds(entry, layout.tab)
+    this.setViewBounds(entry, layout.tab, layout.contentRadius)
     if (pageViewVisible(entry.pageLoad)) {
       if (!view.getVisible()) {
         view.setVisible(true)
@@ -1471,7 +1465,7 @@ export class TabManager {
       }
       if (tabId === this.dockedTabId) {
         if (layout.panelView) {
-          this.setViewBounds(entry, layout.panelView)
+          this.setViewBounds(entry, layout.panelView, layout.contentRadius)
           if (pageViewVisible(entry.pageLoad)) {
             if (!entry.view.getVisible()) {
               entry.view.setVisible(true)
@@ -1485,7 +1479,7 @@ export class TabManager {
         continue
       }
       if (entry.view.getVisible()) {
-        this.setViewBounds(entry, layout.tab)
+        this.setViewBounds(entry, layout.tab, layout.contentRadius)
       }
     }
     this.syncPreviewViews()
@@ -1636,9 +1630,9 @@ export class TabManager {
       })
     entry.view = view
     entry.bounds = null
+    entry.radius = null
     entry.crashed = false
     this.attachWebContents(tabId, view)
-    this.stylePreviewView(tabId, view)
     this.attachTabView(tabId, view, window)
     view.setVisible(false)
     view.webContents.setAudioMuted(this.isMuted(tabId))
@@ -1701,15 +1695,16 @@ export class TabManager {
     }
     const entry = this.runtime(tabId)
     entry.view = view
+    entry.bounds = null
+    entry.radius = null
     entry.crashed = false
     entry.initialLoadPending = false
     this.attachTabView(tabId, view, window)
     view.setVisible(false)
     this.attachWebContents(tabId, view)
-    this.stylePreviewView(tabId, view)
     if (this.activeTabId === tabId && this.runtimes.get(tabId) === entry) {
       const layout = this.ctx.layout.compute()
-      this.setViewBounds(entry, layout.tab)
+      this.setViewBounds(entry, layout.tab, layout.contentRadius)
       view.setVisible(pageViewVisible(entry.pageLoad))
       this.syncLoadingBar()
     }

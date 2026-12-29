@@ -7,8 +7,13 @@ export function panelResizerBounds(layout: LayoutSnapshot): Rect | null {
     return null
   }
   const top = Math.max(0, Math.min(layout.chromeTop, layout.windowHeight))
+  let x = layout.panel.x - 1
+  if (layout.gutter > 0) {
+    const gap = Math.min(layout.gutter, layout.rightWidth)
+    x = Math.round(layout.panel.x - gap / 2 - PANEL_RESIZER_WIDTH / 2)
+  }
   return {
-    x: layout.panel.x - 1,
+    x,
     y: top,
     width: PANEL_RESIZER_WIDTH,
     height: Math.max(0, layout.windowHeight - top)

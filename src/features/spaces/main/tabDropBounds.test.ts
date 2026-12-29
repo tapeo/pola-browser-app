@@ -4,14 +4,23 @@ import type { LayoutSnapshot } from '@/shared/main/layout'
 import { tabDropBounds } from './tabDropBounds'
 
 function snapshot(overrides: Partial<LayoutSnapshot> = {}): LayoutSnapshot {
+  const sidebarWidth = overrides.sidebarWidth ?? 268
+  const divider = overrides.divider ?? 1
+  let sidebarInset = 0
+  if (sidebarWidth > 0) {
+    sidebarInset = sidebarWidth + divider
+  }
   return {
     windowWidth: 1200,
     windowHeight: 800,
-    sidebarWidth: 268,
+    sidebarWidth,
     rightWidth: 0,
     chromeTop: 0,
     topInset: 0,
-    divider: 1,
+    divider,
+    gutter: 0,
+    contentRadius: 0,
+    sidebarInset,
     tab: { x: 269, y: 0, width: 931, height: 800 },
     panel: null,
     panelView: null,

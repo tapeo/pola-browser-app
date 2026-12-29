@@ -30,6 +30,7 @@ export interface ThemeApplyState {
   sidebarSide: string | null
   density: string | null
   backdrop: string | null
+  contentFrame: string | null
 }
 
 export function createThemeApplyState(): ThemeApplyState {
@@ -40,7 +41,8 @@ export function createThemeApplyState(): ThemeApplyState {
     themeId: null,
     sidebarSide: null,
     density: null,
-    backdrop: null
+    backdrop: null,
+    contentFrame: null
   }
 }
 
@@ -97,6 +99,14 @@ export function applyThemeView(view: ViewState, prev: ThemeApplyState, doc: Docu
       root.dataset.density = density
     }
     prev.density = density
+  }
+  let contentFrame: string | null = 'flush'
+  if (view.settings.framedContent === true) {
+    contentFrame = 'framed'
+  }
+  if (prev.contentFrame !== contentFrame) {
+    root.dataset.contentFrame = contentFrame
+    prev.contentFrame = contentFrame
   }
   let backdrop: string | null = null
   if (view.nativeBackdrop === false) {

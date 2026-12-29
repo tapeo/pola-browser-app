@@ -597,3 +597,12 @@
   transition: none !important;
   pointer-events: none;
 }
+
+:root[data-content-frame='framed'] .topbar {
+  background: transparent;
+}
+
+:root[data-content-frame='framed'] .topbar-toolbar {
+  background: transparent;
+  border-bottom: none;
+}

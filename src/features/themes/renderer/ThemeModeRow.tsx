@@ -56,6 +56,16 @@ export function ThemeModeRow({ view }: { view: ViewState }): ReactNode {
           <option value="top">{t('At the top')}</option>
         </PopUpButton>
       </FormRow>
+      <FormRow
+        label={t('Page frame')}
+        sub={t('Sets the page apart from the window edges. Colors and corners follow the theme.')}
+      >
+        <Switch
+          label={t('Page frame')}
+          checked={view.settings.framedContent === true}
+          onChange={(next) => void invoke('shell.updateSettings', { patch: { framedContent: next } })}
+        />
+      </FormRow>
       <FormRow label={t('Custom theme CSS')} sub={customCssSub}>
         <Switch
           label={t('Custom theme CSS')}

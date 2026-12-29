@@ -1,9 +1,10 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { BrowserWindow, app, dialog, nativeTheme, shell, systemPreferences } from 'electron'
 import { z } from 'zod'
-import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, SIDEBAR_TRAFFIC_LIGHTS_MIN_WIDTH, TOP_TABS_CHROME_HEIGHT } from '@/shared/common/constants'
+import { CONTENT_GUTTER, SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, SIDEBAR_TRAFFIC_LIGHTS_MIN_WIDTH, TOP_TABS_CHROME_HEIGHT } from '@/shared/common/constants'
 import { languageSettingSchema, downloadPromptSchema, migrateSettingsSlice, settingsSchema, tabLayoutSchema } from '@/shared/common/settings'
 import { resolveLocale } from '@/shared/common/i18n'
+import { contentFrame } from '@/shared/common/contentFrame'
 import { setMainLocale, t } from '@/shared/main/i18n'
 import type { Settings, TabLayout, WindowMaterial } from '@/shared/common/types'
 import { createDefaultWindowState, windowStateSchema, type WindowState } from '@/shared/common/window-state'
@@ -649,6 +650,12 @@ export function registerShell(ctx: FeatureContext): void {
     }
     return readSettings().sidebarWidth
   })
+  ctx.layout.registerRegion('content-gutter', () => {
+    if (readSettings().framedContent === true) {
+      return CONTENT_GUTTER
+    }
+    return 0
+  })
   ctx.events.on('theme.updated', updateWindowThemeFromEvent)
   ctx.events.on('locale.updated', () => {
     shellWindowDriver.installAppActions({
@@ -677,6 +684,7 @@ export function registerShell(ctx: FeatureContext): void {
     windowId: getCurrentWindowId(),
     locale: currentLocaleFromSettings(),
     settings: readSettings(),
+    contentFrame: contentFrame(ctx.layout.compute()),
     homeDir: app.getPath('home'),
     htmlFullScreen: isHtmlFullScreen(),
     windowCount: liveWindows().length,
@@ -750,7 +758,8 @@ export function registerShell(ctx: FeatureContext): void {
         historyEnabled: z.boolean().optional(),
         essentialsSiteColors: z.boolean().optional(),
         launchGlow: z.boolean().optional(),
-        tabLayout: tabLayoutSchema.optional()
+        tabLayout: tabLayoutSchema.optional(),
+        framedContent: z.boolean().optional()
       })
     }),
     run: (args) => {

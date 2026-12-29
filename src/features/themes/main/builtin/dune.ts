@@ -12,6 +12,7 @@ const DUNE_CSS = [
   "  --dune-disc: url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Cpath fill='%23e3dacc' d='M61 3C92 1 118 27 117 59C116 92 93 118 60 117C27 116 2 92 3 60C4 29 29 5 61 3Z'/%3E%3C/svg%3E\");",
   '}',
   "[data-region='sidebar'], [data-region='settings-nav'] { background-image: var(--dune-hills); background-repeat: no-repeat; background-position: 0 100%; background-size: 100% 7.5rem; }",
+  ":root[data-content-frame='framed'] [data-region='frame'] { background-image: var(--dune-hills); background-repeat: no-repeat; background-position: 0 100%; background-size: 100% calc(var(--content-gutter, 0px) + var(--content-frame-radius, 0px)); }",
   ":root[data-window='sidebar'] [data-region='content'] {",
   '  --label-2: var(--label); --label-3: var(--label);',
   '  background-image: var(--dune-land), var(--dune-disc);',

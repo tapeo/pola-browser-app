@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import type { CSSProperties, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { isPrivateProfileId } from '@/shared/common/profiles'
 import type { ViewState } from '@/shared/common/types'
 import { DEFAULT_SIDEBAR_ORDER } from '@/shared/common/themeLayout'
@@ -299,8 +299,11 @@ function SidebarContent({ view }: { view: ViewState }) {
   if (privateBrowsing) {
     privateAttr = 'true'
   }
+  const framed = view.settings.framedContent === true
   let placeholderClassName = 'content-placeholder'
-  if (motion.panelMounted) {
+  if (framed) {
+    placeholderClassName = 'content-card'
+  } else if (motion.panelMounted) {
     placeholderClassName = 'content-placeholder has-panel'
   }
   let sidebarAnimatingAttr: string | undefined
@@ -318,10 +321,6 @@ function SidebarContent({ view }: { view: ViewState }) {
   let panelClosingAttr: string | undefined
   if (motion.panelClosing) {
     panelClosingAttr = ''
-  }
-  let resizerStyle: CSSProperties = { left: sidebarWidth - 3 }
-  if (sidebarSide === 'right') {
-    resizerStyle = { right: sidebarWidth - 3 }
   }
   let sidebarAside: ReactNode = null
   let sidebarResizer: ReactNode = null
@@ -362,7 +361,6 @@ function SidebarContent({ view }: { view: ViewState }) {
     sidebarResizer = (
       <div
         className="sidebar-resizer"
-        style={resizerStyle}
         onMouseDown={(event) => startSidebarResize(event, sidebarWidth, sidebarSide)}
       />
     )
@@ -401,6 +399,7 @@ function SidebarContent({ view }: { view: ViewState }) {
       </header>
     )
   }
+  const dragStrip = framed && (view.windowChromeTop ?? 0) === 0 ? <div className="window-drag-strip" /> : null
   return (
     <div
       className={rootClassName}
@@ -411,6 +410,8 @@ function SidebarContent({ view }: { view: ViewState }) {
       data-panel-closing={panelClosingAttr}
       data-private={privateAttr}
     >
+      <div className="window-frame" data-region="frame" />
+      {dragStrip}
       {topTitleBar}
       {topTabs ? <TopBar view={view} /> : null}
       {sidebarAside}

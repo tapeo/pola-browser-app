@@ -87,6 +87,7 @@ export const TOKEN_DEFINITIONS: TokenDefinition[] = [
   { name: 'radius-sm', kind: 'length', group: 'Radius', description: 'Small corner radius', default: 6, min: 0, max: 24 },
   { name: 'radius-md', kind: 'length', group: 'Radius', description: 'Medium corner radius', default: 8, min: 0, max: 24 },
   { name: 'radius-lg', kind: 'length', group: 'Radius', description: 'Large corner radius', default: 10, min: 0, max: 24 },
+  { name: 'content-radius', kind: 'length', group: 'Radius', description: 'Corner radius of the framed page; 0 makes it square', default: 'var(--radius-lg)', min: 0, max: 24 },
   { name: 'corner-shape', kind: 'corner-shape', group: 'Radius', description: 'Corner shape applied where a corner radius is used', default: 'round' },
   { name: 'border-hairline', kind: 'length', group: 'Borders', description: 'Hairline border and divider width', default: 0.5, min: 0, max: 4 },
   { name: 'focus-ring-width', kind: 'length', group: 'Borders', description: 'Keyboard focus ring width', default: 3, min: 2, max: 8 },

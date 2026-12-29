@@ -19,6 +19,7 @@ const GLASS_CSS = [
   "[data-region='settings-nav'] [data-part='settings-nav-item'][data-active='true'] { background: var(--fill-1); color: var(--label); }",
   "[data-region='sidebar'] { background: var(--sidebar-bg); }",
   ":root[data-window='sidebar'] [data-region='content'] { border-color: transparent; background: var(--sidebar-bg); }",
+  ":root[data-content-frame='framed'] [data-region='content'] { background: var(--window-bg); }",
   "[data-region='sidebar'] [data-part='url-bar'] { z-index: 2; margin-top: 0; }",
   "[data-region='sidebar'] [data-part='url-bar']:not(:focus-within) { background: var(--glass-tint); backdrop-filter: var(--glass-url); box-shadow: var(--glass-lift); border-color: transparent; }",
   "[data-region='sidebar'] [data-part='url-bar'] input { color: var(--label); }",

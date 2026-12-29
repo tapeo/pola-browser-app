@@ -13,10 +13,7 @@ const HORIZONTAL_PAD = NEW_TAB_SHADOW_INSET.left + NEW_TAB_SHADOW_INSET.right
 const VERTICAL_PAD = NEW_TAB_SHADOW_INSET.top + NEW_TAB_SHADOW_INSET.bottom
 
 export function newTabRegion(layout: LayoutSnapshot, sidebarPosition: SidebarPosition): { x: number; width: number } {
-  let sidebarSpan = 0
-  if (layout.sidebarWidth > 0) {
-    sidebarSpan = layout.sidebarWidth + layout.divider
-  }
+  const sidebarSpan = layout.sidebarInset
   let x = sidebarSpan
   if (sidebarPosition === 'right') {
     x = 0

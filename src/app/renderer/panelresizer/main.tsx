@@ -4,7 +4,6 @@ import './panelresizer.css'
 import type { ViewState } from '@/shared/common/types'
 import { applyPlatformAttribute } from '@/shared/renderer/platform'
 import { setRendererLocale } from '@/shared/renderer/i18n'
-import { sidebarInset } from '@/shared/common/sidebar'
 import { applyThemeView, createThemeApplyState, type ThemeApplyState } from '@/shared/renderer/theme'
 
 interface DragSession {
@@ -44,11 +43,7 @@ function renderLine(view: ViewState): void {
     line.style.removeProperty('left')
     return
   }
-  let lineLeft = window.innerWidth - view.panel.width - 1
-  if (view.themes && view.themes.layout.sidebarPosition === 'right') {
-    lineLeft = window.innerWidth - sidebarInset(view.settings.sidebarWidth, view.sidebarShown) - view.panel.width - 1
-  }
-  line.style.left = `${lineLeft}px`
+  line.style.left = `${view.contentFrame.resizerLine}px`
 }
 
 function render(view: ViewState): void {

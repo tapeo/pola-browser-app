@@ -1,3 +1,4 @@
+import type { ContentFrame } from './contentFrame'
 import type { HideablePartName, SidebarBlockName } from './themeLayout'
 import type { LanguageSetting, Locale } from './i18n'
 
@@ -165,6 +166,7 @@ export interface Settings {
   essentialsSiteColors?: boolean
   launchGlow?: boolean
   tabLayout?: TabLayout
+  framedContent?: boolean
 }
 
 export type StatsRange = 'today' | 'week' | 'month'
@@ -691,6 +693,7 @@ export interface ViewState {
   activeProfileId: string
   activeWebContentsId: number | null
   settings: Settings
+  contentFrame: ContentFrame
   homeDir: string
   panel: PanelState
   downloads: DownloadItemView[]
@@ -752,6 +755,14 @@ export interface LayoutFrameEvent extends UiEvent {
   rightClosing: boolean
   tabLeft: number
   tabRight: number
+  tabTop: number
+  tabBottom: number
+  panelRight: number
+  panelGap: number
+  resizerLine: number
+  sidebarInset: number
+  gutter: number
+  contentRadius: number
   divider: number
 }
 

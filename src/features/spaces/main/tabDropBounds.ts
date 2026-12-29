@@ -39,7 +39,7 @@ export function tabDropBounds(layout: LayoutSnapshot, sidebarPosition: SidebarPo
   if (windowWidth <= 0 || windowHeight <= 0) {
     return null
   }
-  const sidebarSpan = layout.sidebarWidth > 0 ? layout.sidebarWidth + layout.divider : 0
+  const sidebarSpan = layout.sidebarInset
   let overlayX = 0
   let overlayWidth = windowWidth - sidebarSpan
   if (sidebarPosition !== 'right') {
@@ -54,6 +54,9 @@ export function tabDropBounds(layout: LayoutSnapshot, sidebarPosition: SidebarPo
     return null
   }
   const overlay: Rect = { x: overlayX, y: chromeTop, width: overlayWidth, height: contentHeight }
+  if (layout.gutter > 0) {
+    return roundedZones(layout, overlay, sidebarPosition)
+  }
   const topInset = Math.min(roundNonNegative(layout.topInset), windowHeight)
   const findOffset = roundNonNegative(topInset - chromeTop)
   const openPanel = layout.targetRightWidth > 0 && !layout.rightClosing
@@ -98,6 +101,48 @@ export function tabDropBounds(layout: LayoutSnapshot, sidebarPosition: SidebarPo
       width: panelWidth,
       height: contentHeight
     },
+    panelMode: 'closed'
+  }
+}
+
+function relativeRect(rect: Rect, overlay: Rect): Rect {
+  const x = Math.max(0, Math.round(rect.x - overlay.x))
+  const y = Math.max(0, Math.round(rect.y - overlay.y))
+  const width = Math.max(0, Math.min(Math.round(rect.width), overlay.width - x))
+  const height = Math.max(0, Math.min(Math.round(rect.height), overlay.height - y))
+  return { x, y, width, height }
+}
+
+function roundedZones(layout: LayoutSnapshot, overlay: Rect, sidebarPosition: SidebarPosition): TabDropZones {
+  const tab = layout.tab
+  const mainAbs: Rect = { x: tab.x, y: tab.y, width: tab.width, height: tab.height }
+  const openPanel = layout.targetRightWidth > 0 && !layout.rightClosing
+  if (openPanel) {
+    let panelAbs: Rect
+    if (layout.panel) {
+      panelAbs = layout.panel
+    } else {
+      const width = Math.min(Math.round(layout.targetRightWidth), Math.floor(tab.width * 0.5))
+      if (sidebarPosition === 'right') {
+        panelAbs = { x: tab.x, y: tab.y, width, height: tab.height }
+      } else {
+        panelAbs = { x: tab.x + tab.width - width, y: tab.y, width, height: tab.height }
+      }
+    }
+    return {
+      overlay,
+      main: relativeRect(mainAbs, overlay),
+      panel: relativeRect(panelAbs, overlay),
+      panelMode: 'open'
+    }
+  }
+  const panelWidth = closedEdgeWidth(tab.width)
+  const panelAbs: Rect = { x: tab.x + tab.width - panelWidth, y: tab.y, width: panelWidth, height: tab.height }
+  const mainAbsClosed: Rect = { ...mainAbs, width: Math.max(0, tab.width - panelWidth) }
+  return {
+    overlay,
+    main: relativeRect(mainAbsClosed, overlay),
+    panel: relativeRect(panelAbs, overlay),
     panelMode: 'closed'
   }
 }

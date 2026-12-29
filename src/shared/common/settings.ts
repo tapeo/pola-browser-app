@@ -19,7 +19,8 @@ export const settingsSchema: z.ZodType<Settings> = z.object({
   historyEnabled: z.boolean(),
   essentialsSiteColors: z.boolean().optional(),
   launchGlow: z.boolean().optional(),
-  tabLayout: tabLayoutSchema.optional()
+  tabLayout: tabLayoutSchema.optional(),
+  framedContent: z.boolean().optional()
 })
 
 interface StoredSettingsV1 {

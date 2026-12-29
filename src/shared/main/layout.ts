@@ -17,6 +17,9 @@ export interface LayoutSnapshot {
   chromeTop: number
   topInset: number
   divider: number
+  gutter: number
+  contentRadius: number
+  sidebarInset: number
   tab: Rect
   panel: Rect | null
   panelView: Rect | null
@@ -57,6 +60,7 @@ interface DesiredWidths {
 export class LayoutRegistry {
   private regions = new Map<string, () => number>()
   private sidebarPosition: SidebarPosition = 'left'
+  private contentRadius = 10
   private windowProvider: WindowInfoProvider = () => ({ width: 1200, height: 800, htmlFullScreen: false, sidebarVisible: true })
   private listeners = new Set<() => void>()
   private beforeGet: (() => void) | null = null
@@ -111,6 +115,20 @@ export class LayoutRegistry {
 
   getSidebarPosition(): SidebarPosition {
     return this.sidebarPosition
+  }
+
+  setContentRadius(radius: number): void {
+    let next = 10
+    if (Number.isFinite(radius) && radius >= 0) {
+      next = Math.round(radius)
+    }
+    if (this.contentRadius === next) {
+      return
+    }
+    this.contentRadius = next
+    this.forEachWindow((id) => {
+      this.emitFor(id)
+    })
   }
 
   setSidebarHold(owner: string, held: boolean): void {
@@ -222,6 +240,9 @@ export class LayoutRegistry {
         chromeTop: 0,
         topInset: 0,
         divider: 0,
+        gutter: 0,
+        contentRadius: 0,
+        sidebarInset: 0,
         tab: { x: 0, y: 0, width, height },
         panel: null,
         panelView: null,
@@ -247,18 +268,32 @@ export class LayoutRegistry {
     const topInset = Math.min(chromeTop + findTop, height)
     const panelHeight = Math.max(0, height - chromeTop)
     const divider = CONTENT_DIVIDER
+    const gutter = this.regionValue('content-gutter')
+    const contentRadius = gutter > 0 ? this.contentRadius : 0
+    let sidebarInset = 0
+    if (gutter > 0) {
+      sidebarInset = Math.max(gutter, sidebarWidth)
+    } else if (sidebarWidth > 0) {
+      sidebarInset = sidebarWidth + divider
+    }
+    const topMargin = gutter > 0 && chromeTop === 0 ? gutter : 0
+    const bottomMargin = gutter
+    const panelGap = gutter > 0 ? Math.min(gutter, rightWidth) : divider
     const motionFields = this.motionFields(motion)
     if (this.sidebarPosition === 'right') {
-      let contentLeft = 0
-      let contentRight = width - sidebarWidth
-      if (sidebarWidth > 0) {
-        contentRight = width - sidebarWidth - divider
-      }
+      let contentLeft = gutter
+      let contentRight = width - sidebarInset
       let panel: Rect | null = null
       let panelView: Rect | null = null
       if (rightWidth > 0) {
-        contentRight = contentRight - rightWidth - divider
-        panel = { x: contentRight + divider, y: chromeTop, width: rightWidth, height: panelHeight }
+        const panelWidth = rightWidth
+        const panelX = contentRight - panelWidth
+        panel = {
+          x: panelX,
+          y: chromeTop,
+          width: panelWidth,
+          height: Math.max(0, panelHeight - bottomMargin)
+        }
         let viewWidth = rightWidth
         if (sidebarWidth === 0) {
           viewWidth = Math.max(rightWidth, panelSpan)
@@ -269,10 +304,16 @@ export class LayoutRegistry {
           width: viewWidth,
           height: Math.max(0, panel.height - PANEL_HEADER_HEIGHT)
         }
+        contentRight = panelX - panelGap
       }
-      const tabWidth = Math.max(0, contentRight - contentLeft)
-      const tabHeight = Math.max(0, height - topInset)
-      const tab: Rect = { x: contentLeft, y: topInset, width: tabWidth, height: tabHeight }
+      const tabX = contentLeft
+      const tabY = topInset + topMargin
+      const tab: Rect = {
+        x: tabX,
+        y: tabY,
+        width: Math.max(0, contentRight - contentLeft),
+        height: Math.max(0, height - tabY - bottomMargin)
+      }
       return {
         windowWidth: width,
         windowHeight: height,
@@ -281,6 +322,9 @@ export class LayoutRegistry {
         chromeTop,
         topInset,
         divider,
+        gutter,
+        contentRadius,
+        sidebarInset,
         tab,
         panel,
         panelView,
@@ -288,16 +332,19 @@ export class LayoutRegistry {
         ...motionFields
       }
     }
-    let contentLeft = 0
-    if (sidebarWidth > 0) {
-      contentLeft = sidebarWidth + divider
-    }
-    let contentRight = width
+    let contentLeft = sidebarInset
+    let contentRight = width - gutter
     let panel: Rect | null = null
     let panelView: Rect | null = null
     if (rightWidth > 0) {
-      contentRight = width - rightWidth - divider
-      panel = { x: width - rightWidth, y: chromeTop, width: rightWidth, height: panelHeight }
+      const panelWidth = rightWidth
+      const panelX = contentRight - panelWidth
+      panel = {
+        x: panelX,
+        y: chromeTop,
+        width: panelWidth,
+        height: Math.max(0, panelHeight - bottomMargin)
+      }
       const viewWidth = Math.max(rightWidth, panelSpan)
       panelView = {
         x: panel.x,
@@ -305,14 +352,15 @@ export class LayoutRegistry {
         width: viewWidth,
         height: Math.max(0, panel.height - PANEL_HEADER_HEIGHT)
       }
+      contentRight = panelX - panelGap
     }
-    const tabWidth = Math.max(0, contentRight - contentLeft)
-    const tabHeight = Math.max(0, height - topInset)
+    const tabX = contentLeft
+    const tabY = topInset + topMargin
     const tab: Rect = {
-      x: contentLeft,
-      y: topInset,
-      width: tabWidth,
-      height: tabHeight
+      x: tabX,
+      y: tabY,
+      width: Math.max(0, contentRight - contentLeft),
+      height: Math.max(0, height - tabY - bottomMargin)
     }
     return {
       windowWidth: width,
@@ -322,6 +370,9 @@ export class LayoutRegistry {
       chromeTop,
       topInset,
       divider,
+      gutter,
+      contentRadius,
+      sidebarInset,
       tab,
       panel,
       panelView,

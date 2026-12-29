@@ -132,6 +132,11 @@ function applyOverlayLayout(): void {
     return
   }
   view.setBounds(layout.tab)
+  try {
+    view.setBorderRadius(layout.contentRadius)
+  } catch {
+    // border radius is visual only
+  }
   if (!state.visible) {
     view.setVisible(true)
     state.visible = true

@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { CONTENT_DIVIDER } from '@/shared/common/constants'
 import type { LayoutFrameEvent, ViewState } from '@/shared/common/types'
 import { useUiEvents } from '@/shared/renderer/pola'
 
@@ -10,6 +9,19 @@ export interface LayoutMotionState {
   panelMounted: boolean
   panelAnimating: boolean
   panelClosing: boolean
+}
+
+interface FrameGeometry {
+  gutter: number
+  contentRadius: number
+  sidebarInset: number
+  tabLeft: number
+  tabRight: number
+  tabTop: number
+  tabBottom: number
+  panelRight: number
+  panelGap: number
+  resizerLine: number
 }
 
 function motionFromView(view: ViewState): LayoutMotionState {
@@ -77,6 +89,19 @@ function setVar(cache: Map<string, string>, root: CSSStyleDeclaration, name: str
   root.setProperty(name, value)
 }
 
+function applyGeometry(cache: Map<string, string>, root: CSSStyleDeclaration, geometry: FrameGeometry): void {
+  setVar(cache, root, '--content-gutter', `${geometry.gutter}px`)
+  setVar(cache, root, '--content-frame-radius', `${geometry.contentRadius}px`)
+  setVar(cache, root, '--sidebar-live-inset', `${geometry.sidebarInset}px`)
+  setVar(cache, root, '--tab-live-left', `${geometry.tabLeft}px`)
+  setVar(cache, root, '--tab-live-right', `${geometry.tabRight}px`)
+  setVar(cache, root, '--tab-live-top', `${geometry.tabTop}px`)
+  setVar(cache, root, '--tab-live-bottom', `${geometry.tabBottom}px`)
+  setVar(cache, root, '--panel-live-right', `${geometry.panelRight}px`)
+  setVar(cache, root, '--panel-live-gap', `${geometry.panelGap}px`)
+  setVar(cache, root, '--panel-resizer-line', `${geometry.resizerLine}px`)
+}
+
 function applyViewVars(view: ViewState, cache: Map<string, string>): void {
   const root = document.documentElement.style
   const sidebarWidth = view.settings.sidebarWidth
@@ -95,11 +120,6 @@ function applyViewVars(view: ViewState, cache: Map<string, string>): void {
   }
   setVar(cache, root, '--sidebar-live-width', `${sidebarLive}px`)
   setVar(cache, root, '--panel-live-width', `${panelLive}px`)
-  let sidebarInset = 0
-  if (sidebarLive > 0) {
-    sidebarInset = sidebarLive + CONTENT_DIVIDER
-  }
-  setVar(cache, root, '--sidebar-live-inset', `${sidebarInset}px`)
   let sidebarProgress = 0
   if (sidebarLive > 0) {
     sidebarProgress = 1
@@ -110,37 +130,16 @@ function applyViewVars(view: ViewState, cache: Map<string, string>): void {
     panelProgress = 1
   }
   setVar(cache, root, '--panel-content-opacity', `${0.25 + 0.75 * panelProgress}`)
-  let panelInset = 0
-  if (panelLive > 0) {
-    panelInset = panelLive + CONTENT_DIVIDER
-  }
-  let sidebarRight = false
-  if (view.themes && view.themes.layout.sidebarPosition === 'right') {
-    sidebarRight = true
-  }
-  let tabLeft = sidebarInset
-  let tabRight = panelInset
-  if (sidebarRight) {
-    tabLeft = 0
-    tabRight = sidebarInset + panelInset
-  }
-  setVar(cache, root, '--tab-live-left', `${tabLeft}px`)
-  setVar(cache, root, '--tab-live-right', `${tabRight}px`)
+  applyGeometry(cache, root, view.contentFrame)
 }
 
 function applyFrameVars(frame: LayoutFrameEvent, cache: Map<string, string>): void {
   const root = document.documentElement.style
   setVar(cache, root, '--sidebar-live-width', `${frame.sidebarWidth}px`)
   setVar(cache, root, '--panel-live-width', `${frame.rightWidth}px`)
-  let sidebarInset = 0
-  if (frame.sidebarWidth > 0) {
-    sidebarInset = frame.sidebarWidth + frame.divider
-  }
-  setVar(cache, root, '--sidebar-live-inset', `${sidebarInset}px`)
   setVar(cache, root, '--sidebar-content-opacity', `${0.25 + 0.75 * frame.sidebarProgress}`)
   setVar(cache, root, '--panel-content-opacity', `${0.25 + 0.75 * frame.rightProgress}`)
-  setVar(cache, root, '--tab-live-left', `${frame.tabLeft}px`)
-  setVar(cache, root, '--tab-live-right', `${frame.tabRight}px`)
+  applyGeometry(cache, root, frame)
 }
 
 export function useLayoutMotion(view: ViewState): LayoutMotionState {

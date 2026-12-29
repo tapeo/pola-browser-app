@@ -238,6 +238,7 @@ Metric tokens:
 | `radius-sm` | px | `6` | 0 to 24 | Small corner radius |
 | `radius-md` | px | `8` | 0 to 24 | Medium corner radius |
 | `radius-lg` | px | `10` | 0 to 24 | Large corner radius |
+| `content-radius` | px | `var(--radius-lg)` | 0 to 24 | Corner radius of the framed page; 0 makes it square |
 | `corner-shape` | corner shape | `round` | round, squircle, bevel, notch, scoop, superellipse(k), k from -10 to 10 | Corner shape applied where a corner radius is used |
 | `border-hairline` | px | `0.5` | 0 to 4 | Hairline border and divider width |
 | `focus-ring-width` | px | `3` | 2 to 8 | Keyboard focus ring width |
@@ -388,7 +389,9 @@ Range errors and invalid values are reported as warnings and the token keeps its
 
 ## Regions
 
-`regions` overrides tokens for a single area marked with `data-region`. The regions are `sidebar`, `content`, `settings-nav`, `settings-content`, `downloads-toolbar`, `downloads-content`, `downloads-footer` and `tab-drop`. Regions also work inside `variants.light` and `variants.dark`; the variant wins over the top-level region for the current mode.
+`regions` overrides tokens for a single area marked with `data-region`. The regions are `sidebar`, `content`, `frame`, `settings-nav`, `settings-content`, `downloads-toolbar`, `downloads-content`, `downloads-footer` and `tab-drop`. Regions also work inside `variants.light` and `variants.dark`; the variant wins over the top-level region for the current mode.
+
+`frame` is the full-window layer behind everything while Settings › Appearance › Page frame is on (hidden while it is off). The page sits on it with an 8 px margin and a radius from the `content-radius` metric (0 to 24 px, default `var(--radius-lg)`; 0 makes it square, and without it the shape follows the theme's `radius-lg`, so Terminal Paper stays square), and the sidebar, top bar and title bar are transparent over it. A theme that paints the sidebar with `css` should paint the same background on `frame` and leave the sidebar transparent, so the margin around the page has no visible seam. The root carries `data-content-frame='framed'` or `'flush'` for CSS that depends on the setting.
 
 ```json
 {
@@ -553,7 +556,7 @@ Stable hooks:
 - `:root[data-sidebar-side='left']` and `:root[data-sidebar-side='right']`;
 - `:root[data-density='comfortable']` and `:root[data-density='compact']`;
 - `:root[data-window='<name>']`, with `sidebar`, `settings`, `downloads`, `newtab`, `welcome`, `panel-resizer`, `tab-drop`, `drm`, `site-settings` `passwords` and `tabspanel` set statically on the window html;
-- `[data-region='<name>']` for `sidebar`, `content`, `settings-nav`, `settings-content`, `downloads-toolbar`, `downloads-content`, `downloads-footer` and `tab-drop`;
+- `[data-region='<name>']` for `sidebar`, `content`, `frame`, `settings-nav`, `settings-content`, `downloads-toolbar`, `downloads-content`, `downloads-footer` and `tab-drop`, and `:root[data-content-frame='framed']` / `:root[data-content-frame='flush']`;
 - `[data-part='<name>']` for `nav-row`, `url-bar`, `essentials`, `essential-tile`, `tab-list`, `tab-row`, `folder-header`, `media-bar`, `download-bar`, `sidebar-footer`, `license-notice`, `update-notice`, `find-bar`, `settings-nav-item`, `download-row`, `newtab-panel`, `tab-drop-zone`, `tab-drop-frame`, `tab-drop-pill`, `panel-header`, `button`, `icon-button`, `text-field`, `switch`, `select`, `chip`, `form-group`, `progress-bar` and `keycap`;
 - state attributes always present on their parts: `data-active` (`true`, `false`) on `tab-row`, `essential-tile`, `settings-nav-item` and `icon-button`; `data-unloaded` (`true`, `false`) on `tab-row` and `essential-tile`; `data-open` (`true`, `false`) on `folder-header`; `data-checked` (`true`, `false`) on `switch`; `data-variant` (`normal`, `primary`, `plain`) on `button`; `data-hovered` (`true`, `false`), `data-drop-zone` (`main`, `panel`) and `data-panel-mode` (`open`, `closed`) on `tab-drop-zone`.
 

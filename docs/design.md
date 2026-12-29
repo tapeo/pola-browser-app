@@ -231,6 +231,7 @@ Range errors and invalid values are reported as warnings and the token keeps its
 | `radius-sm` | Radius | px | `6` |  | 0 to 24 | Small corner radius |
 | `radius-md` | Radius | px | `8` |  | 0 to 24 | Medium corner radius |
 | `radius-lg` | Radius | px | `10` |  | 0 to 24 | Large corner radius |
+| `content-radius` | Radius | px | `var(--radius-lg)` |  | 0 to 24 | Corner radius of the framed page; 0 makes it square |
 | `corner-shape` | Radius | corner shape | `round` |  | round, squircle, bevel, notch, scoop, superellipse(k), k from -10 to 10 | Corner shape applied where a corner radius is used |
 | `border-hairline` | Borders | px | `0.5` |  | 0 to 4 | Hairline border and divider width |
 | `focus-ring-width` | Borders | px | `3` |  | 2 to 8 | Keyboard focus ring width |
@@ -370,6 +371,8 @@ A percentage radius draws a circle only on a square element. The Essentials tile
 
 `radius-xs`, `radius-sm`, `radius-md` and `radius-lg` stay numeric px tokens because they are used inside `calc()`, which does not accept the `/` syntax.
 
+The framed page has its own `content-radius` token, from 0 to 24 px, default `var(--radius-lg)`: it sets the corner radius of the page card while Settings › Appearance › Page frame is on, and `0` makes it square. Without it the shape follows the theme's `radius-lg`, so a square theme stays square; the radius is applied to the page views and their HTML placeholder.
+
 ### Corner shape
 
 `corner-shape` is applied where a corner radius is used: `round` keeps normal corners, `squircle` draws iOS-like superellipses, `bevel` cuts corners and `notch` and `scoop` carve them. `superellipse(k)` takes an exponent from -10 to 10. Border, shadow and outline follow the corner shape. On a Chromium version without `corner-shape` the property is ignored and corners stay round.
@@ -419,7 +422,7 @@ Layout applies globally. Any theme can set it, built-in themes included: Glass m
 
 ## Regions
 
-`regions` overrides tokens for a single area marked with `data-region`. The regions are: `sidebar`, `content`, `settings-nav`, `settings-content`, `downloads-toolbar`, `downloads-content`, `downloads-footer`, `tab-drop`. Regions also work inside `variants.light` and `variants.dark`; the variant wins over the top-level region for the current mode.
+`regions` overrides tokens for a single area marked with `data-region`. The regions are: `sidebar`, `content`, `frame`, `settings-nav`, `settings-content`, `downloads-toolbar`, `downloads-content`, `downloads-footer`, `tab-drop`. Regions also work inside `variants.light` and `variants.dark`; the variant wins over the top-level region for the current mode.
 
 ```json
 {
@@ -432,6 +435,8 @@ Layout applies globally. Any theme can set it, built-in themes included: Glass m
   }
 }
 ```
+
+When the framed page is on, the frame region is the full-window layer behind everything: the sidebar, the top bar and the title bar are drawn on it, and the page card sits on it with its margin and corners. A theme that paints the sidebar with `css` should paint the same background on `frame` and leave the sidebar transparent, so the margin around the page has no visible seam; built-in themes do this in their own `css`. The frame is hidden while the framed page is off. A theme with square radii, such as Terminal Paper, keeps square corners in the frame.
 
 Each region accepts `base`, `colors` and `metrics` with the same validation as the top level. Pola generates scoped CSS variables (`:root [data-region='sidebar'] { … }`) from them, so the theme keeps using tokens instead of hand-written CSS. Derived tokens follow the region: when a region changes a token another token depends on (`label-3`, `label-2`, `text-bg`, `separator`, `accent`, `essential-radius`, …), the dependent variables (`scrollbar-thumb`, `folder-icon`, `essential-border`, `panel-bg`, `essential-avatar-radius`, …) are re-emitted inside the region as `var(--token)`. A token the theme sets explicitly at the top level or in a variant is not re-emitted.
 
@@ -670,9 +675,10 @@ Root attributes:
 - `:root[data-theme-id='<id>']`, the resolved theme id;
 - `:root[data-sidebar-side='left']` and `:root[data-sidebar-side='right']`;
 - `:root[data-density='comfortable']` and `:root[data-density='compact']`;
+- `:root[data-content-frame='framed']` and `:root[data-content-frame='flush']`, the framed page setting;
 - `:root[data-window='<name>']`, the window name: `sidebar`, `settings`, `downloads`, `newtab`, `loading-bar`, `link-preview`, `welcome`, `panel-resizer`, `tab-drop`, `drm`, `site-settings`, `passwords`, `tabspanel`.
 
-Regions (`data-region`): `sidebar`, `content`, `settings-nav`, `settings-content`, `downloads-toolbar`, `downloads-content`, `downloads-footer`, `tab-drop`.
+Regions (`data-region`): `sidebar`, `content`, `frame`, `settings-nav`, `settings-content`, `downloads-toolbar`, `downloads-content`, `downloads-footer`, `tab-drop`.
 
 Parts (`data-part`):
 
@@ -728,7 +734,7 @@ The CSS variables listed in the token tables are stable too: the generated defau
 
 ### What CSS cannot reach
 
-- Web pages are separate views drawn above the `content` region: theme CSS shows only in the margins and rounded corners around the page, never over page content.
+- Web pages are separate views drawn above the `content` region: theme CSS shows only in the margins and corners around the page, never over page content.
 - Native context menus, native dialogs, extension popups and the operating system title bar are drawn by the system or the browser shell and are not styled by theme CSS.
 - The sidebar edge view does not load theme CSS.
 - The New tab and Tab drop windows are transparent: setting a `background` on `:root` or `body` makes them opaque.

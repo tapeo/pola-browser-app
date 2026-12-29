@@ -167,6 +167,11 @@ function applyLayout(): void {
       attachView(view, owner)
     }
     view.setBounds(layout.panelView)
+    try {
+      view.setBorderRadius(layout.contentRadius)
+    } catch {
+      // border radius is visual only
+    }
     view.setVisible(true)
     return
   }

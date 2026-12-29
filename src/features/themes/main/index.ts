@@ -106,6 +106,33 @@ function findSummary(id: string): ThemeSummary | null {
   return null
 }
 
+function pxRadiusValue(value: string | undefined): number | null {
+  if (value === undefined) {
+    return null
+  }
+  const match = /^(\d+(?:\.\d+)?)px$/.exec(value.trim())
+  if (!match) {
+    return null
+  }
+  const px = Number(match[1])
+  if (!Number.isFinite(px)) {
+    return null
+  }
+  return Math.max(0, Math.min(24, Math.round(px)))
+}
+
+function contentRadiusForTheme(vars: Record<string, string>): number {
+  const direct = pxRadiusValue(vars['content-radius'])
+  if (direct !== null) {
+    return direct
+  }
+  const large = pxRadiusValue(vars['radius-lg'])
+  if (large !== null) {
+    return large
+  }
+  return 10
+}
+
 function persistSelection(): void {
   if (!sliceHandle) {
     return
@@ -181,6 +208,7 @@ function recompute(): void {
     currentLayout = resolved.layout
     currentCss = resolved.css
     ctxRef?.layout.setSidebarPosition(resolved.layout.sidebarPosition)
+    ctxRef?.layout.setContentRadius(contentRadiusForTheme(resolved.vars))
     ctxRef?.events.emit('theme.updated', {
       dark,
       vars: resolved.vars,

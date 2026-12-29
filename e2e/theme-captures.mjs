@@ -7,6 +7,7 @@ import { _electron as electron } from '@playwright/test'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const outDir = process.env.POLA_CAPTURE_DIR || '/tmp/pola-theme-captures'
+const framed = process.env.POLA_CAPTURE_FRAMED === '1'
 const THEMES = ['system', 'haze', 'terminal-paper', 'high-contrast', 'dusk', 'dune', 'glass']
 const MODES = ['light', 'dark']
 fs.rmSync(outDir, { recursive: true, force: true })
@@ -129,6 +130,11 @@ try {
   await wait(800)
   const invoke = (command, args) => page.evaluate((payload) => window.pola.invoke(payload.command, payload.args), { command, args })
 
+  if (framed) {
+    await invoke('shell.updateSettings', { patch: { framedContent: true } })
+    await wait(300)
+  }
+
   await invoke('tabs.create', { url: `${base}/page2` })
   await wait(400)
   let view = await app.evaluate(() => globalThis.__polaE2E.getView())
@@ -178,7 +184,7 @@ try {
       await invoke('themes.select', { id: theme })
       await invoke('themes.setMode', { mode })
       await wait(500)
-      const name = `${theme}-${mode}`
+      const name = framed ? `${theme}-${mode}-framed` : `${theme}-${mode}`
       fs.writeFileSync(path.join(outDir, `${name}-sidebar.png`), await captureMainWindow())
       await invoke('tabs.new')
       await wait(350)

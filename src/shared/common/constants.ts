@@ -39,6 +39,7 @@ export const SIDEBAR_MOTION_FRAME_MS = 16
 export const SIDEBAR_TRAFFIC_LIGHTS_MIN_WIDTH = 80
 export const FIND_BAR_HEIGHT = 40
 export const CONTENT_DIVIDER = 1
+export const CONTENT_GUTTER = 8
 export const MAX_HISTORY_ENTRIES = 25
 export const MAX_DOWNLOADS = 200
 export const MAX_CLOSED_TABS = 20

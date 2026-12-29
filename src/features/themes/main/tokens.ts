@@ -43,6 +43,7 @@ export const FIXED_CSS_VARS: Record<string, string> = {
 export const REGION_NAMES = [
   'sidebar',
   'content',
+  'frame',
   'settings-nav',
   'settings-content',
   'downloads-toolbar',

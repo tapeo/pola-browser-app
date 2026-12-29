@@ -376,3 +376,154 @@ describe('LayoutRegistry chrome-top region', () => {
     expect(fsSnapshot.tab).toEqual({ x: 0, y: 0, width: 1000, height: 800 })
   })
 })
+
+function makeRoundedLayout(options?: { left?: number; right?: number; chromeTop?: number; find?: number }): LayoutRegistry {
+  const layout = new LayoutRegistry()
+  layout.setWindowProvider(() => ({ width: 1000, height: 800, htmlFullScreen: false, sidebarVisible: true }))
+  layout.registerRegion('left', () => options?.left ?? 260)
+  layout.registerRegion('right', () => options?.right ?? 300)
+  layout.registerRegion('top', () => options?.find ?? 0)
+  layout.registerRegion('chrome-top', () => options?.chromeTop ?? 0)
+  layout.registerRegion('content-gutter', () => 8)
+  layout.setContentRadius(10)
+  return layout
+}
+
+describe('LayoutRegistry framed content', () => {
+  it('keeps the flush geometry byte for byte when the option is off', () => {
+    const layout = makeLayout()
+    layout.setContentRadius(16)
+    const snapshot = layout.compute()
+    expect(snapshot.gutter).toBe(0)
+    expect(snapshot.contentRadius).toBe(0)
+    expect(snapshot.sidebarInset).toBe(261)
+    expect(snapshot.tab).toEqual({ x: 261, y: 40, width: 438, height: 760 })
+  })
+
+  it('insets the page and panel on every side with the sidebar on the left', () => {
+    const layout = makeRoundedLayout()
+    const snapshot = layout.compute()
+    expect(snapshot.gutter).toBe(8)
+    expect(snapshot.contentRadius).toBe(10)
+    expect(snapshot.sidebarInset).toBe(260)
+    expect(snapshot.tab).toEqual({ x: 260, y: 8, width: 424, height: 784 })
+    expect(snapshot.panel).toEqual({ x: 692, y: 0, width: 300, height: 792 })
+    expect(snapshot.panelView).toEqual({ x: 692, y: 36, width: 300, height: 756 })
+  })
+
+  it('mirrors the rounded geometry with the sidebar on the right', () => {
+    const layout = makeRoundedLayout()
+    layout.setSidebarPosition('right')
+    const snapshot = layout.compute()
+    expect(snapshot.sidebarInset).toBe(260)
+    expect(snapshot.tab).toEqual({ x: 8, y: 8, width: 424, height: 784 })
+    expect(snapshot.panel).toEqual({ x: 440, y: 0, width: 300, height: 792 })
+    expect(snapshot.panelView).toEqual({ x: 440, y: 36, width: 300, height: 756 })
+  })
+
+  it('keeps an 8 px frame around the page with the sidebar hidden', () => {
+    const layout = new LayoutRegistry()
+    layout.setWindowProvider(() => ({ width: 1000, height: 800, htmlFullScreen: false, sidebarVisible: false }))
+    layout.registerRegion('left', () => 260)
+    layout.registerRegion('content-gutter', () => 8)
+    layout.setContentRadius(12)
+    const left = layout.compute()
+    expect(left.sidebarWidth).toBe(0)
+    expect(left.sidebarInset).toBe(8)
+    expect(left.tab).toEqual({ x: 8, y: 8, width: 984, height: 784 })
+    layout.setSidebarPosition('right')
+    const right = layout.compute()
+    expect(right.sidebarInset).toBe(8)
+    expect(right.tab).toEqual({ x: 8, y: 8, width: 984, height: 784 })
+  })
+
+  it('drops the top margin below the window chrome and keeps it with the find bar', () => {
+    const chrome = makeRoundedLayout({ chromeTop: 32 })
+    expect(chrome.compute().tab.y).toBe(32)
+    expect(chrome.compute().tab.height).toBe(760)
+    const find = makeRoundedLayout({ find: 40 })
+    const snapshot = find.compute()
+    expect(snapshot.topInset).toBe(40)
+    expect(snapshot.tab.y).toBe(48)
+    expect(snapshot.tab.height).toBe(744)
+    expect(snapshot.panel?.y).toBe(0)
+  })
+
+  it('collapses the gutter and radius in html full screen', () => {
+    const layout = makeRoundedLayout()
+    layout.setWindowProvider(() => ({ width: 1000, height: 800, htmlFullScreen: true, sidebarVisible: true }))
+    const snapshot = layout.compute()
+    expect(snapshot.gutter).toBe(0)
+    expect(snapshot.contentRadius).toBe(0)
+    expect(snapshot.sidebarInset).toBe(0)
+    expect(snapshot.tab).toEqual({ x: 0, y: 0, width: 1000, height: 800 })
+  })
+
+  it('keeps the geometry continuous while the sidebar and panel animate', () => {
+    let now = 0
+    let tick: (() => void) | null = null
+    let visible = false
+    let right = 0
+    const layout = new LayoutRegistry()
+    layout.setWindowProvider(() => ({ width: 1000, height: 800, htmlFullScreen: false, sidebarVisible: visible }))
+    layout.registerRegion('left', () => 260)
+    layout.registerRegion('right', () => right)
+    layout.registerRegion('content-gutter', () => 8)
+    layout.setContentRadius(10)
+    layout.configureMotion({
+      now: () => now,
+      schedule: (next) => {
+        tick = next
+        return () => {
+          if (tick === next) {
+            tick = null
+          }
+        }
+      }
+    })
+    const advance = (ms: number): void => {
+      now += ms
+      const next = tick as (() => void) | null
+      if (next) {
+        next()
+      }
+    }
+    visible = true
+    layout.refresh({ animate: true })
+    expect(layout.compute().sidebarInset).toBe(8)
+    advance(80)
+    const mid = layout.compute()
+    expect(mid.sidebarWidth).toBeGreaterThan(0)
+    expect(mid.sidebarWidth).toBeLessThan(260)
+    expect(mid.sidebarInset).toBe(Math.max(8, mid.sidebarWidth))
+    expect(mid.tab.x).toBe(mid.sidebarInset)
+    advance(400)
+    const open = layout.compute()
+    expect(open.sidebarWidth).toBe(260)
+    right = 300
+    layout.refresh({ animate: true })
+    advance(100)
+    const opened = layout.compute()
+    expect(opened.rightWidth).toBeGreaterThan(0)
+    expect(opened.rightWidth).toBeLessThan(300)
+    expect(opened.panel?.x).toBe(1000 - 8 - (opened.panel?.width ?? 0))
+    expect(opened.tab.x + opened.tab.width).toBe((opened.panel?.x ?? 0) - Math.min(8, opened.rightWidth))
+  })
+
+  it('keeps the frame with a square theme radius of zero', () => {
+    const layout = makeRoundedLayout()
+    layout.setContentRadius(0)
+    const snapshot = layout.compute()
+    expect(snapshot.gutter).toBe(8)
+    expect(snapshot.contentRadius).toBe(0)
+    expect(snapshot.tab.x).toBe(260)
+    expect(snapshot.tab.y).toBe(8)
+  })
+
+  it('uses the panel gap for narrow panels', () => {
+    const layout = makeRoundedLayout({ right: 4 })
+    const snapshot = layout.compute()
+    expect(snapshot.panel?.x).toBe(988)
+    expect(snapshot.tab.width).toBe(992 - 260 - 4 - 4)
+  })
+})
