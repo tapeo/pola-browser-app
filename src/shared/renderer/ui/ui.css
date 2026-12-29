@@ -159,7 +159,7 @@
   width: var(--switch-knob-size);
   height: var(--switch-knob-size);
   border-radius: var(--radius-capsule);
-  background: var(--text-bg);
+  background: var(--switch-knob-bg);
   box-shadow: var(--knob-shadow);
   transition: transform var(--duration-fast) var(--ease-swift);
 }
@@ -181,7 +181,7 @@
   padding: 0 var(--space-12) 0 var(--space-5);
   border: var(--border-hairline) solid var(--separator);
   border-radius: var(--radius-capsule);
-  background: var(--text-bg);
+  background: var(--button-bg);
   color: var(--label);
   font-size: var(--text-body);
 }

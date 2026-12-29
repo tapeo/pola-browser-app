@@ -153,12 +153,22 @@ describe('resolveTheme', () => {
     expect(withoutCss.css).toContain("--label: #112233;")
   })
 
-  it('returns empty output for the System theme', () => {
+  it('returns the dark System overrides for the System theme', () => {
     const resolved = resolveTheme(SYSTEM_THEME, true)
-    expect(resolved.vars).toEqual({})
+    expect(resolved.vars).toEqual({ 'button-bg': '#4a4a4a', 'switch-knob-bg': '#ffffff' })
     expect(resolved.css).toBe('')
     expect(resolved.material).toEqual({ vibrancy: true, material: 'sidebar', backgroundColor: '#00000000' })
     expect(resolved.issues).toEqual([])
+    expect(resolveTheme(SYSTEM_THEME, false).vars).toEqual({})
+  })
+
+  it('derives selection text from a theme that only sets selection', () => {
+    const darkSelection = parseUser({ version: 1, colors: { selection: '#0059d1' } })
+    expect(resolveTheme(darkSelection, true).vars['selection-text']).toBe('#ffffff')
+    const lightSelection = parseUser({ version: 1, colors: { selection: '#d19e00' } })
+    expect(resolveTheme(lightSelection, false).vars['selection-text']).toBe('#000000')
+    const explicitText = parseUser({ version: 1, colors: { selection: '#0059d1', 'selection-text': '#000000' } })
+    expect(resolveTheme(explicitText, true).vars['selection-text']).toBe('#000000')
   })
 
   it('returns swatches in order and skips missing colors', () => {

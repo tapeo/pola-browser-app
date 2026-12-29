@@ -1,5 +1,5 @@
-import { contrastText, formatColor, luminance, mix, parseColor, withAlpha } from './color'
-import type { Rgba } from './color'
+import { contrastRatio, contrastText, formatColor, luminance, mix, parseColor, withAlpha } from '@/shared/common/color'
+import type { Rgba } from '@/shared/common/color'
 import type { ParsedTheme, ThemeBase, ThemeMetricValue, ThemeVariant } from './parse'
 import { COMPACT_METRICS, TOKEN_DEFINITIONS, findMetricToken, tokenDefault } from './tokens'
 import type { TokenDefinition } from './token-types'
@@ -8,6 +8,7 @@ import { concentricRadius, radiusPxValue, tokenCssValue } from './token-format'
 const WHITE: Rgba = { r: 255, g: 255, b: 255, a: 1 }
 const BLACK: Rgba = { r: 0, g: 0, b: 0, a: 1 }
 const ESSENTIAL_BORDER_WIDTH_DEFAULT = 2
+const SELECTION_TEXT_MIN_CONTRAST = 3
 const ESSENTIAL_PADDING_DEFAULT = 2
 
 export function deriveFromBase(base: ThemeBase): Record<string, string> {
@@ -56,6 +57,25 @@ export function deriveFromBase(base: ThemeBase): Record<string, string> {
     }
   }
   return vars
+}
+
+export function applySelectionTextVars(vars: Record<string, string>, explicit: Set<string>): void {
+  if (!explicit.has('selection') || explicit.has('selection-text')) {
+    return
+  }
+  const selection = vars.selection
+  if (selection === undefined) {
+    return
+  }
+  const background = parseColor(selection)
+  if (!background) {
+    return
+  }
+  if (contrastRatio(WHITE, background) >= SELECTION_TEXT_MIN_CONTRAST) {
+    vars['selection-text'] = '#ffffff'
+  } else {
+    vars['selection-text'] = '#000000'
+  }
 }
 
 export function colorVarsForTheme(theme: ParsedTheme, variant: ThemeVariant | undefined): Record<string, string> {

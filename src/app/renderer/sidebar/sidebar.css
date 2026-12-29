@@ -369,8 +369,8 @@
   flex-shrink: 0;
   padding: 0 var(--space-2);
   border-radius: var(--radius-xs);
-  background: var(--accent);
-  color: var(--selection-text);
+  background: var(--button-primary-bg);
+  color: var(--button-primary-text);
   font-size: var(--text-caption);
 }
 

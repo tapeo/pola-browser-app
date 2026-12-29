@@ -1,5 +1,5 @@
-import { composite, contrastRatio, formatColor, luminance, mix, parseColor } from './color'
-import type { Rgba } from './color'
+import { composite, contrastRatio, formatColor, luminance, mix, parseColor } from '@/shared/common/color'
+import type { Rgba } from '@/shared/common/color'
 import { findColorToken, tokenDefault } from './tokens'
 
 const WHITE: Rgba = { r: 255, g: 255, b: 255, a: 1 }

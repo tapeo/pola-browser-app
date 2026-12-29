@@ -3,7 +3,7 @@ import { applyLoadingBarVars } from './loading-bar-vars'
 import { PART_NAMES, PART_STATE_ORDER, PART_STYLE_PROPERTIES, stateSelectorSuffix } from './part-registry'
 import type { PartStyleProperty, ThemePartName, ThemePartStateKey } from './part-registry'
 import type { ParsedTheme, ThemeBase, ThemeMetricValue, ThemePartConfig, ThemePartStateOverride, ThemePartStyle } from './parse'
-import { applyConcentricAvatar, colorVarsForTheme, deriveFromBase, explicitTokens, metricsToVars, propagateDerivedVars } from './resolve-vars'
+import { applyConcentricAvatar, applySelectionTextVars, colorVarsForTheme, deriveFromBase, explicitTokens, metricsToVars, propagateDerivedVars } from './resolve-vars'
 import { SYSTEM_THEME_ID } from './tokens'
 import { tokenCssValue } from './token-format'
 
@@ -158,6 +158,7 @@ function tokenVars(
   Object.assign(vars, metricsToVars(scopedMetrics))
   applyPrimaryButtonVars(vars, globalColors, dark, globalExplicit)
   applyLoadingBarVars(vars, globalColors, dark, globalExplicit)
+  applySelectionTextVars(vars, new Set(Object.keys(colors)))
   propagateDerivedVars(vars, dark, globalExplicit)
   return vars
 }

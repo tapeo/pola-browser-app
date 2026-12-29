@@ -136,8 +136,9 @@ When a theme, region or part sets `accent` or `selection-text`, Pola derives the
 | `folder-icon` | Text | color | `var(--label-2)` | `var(--label-2)` | Folder icon in the sidebar |
 | `folder-guide` | Borders | color | `var(--separator)` | `var(--separator)` | Vertical guide line of an open folder in the sidebar |
 | `folder-guide-hover` | Borders | color | `var(--label-3)` | `var(--label-3)` | Folder guide line while the folder header is hovered |
-| `selection` | Controls | color | `#0064e1` | `#4da3ff` | Selected row background |
-| `selection-text` | Controls | color | `#ffffff` | `#000000` | Text on accent and selection |
+| `selection` | Controls | color | `#0064e1` | `#0059d1` | Selected row background |
+| `selection-text` | Controls | color | `#ffffff` | `#ffffff` | Text on accent and selection |
+| `switch-knob-bg` | Controls | color | `var(--text-bg)` | `var(--text-bg)` | Switch knob |
 | `focus-ring` | Controls | color | `#0064e1` | `#0a84ff` | Keyboard focus ring |
 | `private` | Controls | color | `#af52de` | `#da8fff` | Private browsing accent |
 | `window-bg` | Surfaces | color | `#ececec` | `#323232` | Content area background |

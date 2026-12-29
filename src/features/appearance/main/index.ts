@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { AppearanceState } from '@/shared/common/types'
 import { SYSTEM_FALLBACK_DARK, SYSTEM_FALLBACK_LIGHT, SYSTEM_PROFILE_COLORS_DARK, SYSTEM_PROFILE_COLORS_LIGHT } from '@/shared/common/systemColors'
 import type { FeatureContext } from '@/shared/main/feature'
+import { primaryButtonColors, selectionTextColor } from './colors'
 import { appearanceDriver } from './platform'
 
 const appearanceSchema = z.object({
@@ -58,6 +59,10 @@ function buildState(): AppearanceState {
   const mismatched = luminance !== null && (dark ? luminance < 0.5 : luminance > 0.5)
   if (mismatched) {
     const colors: Record<string, string> = { ...fallback }
+    const selection = fallback.selection
+    const selectionText = selectionTextColor(selection, fallback['selection-text'])
+    colors['selection-text'] = selectionText
+    Object.assign(colors, primaryButtonColors(selection, selectionText))
     const profiles = dark ? SYSTEM_PROFILE_COLORS_DARK : SYSTEM_PROFILE_COLORS_LIGHT
     for (const [name, value] of Object.entries(profiles)) {
       colors[`profile-${name}`] = value
@@ -71,13 +76,17 @@ function buildState(): AppearanceState {
   if (dark && windowBackground.toUpperCase() === textBackground.toUpperCase()) {
     resolvedWindowBackground = fallback['window-bg']
   }
+  const selection = systemColor('selected-content-background', fallback.selection)
+  const selectionText = selectionTextColor(selection, fallback['selection-text'])
   const colors: Record<string, string> = {
     label: systemLabel,
     'label-2': systemColor('secondary-label', fallback['label-2']),
     'label-3': systemColor('tertiary-label', fallback['label-3']),
     separator: systemColor('separator', fallback.separator),
     accent,
-    selection: systemColor('selected-content-background', fallback.selection),
+    selection,
+    'selection-text': selectionText,
+    ...primaryButtonColors(selection, selectionText),
     'focus-ring': systemColor('keyboard-focus-indicator', fallback['focus-ring']),
     'window-bg': resolvedWindowBackground,
     'text-bg': textBackground,

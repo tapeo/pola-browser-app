@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { getBuiltinThemes } from './builtins'
-import { composite, contrastRatio, mix, parseColor } from './color'
-import type { Rgba } from './color'
+import { composite, contrastRatio, mix, parseColor } from '@/shared/common/color'
+import type { Rgba } from '@/shared/common/color'
 import { parseThemeObject } from './parse'
 import { regionVarsForTheme, resolveTheme, supportsSlot } from './resolve'
 import { findColorToken, tokenDefault } from './tokens'

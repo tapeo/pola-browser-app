@@ -196,8 +196,8 @@ body {
   height: var(--tab-badge-size);
   padding: 0 calc(var(--tab-badge-size) / 4);
   border-radius: var(--radius-capsule);
-  background: var(--accent);
-  color: var(--selection-text);
+  background: var(--button-primary-bg);
+  color: var(--button-primary-text);
   font-size: var(--tab-badge-text-size);
   font-weight: var(--font-weight-semibold);
   line-height: 1;

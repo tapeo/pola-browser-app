@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { SYSTEM_FALLBACK_DARK, SYSTEM_FALLBACK_LIGHT, SYSTEM_PROFILE_COLORS_DARK, SYSTEM_PROFILE_COLORS_LIGHT } from '@/shared/common/systemColors'
 
 import { getBuiltinThemes } from './builtins'
-import { composite, contrastRatio as colorContrast, formatColor, parseColor } from './color'
+import { composite, contrastRatio as colorContrast, formatColor, parseColor } from '@/shared/common/color'
 import type { ParsedTheme } from './parse'
 import { regionVarsForTheme, resolveTheme, supportsSlot } from './resolve'
 import { COLOR_TOKENS, SYSTEM_THEME_ID, findMetricToken, tokenDefault } from './tokens'
@@ -271,6 +271,13 @@ function ruleBackgrounds(rule: ContrastRule, vars: Record<string, string>): [str
   return [[rule.on, toOpaque(tokenValue, base)]]
 }
 
+function ruleApplies(id: string, rule: ContrastRule): boolean {
+  if (id === SYSTEM_THEME_ID && rule.token === 'selection-text' && rule.on === 'accent') {
+    return false
+  }
+  return true
+}
+
 function evaluateRules(id: string, rawVars: Record<string, string>, tier: ContrastTier, dark: boolean): string[] {
   const failures: string[] = []
   const vars = resolveAllVars(rawVars)
@@ -279,6 +286,9 @@ function evaluateRules(id: string, rawVars: Record<string, string>, tier: Contra
     mode = 'dark'
   }
   for (const rule of TIER_RULES[tier]) {
+    if (!ruleApplies(id, rule)) {
+      continue
+    }
     let backgrounds = ruleBackgrounds(rule, vars)
     if (backgrounds.length === 0) {
       if (rule.on === 'selection' || rule.on === 'accent') {
@@ -320,7 +330,7 @@ function evaluateSidebar(
     mode = 'dark'
   }
   for (const rule of TIER_RULES[tier]) {
-    if (rule.on === 'content') {
+    if (rule.on === 'content' || !ruleApplies(id, rule)) {
       continue
     }
     let testBackgrounds = backgrounds

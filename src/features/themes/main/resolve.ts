@@ -5,10 +5,10 @@ import { createDefaultThemeLayoutValues } from '@/shared/common/themeLayout'
 
 import { applyPrimaryButtonVars } from './button-vars'
 import { applyLoadingBarVars } from './loading-bar-vars'
-import { parseColor, toOpaqueHex } from './color'
+import { parseColor, toOpaqueHex } from '@/shared/common/color'
 import { partCssForTheme } from './parts-resolve'
 import type { ParsedTheme, ThemeBase, ThemeLayout, ThemeMetricValue, ThemeVariant } from './parse'
-import { colorVarsForTheme, metricsToVars, deriveFromBase, explicitTokens, mergedMetrics, propagateDerivedVars } from './resolve-vars'
+import { applySelectionTextVars, colorVarsForTheme, metricsToVars, deriveFromBase, explicitTokens, mergedMetrics, propagateDerivedVars } from './resolve-vars'
 import { REGION_NAMES, SYSTEM_THEME_ID, findColorToken, tokenDefault } from './tokens'
 import type { ThemeRegionName } from './tokens'
 
@@ -58,6 +58,7 @@ function regionVars(
   Object.assign(vars, metricsToVars(merged.metrics))
   applyPrimaryButtonVars(vars, globalColors, dark, globalExplicit)
   applyLoadingBarVars(vars, globalColors, dark, globalExplicit)
+  applySelectionTextVars(vars, new Set(Object.keys(merged.colors)))
   propagateDerivedVars(vars, dark, globalExplicit)
   return vars
 }
@@ -117,7 +118,22 @@ export function resolveTheme(theme: ParsedTheme, dark: boolean, options: { custo
   const issues: string[] = []
   const defaultIcons: Record<string, string> = { ...DEFAULT_ICONS }
   const defaultLayout: ThemeLayout = { ...createDefaultThemeLayoutValues(), sidebarPosition: 'left', density: 'comfortable' }
-  if (theme.id === SYSTEM_THEME_ID || theme.status === 'error') {
+  if (theme.id === SYSTEM_THEME_ID) {
+    const vars: Record<string, string> = {}
+    if (dark) {
+      vars['button-bg'] = '#4a4a4a'
+      vars['switch-knob-bg'] = '#ffffff'
+    }
+    return {
+      vars,
+      css: '',
+      material: { ...TRANSPARENT_MATERIAL },
+      icons: defaultIcons,
+      layout: defaultLayout,
+      issues
+    }
+  }
+  if (theme.status === 'error') {
     return {
       vars: {},
       css: '',
@@ -133,9 +149,11 @@ export function resolveTheme(theme: ParsedTheme, dark: boolean, options: { custo
   } else {
     variant = theme.variants.light
   }
+  const explicit = explicitTokens(theme, variant)
   const vars = colorVarsForTheme(theme, variant)
-  applyPrimaryButtonVars(vars, {}, dark, explicitTokens(theme, variant))
-  applyLoadingBarVars(vars, {}, dark, explicitTokens(theme, variant))
+  applyPrimaryButtonVars(vars, {}, dark, explicit)
+  applyLoadingBarVars(vars, {}, dark, explicit)
+  applySelectionTextVars(vars, explicit)
   Object.assign(vars, metricsToVars(mergedMetrics(theme, variant)))
   const regionCss = regionCssForTheme(theme, dark)
   const partCss = partCssForTheme(theme, dark)

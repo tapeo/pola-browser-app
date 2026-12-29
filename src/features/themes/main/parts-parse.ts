@@ -1,4 +1,4 @@
-import { isSafeCssValue } from './color'
+import { isSafeCssValue } from '@/shared/common/color'
 import { allowedStatesForPart, findPartStyleProperty, isThemePartName } from './part-registry'
 import type { PartStyleProperty, ThemePartName, ThemePartStateKey } from './part-registry'
 import { isRecord, parseBase, parseColorValue, parseColors, parseMetrics } from './parse-values'

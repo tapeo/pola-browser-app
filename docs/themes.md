@@ -122,6 +122,7 @@ Color tokens:
 | `folder-guide-hover` | Folder guide line while the folder header is hovered |
 | `selection` | Selected row background |
 | `selection-text` | Text on accent and selection |
+| `switch-knob-bg` | Switch knob |
 | `focus-ring` | Keyboard focus ring |
 | `private` | Private browsing accent |
 | `window-bg` | Content area background |

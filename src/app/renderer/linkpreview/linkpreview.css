@@ -63,6 +63,6 @@ body {
 }
 
 .link-preview-action:hover {
-  background: var(--accent);
-  color: var(--selection-text);
+  background: var(--button-primary-bg);
+  color: var(--button-primary-text);
 }

@@ -23,6 +23,7 @@ const DUNE_CSS = [
   "[data-part='essential-tile']:nth-child(5n + 3) { --dune-tone: var(--dune-3); --essential-radius: 52% 48% 38% 62% / 42% 60% 40% 58%; }",
   "[data-part='essential-tile']:nth-child(5n + 4) { --dune-tone: var(--dune-4); --essential-radius: 40% 60% 52% 48% / 52% 40% 60% 48%; }",
   "[data-part='essential-tile']:nth-child(5n + 5) { --dune-tone: var(--dune-5); --essential-radius: 60% 40% 44% 56% / 50% 58% 42% 50%; }",
+  "[data-part='essential-tile'][data-active='true'] { --essential-border-active: transparent; --essential-avatar-bg-active: color-mix(in srgb, var(--dune-tone) 70%, var(--label)); --essential-active-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); }",
   "[data-part='tab-row'][data-active='true'], [data-part='folder-header'], [data-region='settings-content'] h2, [data-region='settings-content'] h3 { font-family: 'Iowan Old Style', Charter, Georgia, 'Noto Serif', 'DejaVu Serif', serif; }",
   "[data-region='settings-content'] h2, [data-region='settings-content'] h3 { font-weight: var(--font-weight-regular); letter-spacing: -0.01em; }",
   "[data-part='newtab-panel'] span:first-child > [data-part='keycap'] { min-width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--button-primary-bg); color: var(--button-primary-text); }",

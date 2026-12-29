@@ -1,5 +1,5 @@
-import { composite, contrastRatio, formatColor, parseColor } from './color'
-import type { Rgba } from './color'
+import { composite, contrastRatio, formatColor, parseColor } from '@/shared/common/color'
+import type { Rgba } from '@/shared/common/color'
 import { findColorToken, tokenDefault } from './tokens'
 
 const MIN_CONTRAST = 3

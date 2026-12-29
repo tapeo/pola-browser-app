@@ -13,6 +13,7 @@
   --folder-guide-hover: var(--label-3);
   --selection: #0064e1;
   --selection-text: #ffffff;
+  --switch-knob-bg: var(--text-bg);
   --focus-ring: #0064e1;
   --private: #af52de;
   --window-bg: #ececec;
@@ -219,8 +220,9 @@
     --folder-icon: var(--label-2);
     --folder-guide: var(--separator);
     --folder-guide-hover: var(--label-3);
-    --selection: #4da3ff;
-    --selection-text: #000000;
+    --selection: #0059d1;
+    --selection-text: #ffffff;
+    --switch-knob-bg: var(--text-bg);
     --focus-ring: #0a84ff;
     --private: #da8fff;
     --window-bg: #323232;
@@ -282,8 +284,9 @@
   --folder-icon: var(--label-2);
   --folder-guide: var(--separator);
   --folder-guide-hover: var(--label-3);
-  --selection: #4da3ff;
-  --selection-text: #000000;
+  --selection: #0059d1;
+  --selection-text: #ffffff;
+  --switch-knob-bg: var(--text-bg);
   --focus-ring: #0a84ff;
   --private: #da8fff;
   --window-bg: #323232;
@@ -346,6 +349,7 @@
   --folder-guide-hover: var(--label-3);
   --selection: #0064e1;
   --selection-text: #ffffff;
+  --switch-knob-bg: var(--text-bg);
   --focus-ring: #0064e1;
   --private: #af52de;
   --window-bg: #ececec;

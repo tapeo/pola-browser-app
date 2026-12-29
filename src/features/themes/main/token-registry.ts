@@ -16,6 +16,7 @@ export const TOKEN_DEFINITIONS: TokenDefinition[] = [
   { name: 'folder-guide-hover', kind: 'color', group: 'Borders', description: 'Folder guide line while the folder header is hovered', default: 'var(--label-3)', darkDefault: 'var(--label-3)' },
   { name: 'selection', kind: 'color', group: 'Controls', description: 'Selected row background', default: SYSTEM_FALLBACK_LIGHT.selection, darkDefault: SYSTEM_FALLBACK_DARK.selection },
   { name: 'selection-text', kind: 'color', group: 'Controls', description: 'Text on accent and selection', default: SYSTEM_FALLBACK_LIGHT['selection-text'], darkDefault: SYSTEM_FALLBACK_DARK['selection-text'] },
+  { name: 'switch-knob-bg', kind: 'color', group: 'Controls', description: 'Switch knob', default: 'var(--text-bg)', darkDefault: 'var(--text-bg)' },
   { name: 'focus-ring', kind: 'color', group: 'Controls', description: 'Keyboard focus ring', default: SYSTEM_FALLBACK_LIGHT['focus-ring'], darkDefault: SYSTEM_FALLBACK_DARK['focus-ring'] },
   { name: 'private', kind: 'color', group: 'Controls', description: 'Private browsing accent', default: '#af52de', darkDefault: '#da8fff' },
   { name: 'window-bg', kind: 'color', group: 'Surfaces', description: 'Content area background', default: SYSTEM_FALLBACK_LIGHT['window-bg'], darkDefault: SYSTEM_FALLBACK_DARK['window-bg'] },

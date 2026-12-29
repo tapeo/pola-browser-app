@@ -1,4 +1,4 @@
-import { formatColor, isSafeCssValue, parseColor } from './color'
+import { formatColor, isSafeCssValue, parseColor } from '@/shared/common/color'
 import { findColorToken, findMetricToken } from './tokens'
 import type { TokenDefinition } from './tokens'
 import {
