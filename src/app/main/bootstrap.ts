@@ -14,7 +14,7 @@ import { ViewRegistry } from '@/shared/main/view'
 import { flushWindowsFile, initWindowsFile } from '@/shared/main/windows-file'
 import { buildFeatures } from '@/app/main/features'
 import { buildViewStateForWindow } from './view-state'
-import { applyLocaleFromSettings, getCurrentWindowId, getMainWindow, launchGlowPhase, getRendererContents, getWindows, isAuxiliaryContent, isMainContent, isRendererContents, restoreSecondaryWindows, runInContentsWindow, setContentsWindowResolver, windowForContents, withWindow } from '@/features/shell/main'
+import { applyLocaleFromSettings, getCurrentWindowId, getLastFocusedWindow, getMainWindow, getRendererContents, getWindowById, getWindows, isAuxiliaryContent, isMainContent, isRendererContents, launchGlowPhase, restoreSecondaryWindows, runInContentsWindow, setContentsWindowResolver, windowForContents, withWindow } from '@/features/shell/main'
 import { captureOpenUrls } from '@/features/default-browser/main'
 import { cleanUserAgent } from '@/features/profiles/main'
 import { findTabManagerByContentsId, getTabManager, getTabManagerForWindow, getTabsSlice, setFaviconCacheProvider } from '@/features/tabs/main'
@@ -96,6 +96,7 @@ async function bootstrap(): Promise<void> {
         const window = BrowserWindow.fromId(id)
         return Boolean(window && !window.isDestroyed())
       },
+      dataWindow: (id) => getWindowById(id)?.id ?? getLastFocusedWindow()?.id ?? null,
       runInWindow: (id, fn) => withWindow(id, fn),
       build: () => view.build()
     })

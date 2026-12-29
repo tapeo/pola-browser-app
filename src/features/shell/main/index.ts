@@ -139,11 +139,19 @@ export function getLastFocusedWindow(): BrowserWindow | null {
   return getPrimaryWindow()
 }
 
+function setLastFocusedWindowId(windowId: number | null): void {
+  if (lastFocusedWindowId === windowId) {
+    return
+  }
+  lastFocusedWindowId = windowId
+  ctxRef?.ui.notify()
+}
+
 export function activateWindow(window: BrowserWindow | null): void {
   if (!window || window.isDestroyed()) {
     return
   }
-  lastFocusedWindowId = window.id
+  setLastFocusedWindowId(window.id)
 }
 
 export function runWithWindowContext<T>(windowId: number, fn: () => T): T {
@@ -177,7 +185,7 @@ export function focusWindowById(id: number): boolean {
   }
   window.show()
   window.focus()
-  lastFocusedWindowId = window.id
+  setLastFocusedWindowId(window.id)
   return true
 }
 
@@ -938,7 +946,7 @@ export function createBrowserWindow(ctx: FeatureContext, options?: CreateBrowser
   if (isPrimarySlot) {
     primaryWindowId = window.id
   }
-  lastFocusedWindowId = window.id
+  setLastFocusedWindowId(window.id)
   const bind = <T extends (...args: never[]) => unknown>(fn: T): T => {
     return ((...args: Parameters<T>) => runWithWindowContext(window.id, () => fn(...args))) as T
   }
@@ -1013,7 +1021,7 @@ export function createBrowserWindow(ctx: FeatureContext, options?: CreateBrowser
   window.on(
     'focus',
     bind(() => {
-      lastFocusedWindowId = window.id
+      setLastFocusedWindowId(window.id)
     })
   )
   window.on('close', bind(() => {
@@ -1080,9 +1088,13 @@ export function createBrowserWindow(ctx: FeatureContext, options?: CreateBrowser
     if (primaryWindowId === window.id) {
       primaryWindowId = null
     }
+    if (lastFocusedWindowId === window.id) {
+      setLastFocusedWindowId(null)
+    }
     if (!quitting) {
       removeWindowRecord(slot, true)
     }
+    ctxRef?.ui.notify()
     if (liveWindows().length === 0) {
       closingApp = true
       app.quit()
