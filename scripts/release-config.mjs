@@ -28,100 +28,99 @@ const BUILD_VARIABLES = {
   win: [...BUNDLE_VARIABLES, ...VMP_VARIABLES],
   linux: BUNDLE_VARIABLES
 }
-const COMMAND_OPTIONS = {
-  all: ['build-only', 'draft', 'local', 'prerelease', 'reuse-build', 'skip-checks'],
-  verify: [],
-  build: [],
-  publish: ['draft', 'prerelease']
-}
+const VERSION_PATTERN = /^\d+\.\d+\.\d+$/
 
 export const PLATFORMS = ['win', 'mac', 'linux']
 
-export const USAGE = `Usage: pnpm release [command] [options]
+export const USAGE = `Usage: pnpm release <version> [--draft]
 
-Without a command, on the Mac: waits for GitHub to build Windows and Linux,
-downloads them, builds, signs and notarizes the macOS app, then uploads
-everything to a GitHub draft and publishes it. The version comes from
-package.json, the notes from release-notes/<version>.md.
-
-Commands (the same steps, one at a time):
-  verify                     check version, notes and commit, build nothing
-  build <mac|win|linux>      build one platform into release/
-  publish                    sign the manifest and upload the builds in release/
+Runs the whole release from this checkout: updates the version and build number,
+commits and pushes them to development and main, starts the GitHub workflow that
+tests and builds Windows, Linux and macOS, signs and notarizes macOS, signs the
+update manifest and publishes the GitHub Release. The release notes come from
+release-notes/<version>.md.
 
 Options:
-  --build-only    build all three platforms here, without touching GitHub
-  --draft         upload to GitHub but leave the release as a draft
-  --local         build all three platforms here instead of using GitHub's
-  --prerelease    publish as a pre-release instead of the latest stable release
-  --reuse-build   same as the publish command
-  --skip-checks   with --local or --build-only, skip typecheck, lint and tests
-  --help          show this message`
+  --draft         upload everything to GitHub and leave the release as a draft
+  --help          show this message
+
+Commands used by the workflow (not needed by hand):
+  verify                     check version, notes and commit
+  build <mac|win|linux>      build one platform into release/
+  publish                    sign the manifest and upload or publish the builds`
 
 export function parseCommand(argv) {
   const { values, positionals } = parseArgs({
     args: argv,
     allowPositionals: true,
     options: {
-      'build-only': { type: 'boolean' },
       draft: { type: 'boolean' },
-      local: { type: 'boolean' },
-      prerelease: { type: 'boolean' },
-      'reuse-build': { type: 'boolean' },
-      'skip-checks': { type: 'boolean' },
       help: { type: 'boolean', short: 'h' }
     }
   })
   if (values.help) {
     return { command: 'help', options: values }
   }
-  const [command = 'all', ...parameters] = positionals
-  if (!Object.hasOwn(COMMAND_OPTIONS, command)) {
-    throw new Error(`unknown command: ${command}`)
+  const [first, ...parameters] = positionals
+  if (!first) {
+    throw new Error('say which version to release: pnpm release 1.11.0')
   }
-  const unsupported = Object.keys(values).filter((name) => !COMMAND_OPTIONS[command].includes(name))
-  if (unsupported.length > 0) {
-    throw new Error(`the ${command} command does not accept --${unsupported.join(', --')}`)
-  }
-  if (values['build-only'] && (values.draft || values['reuse-build'])) {
-    throw new Error('--build-only cannot be combined with --draft or --reuse-build')
-  }
-  if (values.local && values['reuse-build']) {
-    throw new Error('--local cannot be combined with --reuse-build')
-  }
-  if (values['skip-checks'] && !values.local && !values['build-only'] && !values['reuse-build']) {
-    throw new Error('--skip-checks needs --local or --build-only: GitHub runs the checks')
-  }
-  if (command === 'build') {
-    if (parameters.length !== 1 || !PLATFORMS.includes(parameters[0])) {
-      throw new Error('say which platform to build: mac, win or linux')
+  if (VERSION_PATTERN.test(first)) {
+    if (parameters.length > 0) {
+      throw new Error(`unexpected argument: ${parameters[0]}`)
     }
-    return { command, platform: parameters[0], options: values }
+    return { command: 'release', version: first, options: values }
   }
+  if (first === 'verify') {
+    return parseVerify(parameters, values)
+  }
+  if (first === 'build') {
+    return parseBuild(parameters, values)
+  }
+  if (first === 'publish') {
+    return parsePublish(parameters, values)
+  }
+  throw new Error(`unknown command: ${first}`)
+}
+
+function parseVerify(parameters, values) {
   if (parameters.length > 0) {
     throw new Error(`unexpected argument: ${parameters[0]}`)
   }
-  if (values['reuse-build']) {
-    return { command: 'publish', options: values }
+  if (values.draft) {
+    throw new Error('the verify command does not accept --draft')
   }
-  return { command, options: values }
+  return { command: 'verify', options: values }
 }
 
-export function requiredVariables({ command, platform, options }) {
-  if (command === 'verify') {
+function parseBuild(parameters, values) {
+  if (parameters.length !== 1 || !PLATFORMS.includes(parameters[0])) {
+    throw new Error('say which platform to build: mac, win or linux')
+  }
+  if (values.draft) {
+    throw new Error('the build command does not accept --draft')
+  }
+  return { command: 'build', platform: parameters[0], options: values }
+}
+
+function parsePublish(parameters, values) {
+  if (parameters.length > 0) {
+    throw new Error(`unexpected argument: ${parameters[0]}`)
+  }
+  return { command: 'publish', options: values }
+}
+
+export function requiredVariables(request) {
+  if (request.command === 'release' || request.command === 'verify') {
     return ['GITHUB_TOKEN']
   }
-  if (command === 'build') {
-    return BUILD_VARIABLES[platform]
+  if (request.command === 'build') {
+    return BUILD_VARIABLES[request.platform]
   }
-  if (command === 'publish') {
+  if (request.command === 'publish') {
     return ['POLA_UPDATE_SIGNING_KEY', 'GITHUB_TOKEN']
   }
-  const required = [...BUILD_VARIABLES.mac, 'POLA_UPDATE_SIGNING_KEY']
-  if (!options['build-only']) {
-    required.push('GITHUB_TOKEN')
-  }
-  return required
+  return []
 }
 
 export function loadConfiguration(required) {
@@ -133,7 +132,13 @@ export function loadConfiguration(required) {
   if (missing.length > 0) {
     throw new Error(`missing in the environment or in ${path.join(CONFIG_DIR, 'release.env')}: ${missing.join(', ')}`)
   }
-  const unreadable = FILE_VARIABLES.filter((name) => process.env[name]?.trim() && !fs.existsSync(process.env[name]))
+  const unreadable = FILE_VARIABLES.filter((name) => {
+    const value = process.env[name]?.trim()
+    if (!value || value.includes('-----BEGIN')) {
+      return false
+    }
+    return !fs.existsSync(value)
+  })
   if (unreadable.length > 0) {
     throw new Error(`these variables point to a missing file: ${unreadable.join(', ')}`)
   }

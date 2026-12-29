@@ -6,3 +6,4 @@ export declare function platformArtifactNames(version: string): {
 }
 export declare function artifactNames(version: string): Record<string, string>
 export declare function assertReleaseBundle(asar: string, feed: string, publicKey: string): void
+export declare function buildMac(options: { version: string; buildVersion: number; publicKey: string; outputDir: string }): Promise<void>

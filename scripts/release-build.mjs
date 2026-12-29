@@ -79,7 +79,7 @@ export function assertReleaseBundle(asar, feed, publicKey) {
   }
 }
 
-async function downloadElectronFor(platform) {
+async function downloadElectronFor(platform, arch = 'x64') {
   const electronManifest = createRequire(import.meta.url).resolve('electron/package.json')
   const electronRequire = createRequire(electronManifest)
   const { downloadArtifact } = await import(pathToFileURL(electronRequire.resolve('@electron/get')))
@@ -87,7 +87,7 @@ async function downloadElectronFor(platform) {
     version: electronRequire('./package.json').version,
     artifactName: 'electron',
     platform,
-    arch: 'x64',
+    arch,
     mirrorOptions: { mirror: ELECTRON_MIRROR },
     checksums: electronRequire('./checksums.json')
   })
@@ -197,7 +197,7 @@ export function archiveApp(app, zip) {
   run('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', app, zip])
 }
 
-function packMacApp(outputDir) {
+function packMacApp(outputDir, electronZip) {
   const { POLA_SIGN_IDENTITY, POLA_RELEASE_ENTITLEMENTS, POLA_PROVISIONING_PROFILE } = process.env
   run('pnpm', [
     'exec',
@@ -207,6 +207,7 @@ function packMacApp(outputDir) {
     '--dir',
     '--publish',
     'never',
+    `-c.electronDist=${electronZip}`,
     `-c.mac.identity=${POLA_SIGN_IDENTITY.replace('Developer ID Application: ', '')}`,
     '-c.mac.hardenedRuntime=true',
     `-c.mac.entitlements=${POLA_RELEASE_ENTITLEMENTS}`,
@@ -218,15 +219,16 @@ function packMacApp(outputDir) {
   return path.join(outputDir, 'mac-arm64', 'Pola.app')
 }
 
-export function buildMac({ version, buildVersion, publicKey, outputDir }) {
+export async function buildMac({ version, buildVersion, publicKey, outputDir }) {
   const names = artifactNames(version)
   const zip = path.join(outputDir, names.zip)
   const dmg = path.join(outputDir, names.dmg)
   fs.rmSync(zip, { force: true })
   fs.rmSync(dmg, { force: true })
 
+  const electronZip = await downloadElectronFor('darwin', 'arm64')
   bundle('mac-arm64', { buildVersion, publicKey })
-  const app = packMacApp(outputDir)
+  const app = packMacApp(outputDir, electronZip)
   assertReleaseBundle(path.join(app, 'Contents', 'Resources', 'app.asar'), 'mac-arm64', publicKey)
   verifyVmp(path.dirname(app))
 

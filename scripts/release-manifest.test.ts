@@ -93,7 +93,23 @@ describe('release manifest', () => {
 
   it('reads the notes shown in the app from the list items', () => {
     const notes = parseReleaseNotes('Intro\n\n- First\r\n- Second\n')
-    expect(notes).toEqual({ body: 'Intro\n\n- First\r\n- Second', items: ['First', 'Second'] })
+    expect(notes).toEqual({
+      body: 'Intro\n\n- First\r\n- Second',
+      items: ['First', 'Second'],
+      summary: 'Intro',
+      groups: [],
+      limits: []
+    })
     expect(() => parseReleaseNotes('No list')).toThrow('release notes')
+  })
+
+  it('reads grouped notes and keeps the known limits out of the app notes', () => {
+    const notes = parseReleaseNotes(
+      'Pola 1.11.0 adds tabs.\n\n## Tabs\n- Tabs at the top\n\n## Known limits\n- Windows is unsigned\n'
+    )
+    expect(notes.summary).toBe('Pola 1.11.0 adds tabs.')
+    expect(notes.items).toEqual(['Tabs at the top'])
+    expect(notes.groups).toEqual([{ title: 'Tabs', items: ['Tabs at the top'] }])
+    expect(notes.limits).toEqual(['Windows is unsigned'])
   })
 })

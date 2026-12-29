@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process'
 import { describeFile } from './release-manifest.mjs'
 
 const RUN_POLL_MS = 30_000
-const RUN_TIMEOUT_MS = 45 * 60_000
+const RUN_TIMEOUT_MS = 120 * 60_000
 
 function downloadWithCurl({ url, filePath, token }) {
   const args = ['--fail', '--location', '--progress-bar', '--config', '-', '--output', filePath, url]
@@ -118,13 +118,44 @@ export function createGitHubClient({ repository, token, apiUrl = 'https://api.gi
     await findDraft(tag)
   }
 
-  async function findDraft(tag) {
+  async function findRelease(tag) {
     const releases = await request('GET', '/releases?per_page=100')
-    const release = releases.find((candidate) => candidate.tag_name === tag)
+    return releases.find((candidate) => candidate.tag_name === tag) ?? null
+  }
+
+  async function findDraft(tag) {
+    const release = await findRelease(tag)
     if (release && !release.draft) {
       throw new Error(`${tag} is already published: ${release.html_url}`)
     }
     return release
+  }
+
+  async function getRelease(tag) {
+    return findRelease(tag)
+  }
+
+  async function dispatchWorkflow(workflow, ref, inputs) {
+    await request('POST', `/actions/workflows/${workflow}/dispatches`, { ref, inputs })
+  }
+
+  async function listWorkflowRuns(workflow, query = {}) {
+    const search = new URLSearchParams({ per_page: '30', ...query })
+    const listing = await request('GET', `/actions/workflows/${workflow}/runs?${search}`)
+    return listing?.workflow_runs ?? []
+  }
+
+  async function getWorkflowRun(runId) {
+    return request('GET', `/actions/runs/${runId}`)
+  }
+
+  async function rerunFailedJobs(runId) {
+    await request('POST', `/actions/runs/${runId}/rerun-failed-jobs`)
+  }
+
+  async function listRunJobs(runId) {
+    const listing = await request('GET', `/actions/runs/${runId}/jobs?per_page=100`)
+    return listing?.jobs ?? []
   }
 
   async function prepareDraft({ tag, name, body, commit, prerelease = false }) {
@@ -210,5 +241,41 @@ export function createGitHubClient({ repository, token, apiUrl = 'https://api.gi
     }
   }
 
-  return { assertCanPublish, prepareDraft, uploadAsset, publishDraft, waitForWorkflowRun, downloadRunArtifact }
+  async function waitForRun({ runId, pollMs = RUN_POLL_MS, timeoutMs = RUN_TIMEOUT_MS, onWait }) {
+    const deadline = Date.now() + timeoutMs
+    let isAnnounced = false
+    for (;;) {
+      const run = await getWorkflowRun(runId)
+      if (run.status === 'completed') {
+        if (run.conclusion !== 'success') {
+          throw new Error(`the workflow run ended with ${run.conclusion}: ${run.html_url}`)
+        }
+        return run
+      }
+      if (Date.now() >= deadline) {
+        throw new Error(`the workflow run is still ${run.status}: ${run.html_url}`)
+      }
+      if (!isAnnounced) {
+        onWait?.(run)
+        isAnnounced = true
+      }
+      await new Promise((resolve) => setTimeout(resolve, pollMs))
+    }
+  }
+
+  return {
+    assertCanPublish,
+    prepareDraft,
+    uploadAsset,
+    publishDraft,
+    waitForWorkflowRun,
+    waitForRun,
+    downloadRunArtifact,
+    getRelease,
+    dispatchWorkflow,
+    listWorkflowRuns,
+    getWorkflowRun,
+    rerunFailedJobs,
+    listRunJobs
+  }
 }

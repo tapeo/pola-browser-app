@@ -57,7 +57,7 @@ Without signing credentials, `scripts/dist.mjs` builds an unsigned local NSIS in
 
 ### Linux packaging
 
-On Linux x64, run `pnpm build && node scripts/dist.mjs --linux` to produce `release/Pola-<version>-x64.deb`, `release/Pola-<version>-x64.rpm` and `release/Pola-<version>-x64.AppImage`. The `.deb` and `.rpm` packages install under `/opt/Pola`, add the `pola` launcher in `/usr/bin`, a desktop entry named `com.polabrowser.pola.desktop`, icons, `http`/`https` and `text/html` handlers, and on Ubuntu 24+ an AppArmor profile that allows user namespaces so Chromium keeps its sandbox. Building the `.rpm` target needs `rpmbuild` (`rpm` on Debian/Ubuntu, `rpm-build` on Fedora); on the Mac install it with `brew install rpm`. Building from source on the Mac for Linux is done by `pnpm release --local`, which downloads the Linux Electron build for the selected feed.
+On Linux x64, run `pnpm build && node scripts/dist.mjs --linux` to produce `release/Pola-<version>-x64.deb`, `release/Pola-<version>-x64.rpm` and `release/Pola-<version>-x64.AppImage`. The `.deb` and `.rpm` packages install under `/opt/Pola`, add the `pola` launcher in `/usr/bin`, a desktop entry named `com.polabrowser.pola.desktop`, icons, `http`/`https` and `text/html` handlers, and on Ubuntu 24+ an AppArmor profile that allows user namespaces so Chromium keeps its sandbox. Building the `.rpm` target needs `rpmbuild` (`rpm` on Debian/Ubuntu, `rpm-build` on Fedora); on the Mac install it with `brew install rpm`.
 
 The AppImage starts from `resources/AppRun`, not from electron-builder's own launcher, which adds `--no-sandbox` by itself when user namespaces are restricted. `patches/app-builder-lib@26.18.0.patch` puts it in the package and fails the build if it is missing: carry the patch over when updating electron-builder. `toolsets.appimage` selects the static runtime, which does not need `libfuse2`.
 
@@ -98,46 +98,42 @@ export POLA_BUILD_VERSION="1010"                                 # must match el
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on every push to `main`, on macOS (Apple Silicon), Windows and Linux: install, typecheck, lint, unit tests, build and an unsigned package. It uses no secrets and uploads nothing. E2E tests are not included.
+`.github/workflows/ci.yml` runs on every push to `main`, on Windows and Linux: install, typecheck, lint, unit tests, build and an unsigned package. The macOS checks run in the release workflow. It uses no secrets and uploads nothing. E2E tests are not included.
 
 ## Publishing a release
 
-The vendor's Mac (Apple Silicon) builds all three platforms, signs macOS and publishes one GitHub Release for them. Building Windows and Linux on GitHub is a manual alternative. The Developer ID certificate, the Apple API key and the update signing key stay on the Mac.
+A single command on the release checkout runs the whole release, and GitHub builds all three platforms:
 
-1. Bump `version` in `package.json` and `buildVersion` in `electron-builder.yml`.
-2. Write `release-notes/<version>.md`. The whole file becomes the GitHub release text; its `- ` lines are the notes shown in the app.
-3. Commit and push to `main`. The push runs only `ci.yml` and starts no release build.
-4. On the Mac, with a clean copy on the release commit, the same as `main` on GitHub, run `pnpm release --local` in Terminal with the login keychain unlocked. It does not work over SSH while the keychain is locked. Do not push to `main` until it finishes.
+1. Write `release-notes/<version>.md`. The first paragraph is the summary on the site changelog, `## Section` headings group the `- ` lines, and a `## Known limits` section holds the limits that only appear on the site. The whole file becomes the GitHub release text.
+2. Run `pnpm release <version>` from a clean checkout (only the release notes and the two version files may be uncommitted). The script updates `package.json` and `buildVersion` in `electron-builder.yml`, commits `chore(release): <version>`, pushes the current branch and `main`, and starts `.github/workflows/release.yml` on `main` for that commit.
+3. The workflow runs typecheck, lint, unit tests and `verify`, then builds Windows, Linux and macOS in parallel. The macOS job imports the certificate into a temporary keychain, builds the arm64 app on a `macos-26-intel` runner, signs and notarizes it with Apple, and signs the VMP package. Then the publish job downloads the three builds, checks them against the build records, signs `latest.json`, writes `changelog.json` for the site, uploads the GitHub Release and publishes it.
+4. The script waits for the workflow and checks that GitHub, the update feeds and the site changelog show the new version. A later push to `main` does not stop it, as long as `main` still contains the commit. E2E tests are not included: run `pnpm e2e` before a release.
 
-To build Windows and Linux on GitHub instead, start `.github/workflows/release.yml` with **Run workflow** on `main` in the Actions page and approve the `release` environment, then run `pnpm release` on the Mac. The workflow runs typecheck, lint, unit tests and `verify`, then builds Windows and Linux. It needs the two EVS secrets described below.
+`pnpm release <version> --draft` leaves the GitHub Release as a draft and stops after checking its files. Running the same command without `--draft` publishes that draft without rebuilding. If a workflow run fails, the same command again reruns only its failed jobs and reuses the builds that passed.
 
-`pnpm release` stops before building if the configuration, the signing identity, the Apple credentials, the version or the commit is wrong. The version is compared with the latest published release in the GitHub releases Atom feed, including pre-releases, using that release's `latest.json`. With `--local` it runs typecheck, lint and unit tests and builds Windows and Linux itself; without it, it waits for the workflow run of this commit and downloads and checks its Windows and Linux files. Then it builds, signs and notarizes the macOS app and DMG, signs `latest.json`, uploads everything to a draft and publishes it. A stable release waits until GitHub and polabrowser.com serve the new manifest; a pre-release waits until its `latest.json` asset is downloadable from its tag. Without `--local`, a later push to `main` does not stop it, as long as `main` still contains the commit. E2E tests are not included: run `pnpm e2e` before a release.
+The script needs `GITHUB_TOKEN` in `~/.config/pola/release.env`: a fine-grained token for this repository with **Actions** read and write and **Contents** read and write. The workflow secrets live in the GitHub environment `release`, which is limited to `main` and has no required reviewer:
 
-If the workflow failed or its files are older than 7 days, run it again from the Actions page.
+- `MAC_CERTIFICATE_P12` (base64) and `MAC_CERTIFICATE_PASSWORD`: the Developer ID Application certificate and its private key, exported as PKCS#12.
+- `MAC_PROVISIONING_PROFILE` (base64), `MAC_ENTITLEMENTS` (base64) and `MAC_SIGN_IDENTITY`: the Pola provisioning profile, the release entitlements and the certificate identity.
+- `APPLE_API_KEY`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`: the App Store Connect API key used for notarization.
+- `POLA_UPDATE_SIGNING_KEY`: the update signing key. It must be the key that signed the published manifest, otherwise installed copies reject the update.
+- `EVS_ACCOUNT_NAME` and `EVS_PASSWD`: the castLabs account that VMP-signs the macOS and Windows packages.
 
-The Windows job signs with castLabs VMP and needs two secrets, `EVS_ACCOUNT_NAME` and `EVS_PASSWD`, in a GitHub environment named `release`; limit that environment to the `main` branch (Settings › Environments). They are passed only to the Windows build step. The update public key and the push server address are public and written in the workflow: changing the update key means changing them there too.
+`pnpm release-setup` on the Mac creates a new Developer ID certificate request, opens the Apple pages to download the certificate, the profile and an App Store Connect API key, checks that they match, uploads every secret to the `release` environment and removes the manual approval. Create the server `GITHUB_TOKEN` in GitHub settings with the permissions above and put it in `~/.config/pola/release.env`.
+
+The update public key and the push server address are public and written in `release.yml`: changing the update key means changing them there and in `latest.ts` on the site too.
 
 Do not start a release by creating a GitHub release or a tag: the site and the app read the newest entry of the releases feed, which would have no `latest.json`.
 
-| Option | Effect |
+The workflow steps can also run one at a time; `pnpm release build <mac|win|linux>` and `pnpm release publish [--draft]` are what the workflow jobs call, and read their settings from the environment:
+
+| Variable | Used by |
 | --- | --- |
-| `--draft` | Upload, but leave the release as a draft; `pnpm release publish` then publishes it without building |
-| `--prerelease` | Publish as a pre-release, like the alpha releases, without making it the latest stable release |
-| `--local` | Build all three platforms on the Mac, without the workflow |
-| `--build-only` | Build all three platforms into `release/` without touching GitHub; uncommitted changes are allowed |
-| `--reuse-build` | Same as `publish` |
-| `--skip-checks` | With `--local` or `--build-only`, skip typecheck, lint and unit tests |
-
-The release can also run one step at a time. Each step asks only for the variables it uses:
-
-| Command | What it does | Variables |
-| --- | --- | --- |
-| `pnpm release verify` | Checks version, build number, notes and commit | `GITHUB_TOKEN`, update public key |
-| `pnpm release build mac` | Builds, signs and notarizes the macOS app, on a Mac only | Apple signing and notary, push server, update public key, EVS credentials |
-| `pnpm release build win` / `build linux` | Builds one platform | Push server, update public key, and EVS credentials for `win` |
-| `node scripts/release.mjs publish` | Checks the three builds, signs `latest.json`, uploads and publishes; needs no `node_modules` | `GITHUB_TOKEN`, `POLA_UPDATE_SIGNING_KEY` |
-
-`build` does not run typecheck, lint or tests. It writes `release/Pola-<version>-build-<platform>.json` with the commit, the update public key and the file hashes. `publish` refuses a build made from another commit, with another key or changed afterwards, so copy the artifacts and these records into `release/` before running it. It accepts `--draft` and `--prerelease`. The update public key is `POLA_UPDATE_PUBLIC_KEY` (not a secret); where `POLA_UPDATE_SIGNING_KEY` is set it is derived from it, and the two must match.
+| `POLA_UPDATE_PUBLIC_KEY` | every build and verification |
+| `POLA_PUSH_SERVER_URL` | every build |
+| `POLA_SIGN_IDENTITY`, `POLA_PROVISIONING_PROFILE`, `POLA_RELEASE_ENTITLEMENTS`, `APPLE_API_KEY`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER` | `build mac` |
+| `EVS_ACCOUNT_NAME`, `EVS_PASSWD`, `EVS_PYTHON` | `build mac` and `build win` |
+| `POLA_UPDATE_SIGNING_KEY`, `GITHUB_TOKEN` | `publish` |
 
 An interrupted run leaves a draft at most: the next run empties it and uploads again. A published release is never changed.
 
@@ -152,19 +148,11 @@ An interrupted run leaves a draft at most: the next run empties it and uploads a
 | `Pola-x64.AppImage` | Download page and `linuxAppImage` in the manifest. The name has no version, so an update keeps the path that the AppArmor profile allows. Carries the AppImage update information in `.upd_info` |
 | `Pola-x64.AppImage.zsync` | AppManager and AppImageUpdate, published beside the stable AppImage |
 | `latest.json` | Update feed and download page, uploaded last |
+| `changelog.json` | The site changelog for versions after 1.10.0 |
 
 The feeds on polabrowser.com serve the `latest.json` of the newest GitHub release, pre-releases included (`app/updates` in the landing site), so never publish a GitHub Release by hand without `latest.json`.
 
-Configuration is read from the environment and from `~/.config/pola/release.env`, as plain `NAME=value` lines with absolute paths:
-
-- `GITHUB_TOKEN`: fine-grained token for this repository with Contents read and write and Actions read-only
-- `POLA_SIGN_IDENTITY`, `POLA_PROVISIONING_PROFILE`, `POLA_RELEASE_ENTITLEMENTS`
-- `APPLE_API_KEY` (path to the `.p8` file), `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`
-- `POLA_UPDATE_SIGNING_KEY`: path to the private key made by `node scripts/update-manifest.mjs keygen --out <dir>`. It must be the key that signed the published manifest, otherwise installed copies reject the update
-- `POLA_PUSH_SERVER_URL`: `wss://push.services.mozilla.com/`
-- `EVS_ACCOUNT_NAME`, `EVS_PASSWD`, and `EVS_PYTHON` when `castlabs-evs` is in a virtualenv: see [DRM](#drm)
-
-The Windows installer built by the workflow is not signed. With `--local`, it is unsigned unless the PFX variables above are set. Azure Trusted Signing needs Windows and does not work from the Mac. Linux packages are unsigned; building the `.rpm` needs `rpmbuild` (`brew install rpm` on the Mac) and the AppImage `.zsync` needs `zsyncmake` (`brew install zsync` on the Mac).
+The Windows installer built by the workflow is not signed. Linux packages are unsigned.
 
 ## Native passkeys and iCloud Passwords in development
 
@@ -200,7 +188,7 @@ export EVS_ACCOUNT_NAME="..." EVS_PASSWD="..." EVS_PYTHON="$HOME/.venvs/evs/bin/
 - **Windows**: `scripts/after-sign.mjs` signs in `afterSign`, after the executable's resources and any Authenticode signature are written.
 - **Linux**: nothing to sign.
 
-Without `EVS_ACCOUNT_NAME` and `EVS_PASSWD`, packaging skips the signature with a message. `pnpm release` requires them for macOS and Windows and fails when `verify-pkg` rejects the built app. EVS accepts only the fuse set in `ELECTRON_FUSES` and official castLabs builds. For `pnpm dev`, sign the development copy once after each install with `python -m castlabs_evs.vmp sign-pkg node_modules/electron/dist`.
+Without `EVS_ACCOUNT_NAME` and `EVS_PASSWD`, packaging skips the signature with a message. The release workflow requires them for macOS and Windows and fails when `verify-pkg` rejects the built app. EVS accepts only the fuse set in `ELECTRON_FUSES` and official castLabs builds. For `pnpm dev`, sign the development copy once after each install with `python -m castlabs_evs.vmp sign-pkg node_modules/electron/dist`.
 
 Upgrading Electron means taking the next castLabs release, which follows the official one with a delay, then updating `package.json`, the lockfile and `electronVersion` together.
 

@@ -78,7 +78,7 @@ export function signManifest({ release, notes, artifacts, publicKey, outputDir }
   return { name: 'latest.json', path: manifestPath, ...describeFile(manifestPath) }
 }
 
-export async function uploadRelease({ github, release, notes, commit, artifacts, manifest, prerelease }) {
+export async function uploadRelease({ github, release, notes, commit, artifacts, manifest, changelog, prerelease }) {
   const draft = await github.prepareDraft({
     tag: release.tag,
     name: `Pola ${release.version}`,
@@ -95,6 +95,7 @@ export async function uploadRelease({ github, release, notes, commit, artifacts,
     artifacts.rpm,
     publishedAppImage(artifacts),
     publishedAppImageZsync(artifacts),
+    changelog,
     manifest
   ]
   for (const asset of assets) {
@@ -104,7 +105,7 @@ export async function uploadRelease({ github, release, notes, commit, artifacts,
   return draft
 }
 
-async function waitForFeed(url, expected) {
+export async function waitForFeed(url, expected) {
   for (let attempt = 1; attempt <= FEED_ATTEMPTS; attempt += 1) {
     const response = await fetch(url, { cache: 'no-store' })
     if (response.ok && (await response.text()) === expected) {
@@ -118,7 +119,16 @@ async function waitForFeed(url, expected) {
 
 export async function publishRelease({ github, draft, release, manifest, prerelease }) {
   const published = await github.publishDraft(draft, { prerelease })
-  const expected = fs.readFileSync(manifest.path, 'utf8')
+  let expected
+  if (manifest) {
+    expected = fs.readFileSync(manifest.path, 'utf8')
+  } else {
+    const response = await fetch(`${RELEASES_URL}/download/${release.tag}/latest.json`)
+    if (!response.ok) {
+      throw new Error(`the pre-release is published, but its latest.json is not available yet`)
+    }
+    expected = await response.text()
+  }
   if (prerelease) {
     const asset = await fetch(`${RELEASES_URL}/download/${release.tag}/latest.json`)
     if (!asset.ok || (await asset.text()) !== expected) {

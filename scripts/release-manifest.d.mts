@@ -21,7 +21,16 @@ export interface ManifestInput extends ReleaseVersion {
   appImage: ReleaseAsset
 }
 
-export declare function parseReleaseNotes(text: string): { body: string; items: string[] }
+export interface ReleaseNotes {
+  body: string
+  items: string[]
+  summary: string
+  groups: { title: string; items: string[] }[]
+  limits: string[]
+}
+
+export declare const UPDATE_PUBLIC_KEY: string
+export declare function parseReleaseNotes(text: string): ReleaseNotes
 export declare function compareVersions(left: string, right: string): number
 export declare function assertNewerRelease(candidate: ReleaseVersion, published: ReleaseVersion): void
 export declare function describeFile(filePath: string): { sha256: string; size: number }

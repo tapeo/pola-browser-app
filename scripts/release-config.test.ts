@@ -7,32 +7,35 @@ import { parseCommand, requiredVariables, resolvePublicKey } from './release-con
 import { derivePublicKey } from './release-manifest.mjs'
 
 describe('release command line', () => {
-  it('runs the whole release without a command', () => {
-    expect(parseCommand([]).command).toBe('all')
-    expect(parseCommand(['--draft']).command).toBe('all')
-    expect(parseCommand(['--local', '--skip-checks']).options.local).toBe(true)
+  it('releases a version from the single command, optionally as a draft', () => {
+    expect(parseCommand(['1.11.0'])).toMatchObject({ command: 'release', version: '1.11.0' })
+    expect(parseCommand(['1.11.0', '--draft'])).toMatchObject({
+      command: 'release',
+      version: '1.11.0',
+      options: { draft: true }
+    })
+    expect(parseCommand(['--help']).command).toBe('help')
   })
 
-  it('reads the single steps', () => {
+  it('reads the workflow steps', () => {
     expect(parseCommand(['verify']).command).toBe('verify')
     expect(parseCommand(['build', 'linux'])).toMatchObject({ command: 'build', platform: 'linux' })
     expect(parseCommand(['publish', '--draft']).options.draft).toBe(true)
-    expect(parseCommand(['--reuse-build', '--skip-checks']).command).toBe('publish')
   })
 
-  it('refuses unknown commands, platforms and options that a step ignores', () => {
+  it('refuses unknown commands, platforms and options', () => {
+    expect(() => parseCommand([])).toThrow('say which version')
     expect(() => parseCommand(['upload'])).toThrow('unknown command')
+    expect(() => parseCommand(['1.2.0', 'extra'])).toThrow('unexpected argument')
     expect(() => parseCommand(['build'])).toThrow('which platform')
     expect(() => parseCommand(['build', 'freebsd'])).toThrow('which platform')
     expect(() => parseCommand(['build', 'mac', '--draft'])).toThrow('does not accept --draft')
     expect(() => parseCommand(['verify', 'mac'])).toThrow('unexpected argument')
-    expect(() => parseCommand(['--build-only', '--draft'])).toThrow('--build-only')
-    expect(() => parseCommand(['--local', '--reuse-build'])).toThrow('--local')
-    expect(() => parseCommand(['--skip-checks'])).toThrow('GitHub runs the checks')
-    expect(() => parseCommand(['publish', '--local'])).toThrow('does not accept --local')
+    expect(() => parseCommand(['verify', '--draft'])).toThrow('does not accept --draft')
   })
 
   it('asks each step only for the secrets it uses', () => {
+    expect(requiredVariables(parseCommand(['1.11.0']))).toEqual(['GITHUB_TOKEN'])
     expect(requiredVariables(parseCommand(['verify']))).toEqual(['GITHUB_TOKEN'])
     expect(requiredVariables(parseCommand(['publish']))).toEqual(['POLA_UPDATE_SIGNING_KEY', 'GITHUB_TOKEN'])
     expect(requiredVariables(parseCommand(['build', 'linux']))).toEqual(['POLA_PUSH_SERVER_URL'])
@@ -47,7 +50,6 @@ describe('release command line', () => {
     expect(mac).toContain('POLA_PUSH_SERVER_URL')
     expect(mac).not.toContain('POLA_UPDATE_SIGNING_KEY')
     expect(mac).not.toContain('GITHUB_TOKEN')
-    expect(requiredVariables(parseCommand(['--build-only']))).not.toContain('GITHUB_TOKEN')
   })
 })
 
