@@ -107,6 +107,73 @@ export function readManifestInfo(extensionPath: string): ManifestInfo {
   return info
 }
 
+function pickIconValue(value: unknown): string | null {
+  if (typeof value === 'string') {
+    return value
+  }
+  if (!value || typeof value !== 'object') {
+    return null
+  }
+  const entries = Object.entries(value as Record<string, unknown>)
+  let best: { distance: number; path: string } | null = null
+  for (const [size, candidate] of entries) {
+    if (typeof candidate !== 'string' || candidate.trim() === '') {
+      continue
+    }
+    const numeric = Number.parseInt(size, 10)
+    let distance = Number.MAX_SAFE_INTEGER
+    if (Number.isFinite(numeric)) {
+      distance = Math.abs(numeric - 32)
+    }
+    if (!best || distance < best.distance) {
+      best = { distance, path: candidate }
+    }
+  }
+  if (!best) {
+    return null
+  }
+  return best.path
+}
+
+export function readManifestIcon(extensionPath: string): string | null {
+  const file = path.join(extensionPath, 'manifest.json')
+  let manifest: Record<string, unknown>
+  try {
+    manifest = JSON.parse(fs.readFileSync(file, 'utf8')) as Record<string, unknown>
+  } catch {
+    return null
+  }
+  const candidates: string[] = []
+  for (const key of ['action', 'browser_action', 'page_action']) {
+    const section = manifest[key]
+    if (section && typeof section === 'object') {
+      const icon = pickIconValue((section as Record<string, unknown>).default_icon)
+      if (icon) {
+        candidates.push(icon)
+      }
+    }
+  }
+  const icons = pickIconValue(manifest.icons)
+  if (icons) {
+    candidates.push(icons)
+  }
+  const root = path.resolve(extensionPath)
+  for (const candidate of candidates) {
+    const resolved = path.resolve(root, candidate)
+    if (!resolved.startsWith(root + path.sep)) {
+      continue
+    }
+    try {
+      if (fs.statSync(resolved).isFile()) {
+        return resolved
+      }
+    } catch {
+      continue
+    }
+  }
+  return null
+}
+
 export function readManifestVersion(extensionPath: string): string {
   return readManifestInfo(extensionPath).version
 }

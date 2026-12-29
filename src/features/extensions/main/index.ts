@@ -1,10 +1,11 @@
 import { t } from '@/shared/main/i18n'
 import fs from 'node:fs'
-import type { Session } from 'electron'
+import { Menu, nativeImage, type MenuItemConstructorOptions, type Session } from 'electron'
 import { z } from 'zod'
 import { isPrivateProfileId } from '@/shared/common/profiles'
 import type { ExtensionInfo, ExtensionProfileState } from '@/shared/common/types'
 import { getProfile, getProfiles } from '@/features/profiles/main'
+import { getMainWindow } from '@/features/shell/main'
 import type { FeatureContext } from '@/shared/main/feature'
 import {
   extensionOptionsUrl,
@@ -12,6 +13,7 @@ import {
   extensionsSchema,
   findItem,
   isEnabledIn,
+  readManifestIcon,
   readManifestInfo,
   readManifestOptionsPage,
   removeProfileFromItems,
@@ -237,6 +239,74 @@ export function registerExtensions(ctx: FeatureContext): void {
         await loadExtensionInSession(profileId, item)
       }
       return ctx.commands.execute('tabs.create', { url, profileId, keepProfile: true }, { source: 'ui' })
+    }
+  })
+  ctx.commands.register({
+    id: 'extensions.actionMenu',
+    title: 'Extension actions menu',
+    category: 'Extensions',
+    scope: 'any',
+    schema: z.object({
+      actions: z.array(
+        z.object({
+          id: z.string(),
+          name: z.string(),
+          hasOptions: z.boolean()
+        })
+      )
+    }),
+    run: (args) => {
+      return new Promise((resolve) => {
+        const window = getMainWindow()
+        if (!window || window.isDestroyed()) {
+          resolve(null)
+          return
+        }
+        let settled = false
+        const settle = (result: unknown): void => {
+          if (settled) {
+            return
+          }
+          settled = true
+          resolve(result)
+        }
+        const template: MenuItemConstructorOptions[] = []
+        for (const action of args.actions) {
+          const item = getExtensionItems().find((candidate) => candidate.id === action.id)
+          let icon: Electron.NativeImage | undefined = undefined
+          if (item) {
+            const iconPath = readManifestIcon(item.path)
+            if (iconPath) {
+              const image = nativeImage.createFromPath(iconPath)
+              if (!image.isEmpty()) {
+                icon = image.resize({ width: 16, height: 16 })
+              }
+            }
+          }
+          template.push({
+            label: action.name,
+            icon,
+            click: () => settle({ kind: 'action', extensionId: action.id })
+          })
+          if (action.hasOptions) {
+            template.push({
+              label: t('Settings for {name}', { name: action.name }),
+              click: () => settle({ kind: 'options', extensionId: action.id })
+            })
+          }
+        }
+        if (template.length > 0) {
+          template.push({ type: 'separator' })
+        }
+        template.push({
+          label: t('Manage extensions…'),
+          click: () => settle({ kind: 'settings' })
+        })
+        Menu.buildFromTemplate(template).popup({
+          window,
+          callback: () => settle(null)
+        })
+      })
     }
   })
   ctx.commands.register({

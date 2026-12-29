@@ -19,6 +19,7 @@ export interface StripDropTarget {
 interface Props {
   view: ViewState
   tab: TabView
+  defaultProfileId: string
   nextId: string | null
   dropTarget: StripDropTarget | null
   setDropTarget: (target: StripDropTarget | null) => void
@@ -45,14 +46,26 @@ function dropPosition(event: DragEvent, _tabId: string): 'before' | 'after' {
   return 'after'
 }
 
-function StripTabComponent({ view, tab, nextId, dropTarget, setDropTarget, dropTo }: Props): ReactNode {
+function StripTabComponent({ view, tab, defaultProfileId, nextId, dropTarget, setDropTarget, dropTo }: Props): ReactNode {
   const runtime = tab.runtime
   const id = tab.record.id
   const active = view.activeTabId === id
   const privateTab = isPrivateProfileId(tab.record.profileId)
+  const profile = view.profiles.find((item) => item.id === tab.record.profileId)
+  const showProfile = !privateTab && Boolean(profile) && tab.record.profileId !== defaultProfileId
+  const inPanel = view.panelTabId === id
+  const inOtherWindow = tab.inOtherWindow
   const draggingTab = useDraggingTab()
   const badge = tabBadge(view, tab)
   const title = useMemo(() => stripTabTitle(tab), [tab])
+  let tooltip = title
+  if (inPanel) {
+    tooltip = t('Shown in side panel')
+  } else if (inOtherWindow) {
+    tooltip = t('Open in another window')
+  } else if (showProfile && profile) {
+    tooltip = `${title} · ${t('{name} profile', { name: profile.name })}`
+  }
   let className = 'strip-tab'
   if (active) {
     className += ' active'
@@ -62,6 +75,12 @@ function StripTabComponent({ view, tab, nextId, dropTarget, setDropTarget, dropT
   }
   if (runtime.crashed) {
     className += ' crashed'
+  }
+  if (inPanel) {
+    className += ' in-panel'
+  }
+  if (inOtherWindow) {
+    className += ' in-other-window'
   }
   if (draggingTab === id) {
     className += ' dragging'
@@ -84,7 +103,7 @@ function StripTabComponent({ view, tab, nextId, dropTarget, setDropTarget, dropT
       data-part="tab-row"
       data-active={active ? 'true' : 'false'}
       data-unloaded={runtime.loaded ? 'false' : 'true'}
-      title={title}
+      title={tooltip}
       draggable
       onPointerDown={prepareTabDrag}
       onDragStart={(event: DragEvent) => {
@@ -130,6 +149,13 @@ function StripTabComponent({ view, tab, nextId, dropTarget, setDropTarget, dropT
         <TabCountBadge badge={badge} variant="row" />
       </span>
       <span className="strip-tab-title">{title}</span>
+      {showProfile && profile ? (
+        <span
+          className="strip-tab-profile"
+          aria-hidden="true"
+          style={{ background: `var(--profile-${profile.color})` }}
+        />
+      ) : null}
       {runtime.crashed ? (
         <span className="tab-crash" title={t('This tab crashed')}>
           <Icon name="warning" size={13} />

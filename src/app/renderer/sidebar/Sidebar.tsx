@@ -244,7 +244,9 @@ function SidebarContent({ view }: { view: ViewState }) {
   const activeTab = view.activeTabId ? view.tabs[view.activeTabId] : null
   const privateBrowsing = Boolean(activeTab && isPrivateProfileId(activeTab.record.profileId))
   const motion = useLayoutMotion(view)
-  const launchGlow = useLaunchGlow()
+  const topTabs = view.settings.tabLayout === 'top'
+  const glowEligible = !topTabs || view.activeTabId === null
+  const launchGlow = useLaunchGlow(glowEligible)
   useUiEvents((event) => {
     if (event.type === 'tab-drag' && event.active === false) {
       clearDraggingTabLocal()
@@ -275,7 +277,6 @@ function SidebarContent({ view }: { view: ViewState }) {
   if (view.htmlFullScreen) {
     return <div className="app-root fullscreen" />
   }
-  const topTabs = view.settings.tabLayout === 'top'
   const hasTopTitleBar = !topTabs && (view.windowChromeTop ?? 0) > 0
   const licenseCardActive = view.license?.status === 'trial_expired' || view.license?.status === 'revoked'
 
@@ -372,8 +373,13 @@ function SidebarContent({ view }: { view: ViewState }) {
   } else if (view.activeTabId !== null) {
     placeholderNode = <PageCover view={view} />
   }
+  let pageGlow: ReactNode = null
+  if (topTabs && launchGlow.playing) {
+    pageGlow = <div className="launch-glow page-launch-glow" aria-hidden="true" onAnimationEnd={launchGlow.finish} />
+  }
   const contentPlaceholder = (
     <div className={placeholderClassName} data-region="content">
+      {pageGlow}
       {placeholderNode}
     </div>
   )

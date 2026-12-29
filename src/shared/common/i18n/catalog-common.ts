@@ -213,4 +213,5 @@ export const commonMessages = {
   'Show tabs in a bar at the top of the window instead of the sidebar.': { en: 'Show tabs in a bar at the top of the window instead of the sidebar.', it: 'Mostra le schede in una barra in alto invece che nella barra laterale.', fr: 'Affiche les onglets dans une barre en haut de la fenêtre au lieu de la barre latérale.', de: 'Zeigt Tabs in einer Leiste oben im Fenster statt in der Seitenleiste.', es: 'Muestra las pestañas en una barra en la parte superior en lugar de la barra lateral.' },
   'All tabs': { en: 'All tabs', it: 'Tutte le schede', fr: 'Tous les onglets', de: 'Alle Tabs', es: 'Todas las pestañas' },
   '{count} tabs out of view': { en: '{count} tabs out of view', it: '{count} schede fuori vista', fr: '{count} onglets hors de vue', de: '{count} Tabs außerhalb der Ansicht', es: '{count} pestañas fuera de la vista' },
+  'Manage extensions…': { en: 'Manage extensions…', it: 'Gestisci estensioni…', fr: 'Gérer les extensions…', de: 'Erweiterungen verwalten…', es: 'Gestionar extensiones…' },
 } satisfies Record<string, Translation>

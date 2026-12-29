@@ -128,14 +128,14 @@ async function clickSettingsShowWelcome(app: ElectronApplication): Promise<void>
   })
 }
 
-test('onboarding: first launch steps through four screens and completes', async () => {
+test('onboarding: first launch steps through five screens and completes', async () => {
   const launched = await launchApp({ onboarding: true })
   try {
     const { app, view } = launched
     await waitFor(async () => (await view()).onboarding?.open === true)
     expect((await view()).onboarding?.status).toBe('pending')
     await waitFor(async () => (await welcomeTitle(app)) === 'Welcome to Pola')
-    expect(await welcomeCounter(app)).toBe('Step 1 of 4')
+    expect(await welcomeCounter(app)).toBe('Step 1 of 5')
     expect(await welcomeText(app, '.import-row .ui-form-row-label span')).toBe('Zen Browser')
     const arcLabel = await welcomeEval<boolean>(
       app,
@@ -154,16 +154,20 @@ test('onboarding: first launch steps through four screens and completes', async 
     expect(safariLabel).toBe(true)
 
     await welcomeClick(app, '.ui-button-primary')
-    await waitFor(async () => (await welcomeCounter(app)) === 'Step 2 of 4')
+    await waitFor(async () => (await welcomeCounter(app)) === 'Step 2 of 5')
+    expect(await welcomeTitle(app)).toBe('Choose the tab style')
+
+    await welcomeClick(app, '.ui-button-primary')
+    await waitFor(async () => (await welcomeCounter(app)) === 'Step 3 of 5')
     expect(await welcomeTitle(app)).toBe('Pick a theme')
 
     await welcomeClick(app, '.ui-button-primary')
-    await waitFor(async () => (await welcomeCounter(app)) === 'Step 3 of 4')
+    await waitFor(async () => (await welcomeCounter(app)) === 'Step 4 of 5')
     expect(await welcomeTitle(app)).toBe('Add extensions')
     expect(await welcomeEval<number>(app, `document.querySelectorAll('button[data-extension-id]').length`)).toBe(5)
 
     await welcomeClick(app, '.ui-button-primary')
-    await waitFor(async () => (await welcomeCounter(app)) === 'Step 4 of 4')
+    await waitFor(async () => (await welcomeCounter(app)) === 'Step 5 of 5')
     expect(await welcomeTitle(app)).toBe('Make Pola your default browser')
     await waitFor(
       async () => (await welcomeText(app, '.welcome-content .ui-form-row-sub')) === 'Available only in the installed app.'
@@ -199,9 +203,11 @@ test('onboarding: extensions step offers five add buttons and installs nothing s
     await waitFor(async () => (await view()).onboarding?.open === true)
     await waitFor(async () => (await welcomeTitle(app)) === 'Welcome to Pola')
     await welcomeClick(app, '.ui-button-primary')
-    await waitFor(async () => (await welcomeCounter(app)) === 'Step 2 of 4')
+    await waitFor(async () => (await welcomeCounter(app)) === 'Step 2 of 5')
     await welcomeClick(app, '.ui-button-primary')
-    await waitFor(async () => (await welcomeCounter(app)) === 'Step 3 of 4')
+    await waitFor(async () => (await welcomeCounter(app)) === 'Step 3 of 5')
+    await welcomeClick(app, '.ui-button-primary')
+    await waitFor(async () => (await welcomeCounter(app)) === 'Step 4 of 5')
     expect(await welcomeTitle(app)).toBe('Add extensions')
     const labels = await welcomeEval<string[]>(
       app,
@@ -209,7 +215,7 @@ test('onboarding: extensions step offers five add buttons and installs nothing s
     )
     expect(JSON.parse(labels ?? '[]')).toEqual(['Add', 'Add', 'Add', 'Add', 'Add'])
     await welcomeClick(app, '.ui-button-primary')
-    await waitFor(async () => (await welcomeCounter(app)) === 'Step 4 of 4')
+    await waitFor(async () => (await welcomeCounter(app)) === 'Step 5 of 5')
     await welcomeClick(app, '.ui-button-primary')
     await waitFor(async () => (await view()).onboarding?.status === 'completed')
     expect((await view()).extensions).toHaveLength(0)
@@ -226,7 +232,10 @@ test('onboarding: picking a theme applies it right away', async () => {
     await waitFor(async () => (await view()).onboarding?.open === true)
     await waitFor(async () => (await welcomeTitle(app)) === 'Welcome to Pola')
     await welcomeClick(app, '.ui-button-primary')
-    await waitFor(async () => (await welcomeCounter(app)) === 'Step 2 of 4')
+    await waitFor(async () => (await welcomeCounter(app)) === 'Step 2 of 5')
+    await welcomeClick(app, '.ui-button-primary')
+    await waitFor(async () => (await welcomeCounter(app)) === 'Step 3 of 5')
+    expect(await welcomeTitle(app)).toBe('Pick a theme')
     await welcomeClick(app, 'input[name="welcome-theme"][value="haze"]')
     await waitFor(async () => {
       const themes = (await view()).themes
@@ -252,6 +261,32 @@ test('onboarding: picking a theme applies it right away', async () => {
       const themes = (await view()).themes
       return Boolean(themes && themes.lightId === 'glass' && themes.darkId === 'glass' && themes.mode === 'system')
     })
+  } finally {
+    await launched.app.close()
+    await cleanupUserData(launched.userDataDir)
+  }
+})
+
+test('onboarding: choosing the tab style applies right away', async () => {
+  const launched = await launchApp({ onboarding: true })
+  try {
+    const { app, view } = launched
+    await waitFor(async () => (await view()).onboarding?.open === true)
+    await waitFor(async () => (await welcomeTitle(app)) === 'Welcome to Pola')
+    await welcomeClick(app, '.ui-button-primary')
+    await waitFor(async () => (await welcomeCounter(app)) === 'Step 2 of 5')
+    expect(await welcomeTitle(app)).toBe('Choose the tab style')
+    await welcomeClick(app, 'input[name="welcome-tab-layout"][value="top"]')
+    await waitFor(async () => (await view()).settings.tabLayout === 'top')
+    await waitFor(async () => {
+      const checked = await welcomeEval<boolean>(
+        app,
+        "Boolean(document.querySelector('input[name=\"welcome-tab-layout\"][value=\"top\"]:checked'))"
+      )
+      return checked === true
+    })
+    await welcomeClick(app, 'input[name="welcome-tab-layout"][value="sidebar"]')
+    await waitFor(async () => (await view()).settings.tabLayout !== 'top')
   } finally {
     await launched.app.close()
     await cleanupUserData(launched.userDataDir)
@@ -339,11 +374,13 @@ test('onboarding: replay from Settings keeps a completed setup completed on Esca
     await waitFor(async () => (await view()).onboarding?.open === true)
     await waitFor(async () => (await welcomeTitle(app)) === 'Welcome to Pola')
     await welcomeClick(app, '.ui-button-primary')
-    await waitFor(async () => (await welcomeCounter(app)) === 'Step 2 of 4')
+    await waitFor(async () => (await welcomeCounter(app)) === 'Step 2 of 5')
     await welcomeClick(app, '.ui-button-primary')
-    await waitFor(async () => (await welcomeCounter(app)) === 'Step 3 of 4')
+    await waitFor(async () => (await welcomeCounter(app)) === 'Step 3 of 5')
     await welcomeClick(app, '.ui-button-primary')
-    await waitFor(async () => (await welcomeCounter(app)) === 'Step 4 of 4')
+    await waitFor(async () => (await welcomeCounter(app)) === 'Step 4 of 5')
+    await welcomeClick(app, '.ui-button-primary')
+    await waitFor(async () => (await welcomeCounter(app)) === 'Step 5 of 5')
     await welcomeClick(app, '.ui-button-primary')
     await waitFor(async () => (await view()).onboarding?.status === 'completed')
 

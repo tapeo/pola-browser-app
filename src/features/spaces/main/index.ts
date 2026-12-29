@@ -1,8 +1,8 @@
 import { Menu, type MenuItemConstructorOptions } from 'electron'
 import { t } from '@/shared/main/i18n'
 import { z } from 'zod'
-import { MAX_CLOSED_TABS } from '@/shared/common/constants'
-import { isWebUrl, resolveAddress, siteKey, siteLabel } from '@/shared/common/url'
+import { MAX_CLOSED_TABS, TOP_TABS_STRIP_HEIGHT } from '@/shared/common/constants'
+import { isWebUrl, resolveAddress, siteKey } from '@/shared/common/url'
 import { newId } from '@/shared/common/ids'
 import { isPrivateProfileId, PRIVATE_PROFILE_ID } from '@/shared/common/profiles'
 import type { Placement, Space, SpacesImport, TabKind, TabRecord } from '@/shared/common/types'
@@ -47,6 +47,15 @@ import { applyImport } from './import-plan'
 import { registerPanelTabs } from './panelTabs'
 import { getSavedWindow, saveWindowRecord } from '@/shared/main/windows-file'
 import { setupTabDrop } from './tabDrop'
+import {
+  closeTabSpanel,
+  nativeMenuClosed,
+  nativeMenuOpened,
+  openAllTabsPanel,
+  openFolderPanel,
+  setupTabSpanel,
+  tabSpanelView
+} from './tabSpanel'
 import { buildTabMenuItems, type TabMenuItem } from './tabContextMenu'
 
 interface ClosedTab {
@@ -1202,48 +1211,6 @@ function startNewFolderFromTab(tabId: string): void {
   ctxRef?.ui.push({ type: 'folder-new', tabId, spaceId: placement.spaceId, parentId })
 }
 
-function tabMenuLabel(tabId: string): string {
-  const record = getTabsSlice().tabs[tabId]
-  if (!record) {
-    return ''
-  }
-  const title = record.title.trim()
-  if (title) {
-    return title
-  }
-  const site = siteLabel(record.url)
-  if (site) {
-    return site
-  }
-  return t('New tab')
-}
-
-function activateTabItem(tabId: string): MenuItemConstructorOptions {
-  return {
-    label: tabMenuLabel(tabId),
-    type: 'radio',
-    checked: getActiveTabId() === tabId,
-    click: () => runContextCommand('tabs.activate', { tabId })
-  }
-}
-
-function folderTabsMenuItems(folderId: string): MenuItemConstructorOptions[] {
-  const slice = getSpacesSlice()
-  const tabs = getTabsSlice().tabs
-  const folder = slice.folders.find((item) => item.id === folderId)
-  if (!folder) {
-    return []
-  }
-  const items: MenuItemConstructorOptions[] = Object.entries(slice.placements)
-    .filter(([tabId, placement]) => placement.kind === 'pinned' && placement.folderId === folderId && Boolean(tabs[tabId]))
-    .sort((left, right) => left[1].order - right[1].order)
-    .map(([tabId]) => activateTabItem(tabId))
-  for (const child of childFolders(slice.folders, folder.spaceId, folderId)) {
-    items.push({ label: child.name, submenu: folderTabsMenuItems(child.id) })
-  }
-  return items
-}
-
 function showSpaceSwitchMenu(): void {
   const window = getMainWindow()
   if (!window) {
@@ -1256,77 +1223,26 @@ function showSpaceSwitchMenu(): void {
     checked: space.id === slice.activeSpaceId,
     click: () => runContextCommand('spaces.activate', { spaceId: space.id })
   }))
-  Menu.buildFromTemplate(template).popup({ window })
+  template.push(
+    { type: 'separator' },
+    {
+      label: t('New space'),
+      click: () => runContextCommand('spaces.create')
+    },
+    {
+      label: t('New folder'),
+      click: () => ctxRef?.ui.push({ type: 'folder-new', tabId: null, spaceId: slice.activeSpaceId, parentId: null })
+    }
+  )
+  popupNativeMenu(window, template)
 }
 
-function showFolderTabsMenu(folderId: string): void {
-  const window = getMainWindow()
-  if (!window) {
-    return
-  }
-  const items = folderTabsMenuItems(folderId)
-  if (items.length === 0) {
-    items.push({ label: t('Empty folder'), enabled: false })
-  }
-  Menu.buildFromTemplate(items).popup({ window })
-}
-
-function spaceStripMenuItems(spaceId: string): MenuItemConstructorOptions[] {
-  const slice = getSpacesSlice()
-  const tabs = getTabsSlice().tabs
-  const items: MenuItemConstructorOptions[] = []
-  const essentials = Object.entries(slice.placements)
-    .filter(([tabId, placement]) => placement.kind === 'essential' && Boolean(tabs[tabId]))
-    .sort((left, right) => left[1].order - right[1].order)
-  for (const [tabId] of essentials) {
-    items.push(activateTabItem(tabId))
-  }
-  if (essentials.length > 0) {
-    items.push({ type: 'separator' })
-  }
-  const pinnedCount = items.length
-  for (const item of rootItems(slice.folders, slice.placements, spaceId)) {
-    if (item.type === 'tab') {
-      if (tabs[item.id]) {
-        items.push(activateTabItem(item.id))
-      }
-      continue
-    }
-    const folder = slice.folders.find((candidate) => candidate.id === item.id)
-    if (!folder) {
-      continue
-    }
-    const folderItems = folderTabsMenuItems(folder.id)
-    if (folderItems.length === 0) {
-      continue
-    }
-    items.push({ label: folder.name, enabled: false })
-    items.push(...folderItems)
-  }
-  const regular = Object.entries(slice.placements)
-    .filter(([tabId, placement]) => placement.kind === 'regular' && placement.spaceId === spaceId && Boolean(tabs[tabId]))
-    .sort((left, right) => left[1].order - right[1].order)
-  if (regular.length > 0) {
-    if (items.length > pinnedCount) {
-      items.push({ type: 'separator' })
-    }
-    for (const [tabId] of regular) {
-      items.push(activateTabItem(tabId))
-    }
-  }
-  return items
-}
-
-function showSpaceTabsMenu(spaceId: string): void {
-  const window = getMainWindow()
-  if (!window) {
-    return
-  }
-  const items = spaceStripMenuItems(spaceId)
-  if (items.length === 0) {
-    items.push({ label: t('No tabs in this space'), enabled: false })
-  }
-  Menu.buildFromTemplate(items).popup({ window })
+function popupNativeMenu(window: Electron.BrowserWindow, template: MenuItemConstructorOptions[]): void {
+  nativeMenuOpened()
+  Menu.buildFromTemplate(template).popup({
+    window,
+    callback: () => nativeMenuClosed()
+  })
 }
 
 function showTabContextMenu(tabId: string): void {
@@ -1368,7 +1284,7 @@ function showTabContextMenu(tabId: string): void {
       .map((space) => ({ id: space.id, label: `${space.emoji} ${space.name}` }))
   })
   const template = items.map((item) => toMenuItem(tabId, item))
-  Menu.buildFromTemplate(template).popup({ window })
+  popupNativeMenu(window, template)
 }
 
 function showSpaceContextMenu(spaceId: string): void {
@@ -1387,6 +1303,15 @@ function showSpaceContextMenu(spaceId: string): void {
   )
   const hasLoadedTabs = loadedSpaceTabIds(spaceId).length > 0
   const template: MenuItemConstructorOptions[] = [
+    {
+      label: t('New space'),
+      click: () => runContextCommand('spaces.create')
+    },
+    {
+      label: t('New folder'),
+      click: () => ctxRef?.ui.push({ type: 'folder-new', tabId: null, spaceId: space.id, parentId: null })
+    },
+    { type: 'separator' },
     {
       label: t('New private tab'),
       click: () => runContextCommand('private.newTab')
@@ -1426,7 +1351,7 @@ function showSpaceContextMenu(spaceId: string): void {
       click: () => runContextCommand('spaces.delete', { spaceId })
     }
   )
-  Menu.buildFromTemplate(template).popup({ window })
+  popupNativeMenu(window, template)
 }
 
 function showFolderContextMenu(folderId: string): void {
@@ -1548,7 +1473,7 @@ function showFolderContextMenu(folderId: string): void {
       click: () => runContextCommand('spaces.deleteFolder', { folderId })
     }
   ]
-  Menu.buildFromTemplate(template).popup({ window })
+  popupNativeMenu(window, template)
 }
 
 interface SimpleCommand<A> {
@@ -1672,7 +1597,8 @@ function registerSpaces(ctx: FeatureContext): void {
       activeSpaceId: slice.activeSpaceId,
       activeTabIdBySpace: slice.activeTabIdBySpace,
       activeTabId: getActiveTabId(),
-      activeProfileId: getActiveProfileId()
+      activeProfileId: getActiveProfileId(),
+      tabSpanel: tabSpanelView()
     }
   })
 
@@ -2005,7 +1931,10 @@ function registerSpaces(ctx: FeatureContext): void {
     title: 'Delete space',
     category: 'Spaces',
     schema: z.object({ spaceId: z.string() }),
-    run: (args: { spaceId: string }) => deleteSpace(args.spaceId)
+    run: (args: { spaceId: string }) => {
+      closeTabSpanel(false)
+      return deleteSpace(args.spaceId)
+    }
   })
   registerCommand({
     id: 'spaces.activate',
@@ -2013,6 +1942,7 @@ function registerSpaces(ctx: FeatureContext): void {
     category: 'Spaces',
     schema: z.object({ spaceId: z.string() }),
     run: (args: { spaceId: string }) => {
+      closeTabSpanel(false)
       setActiveSpace(args.spaceId)
       return true
     }
@@ -2127,6 +2057,7 @@ function registerSpaces(ctx: FeatureContext): void {
     category: 'Spaces',
     schema: z.object({ folderId: z.string() }),
     run: (args: { folderId: string }) => {
+      closeTabSpanel(false)
       deleteFolder(args.folderId)
       return true
     }
@@ -2178,21 +2109,39 @@ function registerSpaces(ctx: FeatureContext): void {
   })
   registerCommand({
     id: 'spaces.folderMenu',
-    title: 'Folder tabs menu',
+    title: 'Folder tabs panel',
     category: 'Spaces',
-    schema: z.object({ folderId: z.string() }),
-    run: (args: { folderId: string }) => {
-      showFolderTabsMenu(args.folderId)
+    schema: z.object({
+      folderId: z.string(),
+      anchor: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }).optional()
+    }),
+    run: (args: { folderId: string; anchor?: { x: number; y: number; width: number; height: number } }) => {
+      const anchor = args.anchor ?? { x: 8, y: TOP_TABS_STRIP_HEIGHT, width: 0, height: 0 }
+      openFolderPanel(args.folderId, anchor)
       return true
     }
   })
   registerCommand({
     id: 'tabs.listMenu',
-    title: 'All tabs menu',
+    title: 'All tabs panel',
     category: 'Tabs',
-    schema: z.object({ spaceId: z.string() }),
-    run: (args: { spaceId: string }) => {
-      showSpaceTabsMenu(args.spaceId)
+    schema: z.object({
+      spaceId: z.string(),
+      anchor: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }).optional()
+    }),
+    run: (args: { spaceId: string; anchor?: { x: number; y: number; width: number; height: number } }) => {
+      const anchor = args.anchor ?? { x: 8, y: TOP_TABS_STRIP_HEIGHT, width: 0, height: 0 }
+      openAllTabsPanel(args.spaceId, anchor)
+      return true
+    }
+  })
+  registerCommand({
+    id: 'spaces.closeTabPanel',
+    title: 'Close tab panel',
+    category: 'Spaces',
+    schema: z.undefined(),
+    run: () => {
+      closeTabSpanel()
       return true
     }
   })
@@ -2219,6 +2168,7 @@ function registerSpaces(ctx: FeatureContext): void {
     emitActive
   })
   setupTabDrop(ctx, { activateTab })
+  setupTabSpanel(ctx, { getSlice: getSpacesSlice })
   ctx.events.on('tab.unloaded', (payload) => {
     const data = payload as { tabId: string }
     setRecentTabIds(recentTabIds().filter((id) => id !== data.tabId))

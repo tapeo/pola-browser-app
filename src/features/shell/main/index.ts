@@ -555,7 +555,7 @@ export function isSettingsSection(section: string): boolean {
 
 const SECTIONS_WITH_DEEP_LINK = ['general', 'profiles', 'appearance', 'panel', 'keybindings', 'extensions', 'downloads', 'search', 'history', 'passwords', 'sync', 'statistics', 'memory', 'import', 'license', 'about']
 
-export type RendererPage = 'sidebar' | 'settings' | 'downloads' | 'newtab' | 'linkpreview' | 'panelresizer' | 'sidebaredge' | 'tabdrop' | 'welcome' | 'sitesettings' | 'passwords'
+export type RendererPage = 'sidebar' | 'settings' | 'downloads' | 'newtab' | 'linkpreview' | 'panelresizer' | 'sidebaredge' | 'tabdrop' | 'welcome' | 'sitesettings' | 'passwords' | 'tabspanel'
 
 export function loadRendererContents(contents: Electron.WebContents, page: RendererPage): void {
   const devUrl = process.env['ELECTRON_RENDERER_URL']
@@ -780,8 +780,11 @@ export function registerShell(ctx: FeatureContext): void {
       const settings = readSettings()
       const instantForTests = process.env.POLA_E2E === '1' && process.env.POLA_E2E_MOTION !== '1'
       const fullScreen = window.isFullScreen() || windowStateHandle?.get().fullScreen === true
-      const launchVisible = settings.tabLayout !== 'top' && settings.sidebarVisible
-      return claimLaunchGlow(args.ready && settings.launchGlow !== false && launchVisible && !fullScreen && !instantForTests)
+      let visible = settings.sidebarVisible
+      if (settings.tabLayout === 'top') {
+        visible = true
+      }
+      return claimLaunchGlow(args.ready && settings.launchGlow !== false && visible && !fullScreen && !instantForTests)
     }
   })
   ctx.commands.register({

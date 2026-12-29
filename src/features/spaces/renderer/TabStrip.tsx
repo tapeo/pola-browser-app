@@ -10,6 +10,7 @@ import { nextSiblingId, sortedTabs } from './tabList'
 interface Props {
   view: ViewState
   spaceId: string
+  defaultProfileId: string
 }
 
 function revealBehavior(): ScrollBehavior {
@@ -34,7 +35,7 @@ function countHidden(element: HTMLElement): number {
   return hidden
 }
 
-export function TabStrip({ view, spaceId }: Props): ReactNode {
+export function TabStrip({ view, spaceId, defaultProfileId }: Props): ReactNode {
   const [dropTarget, setDropTarget] = useState<StripDropTarget | null>(null)
   const [hiddenCount, setHiddenCount] = useState(0)
   const [overflowLeft, setOverflowLeft] = useState(false)
@@ -169,6 +170,7 @@ export function TabStrip({ view, spaceId }: Props): ReactNode {
               key={tab.record.id}
               view={view}
               tab={tab}
+              defaultProfileId={defaultProfileId}
               nextId={nextSiblingId(tab.record.id, regular)}
               dropTarget={dropTarget}
               setDropTarget={setDropTarget}
@@ -184,7 +186,13 @@ export function TabStrip({ view, spaceId }: Props): ReactNode {
           data-testid="strip-overflow"
           title={t('{count} tabs out of view', { count: hiddenCount })}
           aria-label={t('All tabs')}
-          onClick={() => void invoke('tabs.listMenu', { spaceId })}
+          onClick={(event) => {
+            const rect = event.currentTarget.getBoundingClientRect()
+            void invoke('tabs.listMenu', {
+              spaceId,
+              anchor: { x: rect.left, y: rect.top, width: rect.width, height: rect.height }
+            })
+          }}
         >
           +{hiddenCount}
         </button>

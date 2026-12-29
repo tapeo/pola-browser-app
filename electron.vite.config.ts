@@ -67,7 +67,8 @@ export default defineConfig({
           welcome: resolve(__dirname, 'src/app/renderer/welcome/index.html'),
           drm: resolve(__dirname, 'src/app/renderer/drm/index.html'),
           sitesettings: resolve(__dirname, 'src/app/renderer/sitesettings/index.html'),
-          passwords: resolve(__dirname, 'src/app/renderer/passwords/index.html')
+          passwords: resolve(__dirname, 'src/app/renderer/passwords/index.html'),
+          tabspanel: resolve(__dirname, 'src/app/renderer/tabspanel/index.html')
         }
       }
     }

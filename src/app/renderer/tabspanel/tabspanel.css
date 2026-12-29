@@ -1,0 +1,209 @@
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+
+body {
+  overflow: hidden;
+  color: var(--label);
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+}
+
+.tabspanel-overlay {
+  position: absolute;
+  inset: 0;
+}
+
+.tabspanel-card {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2);
+  overflow-y: auto;
+  border: var(--border-hairline) solid var(--separator);
+  border-radius: var(--radius-lg);
+  background: var(--panel-bg);
+  box-shadow: var(--menu-shadow);
+  color: var(--label);
+  outline: none;
+  animation: tabspanel-in var(--duration-fast) var(--ease-swift) both;
+}
+
+@keyframes tabspanel-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--space-1) * -1));
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.tabspanel-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--row-height);
+  padding-right: var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--label-2);
+  flex-shrink: 0;
+}
+
+.tabspanel-row:hover,
+.tabspanel-row.active {
+  background: var(--fill-3);
+  color: var(--label);
+}
+
+.tabspanel-row.current {
+  color: var(--label);
+  font-weight: var(--font-weight-medium);
+}
+
+.tabspanel-row.unloaded .tabspanel-row-title {
+  opacity: var(--tab-unloaded-opacity);
+}
+
+.tabspanel-row.dimmed {
+  opacity: 0.55;
+}
+
+.tabspanel-row-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-size-xs);
+  color: var(--label-3);
+  flex-shrink: 0;
+}
+
+.tabspanel-row-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  flex-shrink: 0;
+}
+
+.tabspanel-folder-icon {
+  color: var(--folder-icon);
+}
+
+.tabspanel-row-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-body);
+}
+
+.tabspanel-row-count {
+  flex-shrink: 0;
+  color: var(--label-3);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabspanel-row-action {
+  display: none;
+  flex-shrink: 0;
+}
+
+.tabspanel-row:hover .tabspanel-row-action,
+.tabspanel-row.active .tabspanel-row-action {
+  display: inline-flex;
+}
+
+.tabspanel-input {
+  flex: 1;
+  min-width: 0;
+  height: calc(var(--row-height) - var(--space-2));
+  padding: 0 var(--space-2);
+  border: none;
+  border-radius: var(--radius-xs);
+  outline: none;
+  background: var(--text-bg);
+  color: var(--label);
+  font: inherit;
+  font-size: var(--text-body);
+  user-select: text;
+  box-shadow: 0 0 0 var(--ring-width) var(--focus-ring);
+}
+
+.tabspanel-empty {
+  padding: var(--space-4);
+  color: var(--label-2);
+  font-size: var(--text-secondary);
+  text-align: center;
+}
+
+.tab-favicon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-size);
+  height: var(--icon-size);
+  flex-shrink: 0;
+}
+
+.tab-favicon-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: var(--radius-2xs);
+}
+
+.tab-favicon-globe,
+.tab-favicon-pending {
+  color: var(--label-3);
+}
+
+.tab-count-badge {
+  position: absolute;
+  top: calc(var(--tab-badge-size) / -2);
+  right: calc(var(--tab-badge-size) / -2);
+  z-index: 2;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--tab-badge-size);
+  height: var(--tab-badge-size);
+  padding: 0 calc(var(--tab-badge-size) / 4);
+  border-radius: var(--radius-capsule);
+  background: var(--accent);
+  color: var(--selection-text);
+  font-size: var(--tab-badge-text-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+}
+
+.tab-count-badge-dot {
+  min-width: 0;
+  width: calc(var(--tab-badge-size) * 0.75);
+  height: calc(var(--tab-badge-size) * 0.75);
+  padding: 0;
+}
+
+.tab-audio {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.tab-audio.muted {
+  color: var(--label-2);
+}

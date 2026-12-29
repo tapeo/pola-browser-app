@@ -660,6 +660,21 @@ export interface ReaderView {
   open: boolean
 }
 
+export interface TabSpanelAnchor {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export interface TabSpanelView {
+  open: boolean
+  mode: 'folder' | 'all'
+  folderId: string | null
+  spaceId: string
+  anchor: TabSpanelAnchor | null
+}
+
 export interface ViewState {
   ready: boolean
   locale: Locale
@@ -709,6 +724,7 @@ export interface ViewState {
   sync?: SyncView
   license?: LicenseView
   updater?: UpdaterView
+  tabSpanel?: TabSpanelView
   version: string
 }
 
