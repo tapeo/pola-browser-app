@@ -4,7 +4,7 @@ export interface CertificateSubject {
 }
 
 export declare function identityFromSubject(subject: CertificateSubject): string
-export declare function parseProvisioningProfile(json: Record<string, unknown>): {
+export declare function parseProvisioningProfile(xml: string): {
   teamIds: string[]
   certificates: string[]
 }

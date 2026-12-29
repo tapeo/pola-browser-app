@@ -72,9 +72,21 @@ export function identityFromSubject({ commonName, teamId }) {
   return `Developer ID Application: ${commonName} (${teamId})`
 }
 
-export function parseProvisioningProfile(json) {
-  const teamIds = json.TeamIdentifier ?? []
-  const certificates = json.DeveloperCertificates ?? []
+export function parseProvisioningProfile(xml) {
+  const teamBlock = /<key>TeamIdentifier<\/key>\s*<array>([\s\S]*?)<\/array>/.exec(xml)
+  const teamIds = []
+  if (teamBlock) {
+    for (const match of teamBlock[1].matchAll(/<string>([^<]+)<\/string>/g)) {
+      teamIds.push(match[1].trim())
+    }
+  }
+  const certificatesBlock = /<key>DeveloperCertificates<\/key>\s*<array>([\s\S]*?)<\/array>/.exec(xml)
+  const certificates = []
+  if (certificatesBlock) {
+    for (const match of certificatesBlock[1].matchAll(/<data>([\s\S]*?)<\/data>/g)) {
+      certificates.push(match[1].replace(/\s+/g, ''))
+    }
+  }
   return { teamIds, certificates }
 }
 
@@ -146,10 +158,7 @@ function exportPkcs12({ keyPath, certPemPath, outputPath, password }) {
 
 function validateProvisioningProfile(profilePath, certificate) {
   const xml = capture('security', ['cms', '-D', '-i', profilePath])
-  const plistPath = path.join(SIGNING_DIR, 'profile.plist')
-  fs.writeFileSync(plistPath, xml)
-  const json = JSON.parse(capture('plutil', ['-convert', 'json', '-o', '-', plistPath]))
-  const profile = parseProvisioningProfile(json)
+  const profile = parseProvisioningProfile(xml)
   if (!profile.teamIds.includes(certificate.subject.teamId)) {
     fail(`the provisioning profile does not belong to team ${certificate.subject.teamId}`)
   }

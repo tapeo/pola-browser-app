@@ -18,9 +18,20 @@ describe('release setup certificate identity', () => {
   })
 
   it('reads team and certificates from a provisioning profile', () => {
-    expect(parseProvisioningProfile({ TeamIdentifier: ['4628GL8983'], DeveloperCertificates: ['abc'] })).toEqual({
+    const xml = `<plist><dict>
+      <key>DeveloperCertificates</key>
+      <array>
+        <data>YWJj
+        ZGVm</data>
+      </array>
+      <key>TeamIdentifier</key>
+      <array>
+        <string>4628GL8983</string>
+      </array>
+    </dict></plist>`
+    expect(parseProvisioningProfile(xml)).toEqual({
       teamIds: ['4628GL8983'],
-      certificates: ['abc']
+      certificates: ['YWJjZGVm']
     })
   })
 })
