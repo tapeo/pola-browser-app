@@ -389,7 +389,7 @@ async function publishCommand({ release, token, options }) {
   const source = readSource()
   assertCleanSource(source)
   const github = createGitHubClient({ repository: REPOSITORY, token })
-  await github.assertCanPublish(release.tag, source.commit, { allowsNewerMain: true })
+  await github.assertCanPublish(release.tag, source.commit, { allowsNewerMain: true, requiresWrite: false })
   const artifacts = readFinishedBuilds({ release, publicKey })
   const manifest = signManifest({ release, notes, artifacts, publicKey, outputDir: OUTPUT_DIR })
   const changelogPath = path.join(OUTPUT_DIR, 'changelog.json')

@@ -63,16 +63,7 @@ export function signManifest({ release, notes, artifacts, publicKey, outputDir }
   const manifestPath = path.join(outputDir, 'latest.json')
   const script = path.join(ROOT, 'scripts', 'update-manifest.mjs')
   fs.writeFileSync(payloadPath, JSON.stringify(payload))
-  run(process.execPath, [
-    script,
-    'sign',
-    '--input',
-    payloadPath,
-    '--key',
-    process.env.POLA_UPDATE_SIGNING_KEY,
-    '--out',
-    manifestPath
-  ])
+  run(process.execPath, [script, 'sign', '--input', payloadPath, '--out', manifestPath])
   run(process.execPath, [script, 'verify', '--input', manifestPath, '--public-key', publicKey])
   fs.rmSync(payloadPath)
   return { name: 'latest.json', path: manifestPath, ...describeFile(manifestPath) }

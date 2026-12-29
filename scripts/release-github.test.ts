@@ -151,7 +151,7 @@ describe('GitHub release client', () => {
     expect(requests.some((request) => !request.startsWith('GET'))).toBe(false)
   })
 
-  it('refuses a read-only token but not an Actions token, which reports no permissions', async () => {
+  it('refuses a read-only token unless the caller does not require write access', async () => {
     repository = { permissions: { push: false } }
     await expect(client.assertCanPublish('v1.2.0', COMMIT)).rejects.toThrow('cannot write')
     repository = {}

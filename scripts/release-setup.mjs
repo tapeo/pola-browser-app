@@ -150,13 +150,25 @@ function createSigningRequest() {
 }
 
 function exportPkcs12({ keyPath, certPemPath, outputPath, password }) {
-  const args = ['pkcs12', '-export', '-out', outputPath, '-inkey', keyPath, '-in', certPemPath, '-passout', `pass:${password}`]
-  const first = spawnSync('openssl', args, { encoding: 'utf8' })
-  if (first.status === 0) {
-    return
-  }
-  const legacyArgs = ['pkcs12', '-export', '-legacy', ...args.slice(2)]
-  capture('openssl', legacyArgs)
+  // macOS `security import` rejects the AES and SHA-256 defaults of OpenSSL 3 and later.
+  capture('openssl', [
+    'pkcs12',
+    '-export',
+    '-keypbe',
+    'PBE-SHA1-3DES',
+    '-certpbe',
+    'PBE-SHA1-3DES',
+    '-macalg',
+    'sha1',
+    '-out',
+    outputPath,
+    '-inkey',
+    keyPath,
+    '-in',
+    certPemPath,
+    '-passout',
+    `pass:${password}`
+  ])
 }
 
 function validateProvisioningProfile(profilePath, certificate) {
