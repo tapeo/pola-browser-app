@@ -12,6 +12,7 @@ import type {
 import { toSingleEmoji } from '@/shared/common/emoji'
 import { translate } from '@/shared/common/i18n'
 import { currentLocale, t } from '@/shared/renderer/i18n'
+import { invokeOrThrow } from '@/shared/renderer/pola'
 import { Icon, type IconName } from '@/shared/renderer/ui/Icon'
 import { playClickBounce } from '@/shared/renderer/ui/clickBounce'
 
@@ -296,6 +297,11 @@ interface EmojiPickerProps {
   label: string
   allowCustom: boolean
   onShowAll: () => Promise<boolean>
+}
+
+export async function showEmojiPanel(): Promise<boolean> {
+  const result = (await invokeOrThrow('profiles.showEmojiPanel')) as { shown?: boolean }
+  return Boolean(result?.shown)
 }
 
 const EMOJI_COLUMNS = 8

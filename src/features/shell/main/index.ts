@@ -561,7 +561,7 @@ export function isSettingsSection(section: string): boolean {
   return SECTIONS_WITH_DEEP_LINK.includes(section)
 }
 
-const SECTIONS_WITH_DEEP_LINK = ['general', 'profiles', 'appearance', 'panel', 'keybindings', 'extensions', 'downloads', 'search', 'history', 'passwords', 'sync', 'statistics', 'memory', 'import', 'license', 'about']
+const SECTIONS_WITH_DEEP_LINK = ['general', 'profiles', 'spaces', 'appearance', 'panel', 'keybindings', 'extensions', 'downloads', 'search', 'history', 'passwords', 'sync', 'statistics', 'memory', 'import', 'license', 'about']
 
 export type RendererPage = 'sidebar' | 'settings' | 'downloads' | 'newtab' | 'linkpreview' | 'panelresizer' | 'sidebaredge' | 'tabdrop' | 'welcome' | 'sitesettings' | 'passwords' | 'tabspanel'
 
@@ -679,6 +679,7 @@ export function registerShell(ctx: FeatureContext): void {
     settings: readSettings(),
     homeDir: app.getPath('home'),
     htmlFullScreen: isHtmlFullScreen(),
+    windowCount: liveWindows().length,
     windowChromeTop: usesTopTabs() ? TOP_TABS_CHROME_HEIGHT : shellWindowDriver.topChromeHeight(),
     nativeBackdrop: shellWindowDriver.supportsNativeBackdrop(),
     sidebarShown: !usesTopTabs() && (readSettings().sidebarVisible || ctx.layout.isSidebarHeld()),

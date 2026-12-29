@@ -33,6 +33,9 @@ const MemorySection = lazy(() =>
 const PasswordsSection = lazy(() =>
   import('@/features/passwords/renderer').then((mod) => ({ default: mod.PasswordsSection }))
 )
+const SpacesSection = lazy(() =>
+  import('@/features/spaces/renderer').then((mod) => ({ default: mod.SpacesSection }))
+)
 import {
   Button,
   EmojiPicker,
@@ -41,7 +44,8 @@ import {
   PopUpButton,
   SectionHeader,
   Switch,
-  TextField
+  TextField,
+  showEmojiPanel
 } from '@/shared/renderer/ui/components'
 
 const LANGUAGE_OPTIONS: { value: LanguageSetting; label: string }[] = [
@@ -53,11 +57,12 @@ const LANGUAGE_OPTIONS: { value: LanguageSetting; label: string }[] = [
   { value: 'es', label: 'Spanish' }
 ]
 
-type Section = 'general' | 'profiles' | 'appearance' | 'panel' | 'keybindings' | 'extensions' | 'downloads' | 'search' | 'history' | 'passwords' | 'sync' | 'statistics' | 'memory' | 'import' | 'license' | 'about' | 'debug'
+type Section = 'general' | 'profiles' | 'spaces' | 'appearance' | 'panel' | 'keybindings' | 'extensions' | 'downloads' | 'search' | 'history' | 'passwords' | 'sync' | 'statistics' | 'memory' | 'import' | 'license' | 'about' | 'debug'
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'general', label: 'General' },
   { id: 'profiles', label: 'Profiles' },
+  { id: 'spaces', label: 'Spaces' },
   { id: 'appearance', label: 'Appearance' },
   { id: 'panel', label: 'Side panel' },
   { id: 'keybindings', label: 'Shortcuts' },
@@ -105,11 +110,6 @@ function ProfilesSection({ view }: { view: ViewState }) {
     setNewName('')
     setNewEmoji(nextEmoji(used))
     void run(() => invokeOrThrow('profiles.create', { name, emoji }))
-  }
-
-  const showEmojiPanel = async (): Promise<boolean> => {
-    const result = (await invokeOrThrow('profiles.showEmojiPanel')) as { shown?: boolean }
-    return Boolean(result?.shown)
   }
 
   const changeEmoji = (profileId: string, emoji: string) => {
@@ -466,6 +466,7 @@ export function Settings() {
           </div>
         ) : null}
         {section === 'profiles' ? <ProfilesSection view={view} /> : null}
+        {section === 'spaces' ? <SpacesSection view={view} /> : null}
         {section === 'appearance' ? <AppearanceSection view={view} /> : null}
         {section === 'panel' ? <PanelSection view={view} /> : null}
         {section === 'keybindings' ? <KeybindingsSection view={view} /> : null}

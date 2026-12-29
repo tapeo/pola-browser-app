@@ -700,6 +700,7 @@ export interface ViewState {
   mutedTabs: Record<string, boolean>
   tabBadges: Record<string, TabBadgeView>
   htmlFullScreen: boolean
+  windowCount: number
   windowChromeTop?: number
   nativeBackdrop?: boolean
   sidebarShown: boolean

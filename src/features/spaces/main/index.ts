@@ -1,10 +1,11 @@
-import { Menu, type MenuItemConstructorOptions } from 'electron'
+import { BrowserWindow, Menu, type MenuItemConstructorOptions } from 'electron'
 import { t } from '@/shared/main/i18n'
 import { z } from 'zod'
 import { MAX_CLOSED_TABS, TOP_TABS_STRIP_HEIGHT } from '@/shared/common/constants'
 import { isWebUrl, resolveAddress, siteKey } from '@/shared/common/url'
 import { newId } from '@/shared/common/ids'
-import { isPrivateProfileId, PRIVATE_PROFILE_ID } from '@/shared/common/profiles'
+import { isProfileEmoji } from '@/shared/common/emoji'
+import { isPrivateProfileId, nextEmoji, PRIVATE_PROFILE_ID } from '@/shared/common/profiles'
 import type { Placement, Space, SpacesImport, TabKind, TabRecord } from '@/shared/common/types'
 import type { FeatureContext } from '@/shared/main/feature'
 import { showMessage } from '@/shared/main/dialogs'
@@ -25,6 +26,7 @@ import {
   insertPlacement,
   insertRootItem,
   movePlacement,
+  moveSpace as moveSpaceInState,
   pickRecentTab,
   pinnedResetPatch,
   projectSpacesForPersistence,
@@ -62,8 +64,6 @@ interface ClosedTab {
   placement: Placement
   closedAt: number
 }
-
-const SPACE_EMOJIS = ['🏠', '💼', '📚', '🎮', '🛒', '🎨', '✈️', '🎧', '📰', '🔧']
 
 let ctxRef: FeatureContext | null = null
 let tabPictureInPictureResolver: ((tabId: string) => boolean) | null = null
@@ -424,13 +424,21 @@ function setActiveSpace(spaceId: string): void {
   ctxRef?.ui.notify()
 }
 
+function validatedSpaceEmoji(emoji: string | undefined): string | undefined {
+  if (emoji !== undefined && !isProfileEmoji(emoji)) {
+    throw new Error(t('Choose a single emoji.'))
+  }
+  return emoji
+}
+
 function createSpace(name?: string, emoji?: string, switchTo = true): Space {
   const slice = getSpacesSlice()
   const index = slice.spaces.length
+  const chosenEmoji = validatedSpaceEmoji(emoji)
   const space: Space = {
     id: newId('sp'),
     name: name && name.trim() ? name.trim() : t('Space {count}', { count: index + 1 }),
-    emoji: emoji ?? SPACE_EMOJIS[index % SPACE_EMOJIS.length],
+    emoji: chosenEmoji ?? nextEmoji(slice.spaces.map((item) => item.emoji)),
     defaultProfileId: getDefaultProfileId()
   }
   sliceMutate((draft) => {
@@ -448,16 +456,25 @@ function renameSpace(spaceId: string, name: string, emoji?: string): void {
   if (!cleaned) {
     throw new Error(t('Space name is required'))
   }
+  const chosenEmoji = validatedSpaceEmoji(emoji)
   sliceMutate((draft) => {
     const space = draft.spaces.find((item) => item.id === spaceId)
     if (!space) {
       throw new Error(t('Space not found'))
     }
     space.name = cleaned
-    if (emoji) {
-      space.emoji = emoji
+    if (chosenEmoji !== undefined) {
+      space.emoji = chosenEmoji
     }
   })
+}
+
+function moveSpace(spaceId: string, beforeSpaceId: string | null): boolean {
+  let moved = false
+  sliceMutate((draft) => {
+    moved = moveSpaceInState(draft, spaceId, beforeSpaceId)
+  })
+  return moved
 }
 
 async function deleteSpace(spaceId: string): Promise<boolean> {
@@ -469,7 +486,7 @@ async function deleteSpace(spaceId: string): Promise<boolean> {
   if (!space) {
     return false
   }
-  const window = getMainWindow()
+  const window = BrowserWindow.getFocusedWindow() ?? getMainWindow()
   const answer = await showMessage(window, {
     type: 'warning',
     buttons: [t('Delete'), t('Cancel')],
@@ -481,7 +498,14 @@ async function deleteSpace(spaceId: string): Promise<boolean> {
   if (answer.response !== 0) {
     return false
   }
-  const toClose = Object.entries(slice.placements)
+  const current = getSpacesSlice()
+  if (!current.spaces.some((item) => item.id === spaceId)) {
+    return false
+  }
+  if (current.spaces.length <= 1) {
+    throw new Error(t('At least one space must remain'))
+  }
+  const toClose = Object.entries(current.placements)
     .filter(([, placement]) => placement.kind !== 'essential' && placement.spaceId === spaceId)
     .map(([tabId]) => tabId)
   const manager = getTabManager()
@@ -1231,6 +1255,11 @@ function showSpaceSwitchMenu(): void {
     {
       label: t('New folder'),
       click: () => ctxRef?.ui.push({ type: 'folder-new', tabId: null, spaceId: slice.activeSpaceId, parentId: null })
+    },
+    { type: 'separator' },
+    {
+      label: t('Manage spaces…'),
+      click: () => runContextCommand('shell.openSettings', { section: 'spaces' })
     }
   )
   popupNativeMenu(window, template)
@@ -1309,6 +1338,10 @@ function showSpaceContextMenu(spaceId: string): void {
     {
       label: t('New folder'),
       click: () => ctxRef?.ui.push({ type: 'folder-new', tabId: null, spaceId: space.id, parentId: null })
+    },
+    {
+      label: t('Manage spaces…'),
+      click: () => runContextCommand('shell.openSettings', { section: 'spaces' })
     },
     { type: 'separator' },
     {
@@ -1906,10 +1939,13 @@ function registerSpaces(ctx: FeatureContext): void {
     id: 'spaces.create',
     title: 'New space',
     category: 'Spaces',
-    schema: z.object({ name: z.string().optional(), emoji: z.string().optional() }).optional(),
-    run: (args?: { name?: string; emoji?: string }) => {
-      const space = createSpace(args?.name, args?.emoji)
-      if (!args?.name) {
+    schema: z
+      .object({ name: z.string().optional(), emoji: z.string().optional(), activate: z.boolean().optional() })
+      .optional(),
+    run: (args?: { name?: string; emoji?: string; activate?: boolean }) => {
+      const activate = args?.activate !== false
+      const space = createSpace(args?.name, args?.emoji, activate)
+      if (!args?.name && activate) {
         ctxRef?.ui.push({ type: 'space-rename', spaceId: space.id })
       }
       return space
@@ -1924,6 +1960,13 @@ function registerSpaces(ctx: FeatureContext): void {
       renameSpace(args.spaceId, args.name, args.emoji)
       return true
     }
+  })
+  registerCommand({
+    id: 'spaces.move',
+    title: 'Move space',
+    category: 'Spaces',
+    schema: z.object({ spaceId: z.string(), beforeSpaceId: z.string().nullable() }),
+    run: (args: { spaceId: string; beforeSpaceId: string | null }) => moveSpace(args.spaceId, args.beforeSpaceId)
   })
   registerCommand({
     id: 'spaces.delete',

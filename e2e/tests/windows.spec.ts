@@ -340,3 +340,54 @@ test('windows: the new tab shortcut still works after the window that created th
     await server.close()
   }
 })
+
+test('windows: settings edits the spaces of the last used window', async () => {
+  const launched = await launchApp()
+  try {
+    const { app, page } = launched
+    const firstId = (await windows(app))[0].id
+    const secondPage = await openSecondWindow(app, page)
+    const opened = await windows(app)
+    const second = opened.find((item) => item.id !== firstId)!
+
+    await invokeFromPage(secondPage, 'spaces.create', { name: 'Second only', activate: false })
+    await waitFor(async () => {
+      const state = (await windows(app)).find((item) => item.id === second.id)!.view
+      return state.spaces.some((space) => space.name === 'Second only')
+    })
+    const firstBefore = (await windows(app)).find((item) => item.id === firstId)!.view
+    expect(firstBefore.spaces.some((space) => space.name === 'Second only')).toBe(false)
+
+    await invokeFromPage(secondPage, 'shell.openSettings', { section: 'spaces' })
+    const settings = await waitForWindow(app, '/settings/index.html')
+    await expect(settings.getByRole('heading', { name: 'Spaces' })).toBeVisible()
+    await expect(settings.getByText('You are editing the spaces of the last used window.')).toBeVisible()
+    await expect(settings.getByText('Second only')).toBeVisible()
+
+    const row = settings.locator('.ui-form-row').nth(1)
+    await row.getByRole('button', { name: 'Rename' }).click()
+    const input = row.locator('input.ui-text-field')
+    await input.fill('Renamed second')
+    await input.press('Enter')
+    await waitFor(async () => {
+      const state = (await windows(app)).find((item) => item.id === second.id)!.view
+      return state.spaces.some((space) => space.name === 'Renamed second')
+    })
+    const firstAfter = (await windows(app)).find((item) => item.id === firstId)!.view
+    expect(firstAfter.spaces.some((space) => space.name === 'Second only')).toBe(false)
+    expect(firstAfter.spaces.some((space) => space.name === 'Renamed second')).toBe(false)
+    expect(firstAfter.spaces).toHaveLength(firstBefore.spaces.length)
+
+    await app.evaluate((_electron, windowId: number) => {
+      const hook = (globalThis as Record<string, unknown>).__polaE2E as { getWindows: () => Electron.BrowserWindow[] }
+      hook.getWindows().find((window) => window.id === windowId)?.close()
+    }, second.id)
+    await waitFor(async () => (await windows(app)).length === 1)
+    await expect(settings.getByText('Renamed second')).toHaveCount(0)
+    await expect(settings.getByText('You are editing the spaces of the last used window.')).toHaveCount(0)
+    await expect(settings.locator('.ui-form-row').nth(0)).toContainText('Personal')
+  } finally {
+    await launched.app.close()
+    await cleanupUserData(launched.userDataDir)
+  }
+})

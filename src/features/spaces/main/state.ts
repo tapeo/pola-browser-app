@@ -91,6 +91,26 @@ export function pinnedResetPatch(
   return { url: pinnedUrl, history: null, title, favicon }
 }
 
+export function moveSpace(slice: SpacesSlice, spaceId: string, beforeSpaceId: string | null): boolean {
+  const fromIndex = slice.spaces.findIndex((space) => space.id === spaceId)
+  if (fromIndex < 0) {
+    return false
+  }
+  let targetIndex = slice.spaces.length
+  if (beforeSpaceId !== null) {
+    targetIndex = slice.spaces.findIndex((space) => space.id === beforeSpaceId)
+    if (targetIndex < 0) {
+      return false
+    }
+  }
+  const [space] = slice.spaces.splice(fromIndex, 1)
+  if (targetIndex > fromIndex) {
+    targetIndex -= 1
+  }
+  slice.spaces.splice(targetIndex, 0, space)
+  return true
+}
+
 export function createDefaultSpaces(): SpacesSlice {
   return {
     spaces: [],

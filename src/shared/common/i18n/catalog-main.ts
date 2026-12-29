@@ -34,6 +34,7 @@ export const mainMessages = {
   'Set space default profile': { en: 'Set space default profile', it: 'Imposta profilo predefinito dello spazio', fr: 'Définir le profil par défaut de l’espace', de: 'Standardprofil des Bereichs festlegen', es: 'Establecer perfil predeterminado del espacio' },
   'New folder': { en: 'New folder', it: 'Nuova cartella', fr: 'Nouveau dossier', de: 'Neuer Ordner', es: 'Nueva carpeta' },
   'Move folder': { en: 'Move folder', it: 'Sposta cartella', fr: 'Déplacer le dossier', de: 'Ordner verschieben', es: 'Mover carpeta' },
+  'Move space': { en: 'Move space', it: 'Sposta spazio', fr: 'Déplacer l’espace', de: 'Bereich verschieben', es: 'Mover espacio' },
   'Rename folder': { en: 'Rename folder', it: 'Rinomina cartella', fr: 'Renommer le dossier', de: 'Ordner umbenennen', es: 'Cambiar nombre de carpeta' },
   'Delete folder': { en: 'Delete folder', it: 'Elimina cartella', fr: 'Supprimer le dossier', de: 'Ordner löschen', es: 'Eliminar carpeta' },
   'Expand or collapse folder': { en: 'Expand or collapse folder', it: 'Espandi o comprimi cartella', fr: 'Développer ou réduire le dossier', de: 'Ordner ausklappen oder einklappen', es: 'Expandir o contraer carpeta' },

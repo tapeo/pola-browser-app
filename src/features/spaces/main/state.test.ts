@@ -5,6 +5,7 @@ import {
   electActiveTab,
   insertPlacement,
   movePlacement,
+  moveSpace,
   pickRecentTab,
   pinnedResetPatch,
   projectSpacesForPersistence,
@@ -190,5 +191,36 @@ describe('panel tabs', () => {
     expect(electActiveTab(slice, tabs, 's1', 't2', 't3', () => true)).toBe('t1')
     expect(electActiveTab(slice, tabs, 's1', 't1', 't3', () => true)).toBe('t2')
     expect(electActiveTab(slice, tabs, 's1', 't1', null, () => true)).toBe('t3')
+  })
+})
+
+describe('space order', () => {
+  function sliceWithSpaces(ids: string[]) {
+    const slice = createDefaultSpaces()
+    for (const id of ids) {
+      slice.spaces.push({ id, name: id, emoji: '🏠', defaultProfileId: 'p1' })
+    }
+    return slice
+  }
+
+  it('moves a space to the start, in the middle and to the end', () => {
+    const start = sliceWithSpaces(['a', 'b', 'c'])
+    expect(moveSpace(start, 'c', 'a')).toBe(true)
+    expect(start.spaces.map((space) => space.id)).toEqual(['c', 'a', 'b'])
+
+    const middle = sliceWithSpaces(['a', 'b', 'c', 'd'])
+    expect(moveSpace(middle, 'a', 'c')).toBe(true)
+    expect(middle.spaces.map((space) => space.id)).toEqual(['b', 'a', 'c', 'd'])
+
+    const end = sliceWithSpaces(['a', 'b', 'c'])
+    expect(moveSpace(end, 'a', null)).toBe(true)
+    expect(end.spaces.map((space) => space.id)).toEqual(['b', 'c', 'a'])
+  })
+
+  it('leaves the order alone when a space is missing', () => {
+    const slice = sliceWithSpaces(['a', 'b'])
+    expect(moveSpace(slice, 'missing', 'a')).toBe(false)
+    expect(moveSpace(slice, 'a', 'missing')).toBe(false)
+    expect(slice.spaces.map((space) => space.id)).toEqual(['a', 'b'])
   })
 })
