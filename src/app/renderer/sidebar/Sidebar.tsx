@@ -20,8 +20,10 @@ import { WebAuthnAccountChooser } from '@/features/webauthn/renderer'
 import { EmptyMemoryHint } from '@/features/memory/renderer'
 import { LicenseNotice } from '@/features/license/renderer'
 import { UpdateNotice } from '@/features/updater/renderer'
+import { PageCover } from './PageCover'
 import { useLaunchGlow } from './useLaunchGlow'
 import { TopBar } from './TopBar'
+import { useLoadingBar } from './useLoadingBar'
 import { useLayoutMotion } from './useLayoutMotion'
 
 function startSidebarResize(event: React.MouseEvent<HTMLDivElement>, width: number, side: 'left' | 'right'): void {
@@ -212,6 +214,7 @@ function renderSidebarBlock(
 
 function SidebarContent({ view }: { view: ViewState }) {
   useThemeStyles(view)
+  useLoadingBar(view)
   const linuxPeekPresence = currentRendererPlatform() === 'linux' && view.sidebarPeek
   useEffect(() => {
     if (!linuxPeekPresence) {
@@ -366,6 +369,8 @@ function SidebarContent({ view }: { view: ViewState }) {
   let placeholderNode: ReactNode = null
   if (view.activeTabId === null && !view.htmlFullScreen) {
     placeholderNode = <EmptyMemoryHint view={view} />
+  } else if (view.activeTabId !== null) {
+    placeholderNode = <PageCover view={view} />
   }
   const contentPlaceholder = (
     <div className={placeholderClassName} data-region="content">

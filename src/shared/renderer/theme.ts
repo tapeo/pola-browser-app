@@ -3,8 +3,8 @@ import { setThemeIcons } from '@/shared/renderer/ui/Icon'
 
 const STYLE_ELEMENT_ID = 'pola-theme-css'
 
-function applyThemeCss(css: string): void {
-  let element = document.getElementById(STYLE_ELEMENT_ID)
+function applyThemeCss(css: string, doc: Document): void {
+  let element = doc.getElementById(STYLE_ELEMENT_ID)
   if (!css) {
     if (element) {
       element.remove()
@@ -12,9 +12,9 @@ function applyThemeCss(css: string): void {
     return
   }
   if (!element) {
-    const created = document.createElement('style')
+    const created = doc.createElement('style')
     created.id = STYLE_ELEMENT_ID
-    document.head.appendChild(created)
+    doc.head.appendChild(created)
     element = created
   }
   if (element.textContent !== css) {
@@ -44,11 +44,11 @@ export function createThemeApplyState(): ThemeApplyState {
   }
 }
 
-export function applyThemeView(view: ViewState, prev: ThemeApplyState): void {
+export function applyThemeView(view: ViewState, prev: ThemeApplyState, doc: Document = document): void {
   if (!view.appearance) {
     return
   }
-  const root = document.documentElement
+  const root = doc.documentElement
   const appearance = view.appearance
   const themes = view.themes
   const mode = appearance.dark ? 'dark' : 'light'
@@ -67,9 +67,11 @@ export function applyThemeView(view: ViewState, prev: ThemeApplyState): void {
     themeId = themes.resolvedId
     sidebarSide = themes.layout.sidebarPosition
     density = themes.layout.density
-    setThemeIcons(themes.icons)
+    if (doc === document) {
+      setThemeIcons(themes.icons)
+    }
     css = themes.css
-  } else {
+  } else if (doc === document) {
     setThemeIcons({})
   }
   if (prev.themeId !== themeId) {
@@ -123,7 +125,7 @@ export function applyThemeView(view: ViewState, prev: ThemeApplyState): void {
     }
   }
   if (prev.css !== css) {
-    applyThemeCss(css)
+    applyThemeCss(css, doc)
     prev.css = css
   }
 }

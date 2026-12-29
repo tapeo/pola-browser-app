@@ -102,9 +102,20 @@ export interface TabRecord {
   lastActiveAt: number
 }
 
+export interface TabRuntimeError {
+  code: number
+  description: string
+  url: string
+}
+
 export interface TabRuntime {
   loaded: boolean
   loading: boolean
+  navigating: boolean
+  navigationStartedAt: number
+  navigationEndedAt: number | null
+  interrupted: boolean
+  error: TabRuntimeError | null
   canGoBack: boolean
   canGoForward: boolean
   audible: boolean

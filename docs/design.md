@@ -119,6 +119,8 @@ When a theme, region or part sets `accent` or `selection-text`, Pola derives the
 
 `private` is the private browsing accent: it colors the border of the private New tab panel and the eye-off icon on the private tab badge, address chip, private toggle, new tab badge and downloads badge. Every built-in theme declares its own `private` in each mode it supports, chosen together with the rest of the palette; default is `#af52de` in light mode and `#da8fff` in dark mode, which a user theme inherits when it omits the token.
 
+`loading-bar` is the page loading bar color: it colors the pill, the moving segment and the loading ring on tabs. By default it is `accent`; when the accent contrasts less than 3:1 with `window-bg`, Pola uses `label` instead unless the theme sets `loading-bar` explicitly. The bar border uses `window-bg`. It can be overridden in `colors`, in variants, and inside regions and `parts.loading-bar`.
+
 ### Color tokens
 
 | Token | Group | Accepts | Light default | Dark default | Meaning |
@@ -130,6 +132,7 @@ When a theme, region or part sets `accent` or `selection-text`, Pola derives the
 | `scrollbar-thumb` | Controls | color | `var(--label-3)` | `var(--label-3)` | Scrollbar thumb |
 | `scrollbar-thumb-hover` | Controls | color | `var(--label-2)` | `var(--label-2)` | Scrollbar thumb on hover or drag |
 | `accent` | Controls | color | `#0064e1` | `#0a84ff` | Accent and active controls |
+| `loading-bar` | Controls | color | `var(--accent)` | `var(--accent)` | Page loading bar and tab loading ring |
 | `folder-icon` | Text | color | `var(--label-2)` | `var(--label-2)` | Folder icon in the sidebar |
 | `folder-guide` | Borders | color | `var(--separator)` | `var(--separator)` | Vertical guide line of an open folder in the sidebar |
 | `folder-guide-hover` | Borders | color | `var(--label-3)` | `var(--label-3)` | Folder guide line while the folder header is hovered |
@@ -667,7 +670,7 @@ Root attributes:
 - `:root[data-theme-id='<id>']`, the resolved theme id;
 - `:root[data-sidebar-side='left']` and `:root[data-sidebar-side='right']`;
 - `:root[data-density='comfortable']` and `:root[data-density='compact']`;
-- `:root[data-window='<name>']`, the window name: `sidebar`, `settings`, `downloads`, `newtab`, `link-preview`, `welcome`, `panel-resizer`, `tab-drop`, `drm`, `site-settings`, `passwords`.
+- `:root[data-window='<name>']`, the window name: `sidebar`, `settings`, `downloads`, `newtab`, `loading-bar`, `link-preview`, `welcome`, `panel-resizer`, `tab-drop`, `drm`, `site-settings`, `passwords`.
 
 Regions (`data-region`): `sidebar`, `content`, `settings-nav`, `settings-content`, `downloads-toolbar`, `downloads-content`, `downloads-footer`, `tab-drop`.
 
@@ -703,6 +706,7 @@ Parts (`data-part`):
 | `chip` | `shared` | Small chip control |
 | `form-group` | `shared` | Group of form rows in Settings |
 | `progress-bar` | `shared` | Progress bar track |
+| `loading-bar` | `loading-bar` | Page loading bar |
 | `keycap` | `shared` | Keyboard shortcut keycap |
 
 Part states:

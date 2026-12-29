@@ -75,6 +75,22 @@ export async function startServer(): Promise<TestServer> {
       </script></body></html>`)
       return
     }
+    if (parsed.pathname === '/blank-popup') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(`<!doctype html><html><head><title>Blank popup opener</title></head><body>
+        <button id="open-blank">Open blank</button>
+        <script>
+          document.getElementById('open-blank').addEventListener('click', function () {
+            const popup = window.open('about:blank')
+            if (!popup) return
+            popup.document.open()
+            popup.document.write('<!doctype html><html><head><title>Blank popup filled</title></head><body><h1>Filled blank</h1></body></html>')
+            popup.document.close()
+          })
+        </script>
+      </body></html>`)
+      return
+    }
     if (parsed.pathname === '/page1') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
       res.end(`<!doctype html><html><head><title>Page one</title></head><body>
@@ -384,10 +400,15 @@ export async function startServer(): Promise<TestServer> {
       return
     }
     if (parsed.pathname === '/slow-page') {
+      const requested = Number(parsed.searchParams.get('ms'))
+      let delay = 800
+      if (Number.isFinite(requested) && requested > 0) {
+        delay = Math.min(requested, 15000)
+      }
       setTimeout(() => {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
         res.end('<!doctype html><html><head><title>Slow page</title><link rel="icon" href="/favicon-a.png"></head><body><h1>Slow page</h1></body></html>')
-      }, 800)
+      }, delay)
       return
     }
     if (parsed.pathname === '/favicon-default') {

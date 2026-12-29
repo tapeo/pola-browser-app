@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { isPrivateProfileId } from '@/shared/common/profiles'
 import { Icon } from '@/shared/renderer/ui/Icon'
 import type { TabView } from '@/shared/common/types'
 
@@ -25,6 +26,12 @@ export function TabIcon({ tab, badged }: Props) {
   }
   const faviconUsable = isUsableFavicon(favicon)
   const imageFailed = faviconUsable && failedFavicon === favicon
+  const showRing = tab.runtime.navigating || tab.runtime.loading || tab.runtime.faviconPending
+  let ringClass = 'tab-favicon-ring'
+  if (isPrivateProfileId(tab.record.profileId)) {
+    ringClass += ' private'
+  }
+  const ring = showRing ? <span className={ringClass} /> : null
   if (faviconUsable && !imageFailed) {
     let imageClass = 'tab-favicon-image'
     if (loaded) {
@@ -32,6 +39,7 @@ export function TabIcon({ tab, badged }: Props) {
     }
     return (
       <span className="tab-favicon">
+        {ring}
         <img
           className={imageClass}
           src={favicon}
@@ -43,17 +51,13 @@ export function TabIcon({ tab, badged }: Props) {
       </span>
     )
   }
-  const showPending = tab.runtime.faviconPending || (!faviconUsable && tab.runtime.loading)
-  if (showPending) {
-    return (
-      <span className="tab-favicon tab-favicon-pending">
-        <span className="tab-favicon-ring" />
-        <Icon name="globe" size={16} className="tab-favicon-globe-reduced" />
-      </span>
-    )
+  let emptyClass = 'tab-favicon tab-favicon-globe'
+  if (showRing) {
+    emptyClass = 'tab-favicon tab-favicon-pending'
   }
   return (
-    <span className="tab-favicon tab-favicon-globe">
+    <span className={emptyClass}>
+      {ring}
       <Icon name="globe" size={16} />
     </span>
   )

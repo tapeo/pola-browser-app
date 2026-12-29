@@ -29,6 +29,7 @@ export const PART_NAMES = [
   'chip',
   'form-group',
   'progress-bar',
+  'loading-bar',
   'keycap'
 ] as const
 export type ThemePartName = (typeof PART_NAMES)[number]
@@ -70,6 +71,7 @@ export const PART_DEFINITIONS: ThemePartDefinition[] = [
   { name: 'chip', window: 'shared', description: 'Small chip control' },
   { name: 'form-group', window: 'shared', description: 'Group of form rows in Settings' },
   { name: 'progress-bar', window: 'shared', description: 'Progress bar track' },
+  { name: 'loading-bar', window: 'loading-bar', description: 'Page loading bar' },
   { name: 'keycap', window: 'shared', description: 'Keyboard shortcut keycap' }
 ]
 

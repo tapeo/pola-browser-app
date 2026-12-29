@@ -4,6 +4,7 @@ import { DEFAULT_ICONS } from '@/shared/common/icons'
 import { createDefaultThemeLayoutValues } from '@/shared/common/themeLayout'
 
 import { applyPrimaryButtonVars } from './button-vars'
+import { applyLoadingBarVars } from './loading-bar-vars'
 import { parseColor, toOpaqueHex } from './color'
 import { partCssForTheme } from './parts-resolve'
 import type { ParsedTheme, ThemeBase, ThemeLayout, ThemeMetricValue, ThemeVariant } from './parse'
@@ -56,6 +57,7 @@ function regionVars(
   Object.assign(vars, merged.colors)
   Object.assign(vars, metricsToVars(merged.metrics))
   applyPrimaryButtonVars(vars, globalColors, dark, globalExplicit)
+  applyLoadingBarVars(vars, globalColors, dark, globalExplicit)
   propagateDerivedVars(vars, dark, globalExplicit)
   return vars
 }
@@ -133,6 +135,7 @@ export function resolveTheme(theme: ParsedTheme, dark: boolean, options: { custo
   }
   const vars = colorVarsForTheme(theme, variant)
   applyPrimaryButtonVars(vars, {}, dark, explicitTokens(theme, variant))
+  applyLoadingBarVars(vars, {}, dark, explicitTokens(theme, variant))
   Object.assign(vars, metricsToVars(mergedMetrics(theme, variant)))
   const regionCss = regionCssForTheme(theme, dark)
   const partCss = partCssForTheme(theme, dark)

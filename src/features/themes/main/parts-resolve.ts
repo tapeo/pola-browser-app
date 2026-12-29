@@ -1,4 +1,5 @@
 import { applyPrimaryButtonVars } from './button-vars'
+import { applyLoadingBarVars } from './loading-bar-vars'
 import { PART_NAMES, PART_STATE_ORDER, PART_STYLE_PROPERTIES, stateSelectorSuffix } from './part-registry'
 import type { PartStyleProperty, ThemePartName, ThemePartStateKey } from './part-registry'
 import type { ParsedTheme, ThemeBase, ThemeMetricValue, ThemePartConfig, ThemePartStateOverride, ThemePartStyle } from './parse'
@@ -156,6 +157,7 @@ function tokenVars(
   Object.assign(vars, colors)
   Object.assign(vars, metricsToVars(scopedMetrics))
   applyPrimaryButtonVars(vars, globalColors, dark, globalExplicit)
+  applyLoadingBarVars(vars, globalColors, dark, globalExplicit)
   propagateDerivedVars(vars, dark, globalExplicit)
   return vars
 }

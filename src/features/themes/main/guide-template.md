@@ -119,6 +119,8 @@ When a theme, region or part sets `accent` or `selection-text`, Pola derives the
 
 `private` is the private browsing accent: it colors the border of the private New tab panel and the eye-off icon on the private tab badge, address chip, private toggle, new tab badge and downloads badge. Every built-in theme declares its own `private` in each mode it supports, chosen together with the rest of the palette; default is `#af52de` in light mode and `#da8fff` in dark mode, which a user theme inherits when it omits the token.
 
+`loading-bar` is the page loading bar color: it colors the pill, the moving segment and the loading ring on tabs. By default it is `accent`; when the accent contrasts less than 3:1 with `window-bg`, Pola uses `label` instead unless the theme sets `loading-bar` explicitly. The bar border uses `window-bg`. It can be overridden in `colors`, in variants, and inside regions and `parts.loading-bar`.
+
 ### Color tokens
 
 <!-- pola:color-tokens -->

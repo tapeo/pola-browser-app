@@ -28,7 +28,7 @@ The Chromium runtime (Electron, castLabs build) and its dependencies are subject
 
 ## Adapted code
 
-The essential ring colors in `src/features/spaces/renderer/siteColors.ts` are adapted from [Cra](https://github.com/crabrowser/cra), under the MIT License:
+The essential ring colors in `src/features/spaces/renderer/siteColors.ts` and the page loading indicator in `src/app/renderer/loadingbar/` are adapted from [Cra](https://github.com/crabrowser/cra), under the MIT License:
 
 ```
 MIT License

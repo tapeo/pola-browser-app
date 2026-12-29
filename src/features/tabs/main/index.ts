@@ -179,6 +179,11 @@ export function registerTabs(ctx: FeatureContext): void {
         runtime: manager?.getRuntime(tabId) ?? {
           loaded: false,
           loading: false,
+          navigating: false,
+          navigationStartedAt: 0,
+          navigationEndedAt: null,
+          interrupted: false,
+          error: null,
           canGoBack: false,
           canGoForward: false,
           audible: false,

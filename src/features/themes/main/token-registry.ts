@@ -10,6 +10,7 @@ export const TOKEN_DEFINITIONS: TokenDefinition[] = [
   { name: 'scrollbar-thumb', kind: 'color', group: 'Controls', description: 'Scrollbar thumb', default: 'var(--label-3)', darkDefault: 'var(--label-3)' },
   { name: 'scrollbar-thumb-hover', kind: 'color', group: 'Controls', description: 'Scrollbar thumb on hover or drag', default: 'var(--label-2)', darkDefault: 'var(--label-2)' },
   { name: 'accent', kind: 'color', group: 'Controls', description: 'Accent and active controls', default: SYSTEM_FALLBACK_LIGHT.accent, darkDefault: SYSTEM_FALLBACK_DARK.accent },
+  { name: 'loading-bar', kind: 'color', group: 'Controls', description: 'Page loading bar and tab loading ring', default: 'var(--accent)', darkDefault: 'var(--accent)' },
   { name: 'folder-icon', kind: 'color', group: 'Text', description: 'Folder icon in the sidebar', default: 'var(--label-2)', darkDefault: 'var(--label-2)' },
   { name: 'folder-guide', kind: 'color', group: 'Borders', description: 'Vertical guide line of an open folder in the sidebar', default: 'var(--separator)', darkDefault: 'var(--separator)' },
   { name: 'folder-guide-hover', kind: 'color', group: 'Borders', description: 'Folder guide line while the folder header is hovered', default: 'var(--label-3)', darkDefault: 'var(--label-3)' },

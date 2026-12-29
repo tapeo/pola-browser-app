@@ -32,6 +32,23 @@ import { ensureDevToolsDocked } from './devtools'
 import { isPopupFeatures } from './popupFeatures'
 import { SiteRouting } from './site-routing'
 import { PREVIEW_CORNER_RADIUS, previewCardRect } from '@/features/link-preview/shared/bounds'
+import { LOADING_BAR_DELAY_MS, LOADING_BAR_FINISH_MS } from '../shared/loadingBar'
+import { LoadingBarController } from './loading-bar'
+import type { LoadingBarVisualState } from './loading-bar'
+import {
+  commitPageLoad,
+  crashPageLoad,
+  createPageLoadState,
+  failPageLoad,
+  finishPageLoad,
+  loadingBarNeedsFinish,
+  loadingBarShownFor,
+  loadingBarVisualFor,
+  pageNavigating,
+  pageViewVisible,
+  startPageLoad
+} from './page-loading'
+import type { PageLoadState } from './page-loading'
 
 const FAVICON_FETCH_TIMEOUT_MS = 8000
 const FAVICON_PAGE_MAX_CHARS = 1_000_000
@@ -161,11 +178,20 @@ interface RuntimeEntry {
   faviconUrls: string[]
   faviconPreviousUrls: string[]
   faviconCache: Map<string, string>
+  pageLoad: PageLoadState
+  barShown: boolean
+  barShowTimer: ReturnType<typeof setTimeout> | null
+  barHideTimer: ReturnType<typeof setTimeout> | null
 }
 
 const EMPTY_RUNTIME: TabRuntime = {
   loaded: false,
   loading: false,
+  navigating: false,
+  navigationStartedAt: 0,
+  navigationEndedAt: null,
+  interrupted: false,
+  error: null,
   canGoBack: false,
   canGoForward: false,
   audible: false,
@@ -222,6 +248,7 @@ export class TabManager {
   private spareViews = new Map<string, WebContentsView>()
   private spareTimers = new Map<string, ReturnType<typeof setTimeout>>()
   private siteRouting = new SiteRouting()
+  private loadingBar: LoadingBarController
 
   private get activeTabId(): string | null {
     return this.activeTabByWindow.get(getCurrentWindowId()) ?? null
@@ -447,7 +474,7 @@ export class TabManager {
       if ((this.tabOwner.get(previewId) ?? getCurrentWindowId()) !== getCurrentWindowId()) {
         continue
       }
-      const visible = previewId === activePreviewId && parentTabId === this.activeTabId && !entry.crashed
+      const visible = previewId === activePreviewId && parentTabId === this.activeTabId && !entry.crashed && pageViewVisible(entry.pageLoad)
       if (visible) {
         const bounds = layout.htmlFullScreen ? layout.tab : previewCardRect(layout.tab)
         this.setViewBounds(entry, bounds)
@@ -904,6 +931,7 @@ export class TabManager {
     this.windowId = windowId
     this.activeTabByWindow.set(windowId, null)
     this.dockedByWindow.set(windowId, null)
+    this.loadingBar = new LoadingBarController(ctx, windowId, () => this.loadingBarVisual())
   }
 
   start(): void {
@@ -919,8 +947,10 @@ export class TabManager {
       return
     }
     this.destroying = true
+    this.loadingBar.destroy()
     this.releaseSpareViews()
     for (const [tabId, entry] of [...this.runtimes]) {
+      this.clearBarTimers(entry)
       const view = entry.view
       if (view) {
         this.detachTabView(tabId, view)
@@ -1094,7 +1124,11 @@ export class TabManager {
       bounds: null,
       faviconUrls: [],
       faviconPreviousUrls: [],
-      faviconCache: new Map()
+      faviconCache: new Map(),
+      pageLoad: createPageLoadState(),
+      barShown: false,
+      barShowTimer: null,
+      barHideTimer: null
     }
   }
 
@@ -1113,9 +1147,19 @@ export class TabManager {
       return { ...EMPTY_RUNTIME }
     }
     const loaded = entry.view !== null && !entry.crashed
+    const error = entry.pageLoad.status === 'error' ? {
+      code: entry.pageLoad.errorCode ?? 0,
+      description: entry.pageLoad.errorDescription,
+      url: entry.pageLoad.url
+    } : null
     return {
       loaded,
       loading: entry.loading,
+      navigating: pageNavigating(entry.pageLoad),
+      navigationStartedAt: entry.pageLoad.startedAt,
+      navigationEndedAt: entry.pageLoad.endedAt,
+      interrupted: entry.pageLoad.status === 'interrupted',
+      error,
       canGoBack: entry.canGoBack,
       canGoForward: entry.canGoForward,
       audible: entry.audible,
@@ -1151,20 +1195,24 @@ export class TabManager {
       const activeEntry = this.runtimes.get(this.activeTabId)
       const view = activeEntry?.view
       if (view && !this.isWebContentsDestroyed(view.webContents)) {
-        if (!view.getVisible()) {
-          view.setVisible(true)
-        }
-        if (process.platform === 'darwin' && layout.tab.width > 1) {
-          activeEntry.bounds = null
-          view.setBounds({ ...layout.tab, width: layout.tab.width - 1 })
-        }
-        if (activeEntry) {
+        if (!activeEntry || !pageViewVisible(activeEntry.pageLoad)) {
+          if (view.getVisible()) {
+            view.setVisible(false)
+          }
+        } else {
+          if (!view.getVisible()) {
+            view.setVisible(true)
+          }
+          if (process.platform === 'darwin' && layout.tab.width > 1) {
+            activeEntry.bounds = null
+            view.setBounds({ ...layout.tab, width: layout.tab.width - 1 })
+          }
           this.setViewBounds(activeEntry, layout.tab)
-        }
-        try {
-          view.webContents.invalidate()
-        } catch {
-          // The view may be closing.
+          try {
+            view.webContents.invalidate()
+          } catch {
+            // The view may be closing.
+          }
         }
       }
     }
@@ -1174,19 +1222,22 @@ export class TabManager {
       const dockedEntry = this.runtimes.get(this.dockedTabId)
       const view = dockedEntry?.view
       if (view && !this.isWebContentsDestroyed(view.webContents) && layout.panelView) {
-        if (!view.getVisible()) {
-          view.setVisible(true)
-        }
-        if (dockedEntry) {
+        if (dockedEntry && pageViewVisible(dockedEntry.pageLoad)) {
+          if (!view.getVisible()) {
+            view.setVisible(true)
+          }
           this.setViewBounds(dockedEntry, layout.panelView)
-        }
-        try {
-          view.webContents.invalidate()
-        } catch {
-          // The view may be closing.
+          try {
+            view.webContents.invalidate()
+          } catch {
+            // The view may be closing.
+          }
+        } else if (view.getVisible()) {
+          view.setVisible(false)
         }
       }
     }
+    this.syncLoadingBar()
   }
 
   dockTab(tabId: string): boolean {
@@ -1213,8 +1264,12 @@ export class TabManager {
     this.clearWarm(tabId)
     if (layout.panelView) {
       this.setViewBounds(entry, layout.panelView)
-      if (!entry.view.getVisible()) {
-        entry.view.setVisible(true)
+      if (pageViewVisible(entry.pageLoad)) {
+        if (!entry.view.getVisible()) {
+          entry.view.setVisible(true)
+        }
+      } else if (entry.view.getVisible()) {
+        entry.view.setVisible(false)
       }
     } else if (entry.view.getVisible()) {
       entry.view.setVisible(false)
@@ -1336,6 +1391,7 @@ export class TabManager {
     if (!tabId) {
       this.syncWindowTitle(null)
       this.syncPreviewViews()
+      this.syncLoadingBar()
       this.ctx.events.emit('link-preview.changed', { previewTabId: null, parentTabId: null })
       this.ctx.ui.notify()
       this.ctx.events.emit('tab.activated', { tabId: null })
@@ -1344,13 +1400,6 @@ export class TabManager {
     const entry = this.ensureView(tabId)
     if (!entry) {
       return
-    }
-    if (entry.crashed) {
-      entry.crashed = false
-      const record = this.getRecord(tabId)
-      if (record && entry.view) {
-        void entry.view.webContents.loadURL(record.url || 'about:blank')
-      }
     }
     const view = entry.view
     if (!view) {
@@ -1364,9 +1413,17 @@ export class TabManager {
     this.syncPreviewViews()
     this.restack(view)
     this.setViewBounds(entry, layout.tab)
-    if (!view.getVisible()) {
-      view.setVisible(true)
+    if (pageViewVisible(entry.pageLoad)) {
+      if (!view.getVisible()) {
+        view.setVisible(true)
+      }
+    } else if (view.getVisible()) {
+      view.setVisible(false)
     }
+    if (pageNavigating(entry.pageLoad) && !entry.barShown) {
+      this.scheduleBarShow(tabId, entry)
+    }
+    this.syncLoadingBar()
     this.syncWindowTitle(tabId)
     this.ctx.ui.notify()
     this.ctx.events.emit('tab.activated', { tabId })
@@ -1415,8 +1472,12 @@ export class TabManager {
       if (tabId === this.dockedTabId) {
         if (layout.panelView) {
           this.setViewBounds(entry, layout.panelView)
-          if (!entry.view.getVisible()) {
-            entry.view.setVisible(true)
+          if (pageViewVisible(entry.pageLoad)) {
+            if (!entry.view.getVisible()) {
+              entry.view.setVisible(true)
+            }
+          } else if (entry.view.getVisible()) {
+            entry.view.setVisible(false)
           }
         } else if (entry.view.getVisible()) {
           entry.view.setVisible(false)
@@ -1428,6 +1489,7 @@ export class TabManager {
       }
     }
     this.syncPreviewViews()
+    this.syncLoadingBar()
   }
 
   private spareKey(profileId: string): string {
@@ -1648,7 +1710,8 @@ export class TabManager {
     if (this.activeTabId === tabId && this.runtimes.get(tabId) === entry) {
       const layout = this.ctx.layout.compute()
       this.setViewBounds(entry, layout.tab)
-      view.setVisible(true)
+      view.setVisible(pageViewVisible(entry.pageLoad))
+      this.syncLoadingBar()
     }
   }
 
@@ -1709,6 +1772,7 @@ export class TabManager {
       this.exemptSite(tabId, webContents.getURL())
       const entry = this.runtime(tabId)
       const record = this.getRecord(tabId)
+      this.beginPageLoad(tabId, event.url)
       entry.beforeNavigation = {
         favicon: record?.favicon ?? '',
         liveFavicon: entry.liveFavicon,
@@ -1756,8 +1820,12 @@ export class TabManager {
     })
 
     on('did-navigate', (_event, url) => {
+      const entry = this.runtime(tabId)
+      entry.pageLoad = commitPageLoad(entry.pageLoad, url, Date.now())
       this.siteRouting.release(tabId)
       this.onNavigated(tabId, webContents, url)
+      this.refreshVisibleViews()
+      this.syncLoadingBar()
     })
 
     on('did-navigate-in-page', (_event, url, isMainFrame) => {
@@ -1770,7 +1838,10 @@ export class TabManager {
     on('did-finish-load', () => {
       const entry = this.runtime(tabId)
       entry.faviconBaseUntil = Date.now() + FAVICON_BASE_WINDOW_MS
+      entry.pageLoad = finishPageLoad(entry.pageLoad, Date.now())
       void this.refreshFavicon(tabId, { finalCall: true })
+      this.syncLoadingBar()
+      this.ctx.ui.notify()
     })
 
     on('did-start-loading', () => {
@@ -1808,16 +1879,21 @@ export class TabManager {
         entry.faviconPending = false
       }
       entry.restoring = false
+      entry.pageLoad = finishPageLoad(entry.pageLoad, Date.now())
       this.captureHistory(tabId, webContents)
+      this.syncLoadingBar()
       this.ctx.ui.notify()
     })
 
-    on('did-fail-load', (_event, errorCode, _description, _url, isMainFrame) => {
+    on('did-fail-load', (_event, errorCode, description, url, isMainFrame) => {
       if (!isMainFrame || errorCode === -3) {
         return
       }
       const entry = this.runtime(tabId)
       entry.faviconPending = false
+      entry.pageLoad = failPageLoad(entry.pageLoad, errorCode, description, Date.now())
+      this.refreshVisibleViews()
+      this.syncLoadingBar()
       this.ctx.ui.notify()
     })
 
@@ -1835,6 +1911,9 @@ export class TabManager {
       entry.audible = false
       entry.faviconPending = false
       entry.liveFavicon = ''
+      entry.pageLoad = crashPageLoad(entry.pageLoad, Date.now())
+      this.refreshVisibleViews()
+      this.syncLoadingBar()
       this.ctx.events.emit('tab.crashed', { tabId })
       this.ctx.ui.notify()
     })
@@ -1863,6 +1942,114 @@ export class TabManager {
         presentWindow(window)
       }
     })
+  }
+
+  private clearBarTimers(entry: RuntimeEntry): void {
+    if (entry.barShowTimer !== null) {
+      clearTimeout(entry.barShowTimer)
+      entry.barShowTimer = null
+    }
+    if (entry.barHideTimer !== null) {
+      clearTimeout(entry.barHideTimer)
+      entry.barHideTimer = null
+    }
+  }
+
+  private beginPageLoad(tabId: string, url: string): void {
+    const entry = this.runtime(tabId)
+    entry.pageLoad = startPageLoad(entry.pageLoad, url, Date.now())
+    entry.barShown = false
+    this.clearBarTimers(entry)
+    if (this.activeTabId === tabId && pageNavigating(entry.pageLoad)) {
+      this.scheduleBarShow(tabId, entry)
+    }
+    this.syncLoadingBar()
+    this.ctx.ui.notify()
+  }
+
+  private scheduleBarShow(tabId: string, entry: RuntimeEntry): void {
+    if (entry.barShowTimer !== null || entry.barShown || !pageNavigating(entry.pageLoad)) {
+      return
+    }
+    const delay = Math.max(0, LOADING_BAR_DELAY_MS - (Date.now() - entry.pageLoad.startedAt))
+    entry.barShowTimer = setTimeout(
+      this.bound(() => {
+        entry.barShowTimer = null
+        if (this.runtimes.get(tabId) !== entry) {
+          return
+        }
+        if (this.activeTabId !== tabId) {
+          return
+        }
+        if (!loadingBarShownFor(entry.pageLoad, Date.now())) {
+          return
+        }
+        this.syncLoadingBar()
+      }),
+      delay
+    )
+  }
+
+  private loadingBarVisual(): LoadingBarVisualState | null {
+    if (this.getActivePreviewId()) {
+      return null
+    }
+    const tabId = this.activeTabId
+    if (!tabId) {
+      return null
+    }
+    const entry = this.runtimes.get(tabId)
+    const record = this.getRecord(tabId)
+    if (!entry || !entry.view || !record) {
+      return null
+    }
+    const now = Date.now()
+    if (loadingBarShownFor(entry.pageLoad, now)) {
+      entry.barShown = true
+    }
+    const visual = loadingBarVisualFor(entry.pageLoad, now, entry.barShown)
+    if (!visual) {
+      return null
+    }
+    if (visual.phase !== 'finish') {
+      entry.barShown = true
+    }
+    return {
+      phase: visual.phase,
+      elapsed: visual.elapsed,
+      privateTab: isPrivateProfileId(record.profileId)
+    }
+  }
+
+  private armBarHideTimer(tabId: string, entry: RuntimeEntry): void {
+    if (!entry.barShown || entry.pageLoad.endedAt === null || entry.barHideTimer !== null) {
+      return
+    }
+    if (!loadingBarNeedsFinish(entry.pageLoad, Date.now(), entry.barShown)) {
+      return
+    }
+    const remaining = Math.max(0, LOADING_BAR_FINISH_MS - (Date.now() - entry.pageLoad.endedAt))
+    entry.barHideTimer = setTimeout(
+      this.bound(() => {
+        entry.barHideTimer = null
+        if (this.runtimes.get(tabId) !== entry) {
+          return
+        }
+        this.syncLoadingBar()
+      }),
+      remaining
+    )
+  }
+
+  private syncLoadingBar(): void {
+    const tabId = this.activeTabId
+    if (tabId) {
+      const entry = this.runtimes.get(tabId)
+      if (entry) {
+        this.armBarHideTimer(tabId, entry)
+      }
+    }
+    this.loadingBar.sync()
   }
 
   private navigationState(webContents: WebContents): { canBack: boolean; canForward: boolean } {
@@ -2575,14 +2762,25 @@ export class TabManager {
   }
 
   reload(tabId: string, ignoreCache: boolean): void {
-    const wc = this.getWebContents(tabId)
-    if (!wc) {
+    const record = this.getRecord(tabId)
+    if (!record) {
       return
     }
     const entry = this.runtime(tabId)
+    const wc = this.getWebContents(tabId)
+    if (!wc || this.isWebContentsDestroyed(wc) || entry.crashed) {
+      this.destroyView(tabId)
+      this.ensureView(tabId)
+      this.ctx.ui.notify()
+      return
+    }
     entry.pendingNav = 'reload'
     entry.liveFavicon = ''
     entry.faviconBaseUntil = Date.now() + FAVICON_BASE_WINDOW_MS
+    if (entry.pageLoad.status === 'error' || entry.pageLoad.status === 'interrupted') {
+      void wc.loadURL(record.url || 'about:blank').catch(() => undefined)
+      return
+    }
     if (ignoreCache) {
       wc.reloadIgnoringCache()
       return

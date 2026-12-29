@@ -116,6 +116,7 @@ Color tokens:
 | `scrollbar-thumb` | Scrollbar thumb |
 | `scrollbar-thumb-hover` | Scrollbar thumb on hover or drag |
 | `accent` | Accent and active controls |
+| `loading-bar` | Page loading bar and tab loading ring |
 | `folder-icon` | Folder icon in the sidebar |
 | `folder-guide` | Vertical guide line of an open folder in the sidebar |
 | `folder-guide-hover` | Folder guide line while the folder header is hovered |

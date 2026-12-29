@@ -7,6 +7,7 @@
   --scrollbar-thumb: var(--label-3);
   --scrollbar-thumb-hover: var(--label-2);
   --accent: #0064e1;
+  --loading-bar: var(--accent);
   --folder-icon: var(--label-2);
   --folder-guide: var(--separator);
   --folder-guide-hover: var(--label-3);
@@ -213,6 +214,7 @@
     --scrollbar-thumb: var(--label-3);
     --scrollbar-thumb-hover: var(--label-2);
     --accent: #0a84ff;
+    --loading-bar: var(--accent);
     --folder-icon: var(--label-2);
     --folder-guide: var(--separator);
     --folder-guide-hover: var(--label-3);
@@ -275,6 +277,7 @@
   --scrollbar-thumb: var(--label-3);
   --scrollbar-thumb-hover: var(--label-2);
   --accent: #0a84ff;
+  --loading-bar: var(--accent);
   --folder-icon: var(--label-2);
   --folder-guide: var(--separator);
   --folder-guide-hover: var(--label-3);
@@ -336,6 +339,7 @@
   --scrollbar-thumb: var(--label-3);
   --scrollbar-thumb-hover: var(--label-2);
   --accent: #0064e1;
+  --loading-bar: var(--accent);
   --folder-icon: var(--label-2);
   --folder-guide: var(--separator);
   --folder-guide-hover: var(--label-3);
