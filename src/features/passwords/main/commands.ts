@@ -15,6 +15,7 @@ import {
   updatePassword
 } from './settings-ops'
 import { moveSelection, uiClose, uiPick } from './menu'
+import { closePanel, consumeAddSite, openPanelFromShortcut, panelAdd, panelFill, panelManage } from './panel'
 
 const promptTargetSchema = z.object({ id: z.number().int().optional() }).optional()
 
@@ -102,6 +103,58 @@ export function registerPasswordsCommands(ctx: FeatureContext): void {
     scope: 'any',
     schema: z.undefined(),
     run: () => importPasswords()
+  })
+  ctx.commands.register({
+    id: 'passwords.search',
+    title: 'Search passwords…',
+    category: 'Passwords',
+    defaultKeys: 'Shift+Cmd+P',
+    scope: 'any',
+    schema: z.undefined(),
+    run: () => openPanelFromShortcut()
+  })
+  ctx.commands.register({
+    id: 'passwords.panelFill',
+    title: 'Fill password',
+    category: 'Passwords',
+    scope: 'any',
+    schema: z.object({ id: z.string() }),
+    run: (args) => panelFill(args.id)
+  })
+  ctx.commands.register({
+    id: 'passwords.panelAdd',
+    title: 'Add password from the panel',
+    category: 'Passwords',
+    scope: 'any',
+    schema: z.undefined(),
+    run: () => panelAdd()
+  })
+  ctx.commands.register({
+    id: 'passwords.panelManage',
+    title: 'Manage passwords from the panel',
+    category: 'Passwords',
+    scope: 'any',
+    schema: z.undefined(),
+    run: () => panelManage()
+  })
+  ctx.commands.register({
+    id: 'passwords.panelClose',
+    title: 'Close password panel',
+    category: 'Passwords',
+    scope: 'any',
+    schema: z.undefined(),
+    run: () => {
+      closePanel(true)
+      return true
+    }
+  })
+  ctx.commands.register({
+    id: 'passwords.consumeAddSite',
+    title: 'Clear the pending password site',
+    category: 'Passwords',
+    scope: 'any',
+    schema: z.undefined(),
+    run: () => consumeAddSite()
   })
   ctx.commands.register({
     id: 'passwords.uiPick',

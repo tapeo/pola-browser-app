@@ -2,13 +2,15 @@ import type { WebContents } from 'electron'
 import { isWebUrl } from '@/shared/common/url'
 import { PASSWORDS_FILL_CHANNEL } from '../shared/channels'
 import { sameSiteUrls, suggestEntries } from '../shared/match'
-import type {
-  PasswordFieldMessage,
-  PasswordFillMessage,
-  PasswordMenuKeyMessage
+import {
+  PENDING_CHOICE_TTL_MS,
+  type PasswordFieldMessage,
+  type PasswordFillMessage,
+  type PasswordMenuKeyMessage
 } from '../shared/types'
 import { generatePassword } from './generator'
 import { closeMenu, sendSession, syncOverlay } from './overlay-sync'
+import { openPanelFromMenu, closePanel } from './panel'
 import {
   bumpRevision,
   ensureVault,
@@ -19,8 +21,6 @@ import {
   type MenuItem
 } from './runtime'
 import { frameContextFor, sameFrame, type FrameContext } from './sites'
-
-const PENDING_CHOICE_TTL_MS = 120000
 
 async function openMenu(
   frameCtx: FrameContext,
@@ -65,9 +65,16 @@ async function openMenu(
   } else {
     const suggested = suggestEntries(current.entries(), page.pageUrl)
     items = suggested.map((entry) => ({ kind: 'entry' as const, entry }))
+    if (suggested.length > 0 || message.kind === 'password' || message.hasPasswordField) {
+      items.push({ kind: 'search' })
+    }
   }
   if (items.length === 0) {
     return
+  }
+  let selected = 0
+  if (items.length === 1 && items[0].kind === 'search') {
+    selected = -1
   }
   closeMenu(false)
   runtime.activeMenu = {
@@ -80,9 +87,9 @@ async function openMenu(
     hasPasswordField: message.hasPasswordField,
     usernameValue: message.usernameValue,
     items,
-    selected: 0
+    selected
   }
-  sendSession(frameCtx.frame, true)
+  sendSession(frameCtx.frame, true, selected < 0)
   syncOverlay()
   notify()
 }
@@ -143,21 +150,33 @@ export function handleMenuKey(
     next = 0
   }
   menu.selected = next
+  sendSession(menu.frame, true, menu.selected < 0)
   notify()
 }
 
 export function handleDismiss(contents: WebContents, frame: Electron.WebFrameMain | null): void {
   const menu = runtime.activeMenu
-  if (!menu) {
+  if (menu) {
+    if (menu.contents.id !== contents.id) {
+      return
+    }
+    if (frame && !sameFrame(frame, menu.frame)) {
+      return
+    }
+    closeMenu(false)
     return
   }
-  if (menu.contents.id !== contents.id) {
+  const panel = runtime.activePanel
+  if (!panel) {
     return
   }
-  if (frame && !sameFrame(frame, menu.frame)) {
+  if (panel.contentsId !== contents.id) {
     return
   }
-  closeMenu(false)
+  if (frame && !sameFrame(frame, panel.frame)) {
+    return
+  }
+  closePanel(false)
 }
 
 export async function pickIndex(index: number, _keyboard: boolean): Promise<boolean> {
@@ -188,6 +207,9 @@ export async function pickIndex(index: number, _keyboard: boolean): Promise<bool
   if (!pageValid) {
     closeMenu(false)
     return false
+  }
+  if (item.kind === 'search') {
+    return openPanelFromMenu(menu)
   }
   let payload: PasswordFillMessage
   if (item.kind === 'generate') {
@@ -249,6 +271,7 @@ export function moveSelection(delta: number): boolean {
     next += count
   }
   menu.selected = next % count
+  sendSession(menu.frame, true, menu.selected < 0)
   notify()
   return true
 }

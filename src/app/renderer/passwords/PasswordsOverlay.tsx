@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
 import type { PasswordsOverlayView } from '@/shared/common/types'
-import { invoke, usePolaView } from '@/shared/renderer/pola'
+import { invoke, invokeOrThrow, usePolaView } from '@/shared/renderer/pola'
 import { t } from '@/shared/renderer/i18n'
 import { useThemeStyles } from '@/shared/renderer/useThemeStyles'
-import { Button, TextField } from '@/shared/renderer/ui/components'
+import { Button, IconButton, TextField } from '@/shared/renderer/ui/components'
 import { Icon } from '@/shared/renderer/ui/Icon'
 import {
   MENU_PADDING,
@@ -37,9 +37,15 @@ function MenuOverlay({ overlay }: { overlay: Extract<PasswordsOverlayView, { kin
           if (index === overlay.menu.selected) {
             className += ' selected'
           }
-          let iconName: 'user' | 'key' = 'user'
+          if (item.kind === 'search') {
+            className += ' password-menu-row-search'
+          }
+          let iconName: 'user' | 'key' | 'search' = 'user'
           if (item.kind === 'generate') {
             iconName = 'key'
+          }
+          if (item.kind === 'search') {
+            iconName = 'search'
           }
           return (
             <button
@@ -62,6 +68,161 @@ function MenuOverlay({ overlay }: { overlay: Extract<PasswordsOverlayView, { kin
             </button>
           )
         })}
+      </div>
+    </div>
+  )
+}
+
+function messageOf(error: unknown): string {
+  if (error instanceof Error) {
+    return error.message
+  }
+  return String(error)
+}
+
+function PanelOverlay({ overlay }: { overlay: Extract<PasswordsOverlayView, { kind: 'panel' }> }) {
+  const panel = overlay.panel
+  const [query, setQuery] = useState('')
+  const [revealedId, setRevealedId] = useState<string | null>(null)
+  const [revealedPassword, setRevealedPassword] = useState('')
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    if (!notice) {
+      return
+    }
+    const timer = setTimeout(() => setNotice(''), 1800)
+    return () => clearTimeout(timer)
+  }, [notice])
+
+  const run = async (action: () => Promise<void>): Promise<void> => {
+    setError('')
+    try {
+      await action()
+    } catch (caught) {
+      setError(messageOf(caught))
+    }
+  }
+
+  const toggleReveal = (id: string): void => {
+    if (revealedId === id) {
+      setRevealedId(null)
+      setRevealedPassword('')
+      return
+    }
+    void run(async () => {
+      const password = (await invokeOrThrow('passwords.reveal', { id })) as string
+      setRevealedId(id)
+      setRevealedPassword(password)
+    })
+  }
+
+  const copyEntry = (id: string): void => {
+    void run(async () => {
+      await invokeOrThrow('passwords.copy', { id })
+      setNotice(t('Copied'))
+    })
+  }
+
+  const normalizedQuery = query.trim().toLowerCase()
+  let visibleEntries = panel.entries.filter((entry) => entry.siteMatch)
+  if (normalizedQuery) {
+    visibleEntries = panel.entries.filter((entry) => {
+      if (entry.site.toLowerCase().includes(normalizedQuery)) {
+        return true
+      }
+      return entry.username.toLowerCase().includes(normalizedQuery)
+    })
+  }
+
+  let emptyLabel = t('No accounts for this site yet.')
+  if (normalizedQuery) {
+    emptyLabel = t('No matching passwords.')
+  }
+
+  const rows = visibleEntries.map((entry) => {
+    let usernameLabel = entry.username
+    if (!usernameLabel) {
+      usernameLabel = t('No username')
+    }
+    let revealLabel = t('Show password')
+    let revealIcon: 'show' | 'hide' = 'show'
+    if (revealedId === entry.id) {
+      revealLabel = t('Hide password')
+      revealIcon = 'hide'
+    }
+    return (
+      <div className="password-panel-row" key={entry.id} data-part="password-panel-row">
+        <div className="password-panel-row-text">
+          <span className="password-panel-row-username">{usernameLabel}</span>
+          {entry.siteMatch ? null : <span className="password-panel-row-site">{entry.site}</span>}
+          {revealedId === entry.id ? (
+            <span className="password-panel-row-secret">{revealedPassword}</span>
+          ) : null}
+        </div>
+        <div className="password-panel-row-actions">
+          {entry.fillable ? (
+            <Button small variant="primary" onClick={() => void invoke('passwords.panelFill', { id: entry.id })}>
+              {t('Fill')}
+            </Button>
+          ) : null}
+          <IconButton
+            small
+            icon={revealIcon}
+            label={revealLabel}
+            active={revealedId === entry.id}
+            onClick={() => toggleReveal(entry.id)}
+          />
+          <IconButton
+            small
+            icon="copy"
+            label={t('Copy password')}
+            onClick={() => copyEntry(entry.id)}
+          />
+        </div>
+      </div>
+    )
+  })
+
+  return (
+    <div
+      className="password-overlay ui-overlay-fade"
+      style={overlayStyle()}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) {
+          void invoke('passwords.panelClose')
+        }
+      }}
+    >
+      <div className="password-panel">
+        <div className="password-panel-header">
+          <span className="password-panel-search-icon" aria-hidden="true">
+            <Icon name="search" size={14} />
+          </span>
+          <TextField
+            className="password-panel-input"
+            autoFocus
+            aria-label={t('Search all passwords…')}
+            placeholder={t('Search in all passwords')}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </div>
+        <div className="password-panel-site">{t('For {site}', { site: panel.site })}</div>
+        {error ? <div className="password-panel-error">{error}</div> : null}
+        {notice ? <div className="password-panel-notice">{notice}</div> : null}
+        <div className="password-panel-list">
+          {visibleEntries.length > 0 ? rows : <div className="password-panel-empty">{emptyLabel}</div>}
+        </div>
+        <div className="password-panel-footer">
+          <Button small variant="plain" onClick={() => void invoke('passwords.panelAdd')}>
+            {t('Add')}
+          </Button>
+          <Button small variant="plain" onClick={() => void invoke('passwords.panelManage')}>
+            {t('Manage all')}
+          </Button>
+        </div>
       </div>
     </div>
   )
@@ -192,11 +353,29 @@ export function PasswordsOverlay() {
       window.removeEventListener('keydown', onKeyDown)
     }
   }, [overlayKind, promptId])
+  useEffect(() => {
+    if (overlayKind !== 'panel') {
+      return
+    }
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        void invoke('passwords.panelClose')
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [overlayKind])
   if (!view || !overlay) {
     return null
   }
   if (overlay.kind === 'menu') {
     return <MenuOverlay overlay={overlay} />
+  }
+  if (overlay.kind === 'panel') {
+    return <PanelOverlay overlay={overlay} />
   }
   return <PromptOverlay key={overlay.prompt.id} overlay={overlay} />
 }

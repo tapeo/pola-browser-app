@@ -96,6 +96,8 @@ export interface PasswordImportResult {
 
 export const LOGIN_WAIT_LIMIT_MS = 15000
 
+export const PENDING_CHOICE_TTL_MS = 120000
+
 export const VAULT_CORRUPTED_ERROR = 'vault-corrupted'
 export const VAULT_DUPLICATE_ERROR = 'vault-duplicate'
 export const VAULT_UNAVAILABLE_ERROR = 'vault-unavailable'

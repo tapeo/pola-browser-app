@@ -50,6 +50,11 @@ function makeTab(id: string, options: TabOptions): TabView {
   const runtime: TabRuntime = {
     loaded,
     loading: false,
+    navigating: false,
+    navigationStartedAt: 0,
+    navigationEndedAt: null,
+    interrupted: false,
+    error: null,
     canGoBack: false,
     canGoForward: false,
     audible: false,

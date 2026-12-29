@@ -214,7 +214,9 @@ test('passwords: fill menu, save prompt, failed login and never for this site', 
     await waitFor(async () => {
       const state = await view()
       const overlay = state.passwordsOverlay
-      return Boolean(overlay && overlay.kind === 'menu' && overlay.menu.items.length === 1)
+      return Boolean(
+        overlay && overlay.kind === 'menu' && overlay.menu.items.some((item) => item.kind === 'entry')
+      )
     })
     const menu = (await view()).passwordsOverlay
     expect(menu?.kind).toBe('menu')
@@ -447,7 +449,9 @@ test('passwords: popup login windows use the same menu and save prompt', async (
     await waitFor(async () => {
       const state = await view()
       const overlay = state.passwordsOverlay
-      return Boolean(overlay && overlay.kind === 'menu' && overlay.menu.items.length === 1)
+      return Boolean(
+        overlay && overlay.kind === 'menu' && overlay.menu.items.some((item) => item.kind === 'entry')
+      )
     })
     const picked = (await invokeFromPage(page, 'passwords.uiPick', { index: 0, keyboard: true })) as CommandResponse
     expect(picked.ok).toBe(true)

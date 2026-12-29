@@ -46,7 +46,7 @@ import {
   handlePageInfoReply
 } from './login'
 import { passwordsOverlayViewState, syncOverlay } from './overlay-sync'
-import { passwordsViewState } from './runtime'
+import { passwordsViewState, runtime } from './runtime'
 
 export { setPasswordsAuthOverride } from './platform'
 
@@ -193,6 +193,10 @@ function installIpcHandlers(): () => void {
     if (data.hasUsernameField === true) {
       hasUsernameField = true
     }
+    runtime.fieldsInfo.set(event.sender.id, {
+      hasPasswordField: data.hasPasswordField,
+      hasUsernameField
+    })
     handleFieldsInfo(event.sender, event.senderFrame, {
       hasPasswordField: data.hasPasswordField,
       hasUsernameField

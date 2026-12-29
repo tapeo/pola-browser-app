@@ -30,6 +30,7 @@ import {
 import { installFrameListener, rectInTopFrame } from './frame'
 
 let menuOpen = false
+let menuEnterPasses = false
 let fieldSequence = 0
 let lastScrollNotice = 0
 let lastTrustedInput: HTMLInputElement | null = null
@@ -130,7 +131,8 @@ function handleKeyDown(event: KeyboardEvent): void {
   if (event.isTrusted && event.key === 'Tab') {
     lastTrustedTabAt = performance.now()
   }
-  if (menuOpen) {
+  const menuLetsEnterThrough = menuOpen && event.key === 'Enter' && menuEnterPasses
+  if (menuOpen && !menuLetsEnterThrough) {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'Enter' && event.key !== 'Escape') {
       return
     }
@@ -207,10 +209,12 @@ function installListeners(): void {
   ipcRenderer.on(PASSWORDS_SESSION_CHANNEL, (_event, payload: unknown) => {
     if (!payload || typeof payload !== 'object') {
       menuOpen = false
+      menuEnterPasses = false
       return
     }
-    const data = payload as { open?: unknown }
+    const data = payload as { open?: unknown; enterPasses?: unknown }
     menuOpen = data.open === true
+    menuEnterPasses = data.enterPasses === true
   })
   ipcRenderer.on(PASSWORDS_FILL_CHANNEL, (_event, payload: unknown) => {
     if (!payload || typeof payload !== 'object') {

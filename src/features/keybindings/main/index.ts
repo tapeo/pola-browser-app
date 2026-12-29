@@ -321,7 +321,8 @@ function rebuildMenu(): void {
           { role: 'paste', label: t('Paste') },
           { role: 'selectAll', label: t('Select all') },
           { type: 'separator' },
-          ...findCommands('Find', ['find.open', 'find.next', 'find.prev'])
+          ...findCommands('Find', ['find.open', 'find.next', 'find.prev']),
+          makeItem('passwords.search', t('Search passwords…'))
         ]
       },
       {

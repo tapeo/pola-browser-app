@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import { BrowserWindow, clipboard, shell } from 'electron'
+import { BrowserWindow, shell } from 'electron'
 import { t } from '@/shared/main/i18n'
 import { showMessage, showOpen, showSave } from '@/shared/main/dialogs'
 import { getMainWindow } from '@/features/shell/main'
@@ -12,6 +12,8 @@ import type {
 } from '../shared/types'
 import { hideOverlay } from './overlay'
 import { clearPrompts, closeMenu, promptById, removePrompt } from './overlay-sync'
+import { closePanel } from './panel'
+import { copySecret } from './clipboard'
 import { verifyUser } from './platform'
 import {
   bumpRevision,
@@ -49,6 +51,7 @@ export async function setEnabled(enabled: boolean): Promise<void> {
   })
   if (!enabled) {
     closeMenu(false)
+    closePanel(false)
     clearPrompts()
     hideOverlay()
   }
@@ -193,7 +196,7 @@ export async function copyPassword(id: string): Promise<boolean> {
   if (!entry) {
     throw new Error(t('Password not found.'))
   }
-  clipboard.writeText(entry.password)
+  await copySecret(entry.password)
   if (!current.isCorrupted) {
     current.recordUsage(id)
   }

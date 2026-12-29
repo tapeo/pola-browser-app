@@ -14,7 +14,10 @@ export interface PasswordsSettings {
   enabled: boolean
 }
 
-export type MenuItem = { kind: 'entry'; entry: PasswordEntry } | { kind: 'generate'; password: string }
+export type MenuItem =
+  | { kind: 'entry'; entry: PasswordEntry }
+  | { kind: 'generate'; password: string }
+  | { kind: 'search' }
 
 export interface ActiveMenu {
   contents: WebContents
@@ -27,6 +30,22 @@ export interface ActiveMenu {
   usernameValue: string
   items: MenuItem[]
   selected: number
+}
+
+export interface ActivePanel {
+  contents: WebContents
+  contentsId: number
+  frame: Electron.WebFrameMain
+  page: PageContext
+  rect: Rect | null
+  kind: PasswordFieldKind | null
+  hasPasswordField: boolean
+  usernameValue: string
+}
+
+export interface PageFieldsInfo {
+  hasPasswordField: boolean
+  hasUsernameField: boolean
 }
 
 export interface SavePrompt {
@@ -99,6 +118,8 @@ export interface RuntimeState {
   revision: number
   vault: PasswordVault | null
   activeMenu: ActiveMenu | null
+  activePanel: ActivePanel | null
+  addSite: string | null
   promptSeq: number
   loginSeq: number
   pageInfoSeq: number
@@ -109,6 +130,7 @@ export interface RuntimeState {
   usernames: Map<number, RememberedUsername>
   pageInfoWaiters: Map<number, PageInfoWaiter>
   contextTargets: Map<number, ContextTarget>
+  fieldsInfo: Map<number, PageFieldsInfo>
   watchedContents: WeakSet<WebContents>
   fieldSuppressUntil: Map<number, number>
 }
@@ -120,6 +142,8 @@ export const runtime: RuntimeState = {
   revision: 0,
   vault: null,
   activeMenu: null,
+  activePanel: null,
+  addSite: null,
   promptSeq: 0,
   loginSeq: 0,
   pageInfoSeq: 0,
@@ -130,6 +154,7 @@ export const runtime: RuntimeState = {
   usernames: new Map(),
   pageInfoWaiters: new Map(),
   contextTargets: new Map(),
+  fieldsInfo: new Map(),
   watchedContents: new WeakSet(),
   fieldSuppressUntil: new Map()
 }
@@ -149,8 +174,18 @@ export function isActive(): boolean {
   return runtime.supported && featureEnabled()
 }
 
-export function passwordsViewState(): { enabled: boolean; supported: boolean; revision: number } {
-  return { enabled: featureEnabled(), supported: runtime.supported, revision: runtime.revision }
+export function passwordsViewState(): {
+  enabled: boolean
+  supported: boolean
+  revision: number
+  addSite: string | null
+} {
+  return {
+    enabled: featureEnabled(),
+    supported: runtime.supported,
+    revision: runtime.revision,
+    addSite: runtime.addSite
+  }
 }
 
 export function bumpRevision(): void {

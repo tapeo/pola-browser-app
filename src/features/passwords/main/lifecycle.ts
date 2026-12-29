@@ -6,7 +6,8 @@ import { hostnameOfUrl, sameSiteUrls } from '../shared/match'
 import { promptNavigation } from '../shared/prompt-lifetime'
 import { clearPendingLogin, navigationDelayMs, scheduleLoginCheck } from './login'
 import { destroyOverlay, hideOverlay, setupOverlayHost } from './overlay'
-import { closeMenu, refreshPrompt, removePrompt, sendSession, syncOverlay } from './overlay-sync'
+import { closeMenu, dropActivePanel, refreshPrompt, removePrompt, sendSession, syncOverlay } from './overlay-sync'
+import { closePanel } from './panel'
 import { initialSupported, notify, runtime, type PasswordsSettings } from './runtime'
 import { bindPopupProfiles, forgetPopupProfile } from './sites'
 
@@ -45,6 +46,7 @@ export async function refreshSupported(): Promise<void> {
   runtime.supported = next
   if (!next) {
     closeMenu(false)
+    closePanel(false)
     runtime.prompts.clear()
     hideOverlay()
   }
@@ -78,6 +80,9 @@ function watchContents(contents: WebContents): void {
     }
     if (runtime.activeMenu && runtime.activeMenu.contentsId === contentsId) {
       closeMenu(false)
+    }
+    if (runtime.activePanel && runtime.activePanel.contentsId === contentsId) {
+      closePanel(false)
     }
     const choice = runtime.pendingChoices.get(contentsId)
     if (choice && !sameSiteUrls(choice.pageUrl, event.url)) {
@@ -129,6 +134,9 @@ function onMainNavigation(contents: WebContents, url: string): void {
   if (runtime.activeMenu && runtime.activeMenu.contentsId === contentsId) {
     closeMenu(false)
   }
+  if (runtime.activePanel && runtime.activePanel.contentsId === contentsId) {
+    closePanel(false)
+  }
   if (runtime.prompts.size > 0) {
     syncOverlay()
   }
@@ -146,10 +154,15 @@ function cleanupContents(contentsId: number): void {
     runtime.activeMenu = null
     hideOverlay()
   }
+  if (runtime.activePanel && runtime.activePanel.contentsId === contentsId) {
+    dropActivePanel()
+    hideOverlay()
+  }
   clearPendingLogin(contentsId)
   runtime.pendingChoices.delete(contentsId)
   runtime.usernames.delete(contentsId)
   runtime.contextTargets.delete(contentsId)
+  runtime.fieldsInfo.delete(contentsId)
   runtime.fieldSuppressUntil.delete(contentsId)
   forgetPopupProfile(contentsId)
   if (runtime.prompts.has(contentsId)) {
@@ -170,11 +183,14 @@ export function stopService(): void {
   runtime.pendingChoices.clear()
   runtime.usernames.clear()
   runtime.contextTargets.clear()
+  runtime.fieldsInfo.clear()
   runtime.prompts.clear()
+  runtime.addSite = null
   if (runtime.activeMenu) {
     sendSession(runtime.activeMenu.frame, false)
     runtime.activeMenu = null
   }
+  dropActivePanel()
   destroyOverlay()
 }
 

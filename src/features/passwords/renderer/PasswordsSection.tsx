@@ -49,6 +49,7 @@ export function PasswordsSection({ view }: { view: ViewState }) {
 
   const revision = view.passwords?.revision ?? 0
   const enabled = view.passwords?.enabled === true
+  const addSiteDraft = view.passwords?.addSite ?? null
 
   const refresh = useCallback(async () => {
     try {
@@ -66,6 +67,20 @@ export function PasswordsSection({ view }: { view: ViewState }) {
   useEffect(() => {
     void refresh()
   }, [refresh, revision])
+
+  useEffect(() => {
+    if (!addSiteDraft) {
+      return
+    }
+    setEditing(null)
+    setConfirmingId(null)
+    setMenuId(null)
+    setNewSite(addSiteDraft)
+    setNewUsername('')
+    setNewPassword('')
+    setAdding(true)
+    void invokeOrThrow('passwords.consumeAddSite')
+  }, [addSiteDraft])
 
   const run = async (action: () => Promise<void>): Promise<void> => {
     setError('')

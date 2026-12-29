@@ -196,5 +196,55 @@ export const passwordsMessages = {
     fr: 'Aucun mot de passe enregistré.',
     de: 'Noch keine Passwörter gespeichert.',
     es: 'Aún no hay contraseñas guardadas.'
+  },
+  'Search passwords…': {
+    en: 'Search passwords…',
+    it: 'Cerca password…',
+    fr: 'Rechercher des mots de passe…',
+    de: 'Passwörter suchen…',
+    es: 'Buscar contraseñas…'
+  },
+  'Search all passwords…': {
+    en: 'Search all passwords…',
+    it: 'Cerca tutte le password…',
+    fr: 'Rechercher tous les mots de passe…',
+    de: 'Alle Passwörter suchen…',
+    es: 'Buscar todas las contraseñas…'
+  },
+  'Search in all passwords': {
+    en: 'Search in all passwords',
+    it: 'Cerca in tutte le password',
+    fr: 'Rechercher dans tous les mots de passe',
+    de: 'In allen Passwörtern suchen',
+    es: 'Buscar en todas las contraseñas'
+  },
+  'For {site}': {
+    en: 'For {site}',
+    it: 'Per {site}',
+    fr: 'Pour {site}',
+    de: 'Für {site}',
+    es: 'Para {site}'
+  },
+  Fill: { en: 'Fill', it: 'Compila', fr: 'Remplir', de: 'Ausfüllen', es: 'Rellenar' },
+  'Manage all': {
+    en: 'Manage all',
+    it: 'Gestisci tutte',
+    fr: 'Gérer toutes',
+    de: 'Alle verwalten',
+    es: 'Gestionar todas'
+  },
+  'No accounts for this site yet.': {
+    en: 'No accounts for this site yet.',
+    it: 'Nessun account per questo sito.',
+    fr: 'Aucun compte pour ce site pour le moment.',
+    de: 'Noch keine Konten für diese Website.',
+    es: 'Todavía no hay cuentas para este sitio.'
+  },
+  'No matching passwords.': {
+    en: 'No matching passwords.',
+    it: 'Nessuna password corrispondente.',
+    fr: 'Aucun mot de passe correspondant.',
+    de: 'Keine passenden Passwörter.',
+    es: 'No hay contraseñas coincidentes.'
   }
 } satisfies Record<string, Translation>

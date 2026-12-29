@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
   menuBounds,
+  panelBounds,
   promptBounds,
   MENU_ROW_HEIGHT,
   MENU_PADDING,
   OVERLAY_SHADOW_INSET,
+  PANEL_CHROME_HEIGHT,
+  PANEL_MAX_HEIGHT,
+  PANEL_MARGIN,
+  PANEL_ROW_HEIGHT,
+  PANEL_WIDTH,
   PROMPT_WIDTH,
   PROMPT_HEIGHT
 } from './bounds'
@@ -52,5 +58,31 @@ describe('password overlay bounds', () => {
     const bounds = promptBounds(viewport)
     expect(bounds.width).toBe(400)
     expect(bounds.x).toBe(viewport.x)
+  })
+
+  it('opens the password panel beside the field when it comes from one', () => {
+    const anchor = { x: 320, y: 100, width: 200, height: 30 }
+    const bounds = panelBounds(VIEWPORT, anchor, 2)
+    const panelHeight = PANEL_CHROME_HEIGHT + 2 * PANEL_ROW_HEIGHT
+    expect(bounds.x + OVERLAY_SHADOW_INSET.left).toBe(320)
+    expect(bounds.y + OVERLAY_SHADOW_INSET.top).toBe(134)
+    expect(bounds.height).toBe(panelHeight + OVERLAY_SHADOW_INSET.top + OVERLAY_SHADOW_INSET.bottom)
+    expect(bounds.width).toBe(PANEL_WIDTH + OVERLAY_SHADOW_INSET.left + OVERLAY_SHADOW_INSET.right)
+  })
+
+  it('centers the password panel near the top without a field', () => {
+    const bounds = panelBounds(VIEWPORT, null, 3)
+    expect(bounds.x + Math.round(bounds.width / 2)).toBe(VIEWPORT.x + Math.round(VIEWPORT.width / 2))
+    expect(bounds.y).toBe(VIEWPORT.y + PANEL_MARGIN)
+    expect(bounds.height).toBe(
+      PANEL_CHROME_HEIGHT + 3 * PANEL_ROW_HEIGHT + OVERLAY_SHADOW_INSET.top + OVERLAY_SHADOW_INSET.bottom
+    )
+  })
+
+  it('flips the password panel above the field near the bottom and caps its height', () => {
+    const anchor = { x: 320, y: 740, width: 200, height: 30 }
+    const bounds = panelBounds(VIEWPORT, anchor, 20)
+    const panelHeight = PANEL_MAX_HEIGHT
+    expect(bounds.y + OVERLAY_SHADOW_INSET.top).toBe(740 - 4 - panelHeight)
   })
 })

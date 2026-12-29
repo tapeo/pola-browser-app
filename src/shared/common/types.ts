@@ -149,6 +149,8 @@ export interface DownloadItemView {
 
 export type DownloadPrompt = 'confirm' | 'saveAs' | 'never'
 
+export type TabLayout = 'sidebar' | 'top'
+
 export interface Settings {
   language: LanguageSetting
   searchEngine: string
@@ -162,6 +164,7 @@ export interface Settings {
   historyEnabled: boolean
   essentialsSiteColors?: boolean
   launchGlow?: boolean
+  tabLayout?: TabLayout
 }
 
 export type StatsRange = 'today' | 'week' | 'month'
@@ -607,7 +610,7 @@ export interface PasswordMenuItemView {
   id: string
   label: string
   detail: string
-  kind: 'entry' | 'generate'
+  kind: 'entry' | 'generate' | 'search'
 }
 
 export interface PasswordsMenuView {
@@ -622,14 +625,29 @@ export interface PasswordsPromptView {
   username: string
 }
 
+export interface PasswordsPanelEntryView {
+  id: string
+  site: string
+  username: string
+  siteMatch: boolean
+  fillable: boolean
+}
+
+export interface PasswordsPanelView {
+  site: string
+  entries: PasswordsPanelEntryView[]
+}
+
 export type PasswordsOverlayView =
   | { kind: 'menu'; menu: PasswordsMenuView }
   | { kind: 'prompt'; prompt: PasswordsPromptView }
+  | { kind: 'panel'; panel: PasswordsPanelView }
 
 export interface PasswordsView {
   enabled: boolean
   supported: boolean
   revision: number
+  addSite?: string | null
 }
 
 // Unread badge on a tab icon. `count: null` is the dot (a site asked for a badge without a number).

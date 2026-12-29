@@ -5,6 +5,7 @@ import { suggestEntries } from '../shared/match'
 import type { PasswordContextMessage, PasswordFieldKind } from '../shared/types'
 import { generatePassword } from './generator'
 import { closeMenu, sendSession, syncOverlay } from './overlay-sync'
+import { openPanelFromField } from './panel'
 import { ensureVault, isActive, notify, runtime, type MenuItem } from './runtime'
 import { frameContextFor, sameFrame } from './sites'
 
@@ -100,6 +101,20 @@ async function openContextMenu(
     items = suggested.map((entry) => ({ kind: 'entry' as const, entry }))
   }
   if (items.length === 0) {
+    let hasPasswordField = kind === 'password'
+    const fields = runtime.fieldsInfo.get(contents.id)
+    if (fields && fields.hasPasswordField) {
+      hasPasswordField = true
+    }
+    await openPanelFromField({
+      contents,
+      frame,
+      page,
+      kind,
+      rect,
+      hasPasswordField,
+      usernameValue: ''
+    })
     return
   }
   closeMenu(false)
