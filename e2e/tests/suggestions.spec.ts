@@ -170,7 +170,12 @@ test('new tab suggestions: typing grows the panel and Enter on a selected row op
     })
     await waitFor(async () => {
       const height = await app.evaluate(({ BrowserWindow }) => {
-        const window = BrowserWindow.getAllWindows()[0]
+        const window = BrowserWindow.getAllWindows().find((item) =>
+          item.webContents.getURL().includes('/sidebar/index.html')
+        )
+        if (!window) {
+          throw new Error('sidebar window not found')
+        }
         const children = window.contentView.children as Electron.WebContentsView[]
         const found = children.find((child) => child.webContents && child.webContents.getURL().includes('/newtab/index.html'))
         return found ? found.getBounds().height : 0

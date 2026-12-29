@@ -60,7 +60,12 @@ async function withModifierKeys(
 
 async function childOrder(app: ElectronApplication): Promise<{ urls: string[]; visible: boolean[] }> {
   return app.evaluate(({ BrowserWindow }) => {
-    const win = BrowserWindow.getAllWindows()[0]
+    const win = BrowserWindow.getAllWindows().find((item) =>
+      item.webContents.getURL().includes('/sidebar/index.html')
+    )
+    if (!win) {
+      throw new Error('sidebar window not found')
+    }
     const children = win.contentView.children as Electron.WebContentsView[]
     return {
       urls: children.map((child) => {

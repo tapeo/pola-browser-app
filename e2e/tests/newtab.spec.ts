@@ -28,7 +28,12 @@ test('new tab: ⌘T opens and closes the panel, Enter creates the tab', async ()
     await pressKey(app, { keyCode: 'T', modifiers: ['meta'] })
     await waitFor(async () => (await view()).newTab.open === true)
     const panelVisible = await app.evaluate(({ BrowserWindow }) => {
-      const win = BrowserWindow.getAllWindows()[0]
+      const win = BrowserWindow.getAllWindows().find((item) =>
+        item.webContents.getURL().includes('/sidebar/index.html')
+      )
+      if (!win) {
+        throw new Error('sidebar window not found')
+      }
       const children = win.contentView.children as Electron.WebContentsView[]
       const found = children.find((child) => child.webContents && child.webContents.getURL().includes('/newtab/index.html'))
       return found ? found.getVisible() : false
@@ -389,7 +394,14 @@ test('new tab: text typed as soon as the panel opens is kept', async () => {
     // Keys and typing go out in one call: a round trip between them would hide the gap.
     await app.evaluate(async (electronModule, text: string) => {
       const hook = (globalThis as Record<string, unknown>).__polaE2E as { getView: () => { newTab: { open: boolean } } }
-      const target = electronModule.webContents.getFocusedWebContents() ?? electronModule.BrowserWindow.getAllWindows()[0].webContents
+      const target =
+        electronModule.webContents.getFocusedWebContents() ??
+        electronModule.BrowserWindow.getAllWindows().find((item) =>
+          item.webContents.getURL().includes('/sidebar/index.html')
+        )?.webContents
+      if (!target) {
+        throw new Error('sidebar window not found')
+      }
       target.sendInputEvent({ type: 'keyDown', keyCode: 'T', modifiers: ['meta'] })
       target.sendInputEvent({ type: 'keyUp', keyCode: 'T', modifiers: ['meta'] })
       const deadline = Date.now() + 5000

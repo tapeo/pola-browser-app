@@ -243,7 +243,12 @@ test('side panel: toggle without reloading, home, and new tab from links', async
     await waitFor(async () => (await view()).panel.open === true)
     await waitFor(async () => {
       const info = await app.evaluate(({ BrowserWindow }) => {
-        const win = BrowserWindow.getAllWindows()[0]
+        const win = BrowserWindow.getAllWindows().find((item) =>
+          item.webContents.getURL().includes('/sidebar/index.html')
+        )
+        if (!win) {
+          throw new Error('sidebar window not found')
+        }
         const children = win.contentView.children as Electron.WebContentsView[]
         const found = children.find((child) => child.webContents && child.webContents.getURL().includes('/another'))
         return found ? { id: found.webContents.id, url: found.webContents.getURL() } : null
@@ -251,7 +256,12 @@ test('side panel: toggle without reloading, home, and new tab from links', async
       return info !== null
     })
     const panelInfo = await app.evaluate(({ BrowserWindow }) => {
-      const win = BrowserWindow.getAllWindows()[0]
+      const win = BrowserWindow.getAllWindows().find((item) =>
+        item.webContents.getURL().includes('/sidebar/index.html')
+      )
+      if (!win) {
+        throw new Error('sidebar window not found')
+      }
       const children = win.contentView.children as Electron.WebContentsView[]
       const found = children.find((child) => child.webContents && child.webContents.getURL().includes('/another')) as Electron.WebContentsView
       return { id: found.webContents.id, bounds: found.getBounds() }
@@ -264,14 +274,24 @@ test('side panel: toggle without reloading, home, and new tab from links', async
     await invokeFromPage(page, 'sidePanel.toggle')
     await waitFor(async () => (await view()).panel.open === true)
     const same = await app.evaluate(({ BrowserWindow }, expectedId) => {
-      const win = BrowserWindow.getAllWindows()[0]
+      const win = BrowserWindow.getAllWindows().find((item) =>
+        item.webContents.getURL().includes('/sidebar/index.html')
+      )
+      if (!win) {
+        throw new Error('sidebar window not found')
+      }
       const children = win.contentView.children as Electron.WebContentsView[]
       return children.some((child) => child.webContents && child.webContents.id === expectedId)
     }, panelInfo.id)
     expect(same).toBe(true)
 
     await app.evaluate(({ BrowserWindow }) => {
-      const win = BrowserWindow.getAllWindows()[0]
+      const win = BrowserWindow.getAllWindows().find((item) =>
+        item.webContents.getURL().includes('/sidebar/index.html')
+      )
+      if (!win) {
+        throw new Error('sidebar window not found')
+      }
       const children = win.contentView.children as Electron.WebContentsView[]
       const found = children.find((child) => child.webContents && child.webContents.getURL().includes('/another'))
       void found?.webContents.executeJavaScript("location.href = '/page1'")
@@ -280,7 +300,12 @@ test('side panel: toggle without reloading, home, and new tab from links', async
     await invokeFromPage(page, 'sidePanel.home')
     await waitFor(async () => {
       const url = await app.evaluate(({ BrowserWindow }) => {
-        const win = BrowserWindow.getAllWindows()[0]
+        const win = BrowserWindow.getAllWindows().find((item) =>
+          item.webContents.getURL().includes('/sidebar/index.html')
+        )
+        if (!win) {
+          throw new Error('sidebar window not found')
+        }
         const children = win.contentView.children as Electron.WebContentsView[]
         const found = children.find((child) => child.webContents && child.webContents.id !== win.webContents.id && child.webContents.getURL().includes('/another'))
         return found ? found.webContents.getURL() : ''
@@ -289,7 +314,12 @@ test('side panel: toggle without reloading, home, and new tab from links', async
     })
 
     await app.evaluate(({ BrowserWindow }, target) => {
-      const win = BrowserWindow.getAllWindows()[0]
+      const win = BrowserWindow.getAllWindows().find((item) =>
+        item.webContents.getURL().includes('/sidebar/index.html')
+      )
+      if (!win) {
+        throw new Error('sidebar window not found')
+      }
       const children = win.contentView.children as Electron.WebContentsView[]
       const found = children.find((child) => child.webContents && child.webContents.getURL().includes('/another'))
       void found?.webContents.executeJavaScript(`(window.open('${target}'), 1)`)
@@ -329,7 +359,12 @@ test('side panel: resizer spans the full height and drags below the header', asy
     )
     const initial = await view()
     const geometry = await app.evaluate(({ BrowserWindow }) => {
-      const win = BrowserWindow.getAllWindows()[0]
+      const win = BrowserWindow.getAllWindows().find((item) =>
+        item.webContents.getURL().includes('/sidebar/index.html')
+      )
+      if (!win) {
+        throw new Error('sidebar window not found')
+      }
       const content = win.getContentBounds()
       const children = win.contentView.children as Electron.WebContentsView[]
       const resizer = children.find((child) => child.webContents && child.webContents.getURL().includes('/panelresizer/index.html'))
@@ -369,7 +404,12 @@ test('side panel: resizer spans the full height and drags below the header', asy
     )
     await waitFor(async () => {
       return app.evaluate(({ BrowserWindow }) => {
-        const win = BrowserWindow.getAllWindows()[0]
+        const win = BrowserWindow.getAllWindows().find((item) =>
+          item.webContents.getURL().includes('/sidebar/index.html')
+        )
+        if (!win) {
+          throw new Error('sidebar window not found')
+        }
         const children = win.contentView.children as Electron.WebContentsView[]
         const resizer = children.find((child) => child.webContents && child.webContents.getURL().includes('/panelresizer/index.html'))
         return Boolean(resizer && resizer.getBounds().width === win.getContentBounds().width)
@@ -379,24 +419,28 @@ test('side panel: resizer spans the full height and drags below the header', asy
     const delta = 120
     const moveGlobalX = startGlobalX - delta
     const moveX = moveGlobalX - geometry.x
-    await app.evaluate(
-      ({ webContents }, payload) => {
-        const contents = webContents.getAllWebContents().find((item) => item.getURL().includes('/panelresizer/index.html'))
-        if (!contents) {
-          throw new Error('resizer not found')
-        }
-        contents.sendInputEvent({
-          type: 'mouseMove',
-          x: payload.moveX,
-          y: payload.dragY,
-          globalX: payload.moveGlobalX,
-          globalY: payload.startGlobalY,
-          button: 'left'
-        })
-      },
-      { dragY, moveGlobalX, moveX, startGlobalY }
-    )
-    await waitFor(async () => (await view()).panel.width === initial.panel.width + delta)
+    const sendResizerMove = () =>
+      app.evaluate(
+        ({ webContents }, payload) => {
+          const contents = webContents.getAllWebContents().find((item) => item.getURL().includes('/panelresizer/index.html'))
+          if (!contents) {
+            throw new Error('resizer not found')
+          }
+          contents.sendInputEvent({
+            type: 'mouseMove',
+            x: payload.moveX,
+            y: payload.dragY,
+            globalX: payload.moveGlobalX,
+            globalY: payload.startGlobalY,
+            button: 'left'
+          })
+        },
+        { dragY, moveGlobalX, moveX, startGlobalY }
+      )
+    await waitFor(async () => {
+      await sendResizerMove()
+      return (await view()).panel.width === initial.panel.width + delta
+    })
 
     await app.evaluate(
       ({ webContents }, payload) => {
@@ -418,7 +462,12 @@ test('side panel: resizer spans the full height and drags below the header', asy
     )
     await waitFor(async () => {
       return app.evaluate(({ BrowserWindow }) => {
-        const win = BrowserWindow.getAllWindows()[0]
+        const win = BrowserWindow.getAllWindows().find((item) =>
+          item.webContents.getURL().includes('/sidebar/index.html')
+        )
+        if (!win) {
+          throw new Error('sidebar window not found')
+        }
         const children = win.contentView.children as Electron.WebContentsView[]
         const resizer = children.find((child) => child.webContents && child.webContents.getURL().includes('/panelresizer/index.html'))
         return Boolean(resizer && resizer.getBounds().width === 6)
@@ -426,7 +475,12 @@ test('side panel: resizer spans the full height and drags below the header', asy
     })
     const finalState = await view()
     const finalBounds = await app.evaluate(({ BrowserWindow }) => {
-      const win = BrowserWindow.getAllWindows()[0]
+      const win = BrowserWindow.getAllWindows().find((item) =>
+        item.webContents.getURL().includes('/sidebar/index.html')
+      )
+      if (!win) {
+        throw new Error('sidebar window not found')
+      }
       const children = win.contentView.children as Electron.WebContentsView[]
       const resizer = children.find((child) => child.webContents && child.webContents.getURL().includes('/panelresizer/index.html'))
       if (!resizer) {

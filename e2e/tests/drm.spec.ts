@@ -56,7 +56,9 @@ async function siteSettingsViewBounds(
   app: Awaited<ReturnType<typeof launchApp>>['app']
 ): Promise<{ visible: boolean; bounds: Electron.Rectangle; width: number; height: number } | null> {
   return app.evaluate((electronModule) => {
-    const window = electronModule.BrowserWindow.getAllWindows()[0]
+    const window = electronModule.BrowserWindow.getAllWindows().find((item) =>
+      item.webContents.getURL().includes('/sidebar/index.html')
+    )
     if (!window || window.isDestroyed()) {
       return null
     }

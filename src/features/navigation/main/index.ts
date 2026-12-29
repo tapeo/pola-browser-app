@@ -462,7 +462,7 @@ export function registerNavigation(ctx: FeatureContext): void {
       tabId: z.string().nullable().optional()
     }),
     run: (args) => {
-      const window = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
+      const window = BrowserWindow.getFocusedWindow() ?? getMainWindow()
       let chosen = false
       const items: Electron.MenuItemConstructorOptions[] = getProfiles().map((profile) => ({
         label: profileLabel(profile),

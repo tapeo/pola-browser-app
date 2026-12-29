@@ -1109,10 +1109,30 @@ test('nests folders by drag and context menu path', async () => {
     if (!alpha || !beta || !gamma) {
       throw new Error('Folders not created')
     }
+    await waitFor(async () => {
+      const current = await view()
+      return Object.values(tabIds).every((tabId) => {
+        const runtime = current.tabs[tabId]?.runtime
+        return Boolean(runtime && runtime.navigationEndedAt !== null && !runtime.navigating && !runtime.loading)
+      })
+    })
     const headerLocator = (folderId: string) =>
       page.locator(`[data-folder-id="${folderId}"] > [data-testid="folder-header"]`)
+    const dragFolder = async (sourceId: string, targetId: string) => {
+      await expect(headerLocator(sourceId)).toBeVisible()
+      await expect(headerLocator(targetId)).toBeVisible()
+      const source = await headerLocator(sourceId).boundingBox()
+      const target = await headerLocator(targetId).boundingBox()
+      if (!source || !target) {
+        throw new Error('Folder headers not visible')
+      }
+      await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(target.x + 20, target.y + 14, { steps: 5 })
+      await page.mouse.up()
+    }
 
-    await headerLocator(beta.id).dragTo(headerLocator(alpha.id), { targetPosition: { x: 20, y: 14 } })
+    await dragFolder(beta.id, alpha.id)
     await waitFor(async () => {
       const current = await view()
       return current.folders.find((folder) => folder.id === beta.id)?.parentId === alpha.id
@@ -1126,13 +1146,14 @@ test('nests folders by drag and context menu path', async () => {
       expect(betaBox.x).toBeGreaterThan(alphaBox.x)
     }
 
-    await headerLocator(gamma.id).dragTo(headerLocator(beta.id), { targetPosition: { x: 20, y: 14 } })
+    await dragFolder(gamma.id, beta.id)
     await waitFor(async () => {
       const current = await view()
       return current.folders.find((folder) => folder.id === gamma.id)?.parentId === beta.id
     })
+    await waitFor(async () => (await page.locator(`[data-folder-id="${beta.id}"] [data-folder-id="${gamma.id}"]`).count()) === 1)
 
-    await headerLocator(alpha.id).dragTo(headerLocator(gamma.id), { targetPosition: { x: 20, y: 14 } })
+    await dragFolder(alpha.id, gamma.id)
     await page.waitForTimeout(300)
     const afterRefused = await view()
     expect(afterRefused.folders.find((folder) => folder.id === alpha.id)?.parentId).toBeNull()
@@ -1366,7 +1387,12 @@ test('sidebar: hide and show, persisted, full-width tab', async () => {
     await expect(page.locator('.sidebar-resizer')).toHaveCount(0)
     await waitFor(async () => {
       const bounds = await app.evaluate(({ BrowserWindow }) => {
-        const win = BrowserWindow.getAllWindows()[0]
+        const win = BrowserWindow.getAllWindows().find((item) =>
+          item.webContents.getURL().includes('/sidebar/index.html')
+        )
+        if (!win) {
+          throw new Error('sidebar window not found')
+        }
         const children = win.contentView.children as Electron.WebContentsView[]
         const tab = children.find((child) => child.webContents && child.webContents.getURL().includes('/page1'))
         if (!tab) {
@@ -1415,7 +1441,12 @@ test('sidebar: edge peek reveals hidden sidebar and ⌃⌘S pins it', async () =
     const { page, view, app } = launched
     const edgeViewState = () =>
       app.evaluate(({ BrowserWindow }) => {
-        const win = BrowserWindow.getAllWindows()[0]
+        const win = BrowserWindow.getAllWindows().find((item) =>
+          item.webContents.getURL().includes('/sidebar/index.html')
+        )
+        if (!win) {
+          throw new Error('sidebar window not found')
+        }
         const children = win.contentView.children as Electron.WebContentsView[]
         const child = children.find((item) => item.webContents && item.webContents.getURL().includes('/sidebaredge/index.html'))
         if (!child) {

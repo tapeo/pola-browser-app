@@ -261,13 +261,15 @@ export interface KeySpec {
 export async function pressKey(app: ElectronApplication, spec: KeySpec): Promise<void> {
   await app.evaluate((electronModule, payload: KeySpec) => {
     const focused = electronModule.webContents.getFocusedWebContents()
-    const windows = electronModule.BrowserWindow.getAllWindows()
     let target = focused
     if (!target || target.isDestroyed()) {
-      target = windows[0]?.webContents ?? null
+      const sidebar = electronModule.BrowserWindow.getAllWindows().find((item) =>
+        item.webContents.getURL().includes('/sidebar/index.html')
+      )
+      target = sidebar?.webContents ?? null
     }
     if (!target) {
-      return
+      throw new Error('sidebar window not found')
     }
     const modifiers = payload.modifiers ?? []
     target.sendInputEvent({ type: 'keyDown', keyCode: payload.keyCode, modifiers })
