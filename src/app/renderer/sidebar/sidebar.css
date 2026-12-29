@@ -1015,8 +1015,8 @@
   align-items: center;
   gap: var(--space-4);
   height: var(--row-height);
-  margin-left: var(--row-inset, 0px);
-  padding: 0 var(--space-4) 0 calc(var(--space-4) - var(--row-inset, 0px));
+  margin-left: var(--row-inset, 0rem);
+  padding: 0 var(--space-4) 0 calc(var(--space-4) - var(--row-inset, 0rem));
   border-radius: var(--radius-md);
   color: var(--label);
   font-size: var(--text-body);
@@ -1121,7 +1121,7 @@
 .tab-row {
   position: relative;
   height: var(--row-height);
-  margin-left: var(--row-inset, 0px);
+  margin-left: var(--row-inset, 0rem);
   border-radius: var(--radius-md);
   color: var(--label);
   flex-shrink: 0;
@@ -1136,7 +1136,7 @@
   gap: var(--space-4);
   width: 100%;
   height: var(--row-height);
-  padding: 0 var(--space-4) 0 calc(var(--space-4) - var(--row-inset, 0px));
+  padding: 0 var(--space-4) 0 calc(var(--space-4) - var(--row-inset, 0rem));
   flex-shrink: 0;
 }
 
@@ -1203,7 +1203,7 @@
 .folder-header.drop-after::after {
   content: '';
   position: absolute;
-  left: calc(var(--space-3) + var(--drop-depth, 0) * var(--drop-indent) - var(--row-inset, 0px));
+  left: calc(var(--space-3) + var(--drop-depth, 0) * var(--drop-indent) - var(--row-inset, 0rem));
   right: var(--space-3);
   height: var(--space-1);
   border-radius: var(--radius-2xs);
