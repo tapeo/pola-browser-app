@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import type { DragEvent } from 'react'
 import type { ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
 import { t } from '@/shared/renderer/i18n'
@@ -7,11 +8,16 @@ import { StripTab, type StripDropTarget } from './StripTab'
 import { getDraggingTab, setDraggingTab } from './drag'
 import { nextSiblingId, sortedTabs } from './tabList'
 import { useSelectionSlide, type SelectionSlideOptions } from './useSelectionSlide'
+import { useListMotion } from '@/shared/renderer/ui/useListMotion'
 
 interface Props {
   view: ViewState
   spaceId: string
   defaultProfileId: string
+  children?: ReactNode
+  onLineDragOver?: (event: DragEvent<HTMLDivElement>) => void
+  onLineDragLeave?: (event: DragEvent<HTMLDivElement>) => void
+  onLineDrop?: (event: DragEvent<HTMLDivElement>) => void
 }
 
 const STRIP_SELECTION_OPTIONS: SelectionSlideOptions = {
@@ -33,6 +39,9 @@ function countHidden(element: HTMLElement): number {
   let hidden = 0
   const nodes = element.querySelectorAll<HTMLElement>('[data-strip-tab]')
   for (const node of nodes) {
+    if (node.hasAttribute('data-collapsed')) {
+      continue
+    }
     const start = node.offsetLeft
     const end = start + node.offsetWidth
     if (end > right + 1 || start < left - 1) {
@@ -42,7 +51,7 @@ function countHidden(element: HTMLElement): number {
   return hidden
 }
 
-export function TabStrip({ view, spaceId, defaultProfileId }: Props): ReactNode {
+export function TabStrip({ view, spaceId, defaultProfileId, children, onLineDragOver, onLineDragLeave, onLineDrop }: Props): ReactNode {
   const [dropTarget, setDropTarget] = useState<StripDropTarget | null>(null)
   const [hiddenCount, setHiddenCount] = useState(0)
   const [overflowLeft, setOverflowLeft] = useState(false)
@@ -71,7 +80,24 @@ export function TabStrip({ view, spaceId, defaultProfileId }: Props): ReactNode 
     parts.sort()
     return parts.join('|')
   }, [spaceId, view.folders, view.placements, view.tabs])
+  const folderResetKey = useMemo(() => {
+    const parts: string[] = [spaceId]
+    for (const folder of view.folders) {
+      if (folder.spaceId === spaceId) {
+        parts.push(`${folder.id}:${folder.collapsed ? '1' : '0'}`)
+      }
+    }
+    parts.sort()
+    return parts.join('|')
+  }, [spaceId, view.folders])
+  const layoutSignature = `${structureSignature}|${view.activeTabId ?? ''}`
   useSelectionSlide(innerRef, view.activeTabId, structureSignature, STRIP_SELECTION_OPTIONS)
+  useListMotion(innerRef, {
+    axis: 'x',
+    signature: layoutSignature,
+    resetKey: folderResetKey,
+    selector: '[data-flip-id]:not([data-collapsed])'
+  })
 
   const updateOverflow = useCallback(() => {
     const element = viewportRef.current
@@ -90,13 +116,26 @@ export function TabStrip({ view, spaceId, defaultProfileId }: Props): ReactNode 
       return undefined
     }
     updateOverflow()
-    const observer = new ResizeObserver(updateOverflow)
+    let timer: number | null = null
+    const schedule = (): void => {
+      if (timer !== null) {
+        window.clearTimeout(timer)
+      }
+      timer = window.setTimeout(() => {
+        timer = null
+        updateOverflow()
+      }, 80)
+    }
+    const observer = new ResizeObserver(schedule)
     observer.observe(element)
     const content = element.firstElementChild
     if (content) {
       observer.observe(content)
     }
     return () => {
+      if (timer !== null) {
+        window.clearTimeout(timer)
+      }
       observer.disconnect()
     }
   }, [updateOverflow, regular.length])
@@ -189,14 +228,22 @@ export function TabStrip({ view, spaceId, defaultProfileId }: Props): ReactNode 
         className={viewportClass}
         data-testid="strip-tabs"
         onScroll={updateOverflow}
+        onDragOver={onLineDragOver}
+        onDragLeave={onLineDragLeave}
+        onDrop={onLineDrop}
       >
         <div className="strip-tabs-inner" ref={innerRef}>
+          {children}
           {regular.map((tab) => (
             <StripTab
               key={tab.record.id}
               view={view}
               tab={tab}
               defaultProfileId={defaultProfileId}
+              depth={0}
+              inFolder={false}
+              mark={null}
+              collapsed={false}
               nextId={nextSiblingId(tab.record.id, regular)}
               dropTarget={dropTarget}
               setDropTarget={setDropTarget}

@@ -669,8 +669,6 @@ export interface TabSpanelAnchor {
 
 export interface TabSpanelView {
   open: boolean
-  mode: 'folder' | 'all'
-  folderId: string | null
   spaceId: string
   anchor: TabSpanelAnchor | null
 }

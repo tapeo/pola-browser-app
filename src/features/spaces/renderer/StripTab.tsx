@@ -6,10 +6,13 @@ import type { TabView, ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
 import { t } from '@/shared/renderer/i18n'
 import { IconButton } from '@/shared/renderer/ui/components'
-import { Icon, type IconName } from '@/shared/renderer/ui/Icon'
+import { Icon } from '@/shared/renderer/ui/Icon'
+import type { DropMark } from '../shared/sidebarDrop'
 import { TabAudioBadge, TabCountBadge, tabBadge } from './TabBadges'
 import { TabIcon } from './TabIcon'
+import { dropMarkClass, dropMarkStyle } from './dropMark'
 import { getDraggingTab, prepareTabDrag, setDraggingTab, useDraggingTab } from './drag'
+import { tabAction } from './tabAction'
 
 export interface StripDropTarget {
   tabId: string
@@ -20,10 +23,14 @@ interface Props {
   view: ViewState
   tab: TabView
   defaultProfileId: string
-  nextId: string | null
-  dropTarget: StripDropTarget | null
-  setDropTarget: (target: StripDropTarget | null) => void
-  dropTo: (tabId: string, position: 'before' | 'after', nextId: string | null) => void
+  depth: number
+  inFolder: boolean
+  mark: DropMark | null
+  collapsed: boolean
+  nextId?: string | null
+  dropTarget?: StripDropTarget | null
+  setDropTarget?: (target: StripDropTarget | null) => void
+  dropTo?: (tabId: string, position: 'before' | 'after', nextId: string | null) => void
 }
 
 function stripTabTitle(tab: TabView): string {
@@ -46,7 +53,19 @@ function dropPosition(event: DragEvent, _tabId: string): 'before' | 'after' {
   return 'after'
 }
 
-function StripTabComponent({ view, tab, defaultProfileId, nextId, dropTarget, setDropTarget, dropTo }: Props): ReactNode {
+function StripTabComponent({
+  view,
+  tab,
+  defaultProfileId,
+  depth,
+  inFolder,
+  mark,
+  collapsed,
+  nextId,
+  dropTarget,
+  setDropTarget,
+  dropTo
+}: Props): ReactNode {
   const runtime = tab.runtime
   const id = tab.record.id
   const active = view.activeTabId === id
@@ -58,6 +77,8 @@ function StripTabComponent({ view, tab, defaultProfileId, nextId, dropTarget, se
   const draggingTab = useDraggingTab()
   const badge = tabBadge(view, tab)
   const title = useMemo(() => stripTabTitle(tab), [tab])
+  const placement = view.placements[id]
+  const action = tabAction(placement?.kind, runtime.loaded)
   let tooltip = title
   if (inPanel) {
     tooltip = t('Shown in side panel')
@@ -66,7 +87,10 @@ function StripTabComponent({ view, tab, defaultProfileId, nextId, dropTarget, se
   } else if (showProfile && profile) {
     tooltip = `${title} · ${t('{name} profile', { name: profile.name })}`
   }
-  let className = 'strip-tab'
+  let className = 'strip-tab' + dropMarkClass(mark, id)
+  if (inFolder) {
+    className += ' in-folder'
+  }
   if (active) {
     className += ' active'
   }
@@ -85,20 +109,27 @@ function StripTabComponent({ view, tab, defaultProfileId, nextId, dropTarget, se
   if (draggingTab === id) {
     className += ' dragging'
   }
-  if (dropTarget && dropTarget.tabId === id) {
+  if (collapsed) {
+    className += ' collapsed'
+  }
+  if (dropTo && dropTarget && dropTarget.tabId === id) {
     if (dropTarget.position === 'before') {
       className += ' drop-before'
     } else {
       className += ' drop-after'
     }
   }
-  const actionIcon: IconName = 'close'
-  const actionLabel = t('Close tab')
-  const actionCommand = 'tabs.close'
+  const style = dropMarkStyle(mark, id, depth)
   return (
     <div
       className={className}
+      style={style}
       data-strip-tab={id}
+      data-flip-id={`tab:${id}`}
+      data-collapsed={collapsed ? '' : undefined}
+      data-line-kind="tab"
+      data-line-id={id}
+      data-line-depth={depth}
       data-testid="strip-tab"
       data-part="tab-row"
       data-active={active ? 'true' : 'false'}
@@ -113,25 +144,34 @@ function StripTabComponent({ view, tab, defaultProfileId, nextId, dropTarget, se
       }}
       onDragEnd={() => {
         setDraggingTab(null)
-        setDropTarget(null)
+        if (setDropTarget) {
+          setDropTarget(null)
+        }
       }}
       onDragOver={(event: DragEvent) => {
-        if (!getDraggingTab()) {
+        if (!dropTo || !getDraggingTab()) {
           return
         }
         event.preventDefault()
         event.stopPropagation()
-        const position = dropPosition(event, id)
-        setDropTarget({ tabId: id, position })
+        if (setDropTarget) {
+          setDropTarget({ tabId: id, position: dropPosition(event, id) })
+        }
       }}
       onDrop={(event: DragEvent) => {
-        if (!getDraggingTab()) {
+        if (!dropTo || !getDraggingTab()) {
           return
         }
         event.preventDefault()
         event.stopPropagation()
-        dropTo(id, dropPosition(event, id), nextId)
-        setDropTarget(null)
+        let targetNextId: string | null = null
+        if (nextId !== undefined) {
+          targetNextId = nextId
+        }
+        dropTo(id, dropPosition(event, id), targetNextId)
+        if (setDropTarget) {
+          setDropTarget(null)
+        }
       }}
       onClick={() => void invoke('tabs.activate', { tabId: id })}
       onAuxClick={(event) => {
@@ -173,13 +213,15 @@ function StripTabComponent({ view, tab, defaultProfileId, nextId, dropTarget, se
           event.stopPropagation()
         }}
       >
-        <IconButton
-          small
-          icon={actionIcon}
-          label={actionLabel}
-          title={actionLabel}
-          onClick={() => void invoke(actionCommand, { tabId: id })}
-        />
+        {action ? (
+          <IconButton
+            small
+            icon={action.icon}
+            label={action.label}
+            title={action.label}
+            onClick={() => void invoke(action.command, { tabId: id })}
+          />
+        ) : null}
       </span>
     </div>
   )

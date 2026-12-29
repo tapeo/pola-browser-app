@@ -6,11 +6,12 @@ import type { TabView, ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
 import { t } from '@/shared/renderer/i18n'
 import { IconButton } from '@/shared/renderer/ui/components'
-import { Icon, type IconName } from '@/shared/renderer/ui/Icon'
+import { Icon } from '@/shared/renderer/ui/Icon'
 import { playClickBounce } from '@/shared/renderer/ui/clickBounce'
 import { TabAudioBadge, TabCountBadge, TabProfileEmoji, tabBadge, tabProfile } from './TabBadges'
 import { TabIcon } from './TabIcon'
 import { getDraggingTab, prepareTabDrag, setDraggingTab, useDraggingTab } from './drag'
+import { tabAction } from './tabAction'
 import { dropMarkClass, dropMarkStyle } from './dropMark'
 import type { DropMark } from '../shared/sidebarDrop'
 
@@ -89,16 +90,7 @@ function TabRowComponent({ view, tab, defaultProfileId, nextId, dropTarget, setD
       className += ' drop-after'
     }
   }
-  const isRegular = placement?.kind === 'regular'
-  const showAction = isRegular || runtime.loaded
-  let actionIcon: IconName = 'minus'
-  let actionLabel = t('Unload tab')
-  let actionCommand = 'tabs.unload'
-  if (isRegular) {
-    actionIcon = 'close'
-    actionLabel = t('Close tab')
-    actionCommand = 'tabs.close'
-  }
+  const action = tabAction(placement?.kind, runtime.loaded)
   let loadedFlag = 'false'
   if (!runtime.loaded) {
     loadedFlag = 'true'
@@ -205,7 +197,7 @@ function TabRowComponent({ view, tab, defaultProfileId, nextId, dropTarget, setD
       ) : null}
       <TabProfileEmoji profile={profile} show={showProfile} />
       <TabAudioBadge view={view} tab={tab} variant="row" />
-      {showAction && (
+      {action && (
         <span
           className="tab-action"
           onClick={(event) => {
@@ -214,10 +206,10 @@ function TabRowComponent({ view, tab, defaultProfileId, nextId, dropTarget, setD
         >
           <IconButton
             small
-            icon={actionIcon}
-            label={actionLabel}
-            title={actionLabel}
-            onClick={() => void invoke(actionCommand, { tabId: tab.record.id })}
+            icon={action.icon}
+            label={action.label}
+            title={action.label}
+            onClick={() => void invoke(action.command, { tabId: tab.record.id })}
           />
         </span>
       )}

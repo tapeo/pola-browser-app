@@ -6,6 +6,7 @@ import {
   type DropMark,
   type FolderDropPlan,
   type MeasuredSidebarLine,
+  type SidebarDropAxis,
   type TabDropPlan
 } from '../shared/sidebarDrop'
 import { getDraggingFolder, getDraggingTab } from './drag'
@@ -57,7 +58,11 @@ export function sameDropPlan(left: DropPlanState | null, right: DropPlanState | 
   return false
 }
 
-function measureSidebarLines(container: HTMLElement, lines: SidebarLine[]): MeasuredSidebarLine[] {
+function measureSidebarLines(
+  container: HTMLElement,
+  lines: SidebarLine[],
+  axis: SidebarDropAxis
+): MeasuredSidebarLine[] {
   const rects = new Map<string, DOMRect>()
   const elements = container.querySelectorAll<HTMLElement>('[data-line-kind][data-line-id]')
   for (const element of elements) {
@@ -74,7 +79,13 @@ function measureSidebarLines(container: HTMLElement, lines: SidebarLine[]): Meas
     if (!rect) {
       continue
     }
-    measured.push({ line, top: rect.top - 0.5, bottom: rect.bottom + 0.5 })
+    let start = rect.top
+    let end = rect.bottom
+    if (axis === 'horizontal') {
+      start = rect.left
+      end = rect.right
+    }
+    measured.push({ line, top: start - 0.5, bottom: end + 0.5 })
   }
   return measured
 }
@@ -84,16 +95,17 @@ export function resolvePinnedDropPlan(
   view: ViewState,
   spaceFolders: Folder[],
   spaceId: string,
-  clientY: number
+  client: number,
+  axis: SidebarDropAxis = 'vertical'
 ): DropPlanState | null {
   if (!container) {
     return null
   }
   const lines = sidebarLines(view, spaceId)
-  const measured = measureSidebarLines(container, lines)
+  const measured = measureSidebarLines(container, lines, axis)
   const draggingFolder = getDraggingFolder()
   if (draggingFolder) {
-    const plan = resolveFolderDrop(spaceFolders, spaceId, draggingFolder, clientY, measured)
+    const plan = resolveFolderDrop(spaceFolders, spaceId, draggingFolder, client, measured)
     if (!plan) {
       return null
     }
@@ -101,7 +113,7 @@ export function resolvePinnedDropPlan(
   }
   const draggingTab = getDraggingTab()
   if (draggingTab) {
-    const plan = resolveTabDrop(view, spaceId, draggingTab, clientY, measured)
+    const plan = resolveTabDrop(view, spaceId, draggingTab, client, measured)
     if (!plan) {
       return null
     }

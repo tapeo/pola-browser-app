@@ -37,8 +37,6 @@ let resizeListener: (() => void) | null = null
 let closedListener: (() => void) | null = null
 let state: TabSpanelView = {
   open: false,
-  mode: 'folder',
-  folderId: null,
   spaceId: '',
   anchor: null
 }
@@ -239,37 +237,6 @@ function closeWithFocus(): void {
   focusMainContent()
 }
 
-export function openFolderPanel(folderId: string, anchor: TabSpanelAnchor): void {
-  const slice = deps?.getSlice()
-  if (!slice) {
-    return
-  }
-  const folder = slice.folders.find((item) => item.id === folderId)
-  if (!folder) {
-    return
-  }
-  const window = currentWindow()
-  if (!window) {
-    return
-  }
-  const sameWindow = panelWindowId === window.id
-  if (sameWindow && state.open && state.mode === 'folder' && state.folderId === folderId) {
-    closeTabSpanel()
-    return
-  }
-  showPanel(
-    {
-      open: true,
-      mode: 'folder',
-      folderId,
-      spaceId: folder.spaceId,
-      anchor
-    },
-    anchor,
-    window
-  )
-}
-
 export function openAllTabsPanel(spaceId: string, anchor: TabSpanelAnchor): void {
   const slice = deps?.getSlice()
   if (!slice || !slice.spaces.some((space) => space.id === spaceId)) {
@@ -280,15 +247,13 @@ export function openAllTabsPanel(spaceId: string, anchor: TabSpanelAnchor): void
     return
   }
   const sameWindow = panelWindowId === window.id
-  if (sameWindow && state.open && state.mode === 'all' && state.spaceId === spaceId) {
+  if (sameWindow && state.open && state.spaceId === spaceId) {
     closeTabSpanel()
     return
   }
   showPanel(
     {
       open: true,
-      mode: 'all',
-      folderId: null,
       spaceId,
       anchor
     },

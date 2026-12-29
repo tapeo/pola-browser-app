@@ -4,6 +4,8 @@ import { planFolderMove } from './folderMove'
 import { rootItems } from './rootOrder'
 import { sortedSpaceTabs, type SidebarLine, type SidebarLineInput } from './sidebarLines'
 
+export type SidebarDropAxis = 'vertical' | 'horizontal'
+
 export interface MeasuredSidebarLine {
   line: SidebarLine
   top: number

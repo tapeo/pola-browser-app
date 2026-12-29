@@ -14,7 +14,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
   height: calc(var(--win-titlebar-height) + var(--space-4));
   padding-left: calc(var(--space-12) * 3 + var(--space-8));
   padding-right: var(--space-5);
@@ -72,17 +72,10 @@
 .topbar .topbar-strip .essentials {
   --essential-size: var(--icon-button-size);
   margin: 0;
-  padding: var(--space-3) var(--space-2);
+  padding: var(--space-3);
   gap: var(--space-3);
   flex-shrink: 0;
   max-width: 40%;
-}
-
-.strip-pinned {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  flex-shrink: 0;
 }
 
 .strip-pin {
@@ -124,7 +117,7 @@
   align-items: center;
   gap: var(--space-2);
   height: calc(var(--row-height) - var(--space-1));
-  padding: 0 var(--space-3);
+  padding: 0 var(--space-4);
   border: none;
   border-radius: var(--radius-md);
   background: var(--fill-3);
@@ -147,19 +140,56 @@
 }
 
 .strip-folder-icon {
+  position: relative;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-size);
+  height: var(--icon-size);
   color: var(--folder-icon);
+  flex-shrink: 0;
+}
+
+.strip-folder-icon svg {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  transition: opacity var(--duration-medium) cubic-bezier(0, 0, 0.58, 1);
+}
+
+.strip-folder-open {
+  opacity: 0;
+}
+
+.strip-folder[data-open='true'] .strip-folder-closed {
+  opacity: 0;
+}
+
+.strip-folder[data-open='true'] .strip-folder-open {
+  opacity: 1;
+}
+
+.strip-folder-count {
+  overflow: hidden;
+  color: var(--label-3);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  transition:
+    width var(--strip-motion),
+    margin var(--strip-motion),
+    opacity var(--strip-motion);
+}
+
+.strip-folder[data-open='true'] .strip-folder-count {
+  width: 0;
+  margin-left: calc(var(--space-2) * -1);
+  opacity: 0;
 }
 
 .strip-folder-name {
   max-width: calc(var(--sidebar-label-width) * 0.75);
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.strip-folder-chevron {
-  display: inline-flex;
-  color: var(--label-3);
 }
 
 .strip-folder-active {
@@ -177,8 +207,8 @@
   flex: 0 1 auto;
   min-width: 0;
   height: 100%;
-  margin: 0 var(--space-1);
-  padding: 0 var(--space-2);
+  margin: 0 var(--space-2);
+  padding: 0 var(--space-3);
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
@@ -217,9 +247,10 @@
   isolation: isolate;
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
   min-width: 0;
   height: 100%;
+  interpolate-size: allow-keywords;
 }
 
 .strip-tab {
@@ -238,6 +269,15 @@
   overflow: hidden;
   color: var(--label-2);
   transition: background-color var(--duration-fast) var(--ease-swift);
+}
+
+.strip-tab.in-folder:not(.active):not(:hover) {
+  background: var(--fill-4);
+}
+
+.strip-folder[data-open='true'] {
+  background: var(--fill-2);
+  color: var(--label);
 }
 
 .strip-tab:hover {
@@ -262,9 +302,10 @@
   flex: 1;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--text-body);
+  -webkit-mask-image: linear-gradient(to right, black calc(100% - var(--space-5)), transparent 100%);
+  mask-image: linear-gradient(to right, black calc(100% - var(--space-5)), transparent 100%);
 }
 
 .strip-tab-action {
@@ -525,4 +566,34 @@
   box-shadow: none !important;
   backdrop-filter: none !important;
   transition: background-color var(--duration-fast) linear !important;
+}
+
+.strip-tab,
+.strip-folder {
+  --strip-motion: var(--duration-medium) cubic-bezier(0.333, 0.667, 0.667, 1);
+  transition:
+    width var(--strip-motion),
+    min-width var(--strip-motion),
+    padding var(--strip-motion),
+    margin var(--strip-motion),
+    opacity var(--strip-motion),
+    visibility var(--strip-motion),
+    background-color var(--duration-fast) var(--ease-swift),
+    color var(--duration-fast) var(--ease-swift);
+}
+
+.strip-tab[data-collapsed],
+.strip-folder[data-collapsed] {
+  width: 0;
+  min-width: 0;
+  padding-inline: 0;
+  margin-left: calc(var(--space-2) * -1);
+  opacity: 0;
+  visibility: hidden;
+  overflow: hidden;
+}
+
+.strip-tab.tab-exit-ghost {
+  transition: none !important;
+  pointer-events: none;
 }

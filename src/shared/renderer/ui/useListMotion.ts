@@ -33,6 +33,7 @@ const GHOST_STRIPPED_ATTRIBUTES = [
   'data-flip-id',
   'data-line-id',
   'data-line-kind',
+  'data-strip-tab',
   'draggable',
   'title'
 ]
@@ -42,7 +43,7 @@ function measureRect(element: HTMLElement): Rect {
   return { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
 }
 
-function playRemovedTabGhost(element: HTMLElement, rect: Rect, duration: number): void {
+function playRemovedTabGhost(element: HTMLElement, rect: Rect, duration: number, axis: 'x' | 'y'): void {
   if (typeof document === 'undefined' || rect.width <= 0 || rect.height <= 0) {
     return
   }
@@ -76,10 +77,18 @@ function playRemovedTabGhost(element: HTMLElement, rect: Rect, duration: number)
     removed = true
     layer.remove()
   }
-  const animation = ghost.animate(
-    [{ height: `${rect.height}px` }, { height: '0px' }],
-    { duration, easing: DISCLOSURE_EASING, fill: 'forwards' }
-  )
+  let animation: Animation
+  if (axis === 'x') {
+    animation = ghost.animate(
+      [{ clipPath: 'inset(0 0 0 0)', opacity: 1 }, { clipPath: 'inset(0 100% 0 0)', opacity: 0.85 }],
+      { duration, easing: DISCLOSURE_EASING, fill: 'forwards' }
+    )
+  } else {
+    animation = ghost.animate(
+      [{ height: `${rect.height}px` }, { height: '0px' }],
+      { duration, easing: DISCLOSURE_EASING, fill: 'forwards' }
+    )
+  }
   animation.onfinish = cleanup
   animation.oncancel = cleanup
   window.setTimeout(cleanup, duration + 80)
@@ -178,7 +187,7 @@ export function useListMotion(ref: RefObject<HTMLElement | null>, options: ListM
     if (canAnimate) {
       ensureTokens()
     }
-    if (canAnimate && moveAxis === 'y' && duration > 0) {
+    if (canAnimate && duration > 0) {
       for (const [id, snapshot] of previous) {
         if (next.has(id)) {
           continue
@@ -190,7 +199,7 @@ export function useListMotion(ref: RefObject<HTMLElement | null>, options: ListM
         if (prior && prior.playState === 'running') {
           continue
         }
-        playRemovedTabGhost(snapshot.element, snapshot.rect, duration)
+        playRemovedTabGhost(snapshot.element, snapshot.rect, duration, moveAxis)
         disclosureShift = true
       }
     }

@@ -52,7 +52,6 @@ import {
   nativeMenuClosed,
   nativeMenuOpened,
   openAllTabsPanel,
-  openFolderPanel,
   setupTabSpanel,
   tabSpanelView
 } from './tabSpanel'
@@ -2104,20 +2103,6 @@ function registerSpaces(ctx: FeatureContext): void {
     schema: z.undefined(),
     run: () => {
       showSpaceSwitchMenu()
-      return true
-    }
-  })
-  registerCommand({
-    id: 'spaces.folderMenu',
-    title: 'Folder tabs panel',
-    category: 'Spaces',
-    schema: z.object({
-      folderId: z.string(),
-      anchor: z.object({ x: z.number(), y: z.number(), width: z.number(), height: z.number() }).optional()
-    }),
-    run: (args: { folderId: string; anchor?: { x: number; y: number; width: number; height: number } }) => {
-      const anchor = args.anchor ?? { x: 8, y: TOP_TABS_STRIP_HEIGHT, width: 0, height: 0 }
-      openFolderPanel(args.folderId, anchor)
       return true
     }
   })

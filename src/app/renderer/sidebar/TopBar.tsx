@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { DragEvent, ReactNode } from 'react'
 import { isPrivateProfileId } from '@/shared/common/profiles'
 import { siteLabel } from '@/shared/common/url'
@@ -11,33 +11,35 @@ import { Icon } from '@/shared/renderer/ui/Icon'
 import { NavButtons, UrlBar } from '@/features/navigation/renderer'
 import { DownloadsButton } from '@/features/downloads/renderer'
 import { TopExtensionsMenu } from '@/features/extensions/renderer'
-import { rootItems } from '@/features/spaces/shared/rootOrder'
+import { sidebarLines } from '@/features/spaces/shared/sidebarLines'
+import type { SidebarLine } from '@/features/spaces/shared/sidebarLines'
 import {
   EssentialsGrid,
   FolderChip,
   NewFolderChip,
   SpaceSwitcher,
+  StripTab,
   TabIcon,
   TabStrip,
-  nextSiblingId,
-  sortedTabs
+  dropMarkClass,
+  dropMarkStyle,
+  getDraggingFolder,
+  getDraggingTab,
+  prepareTabDrag,
+  resolvePinnedDropPlan,
+  sameDropPlan,
+  setDraggingFolder,
+  setDraggingTab,
+  type DropPlanState
 } from '@/features/spaces/renderer'
-import { getDraggingTab, prepareTabDrag, setDraggingTab } from '@/features/spaces/renderer'
 import { TopNotices } from './TopNotices'
 
 interface PinnedIconProps {
   view: ViewState
   tab: TabView
   defaultProfileId: string
-  nextId: string | null
-  dropTarget: PinnedDropTarget | null
-  setDropTarget: (target: PinnedDropTarget | null) => void
-  dropTo: (tabId: string, position: 'before' | 'after', nextId: string | null) => void
-}
-
-interface PinnedDropTarget {
-  tabId: string
-  position: 'before' | 'after'
+  depth: number
+  mark: DropPlanState['plan']['mark']
 }
 
 interface RenameState {
@@ -52,14 +54,6 @@ interface NewFolderState {
   draft: string
 }
 
-function pinnedDropPosition(event: DragEvent, _tabId: string): 'before' | 'after' {
-  const rect = event.currentTarget.getBoundingClientRect()
-  if (event.clientX < rect.left + rect.width / 2) {
-    return 'before'
-  }
-  return 'after'
-}
-
 function pinnedTitle(tab: TabView): string {
   const title = tab.record.title.trim()
   if (title) {
@@ -72,15 +66,7 @@ function pinnedTitle(tab: TabView): string {
   return t('New tab')
 }
 
-function PinnedIcon({
-  view,
-  tab,
-  defaultProfileId,
-  nextId,
-  dropTarget,
-  setDropTarget,
-  dropTo
-}: PinnedIconProps): ReactNode {
+function PinnedIcon({ view, tab, defaultProfileId, depth, mark }: PinnedIconProps): ReactNode {
   const id = tab.record.id
   const active = view.activeTabId === id
   const privateTab = isPrivateProfileId(tab.record.profileId)
@@ -99,7 +85,7 @@ function PinnedIcon({
   } else if (showProfile && profile) {
     title = `${pinnedTitle(tab)} · ${t('{name} profile', { name: profile.name })}`
   }
-  let className = 'strip-pin'
+  let className = 'strip-pin' + dropMarkClass(mark, id)
   if (active) {
     className += ' active'
   }
@@ -112,23 +98,23 @@ function PinnedIcon({
   if (inOtherWindow) {
     className += ' in-other-window'
   }
-  if (dropTarget && dropTarget.tabId === id) {
-    if (dropTarget.position === 'before') {
-      className += ' drop-before'
-    } else {
-      className += ' drop-after'
-    }
-  }
   let audioLabel = t('Mute')
   if (muted) {
     audioLabel = t('Unmute')
   }
+  const style = dropMarkStyle(mark, id, depth)
   return (
     <button
       type="button"
       className={className}
+      style={style}
       data-testid="strip-pin"
       data-pin-tab={id}
+      data-flip-id={`tab:${id}`}
+      data-strip-tab={id}
+      data-line-kind="tab"
+      data-line-id={id}
+      data-line-depth={depth}
       title={title}
       aria-label={title}
       draggable
@@ -150,24 +136,6 @@ function PinnedIcon({
       }}
       onDragEnd={() => {
         setDraggingTab(null)
-        setDropTarget(null)
-      }}
-      onDragOver={(event: DragEvent) => {
-        if (!getDraggingTab()) {
-          return
-        }
-        event.preventDefault()
-        event.stopPropagation()
-        setDropTarget({ tabId: id, position: pinnedDropPosition(event, id) })
-      }}
-      onDrop={(event: DragEvent) => {
-        if (!getDraggingTab()) {
-          return
-        }
-        event.preventDefault()
-        event.stopPropagation()
-        dropTo(id, pinnedDropPosition(event, id), nextId)
-        setDropTarget(null)
       }}
     >
       <TabIcon tab={tab} />
@@ -201,15 +169,59 @@ function PinnedIcon({
   )
 }
 
+function hiddenTabCounts(lines: SidebarLine[], activeTabId: string | null): Record<string, number> {
+  const counts: Record<string, number> = {}
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index]
+    if (line.kind !== 'folder') {
+      continue
+    }
+    let count = 0
+    for (let next = index + 1; next < lines.length; next += 1) {
+      const candidate = lines[next]
+      if (candidate.depth <= line.depth) {
+        break
+      }
+      if (candidate.kind === 'tab' && candidate.id !== activeTabId) {
+        count += 1
+      }
+    }
+    counts[line.id] = count
+  }
+  return counts
+}
+
 export function TopBar({ view }: { view: ViewState }): ReactNode {
-  const [pinnedDrop, setPinnedDrop] = useState<PinnedDropTarget | null>(null)
+  const [dropPlan, setDropPlan] = useState<DropPlanState | null>(null)
   const [renamingSpace, setRenamingSpace] = useState<RenameState | null>(null)
   const [renamingFolder, setRenamingFolder] = useState<RenameState | null>(null)
   const [newFolder, setNewFolder] = useState<NewFolderState | null>(null)
   const space = view.spaces.find((item) => item.id === view.activeSpaceId)
   const spaceId = space ? space.id : ''
+  const visibleLines = useMemo(
+    () =>
+      sidebarLines(
+        { folders: view.folders, placements: view.placements, tabs: view.tabs, activeTabId: view.activeTabId },
+        spaceId
+      ),
+    [view.folders, view.placements, view.tabs, view.activeTabId, spaceId]
+  )
+  const fullLines = useMemo(() => {
+    const openFolders = view.folders.map((folder) => ({ ...folder, collapsed: false }))
+    return sidebarLines(
+      { folders: openFolders, placements: view.placements, tabs: view.tabs, activeTabId: view.activeTabId },
+      spaceId
+    )
+  }, [view.folders, view.placements, view.tabs, view.activeTabId, spaceId])
+  const hiddenCounts = useMemo(
+    () => hiddenTabCounts(fullLines, view.activeTabId),
+    [fullLines, view.activeTabId]
+  )
+
+
 
   useEffect(() => {
+    setDropPlan(null)
     setRenamingFolder(null)
     setNewFolder(null)
     setRenamingSpace((current) => {
@@ -223,6 +235,27 @@ export function TopBar({ view }: { view: ViewState }): ReactNode {
     })
   }, [spaceId])
 
+  const openFolderChain = (folderId: string, includeSelf: boolean): void => {
+    const folder = view.folders.find((item) => item.id === folderId)
+    if (!folder) {
+      return
+    }
+    if (includeSelf && folder.collapsed) {
+      void invoke('spaces.toggleFolder', { folderId: folder.id })
+    }
+    let parentId = folder.parentId ?? null
+    while (parentId) {
+      const parent = view.folders.find((item) => item.id === parentId)
+      if (!parent) {
+        break
+      }
+      if (parent.collapsed) {
+        void invoke('spaces.toggleFolder', { folderId: parent.id })
+      }
+      parentId = parent.parentId ?? null
+    }
+  }
+
   useUiEvents((event) => {
     if (event.type === 'space-rename' && typeof event.spaceId === 'string') {
       const target = view.spaces.find((item) => item.id === event.spaceId)
@@ -235,7 +268,8 @@ export function TopBar({ view }: { view: ViewState }): ReactNode {
     }
     if (event.type === 'folder-rename' && typeof event.folderId === 'string') {
       const folder = view.folders.find((item) => item.id === event.folderId)
-      if (folder && folder.spaceId === view.activeSpaceId && folder.parentId === null) {
+      if (folder && folder.spaceId === view.activeSpaceId) {
+        openFolderChain(folder.id, false)
         setRenamingFolder({ id: event.folderId, draft: folder.name })
       }
       return
@@ -249,8 +283,8 @@ export function TopBar({ view }: { view: ViewState }): ReactNode {
       if (typeof event.parentId === 'string') {
         parentId = event.parentId
       }
-      if (parentId !== null && view.tabSpanel?.open) {
-        return
+      if (parentId !== null) {
+        openFolderChain(parentId, true)
       }
       let targetSpaceId = view.activeSpaceId
       if (typeof event.spaceId === 'string') {
@@ -264,23 +298,12 @@ export function TopBar({ view }: { view: ViewState }): ReactNode {
     return null
   }
   const defaultProfileId = space.defaultProfileId
-  const items = rootItems(view.folders, view.placements, spaceId)
-  const pinnedTabs = sortedTabs(view, (tabId) => {
-    const placement = view.placements[tabId]
-    return placement.kind === 'pinned' && placement.spaceId === spaceId && !placement.folderId
-  })
-  const folders = items
-    .filter((item) => item.type === 'folder')
-    .map((item) => view.folders.find((folder) => folder.id === item.id))
-    .filter((folder) => folder !== undefined)
-  const pinnedIds = new Set(pinnedTabs.map((tab) => tab.record.id))
-  const folderIds = new Set(folders.map((folder) => folder.id))
-  const pinnedItems = items.filter((item) => {
-    if (item.type === 'tab') {
-      return pinnedIds.has(item.id)
-    }
-    return folderIds.has(item.id)
-  })
+  const spaceFolders = view.folders.filter((folder) => folder.spaceId === spaceId)
+  const dropMark = dropPlan ? dropPlan.plan.mark : null
+  let intoFolderId: string | null = null
+  if (dropPlan) {
+    intoFolderId = dropPlan.plan.intoFolderId
+  }
   const newTabShortcut = shortcutForCommand(view, 'tabs.new')
   const newTabTitle = withShortcutTitle(t('New tab'), newTabShortcut)
   const panelShortcut = shortcutForCommand(view, 'sidePanel.toggle')
@@ -324,29 +347,129 @@ export function TopBar({ view }: { view: ViewState }): ReactNode {
       parentId: target.parentId
     })
   }
-  const dropPinnedTo = (targetId: string, position: 'before' | 'after', nextId: string | null) => {
-    const tabId = getDraggingTab()
-    setDraggingTab(null)
-    if (!tabId || tabId === targetId) {
+  const handleLineDragOver = (event: DragEvent<HTMLDivElement>): void => {
+    if (!getDraggingTab() && !getDraggingFolder()) {
       return
     }
-    let beforeTabId: string | null = nextId
-    if (position === 'before') {
-      beforeTabId = targetId
-    }
-    void invoke('tabs.moveTab', {
-      tabId,
-      kind: 'pinned',
-      spaceId,
-      folderId: null,
-      beforeTabId
+    event.preventDefault()
+    const next = resolvePinnedDropPlan(event.currentTarget, view, spaceFolders, spaceId, event.clientX, 'horizontal')
+    setDropPlan((current) => {
+      if (sameDropPlan(current, next)) {
+        return current
+      }
+      return next
     })
+  }
+  const handleLineDragLeave = (event: DragEvent<HTMLDivElement>): void => {
+    const next = event.relatedTarget as Node | null
+    if (next && event.currentTarget.contains(next)) {
+      return
+    }
+    setDropPlan(null)
+  }
+  const handleLineDrop = (event: DragEvent<HTMLDivElement>): void => {
+    const tabId = getDraggingTab()
+    const folderId = getDraggingFolder()
+    if (!tabId && !folderId) {
+      return
+    }
+    event.preventDefault()
+    event.stopPropagation()
+    const next = resolvePinnedDropPlan(event.currentTarget, view, spaceFolders, spaceId, event.clientX, 'horizontal')
+    setDropPlan(null)
+    if (tabId) {
+      setDraggingTab(null)
+      if (next && next.kind === 'tab') {
+        void invoke('tabs.moveTab', {
+          tabId,
+          kind: 'pinned',
+          spaceId,
+          folderId: next.plan.folderId,
+          beforeTabId: next.plan.beforeTabId,
+          beforeFolderId: next.plan.beforeFolderId
+        })
+      }
+      return
+    }
+    if (folderId) {
+      setDraggingFolder(null)
+      if (next && next.kind === 'folder') {
+        void invoke('spaces.moveFolder', {
+          folderId,
+          parentId: next.plan.parentId,
+          beforeFolderId: next.plan.beforeFolderId,
+          beforeTabId: next.plan.beforeTabId
+        })
+      }
+    }
   }
   const spaceEditing = Boolean(renamingSpace && renamingSpace.id === space.id)
   let spaceDraft = ''
   if (renamingSpace && spaceEditing) {
     spaceDraft = renamingSpace.draft
   }
+  const visibleKeys = new Set(visibleLines.map((line) => `${line.kind}:${line.id}`))
+  const lineItems: ReactNode[] = fullLines.map((line) => {
+    if (line.kind === 'folder') {
+      const folder = view.folders.find((item) => item.id === line.id) ?? line.folder
+      const folderEditing = Boolean(renamingFolder && renamingFolder.id === line.id)
+      let folderDraft = ''
+      if (renamingFolder && folderEditing) {
+        folderDraft = renamingFolder.draft
+      }
+      return (
+        <FolderChip
+          key={`folder:${line.id}`}
+          folder={folder}
+          depth={line.depth}
+          editing={folderEditing}
+          draft={folderDraft}
+          dropOver={intoFolderId === line.id}
+          mark={dropMark}
+          collapsed={!visibleKeys.has(`folder:${line.id}`)}
+          hiddenCount={hiddenCounts[line.id] ?? 0}
+          onDraftChange={(value) => {
+            setRenamingFolder((current) => {
+              if (!current) {
+                return current
+              }
+              return { ...current, draft: value }
+            })
+          }}
+          onSubmit={submitFolderRename}
+          onCancel={() => setRenamingFolder(null)}
+        />
+      )
+    }
+    const tab = view.tabs[line.id]
+    if (!tab) {
+      return null
+    }
+    if (line.folderId === null && line.depth === 0) {
+      return (
+        <PinnedIcon
+          key={`tab:${line.id}`}
+          view={view}
+          tab={tab}
+          defaultProfileId={defaultProfileId}
+          depth={line.depth}
+          mark={dropMark}
+        />
+      )
+    }
+    return (
+      <StripTab
+        key={`tab:${line.id}`}
+        view={view}
+        tab={tab}
+        defaultProfileId={defaultProfileId}
+        depth={line.depth}
+        inFolder={line.folderId !== null}
+        mark={dropMark}
+        collapsed={!visibleKeys.has(`tab:${line.id}`)}
+      />
+    )
+  })
   return (
     <header className="topbar" data-region="sidebar" data-testid="topbar">
       <div className="topbar-strip">
@@ -366,56 +489,15 @@ export function TopBar({ view }: { view: ViewState }): ReactNode {
           onCancel={() => setRenamingSpace(null)}
         />
         <EssentialsGrid view={view} />
-        <span className="strip-pinned" data-testid="strip-pinned">
-          {pinnedItems.map((item) => {
-            if (item.type === 'folder') {
-              const folder = view.folders.find((candidate) => candidate.id === item.id)
-              if (!folder) {
-                return null
-              }
-              const folderEditing = Boolean(renamingFolder && renamingFolder.id === folder.id)
-              let folderDraft = ''
-              if (renamingFolder && folderEditing) {
-                folderDraft = renamingFolder.draft
-              }
-              return (
-                <FolderChip
-                  key={folder.id}
-                  view={view}
-                  folder={folder}
-                  editing={folderEditing}
-                  draft={folderDraft}
-                  onDraftChange={(value) => {
-                    setRenamingFolder((current) => {
-                      if (!current) {
-                        return current
-                      }
-                      return { ...current, draft: value }
-                    })
-                  }}
-                  onSubmit={submitFolderRename}
-                  onCancel={() => setRenamingFolder(null)}
-                />
-              )
-            }
-            const tab = view.tabs[item.id]
-            if (!tab) {
-              return null
-            }
-            const next = nextSiblingId(tab.record.id, pinnedTabs)
-            return (
-              <PinnedIcon
-                key={tab.record.id}
-                view={view}
-                tab={tab}
-                defaultProfileId={defaultProfileId}
-                nextId={next}
-                dropTarget={pinnedDrop}
-                setDropTarget={setPinnedDrop}
-                dropTo={dropPinnedTo}
-              />
-            )
-          })}
+        <TabStrip
+          view={view}
+          spaceId={spaceId}
+          defaultProfileId={defaultProfileId}
+          onLineDragOver={handleLineDragOver}
+          onLineDragLeave={handleLineDragLeave}
+          onLineDrop={handleLineDrop}
+        >
+          {lineItems}
           {newFolder ? (
             <NewFolderChip
               value={newFolder.draft}
@@ -431,8 +513,7 @@ export function TopBar({ view }: { view: ViewState }): ReactNode {
               onCancel={() => setNewFolder(null)}
             />
           ) : null}
-        </span>
-        <TabStrip view={view} spaceId={spaceId} defaultProfileId={defaultProfileId} />
+        </TabStrip>
         <IconButton icon="plus" label={t('New tab')} title={newTabTitle} className="strip-plus" onClick={() => void invoke('tabs.new')} />
         <span className="strip-drag-space" />
       </div>

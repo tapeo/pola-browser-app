@@ -1,16 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { TOP_TABS_STRIP_HEIGHT } from '@/shared/common/constants'
 import { siteLabel } from '@/shared/common/url'
-import type { Folder, TabSpanelView, TabView, ViewState } from '@/shared/common/types'
-import { invoke, usePolaView, useUiEvents } from '@/shared/renderer/pola'
+import type { Folder, ViewState } from '@/shared/common/types'
+import { invoke, usePolaView } from '@/shared/renderer/pola'
 import { t } from '@/shared/renderer/i18n'
 import { IconButton } from '@/shared/renderer/ui/components'
-import { Icon, type IconName } from '@/shared/renderer/ui/Icon'
+import { Icon } from '@/shared/renderer/ui/Icon'
 import { useThemeStyles } from '@/shared/renderer/useThemeStyles'
 import { childFolders } from '@/features/spaces/shared/folderTree'
 import { rootItems } from '@/features/spaces/shared/rootOrder'
-import { TabAudioBadge, TabCountBadge, TabIcon, tabBadge } from '@/features/spaces/renderer'
+import { TabAudioBadge, TabCountBadge, TabIcon, tabAction, tabBadge } from '@/features/spaces/renderer'
 
 const PANEL_WIDTH = 300
 const PANEL_MARGIN = 8
@@ -23,30 +23,13 @@ interface FolderRow {
 
 interface PanelTabRow {
   kind: 'tab'
-  tab: TabView
+  tab: ViewState['tabs'][string]
   depth: number
 }
 
-interface NewFolderRow {
-  kind: 'new-folder'
-  parentId: string
-  depth: number
-}
+type RowNode = FolderRow | PanelTabRow
 
-type RowNode = FolderRow | PanelTabRow | NewFolderRow
-
-interface NewFolderState {
-  parentId: string
-  tabId: string | null
-  draft: string
-}
-
-interface RenameFolderState {
-  id: string
-  draft: string
-}
-
-function panelTabTitle(tab: TabView): string {
+function panelTabTitle(tab: PanelTabRow['tab']): string {
   const title = tab.record.title.trim()
   if (title) {
     return title
@@ -58,7 +41,7 @@ function panelTabTitle(tab: TabView): string {
   return t('New tab')
 }
 
-function folderTabs(view: ViewState, folderId: string): TabView[] {
+function folderTabs(view: ViewState, folderId: string): PanelTabRow['tab'][] {
   return Object.entries(view.placements)
     .filter(([tabId, placement]) => placement.kind === 'pinned' && placement.folderId === folderId && Boolean(view.tabs[tabId]))
     .sort((left, right) => left[1].order - right[1].order)
@@ -73,33 +56,10 @@ function folderCount(view: ViewState, folder: Folder): number {
   return total
 }
 
-function isInside(view: ViewState, folderId: string, ancestorId: string): boolean {
-  let current = view.folders.find((folder) => folder.id === folderId)
-  const seen = new Set<string>()
-  while (current) {
-    if (seen.has(current.id)) {
-      return false
-    }
-    seen.add(current.id)
-    if (current.id === ancestorId) {
-      return true
-    }
-    const parentId = current.parentId ?? null
-    if (parentId === null) {
-      return false
-    }
-    current = view.folders.find((folder) => folder.id === parentId)
-  }
-  return false
-}
-
-function initialExpanded(view: ViewState, panel: TabSpanelView): Set<string> {
+function initialExpanded(view: ViewState): Set<string> {
   const result = new Set<string>()
   const placement = view.activeTabId ? view.placements[view.activeTabId] : undefined
   let current = placement ? placement.folderId ?? null : null
-  if (panel.mode === 'folder' && panel.folderId && current === panel.folderId) {
-    current = null
-  }
   const seen = new Set<string>()
   while (current) {
     if (seen.has(current)) {
@@ -111,97 +71,16 @@ function initialExpanded(view: ViewState, panel: TabSpanelView): Set<string> {
       break
     }
     result.add(folder.id)
-    const parentId = folder.parentId ?? null
-    if (panel.mode === 'folder' && parentId === panel.folderId) {
-      break
-    }
-    current = parentId
+    current = folder.parentId ?? null
   }
   return result
 }
 
-function TabPanelContent({ view, panel }: { view: ViewState; panel: TabSpanelView }): ReactNode {
-  const [expanded, setExpanded] = useState<Set<string>>(() => initialExpanded(view, panel))
+function TabPanelContent({ view, spaceId }: { view: ViewState; spaceId: string }): ReactNode {
+  const [expanded, setExpanded] = useState<Set<string>>(() => initialExpanded(view))
   const [activeIndex, setActiveIndex] = useState(0)
-  const [renameFolder, setRenameFolder] = useState<RenameFolderState | null>(null)
-  const [newFolder, setNewFolder] = useState<NewFolderState | null>(null)
   const cardRef = useRef<HTMLDivElement | null>(null)
   const rowRefs = useRef<(HTMLDivElement | null)[]>([])
-  const spaceId = panel.spaceId
-  const rootFolderId = panel.mode === 'folder' ? panel.folderId : null
-  const folderInScope = (folderId: string): boolean => {
-    if (panel.mode === 'all') {
-      return true
-    }
-    if (!rootFolderId) {
-      return false
-    }
-    return folderId === rootFolderId || isInside(view, folderId, rootFolderId)
-  }
-
-  const addAncestors = (target: Set<string>, folderId: string, includeSelf: boolean): void => {
-    let current: string | null = folderId
-    if (!includeSelf) {
-      const folder = view.folders.find((item) => item.id === folderId)
-      if (!folder) {
-        return
-      }
-      current = folder.parentId ?? null
-    }
-    const seen = new Set<string>()
-    while (current) {
-      if (seen.has(current)) {
-        break
-      }
-      seen.add(current)
-      const skipRoot = panel.mode === 'folder' && current === rootFolderId
-      if (!skipRoot) {
-        target.add(current)
-      }
-      const folder = view.folders.find((item) => item.id === current)
-      if (!folder) {
-        break
-      }
-      current = folder.parentId ?? null
-    }
-  }
-  const expandAncestors = (folderId: string): void => {
-    setExpanded((current) => {
-      const next = new Set(current)
-      addAncestors(next, folderId, false)
-      return next
-    })
-  }
-  const expandParent = (folderId: string): void => {
-    setExpanded((current) => {
-      const next = new Set(current)
-      addAncestors(next, folderId, true)
-      return next
-    })
-  }
-
-  useUiEvents((event) => {
-    if (event.type === 'folder-rename' && typeof event.folderId === 'string') {
-      const folder = view.folders.find((item) => item.id === event.folderId)
-      if (!folder || folder.parentId === null || !folderInScope(folder.id)) {
-        return
-      }
-      expandAncestors(folder.id)
-      setRenameFolder({ id: folder.id, draft: folder.name })
-      return
-    }
-    if (event.type === 'folder-new' && typeof event.parentId === 'string') {
-      if (!folderInScope(event.parentId)) {
-        return
-      }
-      let tabId: string | null = null
-      if (typeof event.tabId === 'string') {
-        tabId = event.tabId
-      }
-      expandParent(event.parentId)
-      setNewFolder({ parentId: event.parentId, tabId, draft: '' })
-    }
-  })
 
   useEffect(() => {
     const card = cardRef.current
@@ -221,37 +100,32 @@ function TabPanelContent({ view, panel }: { view: ViewState; panel: TabSpanelVie
     if (row) {
       row.scrollIntoView({ block: 'nearest' })
     }
-  }, [activeIndex, expanded, newFolder, renameFolder])
+  }, [activeIndex, expanded])
 
-  const rows: RowNode[] = []
-  const addFolderContent = (folderId: string, depth: number): void => {
-    for (const tab of folderTabs(view, folderId)) {
-      rows.push({ kind: 'tab', tab, depth })
-    }
-    for (const child of childFolders(view.folders, spaceId, folderId)) {
-      rows.push({ kind: 'folder', folder: child, depth })
-      if (expanded.has(child.id)) {
-        addFolderContent(child.id, depth + 1)
+  const rows = useMemo(() => {
+    const result: RowNode[] = []
+    const addFolderContent = (folderId: string, depth: number): void => {
+      for (const tab of folderTabs(view, folderId)) {
+        result.push({ kind: 'tab', tab, depth })
+      }
+      for (const child of childFolders(view.folders, spaceId, folderId)) {
+        result.push({ kind: 'folder', folder: child, depth })
+        if (expanded.has(child.id)) {
+          addFolderContent(child.id, depth + 1)
+        }
       }
     }
-    if (newFolder && newFolder.parentId === folderId) {
-      rows.push({ kind: 'new-folder', parentId: folderId, depth })
-    }
-  }
-  if (panel.mode === 'folder' && rootFolderId) {
-    addFolderContent(rootFolderId, 0)
-  } else {
     const essentials = Object.entries(view.placements)
       .filter(([tabId, placement]) => placement.kind === 'essential' && Boolean(view.tabs[tabId]))
       .sort((left, right) => left[1].order - right[1].order)
     for (const [tabId] of essentials) {
-      rows.push({ kind: 'tab', tab: view.tabs[tabId], depth: 0 })
+      result.push({ kind: 'tab', tab: view.tabs[tabId], depth: 0 })
     }
     for (const item of rootItems(view.folders, view.placements, spaceId)) {
       if (item.type === 'tab') {
         const tab = view.tabs[item.id]
         if (tab) {
-          rows.push({ kind: 'tab', tab, depth: 0 })
+          result.push({ kind: 'tab', tab, depth: 0 })
         }
         continue
       }
@@ -259,7 +133,7 @@ function TabPanelContent({ view, panel }: { view: ViewState; panel: TabSpanelVie
       if (!folder) {
         continue
       }
-      rows.push({ kind: 'folder', folder, depth: 0 })
+      result.push({ kind: 'folder', folder, depth: 0 })
       if (expanded.has(folder.id)) {
         addFolderContent(folder.id, 1)
       }
@@ -268,9 +142,10 @@ function TabPanelContent({ view, panel }: { view: ViewState; panel: TabSpanelVie
       .filter(([tabId, placement]) => placement.kind === 'regular' && placement.spaceId === spaceId && Boolean(view.tabs[tabId]))
       .sort((left, right) => left[1].order - right[1].order)
     for (const [tabId] of regular) {
-      rows.push({ kind: 'tab', tab: view.tabs[tabId], depth: 0 })
+      result.push({ kind: 'tab', tab: view.tabs[tabId], depth: 0 })
     }
-  }
+    return result
+  }, [view, spaceId, expanded])
 
   const close = (): void => {
     void invoke('spaces.closeTabPanel')
@@ -289,46 +164,7 @@ function TabPanelContent({ view, panel }: { view: ViewState; panel: TabSpanelVie
       return next
     })
   }
-  const submitRename = (): void => {
-    if (!renameFolder) {
-      return
-    }
-    const name = renameFolder.draft.trim()
-    const folderId = renameFolder.id
-    setRenameFolder(null)
-    if (name) {
-      void invoke('spaces.renameFolder', { folderId, name })
-    }
-  }
-  const submitNewFolder = (): void => {
-    if (!newFolder) {
-      return
-    }
-    const name = newFolder.draft.trim()
-    if (!name) {
-      setNewFolder(null)
-      return
-    }
-    const target = newFolder
-    setNewFolder(null)
-    let targetSpaceId = spaceId
-    if (panel.mode === 'folder' && rootFolderId) {
-      const root = view.folders.find((folder) => folder.id === rootFolderId)
-      if (root) {
-        targetSpaceId = root.spaceId
-      }
-    }
-    void invoke('spaces.createFolder', {
-      spaceId: targetSpaceId,
-      name,
-      tabId: target.tabId,
-      parentId: target.parentId
-    })
-  }
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
-    if (event.target instanceof HTMLInputElement) {
-      return
-    }
     if (event.key === 'Escape') {
       event.preventDefault()
       close()
@@ -352,7 +188,7 @@ function TabPanelContent({ view, panel }: { view: ViewState; panel: TabSpanelVie
         event.preventDefault()
         if (row.kind === 'tab') {
           openTab(row.tab.record.id)
-        } else if (row.kind === 'folder') {
+        } else {
           toggleFolder(row.folder.id)
         }
       }
@@ -378,7 +214,8 @@ function TabPanelContent({ view, panel }: { view: ViewState; panel: TabSpanelVie
     setActiveIndex(nextIndex)
   }
 
-  const anchor = panel.anchor ?? { x: PANEL_MARGIN, y: TOP_TABS_STRIP_HEIGHT, width: 0, height: 0 }
+  const panel = view.tabSpanel
+  const anchor = panel?.anchor ?? { x: PANEL_MARGIN, y: TOP_TABS_STRIP_HEIGHT, width: 0, height: 0 }
   const viewportWidth = window.innerWidth
   const viewportHeight = window.innerHeight
   let left = anchor.x
@@ -417,83 +254,8 @@ function TabPanelContent({ view, panel }: { view: ViewState; panel: TabSpanelVie
       <div ref={cardRef} className="tabspanel-card" style={cardStyle} tabIndex={-1} onKeyDown={onKeyDown}>
         {rows.map((row, index) => {
           const rowStyle = { paddingLeft: `calc(${row.depth} * var(--space-6) + var(--space-3))` }
-          if (row.kind === 'new-folder') {
-            return (
-              <div key={`new:${row.parentId}`} className="tabspanel-row tabspanel-input-row" style={rowStyle}>
-                <span className="tabspanel-row-icon">
-                  <Icon name="folder" size={14} />
-                </span>
-                <input
-                  className="tabspanel-input"
-                  autoFocus
-                  aria-label={t('Folder name')}
-                  placeholder={t('Folder name')}
-                  value={newFolder ? newFolder.draft : ''}
-                  onChange={(event) => {
-                    const value = event.target.value
-                    setNewFolder((current) => {
-                      if (!current) {
-                        return current
-                      }
-                      return { ...current, draft: value }
-                    })
-                  }}
-                  onBlur={() => setNewFolder(null)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') {
-                      event.preventDefault()
-                      event.stopPropagation()
-                      submitNewFolder()
-                    } else if (event.key === 'Escape') {
-                      event.preventDefault()
-                      event.stopPropagation()
-                      setNewFolder(null)
-                    }
-                  }}
-                />
-              </div>
-            )
-          }
           if (row.kind === 'folder') {
             const folder = row.folder
-            if (renameFolder && renameFolder.id === folder.id) {
-              return (
-                <div key={`folder:${folder.id}`} className="tabspanel-row tabspanel-input-row" style={rowStyle}>
-                  <span className="tabspanel-row-icon">
-                    <Icon name="folder" size={14} />
-                  </span>
-                  <input
-                    className="tabspanel-input"
-                    autoFocus
-                    aria-label={t('Folder name')}
-                    placeholder={t('Folder name')}
-                    value={renameFolder.draft}
-                    onFocus={(event) => event.currentTarget.select()}
-                    onChange={(event) => {
-                      const value = event.target.value
-                      setRenameFolder((current) => {
-                        if (!current) {
-                          return current
-                        }
-                        return { ...current, draft: value }
-                      })
-                    }}
-                    onBlur={() => setRenameFolder(null)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') {
-                        event.preventDefault()
-                        event.stopPropagation()
-                        submitRename()
-                      } else if (event.key === 'Escape') {
-                        event.preventDefault()
-                        event.stopPropagation()
-                        setRenameFolder(null)
-                      }
-                    }}
-                  />
-                </div>
-              )
-            }
             const open = expanded.has(folder.id)
             let rowClass = 'tabspanel-row'
             if (index === activeIndex) {
@@ -534,10 +296,10 @@ function TabPanelContent({ view, panel }: { view: ViewState; panel: TabSpanelVie
           const runtime = tab.runtime
           const activeTab = view.activeTabId === id
           const placement = view.placements[id]
-          const regular = placement?.kind === 'regular'
           const inPanel = view.panelTabId === id
           const inOtherWindow = tab.inOtherWindow
           const badge = tabBadge(view, tab)
+          const action = tabAction(placement?.kind, runtime.loaded)
           const title = panelTabTitle(tab)
           let tooltip = title
           if (inPanel) {
@@ -557,15 +319,6 @@ function TabPanelContent({ view, panel }: { view: ViewState; panel: TabSpanelVie
           }
           if (activeTab) {
             rowClass += ' current'
-          }
-          const showAction = regular || runtime.loaded
-          let actionIcon: IconName = 'minus'
-          let actionLabel = t('Unload tab')
-          let actionCommand = 'tabs.unload'
-          if (regular) {
-            actionIcon = 'close'
-            actionLabel = t('Close tab')
-            actionCommand = 'tabs.close'
           }
           return (
             <div
@@ -607,22 +360,20 @@ function TabPanelContent({ view, panel }: { view: ViewState; panel: TabSpanelVie
                   event.stopPropagation()
                 }}
               >
-                {showAction ? (
+                {action ? (
                   <IconButton
                     small
-                    icon={actionIcon}
-                    label={actionLabel}
-                    title={actionLabel}
-                    onClick={() => void invoke(actionCommand, { tabId: id })}
+                    icon={action.icon}
+                    label={action.label}
+                    title={action.label}
+                    onClick={() => void invoke(action.command, { tabId: id })}
                   />
                 ) : null}
               </span>
             </div>
           )
         })}
-        {rows.length === 0 ? (
-          <div className="tabspanel-empty">{panel.mode === 'folder' ? t('Empty folder') : t('No tabs in this space')}</div>
-        ) : null}
+        {rows.length === 0 ? <div className="tabspanel-empty">{t('No tabs in this space')}</div> : null}
       </div>
     </div>
   )
@@ -634,7 +385,5 @@ export function TabPanelPage(): ReactNode {
   if (!view || !view.tabSpanel || !view.tabSpanel.open) {
     return null
   }
-  const panel = view.tabSpanel
-  const key = `${panel.mode}:${panel.folderId ?? panel.spaceId}`
-  return <TabPanelContent key={key} view={view} panel={panel} />
+  return <TabPanelContent key={view.tabSpanel.spaceId} view={view} spaceId={view.tabSpanel.spaceId} />
 }
