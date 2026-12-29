@@ -85,6 +85,35 @@ describe('rankSuggestions', () => {
     expect(items[0].kind).toBe('visit')
   })
 
+  it('keeps only visited pages when visitsOnly is set', () => {
+    const profile = emptyProfile()
+    profile.visits['https://news.example.com/article'] = visit('https://news.example.com/article', 'News article', 1, 2)
+    profile.queries['news today'] = query('news today', 1, 2)
+    const snapshot = {
+      activeSpaceId: 's1',
+      activeTabId: null,
+      tabs: [
+        {
+          tabId: 'tab-1',
+          profileId: 'p1',
+          url: 'https://news.example.com/',
+          title: 'News',
+          favicon: '',
+          pinnedFavicon: '',
+          pinnedUrl: '',
+          tabKind: 'regular' as const,
+          spaceId: 's1',
+          spaceName: 'Home',
+          spaceEmoji: '🏠',
+          lastActiveAt: NOW,
+          loaded: true
+        }
+      ]
+    }
+    const items = rankSuggestions(profile, 'news', NOW, 6, snapshot, true)
+    expect(items.map((item) => item.kind)).toEqual(['visit'])
+  })
+
   it('returns favicon urls from the origin map', () => {
     const profile = emptyProfile()
     profile.visits['https://example.com/page'] = visit('https://example.com/page', 'Example page', 1)

@@ -59,11 +59,7 @@ export function looksLikeHost(text: string): boolean {
   return hostPart.includes('.') && !hostPart.startsWith('.') && !hostPart.endsWith('.')
 }
 
-export function resolveInput(rawText: string, engine: string, custom: string): string | null {
-  const text = rawText.trim()
-  if (!text) {
-    return null
-  }
+function addressForInput(text: string): string | null {
   if (hasAllowedScheme(text)) {
     return text
   }
@@ -72,6 +68,34 @@ export function resolveInput(rawText: string, engine: string, custom: string): s
   }
   if (looksLikeHost(text)) {
     return `https://${text}`
+  }
+  return null
+}
+
+export function resolveAddress(rawText: string): string | null {
+  const text = rawText.trim()
+  if (!text) {
+    return null
+  }
+  const candidate = addressForInput(text)
+  if (!candidate) {
+    return null
+  }
+  try {
+    return new URL(candidate).toString()
+  } catch {
+    return null
+  }
+}
+
+export function resolveInput(rawText: string, engine: string, custom: string): string | null {
+  const text = rawText.trim()
+  if (!text) {
+    return null
+  }
+  const address = addressForInput(text)
+  if (address) {
+    return address
   }
   return toSearchUrl(text, engine, custom)
 }

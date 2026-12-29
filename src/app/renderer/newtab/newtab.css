@@ -105,6 +105,13 @@ body {
   white-space: nowrap;
 }
 
+.new-tab-error {
+  flex-shrink: 0;
+  padding: 0 var(--space-8) var(--space-4);
+  color: var(--profile-red);
+  font-size: var(--text-caption);
+}
+
 .new-tab-open-tabs {
   display: flex;
   flex-direction: column;

@@ -29,9 +29,10 @@ const lastSwipeByWebContents = new Map<number, { at: number; direction: SwipeDir
 
 let ctxRef: FeatureContext | null = null
 let newTabOpen = false
-let newTabMode: 'new' | 'edit' = 'new'
+let newTabMode: 'new' | 'edit' | 'pinned' = 'new'
 let newTabUrl = ''
 let newTabPrivate = false
+let newTabPinnedTabId: string | null = null
 let newTabRequestId = 0
 let newTabCardHeight = NEW_TAB_PANEL_HEIGHT
 let newTabView: WebContentsView | null = null
@@ -144,7 +145,7 @@ function focusActiveContent(): void {
   focusMainContent()
 }
 
-function openNewTabPanel(mode: 'new' | 'edit' = 'new', privateMode = false): void {
+function openNewTabPanel(mode: 'new' | 'edit' | 'pinned' = 'new', privateMode = false, pinnedTabId: string | null = null): void {
   const currentWindow = getMainWindow()
   if (!currentWindow || currentWindow.isDestroyed()) {
     return
@@ -159,17 +160,31 @@ function openNewTabPanel(mode: 'new' | 'edit' = 'new', privateMode = false): voi
   }
   const manager = getTabManager()
   const activeTabId = manager.getActiveTabId()
-  let nextMode: 'new' | 'edit' = 'new'
+  let nextMode: 'new' | 'edit' | 'pinned' = 'new'
   let nextUrl = ''
   let nextPrivate = false
+  let nextPinnedTabId: string | null = null
   if (mode === 'edit' && activeTabId) {
     nextMode = 'edit'
     nextUrl = manager.getRecord(activeTabId)?.url ?? ''
+  } else if (mode === 'pinned' && pinnedTabId) {
+    const record = manager.getRecord(pinnedTabId)
+    if (!record) {
+      return
+    }
+    nextMode = 'pinned'
+    nextUrl = record.pinnedUrl
+    nextPinnedTabId = pinnedTabId
   } else if (mode === 'new') {
     nextPrivate = privateMode
   }
   const changed =
-    !newTabOpen || newTabMode !== nextMode || newTabUrl !== nextUrl || newTabPrivate !== nextPrivate || mode === 'edit'
+    !newTabOpen ||
+    newTabMode !== nextMode ||
+    newTabUrl !== nextUrl ||
+    newTabPrivate !== nextPrivate ||
+    newTabPinnedTabId !== nextPinnedTabId ||
+    mode !== 'new'
   if (changed) {
     if (!newTabOpen) {
       newTabCardHeight = NEW_TAB_PANEL_HEIGHT
@@ -177,6 +192,7 @@ function openNewTabPanel(mode: 'new' | 'edit' = 'new', privateMode = false): voi
     newTabMode = nextMode
     newTabUrl = nextUrl
     newTabPrivate = nextPrivate
+    newTabPinnedTabId = nextPinnedTabId
     newTabRequestId += 1
     newTabOpen = true
     applyNewTabLayout()
@@ -212,6 +228,7 @@ function closeNewTabPanel(returnFocus = true): void {
   newTabMode = 'new'
   newTabUrl = ''
   newTabPrivate = false
+  newTabPinnedTabId = null
   newTabCardHeight = NEW_TAB_PANEL_HEIGHT
   applyNewTabLayout()
   ctxRef?.ui.notify()
@@ -224,7 +241,14 @@ export function registerNavigation(ctx: FeatureContext): void {
   ctxRef = ctx
   ctx.view.register(() => {
     return {
-      newTab: { open: isNewTabOpenHere(), mode: newTabMode, url: newTabUrl, requestId: newTabRequestId, private: newTabPrivate }
+      newTab: {
+        open: isNewTabOpenHere(),
+        mode: newTabMode,
+        url: newTabUrl,
+        requestId: newTabRequestId,
+        private: newTabPrivate,
+        tabId: newTabPinnedTabId
+      }
     }
   })
 
@@ -337,6 +361,17 @@ export function registerNavigation(ctx: FeatureContext): void {
     schema: z.undefined(),
     run: () => {
       openNewTabPanel('edit')
+      return true
+    }
+  })
+  ctx.commands.register({
+    id: 'navigation.editPinnedUrl',
+    title: 'Edit pinned URL',
+    category: 'Navigation',
+    scope: 'any',
+    schema: z.object({ tabId: z.string() }),
+    run: (args) => {
+      openNewTabPanel('pinned', false, args.tabId)
       return true
     }
   })

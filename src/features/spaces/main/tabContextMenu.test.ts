@@ -11,6 +11,7 @@ function baseInput(overrides?: Partial<TabMenuInput>): TabMenuInput {
     loaded: true,
     canResetPinnedUrl: true,
     canSetPinnedUrl: true,
+    canEditPinnedUrl: true,
     canReloadIcon: true,
     canOpenSiteSettings: true,
     profiles: [
@@ -130,6 +131,7 @@ describe('tab context menu', () => {
     expect(labels(items)).toEqual([
       'Reset to pinned URL',
       'Use current page as pinned URL',
+      'Edit pinned URL…',
       '|',
       'Mute tab',
       'Picture-in-Picture',
@@ -156,6 +158,7 @@ describe('tab context menu', () => {
     expect(labels(items)).toEqual([
       'Reset to pinned URL',
       'Use current page as pinned URL',
+      'Edit pinned URL…',
       '|',
       'Change profile',
       'Open in a private tab',
@@ -194,12 +197,14 @@ describe('tab context menu', () => {
         loaded: false,
         canResetPinnedUrl: false,
         canSetPinnedUrl: false,
+        canEditPinnedUrl: false,
         otherSpaces: []
       })
     )
     expect(enabledOf(pinned, 'Unload')).toBe(false)
     expect(enabledOf(pinned, 'Reset to pinned URL')).toBe(false)
     expect(enabledOf(pinned, 'Use current page as pinned URL')).toBe(false)
+    expect(enabledOf(pinned, 'Edit pinned URL…')).toBe(false)
     expect(enabledOf(pinned, 'Move to space')).toBe(false)
     expect(enabledOf(pinned, 'Close')).toBe(true)
 
@@ -209,6 +214,7 @@ describe('tab context menu', () => {
     expect(enabledOf(essential, 'Unload')).toBe(true)
     expect(enabledOf(essential, 'Reset to pinned URL')).toBe(true)
     expect(enabledOf(essential, 'Use current page as pinned URL')).toBe(true)
+    expect(enabledOf(essential, 'Edit pinned URL…')).toBe(true)
     expect(enabledOf(pinned, 'Site settings…')).toBe(true)
     const withoutSite = buildTabMenuItems(baseInput({ canOpenSiteSettings: false }))
     expect(enabledOf(withoutSite, 'Site settings…')).toBe(false)

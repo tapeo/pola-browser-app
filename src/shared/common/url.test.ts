@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { displayUrl, isWebUrl, resolveInput, searchHomeUrl, siteKey, siteLabel, urlHost, urlOrigin } from '@/shared/common/url'
+import { displayUrl, isWebUrl, resolveAddress, resolveInput, searchHomeUrl, siteKey, siteLabel, urlHost, urlOrigin } from '@/shared/common/url'
 
 describe('resolveInput', () => {
   it('keeps urls with scheme', () => {
@@ -18,6 +18,21 @@ describe('resolveInput', () => {
   })
   it('returns null for empty input', () => {
     expect(resolveInput('   ', 'google', '')).toBeNull()
+  })
+})
+
+describe('resolveAddress', () => {
+  it('normalizes addresses with scheme, hosts and localhost', () => {
+    expect(resolveAddress('https://example.com/a')).toBe('https://example.com/a')
+    expect(resolveAddress('https://a.com')).toBe('https://a.com/')
+    expect(resolveAddress('example.com/path')).toBe('https://example.com/path')
+    expect(resolveAddress('localhost:3000')).toBe('http://localhost:3000/')
+    expect(resolveAddress('about:blank')).toBe('about:blank')
+  })
+  it('rejects empty and search text', () => {
+    expect(resolveAddress('')).toBeNull()
+    expect(resolveAddress('   ')).toBeNull()
+    expect(resolveAddress('pola browser')).toBeNull()
   })
 })
 

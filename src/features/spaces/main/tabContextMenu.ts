@@ -23,6 +23,7 @@ export interface TabMenuInput {
   loaded: boolean
   canResetPinnedUrl: boolean
   canSetPinnedUrl: boolean
+  canEditPinnedUrl: boolean
   canReloadIcon: boolean
   canOpenSiteSettings: boolean
   inOtherWindow?: boolean
@@ -105,6 +106,13 @@ function pinnedUrlGroup(input: TabMenuInput): TabMenuItem[] {
       label: t('Use current page as pinned URL'),
       enabled: input.canSetPinnedUrl,
       commandId: 'tabs.setPinnedUrl',
+      args: { tabId: input.tabId }
+    },
+    {
+      type: 'command',
+      label: t('Edit pinned URL…'),
+      enabled: input.canEditPinnedUrl,
+      commandId: 'navigation.editPinnedUrl',
       args: { tabId: input.tabId }
     }
   ]

@@ -203,7 +203,8 @@ export function rankSuggestions(
   rawQuery: string,
   now: number,
   limit = MAX_SUGGESTIONS,
-  snapshot?: TabCandidateSnapshot
+  snapshot?: TabCandidateSnapshot,
+  visitsOnly = false
 ): SuggestionItem[] {
   const trimmed = rawQuery.trim()
   if (!trimmed) {
@@ -252,6 +253,11 @@ export function rankSuggestions(
       rank: 0,
       sortKey: entry.url
     })
+  }
+
+  if (visitsOnly) {
+    rawVisits.sort(compareScored)
+    return rawVisits.slice(0, limit).map((entry) => entry.item)
   }
 
   const rawQueries: Scored[] = []

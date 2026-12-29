@@ -6,8 +6,8 @@ import {
   NEW_TAB_SHADOW_INSET
 } from '@/shared/common/constants'
 import { isPrivateProfileId, PRIVATE_PROFILE_ID } from '@/shared/common/profiles'
-import { hasAllowedScheme, looksLikeHost, looksLikeLocalhost, resolveInput, siteKey, toSearchUrl } from '@/shared/common/url'
-import type { UiEvent, ViewState } from '@/shared/common/types'
+import { hasAllowedScheme, looksLikeHost, looksLikeLocalhost, resolveAddress, resolveInput, siteKey, toSearchUrl } from '@/shared/common/url'
+import type { TabView, UiEvent, ViewState } from '@/shared/common/types'
 import { invoke, useUiEvents } from '@/shared/renderer/pola'
 import { t } from '@/shared/renderer/i18n'
 import { Keycap } from '@/shared/renderer/ui/components'
@@ -49,8 +49,20 @@ export function NewTabPanel({ view }: Props) {
   const activeTab = previewTabId ? view.tabs[previewTabId] : view.activeTabId ? view.tabs[view.activeTabId] : null
   const activeRecord = activeTab ? activeTab.record : null
   const editing = view.newTab.mode === 'edit'
+  const pinnedMode = view.newTab.mode === 'pinned'
   const editingPrivate = Boolean(activeRecord && isPrivateProfileId(activeRecord.profileId))
-  const privateMode = editing ? editingPrivate : view.newTab.private
+  let privateMode = view.newTab.private
+  if (editing) {
+    privateMode = editingPrivate
+  }
+  if (pinnedMode) {
+    privateMode = false
+  }
+  let pinnedTab: TabView | null = null
+  if (pinnedMode && view.newTab.tabId) {
+    pinnedTab = view.tabs[view.newTab.tabId] ?? null
+  }
+  const [error, setError] = useState('')
   const [value, setValue] = useState('')
   const [dirty, setDirty] = useState(false)
   const [profileId, setProfileId] = useState(defaultProfileId)
@@ -130,24 +142,26 @@ export function NewTabPanel({ view }: Props) {
       lastOpenKeyRef.current = ''
       pendingSelectRef.current = 0
       setValue('')
+      setError('')
       setDirty(false)
       setChosenByUser(false)
       return
     }
-    const openKey = `${view.newTab.requestId}:${view.newTab.mode}:${view.newTab.url}`
+    const openKey = `${view.newTab.requestId}:${view.newTab.mode}:${view.newTab.url}:${view.newTab.tabId ?? ''}`
     if (openKey === lastOpenKeyRef.current) {
       return
     }
     // On a fresh opening the field is already empty, and may hold what was just typed.
     const keepTyped = lastOpenKeyRef.current === '' && view.newTab.mode === 'new'
     lastOpenKeyRef.current = openKey
+    setError('')
     let nextValue = ''
     let nextProfileId = defaultProfileId
-    if (view.newTab.mode === 'edit') {
+    if (view.newTab.mode === 'edit' || view.newTab.mode === 'pinned') {
       nextValue = view.newTab.url
-      if (activeRecord) {
-        nextProfileId = activeRecord.profileId
-      }
+    }
+    if (view.newTab.mode === 'edit' && activeRecord) {
+      nextProfileId = activeRecord.profileId
     }
     if (!keepTyped) {
       setValue(nextValue)
@@ -155,7 +169,7 @@ export function NewTabPanel({ view }: Props) {
     }
     setProfileId(nextProfileId)
     setChosenByUser(false)
-    if (view.newTab.mode === 'edit') {
+    if (view.newTab.mode === 'edit' || view.newTab.mode === 'pinned') {
       pendingSelectRef.current = view.newTab.requestId
       const requestId = view.newTab.requestId
       const selectWhenApplied = () => {
@@ -178,9 +192,14 @@ export function NewTabPanel({ view }: Props) {
     }
     // Selecting typed text would let the next key replace it.
     focusInput(!keepTyped)
-  }, [view.newTab.open, view.newTab.mode, view.newTab.url, view.newTab.requestId, defaultProfileId, activeRecord])
+  }, [view.newTab.open, view.newTab.mode, view.newTab.url, view.newTab.requestId, view.newTab.tabId, defaultProfileId, activeRecord])
 
-  const suggestionProfileId = editing && activeRecord ? activeRecord.profileId : profileId
+  let suggestionProfileId = profileId
+  if (editing && activeRecord) {
+    suggestionProfileId = activeRecord.profileId
+  } else if (pinnedTab) {
+    suggestionProfileId = pinnedTab.record.profileId
+  }
   const suggestionsAllowed = view.settings.suggestionsEnabled !== false && !privateMode
   const suggestionsEnabled =
     view.newTab.open &&
@@ -192,7 +211,8 @@ export function NewTabPanel({ view }: Props) {
   const items = useSuggestions({
     enabled: suggestionsEnabled,
     text: value,
-    profileId: suggestionProfileId
+    profileId: suggestionProfileId,
+    visitsOnly: pinnedMode
   })
   const { selectedIndex, setSelectedIndex } = useSuggestionSelection(items)
   const showSuggestions = suggestionsEnabled && items.length > 0
@@ -218,6 +238,7 @@ export function NewTabPanel({ view }: Props) {
   const showOpenTabs =
     view.newTab.open &&
     !editing &&
+    !pinnedMode &&
     !menuOpen &&
     suggestionsAllowed &&
     !privateMode &&
@@ -255,7 +276,7 @@ export function NewTabPanel({ view }: Props) {
   }, [view.newTab.open])
 
   let shownProfileId = profileId
-  if (!editing && !chosenByUser && !privateMode && !isPrivateProfileId(profileId)) {
+  if (!editing && !pinnedMode && !chosenByUser && !privateMode && !isPrivateProfileId(profileId)) {
     const typedUrl = resolveInput(value, view.settings.searchEngine, view.settings.customSearchUrl)
     if (typedUrl) {
       shownProfileId = view.siteProfiles[siteKey(typedUrl)] ?? profileId
@@ -276,7 +297,7 @@ export function NewTabPanel({ view }: Props) {
   }
 
   const togglePrivate = () => {
-    if (editing) {
+    if (editing || pinnedMode) {
       return
     }
     void invoke('navigation.setNewTabPrivate', { private: !privateSelected })
@@ -302,7 +323,29 @@ export function NewTabPanel({ view }: Props) {
     setDraggingTab(null)
   }
 
+  const savePinnedUrl = async (rawUrl: string) => {
+    const tabId = view.newTab.tabId
+    if (!tabId) {
+      return
+    }
+    const address = resolveAddress(rawUrl)
+    if (!address) {
+      setError(t('Enter a valid address'))
+      return
+    }
+    const result = await invoke('tabs.setPinnedUrl', { tabId, url: address })
+    if (!result.ok || result.result !== true) {
+      setError(t('Enter a valid address'))
+      return
+    }
+    close()
+  }
+
   const go = async (url: string, rawInput: string, inputKind: 'url' | 'search') => {
+    if (pinnedMode) {
+      await savePinnedUrl(url)
+      return
+    }
     if (editing) {
       await invoke('navigation.navigate', { url, rawInput, inputKind })
       return
@@ -324,6 +367,10 @@ export function NewTabPanel({ view }: Props) {
   const submit = async () => {
     const text = value.trim()
     if (!text) {
+      return
+    }
+    if (pinnedMode) {
+      await savePinnedUrl(text)
       return
     }
     const url = resolveInput(text, view.settings.searchEngine, view.settings.customSearchUrl)
@@ -410,6 +457,9 @@ export function NewTabPanel({ view }: Props) {
   if (editing) {
     hintLabel = t('Go')
   }
+  if (pinnedMode) {
+    hintLabel = t('Save')
+  }
   let selectedItem: SuggestionItem | undefined
   if (listVisible && activeSelectedIndex >= 0) {
     selectedItem = activeItems[activeSelectedIndex]
@@ -424,13 +474,18 @@ export function NewTabPanel({ view }: Props) {
     panelLabel = t('Edit address')
     inputLabel = t('Edit address')
   }
+  if (pinnedMode) {
+    panelLabel = t('Edit pinned URL')
+    inputLabel = t('Edit pinned URL')
+    placeholder = t('Enter an address')
+  }
   if (privateSelected) {
     panelLabel = t('New private tab')
     inputLabel = t('Private tab address')
     placeholder = t('Search in private browsing')
   }
   let footerClass = 'new-tab-footer'
-  if (editing) {
+  if (editing || pinnedMode) {
     footerClass += ' is-edit'
   }
 
@@ -467,6 +522,7 @@ export function NewTabPanel({ view }: Props) {
             ref={inputRef}
             className="new-tab-input"
             aria-label={inputLabel}
+            aria-invalid={error.length > 0}
             role="combobox"
             aria-autocomplete="list"
             aria-expanded={listVisible}
@@ -478,6 +534,7 @@ export function NewTabPanel({ view }: Props) {
             onChange={(event) => {
               setDirty(true)
               setValue(event.target.value)
+              setError('')
             }}
             onKeyDown={(event) => {
               if (event.key === 'ArrowDown' && listVisible) {
@@ -500,13 +557,18 @@ export function NewTabPanel({ view }: Props) {
               }
             }}
           />
-          {!editing && value.length === 0 ? (
+          {!editing && !pinnedMode && value.length === 0 ? (
             <span className={badgeClass} aria-hidden="true">
               <Icon name={badgeIcon} size={11} />
               <span>{badgeLabel}</span>
             </span>
           ) : null}
         </div>
+        {error ? (
+          <div className="new-tab-error" role="alert">
+            {error}
+          </div>
+        ) : null}
         {showOpenTabs ? (
           <div className="new-tab-open-tabs">
             <div id="new-tab-open-tabs-label" className="new-tab-open-tabs-label">
@@ -543,7 +605,7 @@ export function NewTabPanel({ view }: Props) {
           />
         ) : null}
         <div className={footerClass}>
-          {editing ? null : (
+          {editing || pinnedMode ? null : (
             <div className="new-tab-profile-row">
               {privateSelected ? (
                 <span className="new-tab-private-note">

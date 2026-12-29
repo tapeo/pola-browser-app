@@ -106,7 +106,8 @@ export function registerSuggestions(ctx: FeatureContext): void {
     schema: z.object({
       query: z.string(),
       profileId: z.string(),
-      limit: z.number().int().min(1).max(20).optional()
+      limit: z.number().int().min(1).max(20).optional(),
+      visitsOnly: z.boolean().optional()
     }),
     run: (args) => {
       if (!repo || !enabled() || isPrivateProfileId(args.profileId)) {
@@ -117,7 +118,7 @@ export function registerSuggestions(ctx: FeatureContext): void {
       }
       const limit = args.limit ?? MAX_SUGGESTIONS
       const snapshot = tabCandidatesProvider ? tabCandidatesProvider(args.profileId) : undefined
-      return rankSuggestions(repo.getProfile(args.profileId), args.query, Date.now(), limit, snapshot)
+      return rankSuggestions(repo.getProfile(args.profileId), args.query, Date.now(), limit, snapshot, args.visitsOnly === true)
     }
   })
 

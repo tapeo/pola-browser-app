@@ -7,9 +7,10 @@ interface UseSuggestionsOptions {
   text: string
   profileId: string
   limit?: number
+  visitsOnly?: boolean
 }
 
-export function useSuggestions({ enabled, text, profileId, limit }: UseSuggestionsOptions): SuggestionItem[] {
+export function useSuggestions({ enabled, text, profileId, limit, visitsOnly }: UseSuggestionsOptions): SuggestionItem[] {
   const [items, setItems] = useState<SuggestionItem[]>([])
   const requestRef = useRef(0)
 
@@ -25,7 +26,8 @@ export function useSuggestions({ enabled, text, profileId, limit }: UseSuggestio
       void invoke('suggestions.query', {
         query,
         profileId,
-        limit: limit ?? MAX_SUGGESTIONS
+        limit: limit ?? MAX_SUGGESTIONS,
+        visitsOnly: visitsOnly === true
       }).then((result) => {
         if (requestRef.current !== requestId || !result.ok) {
           return
@@ -37,7 +39,7 @@ export function useSuggestions({ enabled, text, profileId, limit }: UseSuggestio
     return () => {
       clearTimeout(timer)
     }
-  }, [enabled, text, profileId, limit])
+  }, [enabled, text, profileId, limit, visitsOnly])
 
   return items
 }
