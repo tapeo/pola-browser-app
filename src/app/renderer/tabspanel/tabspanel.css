@@ -117,13 +117,24 @@ body {
 }
 
 .tabspanel-row-action {
-  display: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-button-size-xs);
   flex-shrink: 0;
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-swift);
 }
 
 .tabspanel-row:hover .tabspanel-row-action,
 .tabspanel-row.active .tabspanel-row-action {
-  display: inline-flex;
+  opacity: 1;
+}
+
+.tabspanel-row-action .ui-icon-button {
+  width: var(--icon-button-size-xs);
+  height: var(--icon-button-size-xs);
+  border-radius: var(--radius-xs);
 }
 
 .tabspanel-input {

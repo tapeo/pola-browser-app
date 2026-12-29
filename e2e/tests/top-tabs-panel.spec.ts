@@ -116,3 +116,40 @@ test('folder panel opens tabs and subfolders, switches tab, collapses and closes
     await cleanupUserData(userDataDir)
   }
 })
+
+test('top tab widths stay fixed on hover and selection', async () => {
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pola-top-width-'))
+  const launched = await launchApp({ userDataDir })
+  const page = launched.page
+  const view = () => launched.view()
+  try {
+    await invokeFromPage(page, 'shell.updateSettings', { patch: { tabLayout: 'top' } })
+    await waitFor(async () => (await page.locator('[data-testid="topbar"]').count()) > 0)
+    for (let index = 0; index < 3; index += 1) {
+      await invokeFromPage(page, 'tabs.create', { url: 'about:blank', background: false })
+    }
+    await waitFor(async () => (await page.locator('[data-testid="strip-tab"]').count()) >= 3)
+    const widths = (): Promise<number[]> =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('[data-testid="strip-tab"]')].map((element) =>
+          Math.round(element.getBoundingClientRect().width)
+        )
+      )
+    const before = await widths()
+    expect(before.length).toBeGreaterThanOrEqual(3)
+    expect(new Set(before).size).toBe(1)
+    expect(before[0]).toBeLessThanOrEqual(200)
+    expect(before[0]).toBeGreaterThanOrEqual(120)
+    const firstTab = page.locator('[data-testid="strip-tab"]').first()
+    await firstTab.hover()
+    expect(await widths()).toEqual(before)
+    await firstTab.click()
+    await waitFor(async () => (await view()).activeTabId !== null)
+    expect(await widths()).toEqual(before)
+    await waitFor(async () => (await page.locator('[data-testid="strip-tab"].active').count()) === 1)
+    expect(await widths()).toEqual(before)
+  } finally {
+    await launched.app.close().catch(() => undefined)
+    await cleanupUserData(userDataDir)
+  }
+})

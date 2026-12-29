@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { motionDurationMs, prefersReducedMotion } from '@/shared/renderer/ui/motion'
 import { documentOffset, visualTranslation } from '@/shared/renderer/ui/useListMotion'
 import { getDraggingTab } from './drag'
-import { selectionMotion, type SelectionBox } from './selectionMotion'
+import { selectionMotion, type SelectionAxis, type SelectionBox } from './selectionMotion'
 
 const SLIDE_MAX_MS = 220
 const SLIDE_EASING = 'cubic-bezier(0.25, 0.1, 0.25, 1)'
@@ -13,6 +13,13 @@ interface Selection {
   structure: string
 }
 
+export interface SelectionSlideOptions {
+  axis?: SelectionAxis
+  findRow?: (container: HTMLElement, tabId: string) => HTMLElement | null
+  ghostClassName?: string
+  ghostPart?: string | null
+}
+
 interface Slide {
   ghosts: HTMLElement[]
   moving: HTMLElement | null
@@ -20,7 +27,7 @@ interface Slide {
   animations: Animation[]
 }
 
-function queryRow(container: HTMLElement, tabId: string): HTMLElement | null {
+function defaultFindRow(container: HTMLElement, tabId: string): HTMLElement | null {
   return container.querySelector<HTMLElement>(`[data-testid="tab-row"][data-line-id="${CSS.escape(tabId)}"]`)
 }
 
@@ -35,10 +42,12 @@ function visibleBox(ghost: HTMLElement): SelectionBox {
   return { top: ghost.offsetTop + shift.y, left: ghost.offsetLeft + shift.x, width: ghost.offsetWidth, height: ghost.offsetHeight }
 }
 
-function createGhost(box: SelectionBox): HTMLElement {
+function createGhost(box: SelectionBox, options: SelectionSlideOptions): HTMLElement {
   const ghost = document.createElement('div')
-  ghost.className = 'tab-row active tab-selection-ghost'
-  ghost.dataset.part = 'tab-row'
+  ghost.className = options.ghostClassName ?? 'tab-row active tab-selection-ghost'
+  if (options.ghostPart !== null) {
+    ghost.dataset.part = options.ghostPart ?? 'tab-row'
+  }
   ghost.dataset.active = 'true'
   ghost.setAttribute('aria-hidden', 'true')
   Object.assign(ghost.style, { top: `${box.top}px`, left: `${box.left}px`, width: `${box.width}px`, height: `${box.height}px` })
@@ -62,26 +71,50 @@ function endSlide(slide: Slide): void {
   restyleWithoutTransition(slide.target)
 }
 
-function slideSelection(container: HTMLElement, target: HTMLElement, from: SelectionBox, to: SelectionBox, duration: number): Slide {
-  const ghost = createGhost(to)
+function slideSelection(
+  container: HTMLElement,
+  target: HTMLElement,
+  from: SelectionBox,
+  to: SelectionBox,
+  duration: number,
+  axis: SelectionAxis,
+  options: SelectionSlideOptions
+): Slide {
+  const ghost = createGhost(to, options)
   container.prepend(ghost)
-  const animation = ghost.animate(
-    [{ transform: `translateY(${from.top - to.top}px)` }, { transform: 'translateY(0px)' }],
-    { duration, easing: SLIDE_EASING }
-  )
+  let keyframes: Keyframe[]
+  if (axis === 'horizontal') {
+    keyframes = [{ transform: `translateX(${from.left - to.left}px)` }, { transform: 'translateX(0px)' }]
+  } else {
+    keyframes = [{ transform: `translateY(${from.top - to.top}px)` }, { transform: 'translateY(0px)' }]
+  }
+  const animation = ghost.animate(keyframes, { duration, easing: SLIDE_EASING })
   return { ghosts: [ghost], moving: ghost, target, animations: [animation] }
 }
 
-function fadeSelection(container: HTMLElement, target: HTMLElement, from: SelectionBox, to: SelectionBox): Slide {
-  const leaving = createGhost(from)
-  const entering = createGhost(to)
+function fadeSelection(
+  container: HTMLElement,
+  target: HTMLElement,
+  from: SelectionBox,
+  to: SelectionBox,
+  options: SelectionSlideOptions
+): Slide {
+  const leaving = createGhost(from, options)
+  const entering = createGhost(to, options)
   container.prepend(leaving, entering)
   const timing: KeyframeAnimationOptions = { duration: FADE_MS, easing: 'ease', fill: 'forwards' }
   const animations = [leaving.animate([{ opacity: 1 }, { opacity: 0 }], timing), entering.animate([{ opacity: 0 }, { opacity: 1 }], timing)]
   return { ghosts: [leaving, entering], moving: null, target, animations }
 }
 
-export function useSelectionSlide(ref: RefObject<HTMLElement | null>, activeId: string | null, structure: string): void {
+export function useSelectionSlide(
+  ref: RefObject<HTMLElement | null>,
+  activeId: string | null,
+  structure: string,
+  options: SelectionSlideOptions = {}
+): void {
+  const axis = options.axis ?? 'vertical'
+  const findRow = options.findRow ?? defaultFindRow
   const previousRef = useRef<Selection | null>(null)
   const slideRef = useRef<Slide | null>(null)
 
@@ -95,7 +128,7 @@ export function useSelectionSlide(ref: RefObject<HTMLElement | null>, activeId: 
       sourceId = previous.activeId
     }
     if (container && sourceId && activeId) {
-      target = queryRow(container, activeId)
+      target = findRow(container, activeId)
       target?.setAttribute('data-selection-arriving', '')
     }
 
@@ -111,7 +144,7 @@ export function useSelectionSlide(ref: RefObject<HTMLElement | null>, activeId: 
     if (!container || !sourceId || !target) {
       return
     }
-    const source = queryRow(container, sourceId)
+    const source = findRow(container, sourceId)
     if (!source || source.offsetHeight === 0 || target.offsetHeight === 0 || getDraggingTab() || prefersReducedMotion()) {
       restyleWithoutTransition(target)
       return
@@ -124,12 +157,17 @@ export function useSelectionSlide(ref: RefObject<HTMLElement | null>, activeId: 
     }
     const from = interrupted ?? rowBox(container, source)
     const to = rowBox(container, target)
-    const gap = Number.parseFloat(getComputedStyle(target.parentElement ?? container).rowGap) || 0
+    const parentStyle = getComputedStyle(target.parentElement ?? container)
+    let gapValue = parentStyle.rowGap
+    if (axis === 'horizontal') {
+      gapValue = parentStyle.columnGap
+    }
+    const gap = Number.parseFloat(gapValue) || 0
     let slide: Slide
-    if (selectionMotion(from, to, gap) === 'slide') {
-      slide = slideSelection(container, target, from, to, duration)
+    if (selectionMotion(from, to, gap, axis) === 'slide') {
+      slide = slideSelection(container, target, from, to, duration, axis, options)
     } else {
-      slide = fadeSelection(container, target, rowBox(container, source), to)
+      slide = fadeSelection(container, target, rowBox(container, source), to, options)
     }
     slideRef.current = slide
     slide.animations[0].onfinish = () => {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
@@ -6,11 +6,18 @@ import { t } from '@/shared/renderer/i18n'
 import { StripTab, type StripDropTarget } from './StripTab'
 import { getDraggingTab, setDraggingTab } from './drag'
 import { nextSiblingId, sortedTabs } from './tabList'
+import { useSelectionSlide, type SelectionSlideOptions } from './useSelectionSlide'
 
 interface Props {
   view: ViewState
   spaceId: string
   defaultProfileId: string
+}
+
+const STRIP_SELECTION_OPTIONS: SelectionSlideOptions = {
+  axis: 'horizontal',
+  findRow: (container, tabId) => container.querySelector<HTMLElement>(`[data-strip-tab="${CSS.escape(tabId)}"]`),
+  ghostClassName: 'strip-tab active tab-selection-ghost'
 }
 
 function revealBehavior(): ScrollBehavior {
@@ -41,11 +48,30 @@ export function TabStrip({ view, spaceId, defaultProfileId }: Props): ReactNode 
   const [overflowLeft, setOverflowLeft] = useState(false)
   const [overflowRight, setOverflowRight] = useState(false)
   const viewportRef = useRef<HTMLDivElement | null>(null)
+  const innerRef = useRef<HTMLDivElement | null>(null)
 
   const regular = sortedTabs(view, (tabId) => {
     const placement = view.placements[tabId]
     return placement.kind === 'regular' && placement.spaceId === spaceId
   })
+  const structureSignature = useMemo(() => {
+    const parts: string[] = [spaceId]
+    for (const folder of view.folders) {
+      if (folder.spaceId !== spaceId) {
+        continue
+      }
+      parts.push(`f:${folder.id}:${folder.parentId ?? ''}:${folder.order}:${folder.collapsed ? '1' : '0'}`)
+    }
+    for (const [tabId, placement] of Object.entries(view.placements)) {
+      if (placement.kind === 'essential' || placement.spaceId !== spaceId || !view.tabs[tabId]) {
+        continue
+      }
+      parts.push(`t:${tabId}:${placement.kind}:${placement.folderId ?? ''}:${placement.order}`)
+    }
+    parts.sort()
+    return parts.join('|')
+  }, [spaceId, view.folders, view.placements, view.tabs])
+  useSelectionSlide(innerRef, view.activeTabId, structureSignature, STRIP_SELECTION_OPTIONS)
 
   const updateOverflow = useCallback(() => {
     const element = viewportRef.current
@@ -164,7 +190,7 @@ export function TabStrip({ view, spaceId, defaultProfileId }: Props): ReactNode 
         data-testid="strip-tabs"
         onScroll={updateOverflow}
       >
-        <div className="strip-tabs-inner">
+        <div className="strip-tabs-inner" ref={innerRef}>
           {regular.map((tab) => (
             <StripTab
               key={tab.record.id}

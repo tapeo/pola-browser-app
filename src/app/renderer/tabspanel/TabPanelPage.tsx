@@ -601,13 +601,13 @@ function TabPanelContent({ view, panel }: { view: ViewState; panel: TabSpanelVie
               </span>
               <span className="tabspanel-row-title">{title}</span>
               <TabAudioBadge view={view} tab={tab} variant="row" />
-              {showAction ? (
-                <span
-                  className="tabspanel-row-action"
-                  onClick={(event) => {
-                    event.stopPropagation()
-                  }}
-                >
+              <span
+                className="tabspanel-row-action"
+                onClick={(event) => {
+                  event.stopPropagation()
+                }}
+              >
+                {showAction ? (
                   <IconButton
                     small
                     icon={actionIcon}
@@ -615,8 +615,8 @@ function TabPanelContent({ view, panel }: { view: ViewState; panel: TabSpanelVie
                     title={actionLabel}
                     onClick={() => void invoke(actionCommand, { tabId: id })}
                   />
-                </span>
-              ) : null}
+                ) : null}
+              </span>
             </div>
           )
         })}
