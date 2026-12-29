@@ -119,7 +119,7 @@ The store (`src/shared/main/store.ts`) holds one slice per feature, each with a 
 |---|---|---|
 | `appearance` | appearance | unsaved runtime: dark theme and current system colors |
 | `themes` | themes | appearance mode, light and dark theme ids |
-| `settings` | shell | language, search engine, custom URL, download folder, download prompt, sidebar width |
+| `settings` | shell | language, search engine, custom URL, download folder, download prompt, sidebar width, tab layout (`sidebar` or `top`) |
 | `profiles` | profiles | profiles (id, name, emoji, color, date) |
 | `siteProfiles` | profiles | `rules`: site (exact host without `www.`, with the port) → profile id. Rules of missing profiles are ignored and pruned at startup and on delete. Not synced: `validateEnvelope` requires every synced slice, so adding one would reject existing Drive copies |
 | `permissions` | permissions | decisions per profile → origin → permission key (`camera`, `microphone`, `notifications`, `geolocation`, `clipboard-read`, `display-capture`); v1 `media` migrates to camera and microphone; private decisions live in memory until the private session ends |
@@ -167,6 +167,8 @@ Placements live in `spaces`, so `tabs` knows nothing about spaces. Runtime state
 - motion: `LayoutMotionController` (`src/shared/main/layoutMotion.ts`) runs one shared 16 ms clock in `LayoutRegistry` for two tracks, `sidebar` and `panel` (`200 ms` open, `160 ms` close, `--ease-swift`, integer-pixel dedup, retarget from the live value with `80 ms` floor). `refresh({ animate: true })` starts or retargets tracks for sidebar visibility, holds and panel open close; width drags, window resize, HTML fullscreen, theme side flips and instant mode snap. Each frame `app/main` sends a `layout-frame` event on `pola:ui` only to the main window, and the sidebar renderer writes CSS custom properties (`--sidebar-live-width`, `--sidebar-live-inset`, `--sidebar-content-opacity`, `--panel-live-width`, `--panel-content-opacity`, `--tab-live-left`, `--tab-live-right`) without React re-renders or store writes; a full `pola:view` update fires at start and settle. Sidebar and panel headers slide full width with a clipped drawer; `WebContentsView` bounds follow the same live widths (flush-right panel view keeps target width and slides offscreen, right-sidebar themes clip it to the live width; panel resizer and sidebar resizer hide while animating). On macOS the traffic lights follow the sidebar, top left for a left sidebar and top right for a right one, and are shown once the live sidebar width reaches `80`. `configureMotion` in `startShell` snaps when `prefersReducedMotion` or `POLA_E2E=1` without `POLA_E2E_MOTION=1`;
 - HTML5 full screen: the tab view fills the whole window and the renderer hides the sidebar.
 
+
+With `settings.tabLayout === 'top'` the sidebar is off in the layout: the `left` region is 0, `chrome-top` is `TOP_TABS_CHROME_HEIGHT` (80 px, 40 for the tab strip and 40 for the toolbar), `sidebarShown` is always false (also during `tab-drag`, which skips the sidebar hold) and the edge peek is disabled. macOS keeps the traffic lights top left; Windows and Linux keep the native controls at the top right inside the first row. Spaces and folders in the top bar use native menus through the commands `spaces.switchMenu`, `spaces.folderMenu` and `tabs.listMenu`, because an HTML popover would sit behind the `WebContentsView` of the page. `shell.toggleTabLayout` toggles the setting.
 
 ## Localization
 

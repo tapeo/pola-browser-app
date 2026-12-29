@@ -4,6 +4,7 @@ import { Sidebar } from './Sidebar'
 import '@/shared/renderer/ui/tokens.css'
 import '@/shared/renderer/ui/ui.css'
 import './sidebar.css'
+import './topbar.css'
 
 applyPlatformAttribute()
 

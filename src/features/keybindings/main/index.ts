@@ -333,6 +333,7 @@ function rebuildMenu(): void {
           { type: 'separator' },
           makeItem('reader.toggle'),
           makeItem('shell.toggleSidebar'),
+          makeItem('shell.toggleTabLayout'),
           makeItem('sidePanel.toggle'),
           makeItem('media.pip'),
           makeItem('downloads.togglePanel'),

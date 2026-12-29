@@ -2,7 +2,7 @@ import { platformCapabilities, platformCopy, type PolaPlatform } from '@/shared/
 import { translate, type Locale } from '@/shared/common/i18n'
 import type { OnboardingStep } from './types'
 
-export const WELCOME_STEP_COUNT = 4
+export const WELCOME_STEP_COUNT = 5
 
 export function onboardingStepsFor(platform: PolaPlatform = 'darwin', locale: Locale = 'en'): readonly OnboardingStep[] {
   const copy = platformCopy(platform, locale)
@@ -27,6 +27,12 @@ export function onboardingStepsFor(platform: PolaPlatform = 'darwin', locale: Lo
       title: translate(locale, 'Welcome to Pola'),
       body: translate(locale, 'Bring over the spaces, tabs and bookmarks you already use. Nothing in your other browser is changed, and tabs load only when you open them.'),
       note: translate(locale, 'Pola imports from {browsers}. You can import later in Settings › Import.', { browsers: importBrowsers })
+    },
+    {
+      id: 'tab-layout',
+      title: translate(locale, 'Choose the tab style'),
+      body: translate(locale, 'Tabs can sit in the sidebar or in a bar at the top of the window, like Chrome. You can change this later in Settings › Appearance.'),
+      note: translate(locale, 'The sidebar keeps pinned tabs and folders down the side. The top bar keeps them across the top.')
     },
     {
       id: 'theme',

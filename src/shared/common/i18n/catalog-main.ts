@@ -274,5 +274,10 @@ export const mainMessages = {
   Navigation: { en: 'Navigation', it: 'Navigazione', fr: 'Navigation', de: 'Navigation', es: 'Navegación' },
   Find: { en: 'Find', it: 'Trova', fr: 'Recherche', de: 'Suchen', es: 'Buscar' },
   Media: { en: 'Media', it: 'Media', fr: 'Médias', de: 'Medien', es: 'Medios' },
-  Pola: { en: 'Pola', it: 'Pola', fr: 'Pola', de: 'Pola', es: 'Pola' }
+  Pola: { en: 'Pola', it: 'Pola', fr: 'Pola', de: 'Pola', es: 'Pola' },
+  'Show tabs at the top': { en: 'Show tabs at the top', it: 'Mostra le schede in alto', fr: 'Afficher les onglets en haut', de: 'Tabs oben anzeigen', es: 'Mostrar las pestañas arriba' },
+  'Folder tabs menu': { en: 'Folder tabs menu', it: 'Menu schede della cartella', fr: 'Menu des onglets du dossier', de: 'Ordner-Tabs-Menü', es: 'Menú de pestañas de la carpeta' },
+  'All tabs menu': { en: 'All tabs menu', it: 'Menu di tutte le schede', fr: 'Menu de tous les onglets', de: 'Alle-Tabs-Menü', es: 'Menú de todas las pestañas' },
+  'Empty folder': { en: 'Empty folder', it: 'Cartella vuota', fr: 'Dossier vide', de: 'Leerer Ordner', es: 'Carpeta vacía' },
+  'No tabs in this space': { en: 'No tabs in this space', it: 'Nessuna scheda in questo spazio', fr: 'Aucun onglet dans cet espace', de: 'Keine Tabs in diesem Bereich', es: 'No hay pestañas en este espacio' },
 } satisfies Record<string, Translation>

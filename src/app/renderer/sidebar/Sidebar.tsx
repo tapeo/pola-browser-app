@@ -21,6 +21,7 @@ import { EmptyMemoryHint } from '@/features/memory/renderer'
 import { LicenseNotice } from '@/features/license/renderer'
 import { UpdateNotice } from '@/features/updater/renderer'
 import { useLaunchGlow } from './useLaunchGlow'
+import { TopBar } from './TopBar'
 import { useLayoutMotion } from './useLayoutMotion'
 
 function startSidebarResize(event: React.MouseEvent<HTMLDivElement>, width: number, side: 'left' | 'right'): void {
@@ -271,12 +272,17 @@ function SidebarContent({ view }: { view: ViewState }) {
   if (view.htmlFullScreen) {
     return <div className="app-root fullscreen" />
   }
-  const hasTopTitleBar = (view.windowChromeTop ?? 0) > 0
+  const topTabs = view.settings.tabLayout === 'top'
+  const hasTopTitleBar = !topTabs && (view.windowChromeTop ?? 0) > 0
   const licenseCardActive = view.license?.status === 'trial_expired' || view.license?.status === 'revoked'
 
   let rootClassName = 'app-root'
-  if (!motion.sidebarMounted) {
+  if (!motion.sidebarMounted && !topTabs) {
     rootClassName = 'app-root sidebar-hidden'
+  }
+  let tabLayout: 'top' | 'sidebar' = 'sidebar'
+  if (topTabs) {
+    tabLayout = 'top'
   }
   if (privateBrowsing) {
     rootClassName += ' private-browsing'
@@ -315,7 +321,7 @@ function SidebarContent({ view }: { view: ViewState }) {
   }
   let sidebarAside: ReactNode = null
   let sidebarResizer: ReactNode = null
-  if (motion.sidebarMounted) {
+  if (motion.sidebarMounted && !topTabs) {
     let sidebarOrder: readonly SidebarBlockName[] = DEFAULT_SIDEBAR_ORDER
     let hiddenParts: readonly HideablePartName[] = []
     if (view.themes) {
@@ -348,7 +354,7 @@ function SidebarContent({ view }: { view: ViewState }) {
       </aside>
     )
   }
-  if (sidebarShown && !motion.sidebarAnimating) {
+  if (sidebarShown && !motion.sidebarAnimating && !topTabs) {
     sidebarResizer = (
       <div
         className="sidebar-resizer"
@@ -387,6 +393,7 @@ function SidebarContent({ view }: { view: ViewState }) {
   return (
     <div
       className={rootClassName}
+      data-tab-layout={tabLayout}
       data-sidebar-animating={sidebarAnimatingAttr}
       data-sidebar-closing={sidebarClosingAttr}
       data-panel-animating={panelAnimatingAttr}
@@ -394,6 +401,7 @@ function SidebarContent({ view }: { view: ViewState }) {
       data-private={privateAttr}
     >
       {topTitleBar}
+      {topTabs ? <TopBar view={view} /> : null}
       {sidebarAside}
       {sidebarResizer}
       {contentPlaceholder}

@@ -7,12 +7,12 @@ const ONBOARDING_STEPS = onboardingStepsFor('darwin')
 const ALLOWED_CAPITALS = ['Pola', 'Zen', 'Safari', 'Settings', 'Mac']
 
 describe('onboarding steps', () => {
-  it('has four steps in order with unique ids', () => {
+  it('has five steps in order with unique ids', () => {
     expect(ONBOARDING_STEPS).toHaveLength(WELCOME_STEP_COUNT)
-    expect(WELCOME_STEP_COUNT).toBe(4)
-    expect(ONBOARDING_STEPS.map((step) => step.id)).toEqual(['import', 'theme', 'extensions', 'default-browser'])
+    expect(WELCOME_STEP_COUNT).toBe(5)
+    expect(ONBOARDING_STEPS.map((step) => step.id)).toEqual(['import', 'tab-layout', 'theme', 'extensions', 'default-browser'])
     const ids = new Set(ONBOARDING_STEPS.map((step) => step.id))
-    expect(ids.size).toBe(4)
+    expect(ids.size).toBe(5)
   })
 
   it('uses no dashes in any string', () => {
@@ -47,7 +47,8 @@ describe('onboarding steps', () => {
     expect(ONBOARDING_STEPS[0].note).toContain('Chrome')
     expect(ONBOARDING_STEPS[1].note).not.toBeNull()
     expect(ONBOARDING_STEPS[2].note).not.toBeNull()
-    expect(ONBOARDING_STEPS[3].note).toContain('Settings › Statistics')
+    expect(ONBOARDING_STEPS[3].note).not.toBeNull()
+    expect(ONBOARDING_STEPS[4].note).toContain('Settings › Statistics')
   })
 
   it('offers recommended extensions with valid unique ids and clean copy', () => {
@@ -71,8 +72,8 @@ describe('onboarding steps', () => {
     const winSteps = onboardingStepsFor('win32')
     expect(winSteps[0].note).not.toContain('Safari')
     expect(winSteps[0].note).toContain('Arc')
-    expect(winSteps[1].body).toContain('Windows appearance')
-    expect(winSteps[3].note).toContain('this PC')
+    expect(winSteps[2].body).toContain('Windows appearance')
+    expect(winSteps[4].note).toContain('this PC')
   })
 
   it('omits Arc and Safari on Linux', () => {
@@ -80,7 +81,7 @@ describe('onboarding steps', () => {
     expect(linuxSteps[0].note).toContain('Zen Browser and Chrome')
     expect(linuxSteps[0].note).not.toContain('Arc')
     expect(linuxSteps[0].note).not.toContain('Safari')
-    expect(linuxSteps[1].body).toContain('Linux appearance')
-    expect(linuxSteps[3].note).toContain('this computer')
+    expect(linuxSteps[2].body).toContain('Linux appearance')
+    expect(linuxSteps[4].note).toContain('this computer')
   })
 })

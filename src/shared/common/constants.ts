@@ -25,6 +25,7 @@ export const PANEL_MIN_WIDTH = 260
 export const PANEL_MAX_WIDTH = 900
 export const PANEL_HEADER_HEIGHT = 36
 export const WINDOWS_TITLEBAR_HEIGHT = 32
+export const TOP_TABS_CHROME_HEIGHT = 80
 export const PANEL_RESIZER_WIDTH = 6
 export const SIDEBAR_PEEK_EDGE_WIDTH = 6
 export const SIDEBAR_PEEK_DWELL_MS = 150

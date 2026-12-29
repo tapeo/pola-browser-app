@@ -10,12 +10,16 @@ import type { OnboardingOutcome, OnboardingStepId } from '../shared/types'
 import { DefaultBrowserStep } from './DefaultBrowserStep'
 import { ExtensionsStep } from './ExtensionsStep'
 import { ImportStep } from './ImportStep'
+import { TabLayoutStep } from './TabLayoutStep'
 import { ThemeStep } from './ThemeStep'
 import './onboarding.css'
 
 function StepContent({ id, view }: { id: OnboardingStepId; view: ViewState }): ReactNode {
   if (id === 'import') {
     return <ImportStep />
+  }
+  if (id === 'tab-layout') {
+    return <TabLayoutStep view={view} />
   }
   if (id === 'theme') {
     return <ThemeStep view={view} />

@@ -1,8 +1,15 @@
 import type { ReactNode } from 'react'
-import type { ViewState } from '@/shared/common/types'
+import type { TabLayout, ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
 import { t } from '@/shared/renderer/i18n'
 import { FormGroup, FormRow, PopUpButton, Switch } from '@/shared/renderer/ui/components'
+
+function tabLayoutFromValue(value: string): TabLayout {
+  if (value === 'top') {
+    return 'top'
+  }
+  return 'sidebar'
+}
 
 export function ThemeModeRow({ view }: { view: ViewState }): ReactNode {
   const themesView = view.themes
@@ -10,6 +17,10 @@ export function ThemeModeRow({ view }: { view: ViewState }): ReactNode {
     return null
   }
   const applied = themesView.themes.find((theme) => theme.id === themesView.resolvedId)
+  let tabLayoutValue: TabLayout = 'sidebar'
+  if (view.settings.tabLayout === 'top') {
+    tabLayoutValue = 'top'
+  }
   let customCssSub = t('Lets themes add textures, borders and other styling with CSS. Turn it off if a theme makes Pola hard to use.')
   if (!themesView.customCss) {
     customCssSub = t('Off: themes use only their colors, sizes and fonts.')
@@ -28,6 +39,21 @@ export function ThemeModeRow({ view }: { view: ViewState }): ReactNode {
           <option value="system">{t('Match system')}</option>
           <option value="light">{t('Always light')}</option>
           <option value="dark">{t('Always dark')}</option>
+        </PopUpButton>
+      </FormRow>
+      <FormRow
+        label={t('Tab position')}
+        sub={t('Show tabs in a bar at the top of the window instead of the sidebar.')}
+      >
+        <PopUpButton
+          aria-label={t('Tab position')}
+          value={tabLayoutValue}
+          onChange={(event) =>
+            void invoke('shell.updateSettings', { patch: { tabLayout: tabLayoutFromValue(event.target.value) } })
+          }
+        >
+          <option value="sidebar">{t('Sidebar')}</option>
+          <option value="top">{t('At the top')}</option>
         </PopUpButton>
       </FormRow>
       <FormRow label={t('Custom theme CSS')} sub={customCssSub}>

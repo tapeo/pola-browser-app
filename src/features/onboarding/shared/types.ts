@@ -11,7 +11,7 @@ export interface OnboardingState {
   updatedAt: number | null
 }
 
-export type OnboardingStepId = 'import' | 'theme' | 'extensions' | 'default-browser'
+export type OnboardingStepId = 'import' | 'tab-layout' | 'theme' | 'extensions' | 'default-browser'
 
 export interface OnboardingStep {
   id: OnboardingStepId

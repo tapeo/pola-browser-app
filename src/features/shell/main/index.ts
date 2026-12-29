@@ -1,11 +1,11 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { BrowserWindow, app, dialog, nativeTheme, shell, systemPreferences } from 'electron'
 import { z } from 'zod'
-import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, SIDEBAR_TRAFFIC_LIGHTS_MIN_WIDTH } from '@/shared/common/constants'
-import { languageSettingSchema, downloadPromptSchema, migrateSettingsSlice, settingsSchema } from '@/shared/common/settings'
+import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, SIDEBAR_TRAFFIC_LIGHTS_MIN_WIDTH, TOP_TABS_CHROME_HEIGHT } from '@/shared/common/constants'
+import { languageSettingSchema, downloadPromptSchema, migrateSettingsSlice, settingsSchema, tabLayoutSchema } from '@/shared/common/settings'
 import { resolveLocale } from '@/shared/common/i18n'
 import { setMainLocale, t } from '@/shared/main/i18n'
-import type { Settings, WindowMaterial } from '@/shared/common/types'
+import type { Settings, TabLayout, WindowMaterial } from '@/shared/common/types'
 import { createDefaultWindowState, windowStateSchema, type WindowState } from '@/shared/common/window-state'
 import { mainOutPath } from '@/shared/main/app-paths'
 import { backgroundWindowOptions, isBackgroundWindows, presentWindow } from '@/shared/main/background-windows'
@@ -304,6 +304,10 @@ function readSettings(): Settings {
   return data
 }
 
+function usesTopTabs(): boolean {
+  return readSettings().tabLayout === 'top'
+}
+
 function updateWindowState(mutate: (state: WindowState) => void): void {
   if (!windowStateHandle) {
     return
@@ -350,7 +354,11 @@ export function updateSettings(patch: Partial<Settings>): void {
       draft.sidebarWidth = SIDEBAR_MAX_WIDTH
     }
   })
-  ctxRef?.layout.refresh({ animate: patch.sidebarVisible !== undefined })
+  let animate = false
+  if (patch.sidebarVisible !== undefined && patch.tabLayout === undefined) {
+    animate = true
+  }
+  ctxRef?.layout.refresh({ animate })
   onSidebarPeekSettingsChange()
   if (patch.language !== undefined) {
     applyLocaleFromSettings()
@@ -621,8 +629,18 @@ export function registerShell(ctx: FeatureContext): void {
     schema: windowStateSchema,
     createDefault: createDefaultWindowState
   })
-  ctx.layout.registerRegion('chrome-top', () => shellWindowDriver.topChromeHeight())
-  ctx.layout.registerRegion('left', () => readSettings().sidebarWidth)
+  ctx.layout.registerRegion('chrome-top', () => {
+    if (usesTopTabs()) {
+      return TOP_TABS_CHROME_HEIGHT
+    }
+    return shellWindowDriver.topChromeHeight()
+  })
+  ctx.layout.registerRegion('left', () => {
+    if (usesTopTabs()) {
+      return 0
+    }
+    return readSettings().sidebarWidth
+  })
   ctx.events.on('theme.updated', updateWindowThemeFromEvent)
   ctx.events.on('locale.updated', () => {
     shellWindowDriver.installAppActions({
@@ -653,9 +671,9 @@ export function registerShell(ctx: FeatureContext): void {
     settings: readSettings(),
     homeDir: app.getPath('home'),
     htmlFullScreen: isHtmlFullScreen(),
-    windowChromeTop: shellWindowDriver.topChromeHeight(),
+    windowChromeTop: usesTopTabs() ? TOP_TABS_CHROME_HEIGHT : shellWindowDriver.topChromeHeight(),
     nativeBackdrop: shellWindowDriver.supportsNativeBackdrop(),
-    sidebarShown: readSettings().sidebarVisible || ctx.layout.isSidebarHeld(),
+    sidebarShown: !usesTopTabs() && (readSettings().sidebarVisible || ctx.layout.isSidebarHeld()),
     sidebarPeek: isSidebarPeeking(),
     settingsSection,
     settingsSectionRequest,
@@ -722,11 +740,30 @@ export function registerShell(ctx: FeatureContext): void {
         statisticsEnabled: z.boolean().optional(),
         historyEnabled: z.boolean().optional(),
         essentialsSiteColors: z.boolean().optional(),
-        launchGlow: z.boolean().optional()
+        launchGlow: z.boolean().optional(),
+        tabLayout: tabLayoutSchema.optional()
       })
     }),
     run: (args) => {
       updateSettings(args.patch)
+      return true
+    }
+  })
+  ctx.commands.register({
+    id: 'shell.toggleTabLayout',
+    title: 'Show tabs at the top',
+    category: 'Pola',
+    scope: 'browser',
+    schema: z.undefined(),
+    run: () => {
+      if (isHtmlFullScreen()) {
+        return false
+      }
+      let next: TabLayout = 'top'
+      if (readSettings().tabLayout === 'top') {
+        next = 'sidebar'
+      }
+      updateSettings({ tabLayout: next })
       return true
     }
   })
@@ -743,7 +780,8 @@ export function registerShell(ctx: FeatureContext): void {
       const settings = readSettings()
       const instantForTests = process.env.POLA_E2E === '1' && process.env.POLA_E2E_MOTION !== '1'
       const fullScreen = window.isFullScreen() || windowStateHandle?.get().fullScreen === true
-      return claimLaunchGlow(args.ready && settings.launchGlow !== false && settings.sidebarVisible && !fullScreen && !instantForTests)
+      const launchVisible = settings.tabLayout !== 'top' && settings.sidebarVisible
+      return claimLaunchGlow(args.ready && settings.launchGlow !== false && launchVisible && !fullScreen && !instantForTests)
     }
   })
   ctx.commands.register({
@@ -811,6 +849,7 @@ export function registerShell(ctx: FeatureContext): void {
   registerSidebar(ctx, {
     isHtmlFullScreen,
     isSidebarVisible: () => readSettings().sidebarVisible,
+    isTopTabs: () => usesTopTabs(),
     setSidebarVisible: (visible) => updateSettings({ sidebarVisible: visible })
   })
   app.on('before-quit', () => {
@@ -930,8 +969,12 @@ export function createBrowserWindow(ctx: FeatureContext, options?: CreateBrowser
     }
     const { sidebarWidth, windowWidth } = ctx.layout.compute()
     const sidebarOpen = readSettings().sidebarVisible || ctx.layout.isSidebarHeld()
+    let shown = sidebarOpen && sidebarWidth >= SIDEBAR_TRAFFIC_LIGHTS_MIN_WIDTH
+    if (usesTopTabs()) {
+      shown = true
+    }
     shellWindowDriver.applySidebarTrafficLights(window, {
-      shown: sidebarOpen && sidebarWidth >= SIDEBAR_TRAFFIC_LIGHTS_MIN_WIDTH,
+      shown,
       side: ctx.layout.getSidebarPosition(),
       windowWidth
     })
@@ -1112,7 +1155,7 @@ export function startShell(ctx: FeatureContext): void {
     const window = getCurrentWindow()
     const entry = window ? entryFor(window) : null
     const htmlFullScreen = entry?.htmlFullScreen ?? false
-    const sidebarVisible = !htmlFullScreen && readSettings().sidebarVisible
+    const sidebarVisible = !htmlFullScreen && !usesTopTabs() && readSettings().sidebarVisible
     if (!window || window.isDestroyed()) {
       return { width: 1200, height: 800, htmlFullScreen, sidebarVisible }
     }
@@ -1140,7 +1183,7 @@ export function startShell(ctx: FeatureContext): void {
   setupSidebarPeek(ctx, {
     getWindow: getCurrentWindow,
     isHtmlFullScreen,
-    isSidebarVisible: () => readSettings().sidebarVisible,
+    isSidebarVisible: () => usesTopTabs() || readSettings().sidebarVisible,
     preloadPath: barePreloadPath,
     loadEdgeRenderer: (contents) => loadRendererContents(contents, 'sidebaredge'),
     registerRenderer: registerRendererContents,

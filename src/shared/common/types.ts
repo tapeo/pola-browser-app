@@ -372,10 +372,11 @@ export interface LinkPreviewView {
 
 export interface NewTabState {
   open: boolean
-  mode: 'new' | 'edit'
+  mode: 'new' | 'edit' | 'pinned'
   url: string
   requestId: number
   private: boolean
+  tabId: string | null
 }
 
 export interface DrmBrowserOption {

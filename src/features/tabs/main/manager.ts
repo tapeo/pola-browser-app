@@ -2166,6 +2166,25 @@ export class TabManager {
     return true
   }
 
+  async refreshPinnedIcon(tabId: string, url: string): Promise<void> {
+    const record = this.getRecord(tabId)
+    if (!record) {
+      return
+    }
+    const favicon = await this.resolveIcon(record.profileId, url, () => this.getRecord(tabId)?.pinnedUrl !== url)
+    const current = this.getRecord(tabId)
+    if (!current || current.pinnedUrl !== url) {
+      return
+    }
+    this.updateRecord(tabId, (draft) => {
+      draft.pinnedFavicon = favicon ?? ''
+      if (!this.getRuntime(tabId).loaded && draft.url === url && draft.favicon === '') {
+        draft.favicon = favicon ?? ''
+      }
+    })
+    this.ctx.ui.notify()
+  }
+
   async recoverTabsIcons(tabIds: string[]): Promise<void> {
     const groups = new Map<string, { profileId: string; sourceUrl: string; tabIds: string[] }>()
     for (const tabId of tabIds) {

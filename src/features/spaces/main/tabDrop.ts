@@ -9,6 +9,7 @@ import {
   focusMainContent,
   getCurrentWindowId,
   getMainWindow,
+  getSettings,
   loadRendererContents,
   registerRendererContents
 } from '@/features/shell/main'
@@ -383,7 +384,9 @@ export function setupTabDrop(ctx: FeatureContext, host: TabDropHost): void {
       if (dragTabId !== null) {
         endTabDrag()
       }
-      ctx.layout.setSidebarHold('tab-drag', true)
+      if (getSettings().tabLayout !== 'top') {
+        ctx.layout.setSidebarHold('tab-drag', true)
+      }
       dragTabId = args.tabId
       dragWindowId = getCurrentWindowId()
       attachDragWindow()

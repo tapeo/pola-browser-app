@@ -2,7 +2,7 @@ import { Menu, type MenuItemConstructorOptions } from 'electron'
 import { t } from '@/shared/main/i18n'
 import { z } from 'zod'
 import { MAX_CLOSED_TABS } from '@/shared/common/constants'
-import { isWebUrl, siteKey } from '@/shared/common/url'
+import { isWebUrl, resolveAddress, siteKey } from '@/shared/common/url'
 import { newId } from '@/shared/common/ids'
 import { isPrivateProfileId, PRIVATE_PROFILE_ID } from '@/shared/common/profiles'
 import type { Placement, Space, SpacesImport, TabKind, TabRecord } from '@/shared/common/types'
@@ -1029,12 +1029,34 @@ function restorePinnedUrl(tabId: string): boolean {
   return true
 }
 
-function setPinnedUrl(tabId: string): boolean {
+function setPinnedUrl(tabId: string, url?: string): boolean {
   const slice = getSpacesSlice()
   const placement = slice.placements[tabId]
   const record = getTabsSlice().tabs[tabId]
   if (!record || !placement || placement.kind === 'regular') {
     return false
+  }
+  if (url !== undefined) {
+    const nextUrl = resolveAddress(url)
+    if (!nextUrl) {
+      return false
+    }
+    const manager = getTabManager()
+    const wasOnPinnedUrl = record.url === record.pinnedUrl
+    const loaded = manager.getRuntime(tabId).loaded
+    manager.updateRecord(tabId, (draft) => {
+      draft.pinnedUrl = nextUrl
+      draft.pinnedFavicon = ''
+      if (!loaded && wasOnPinnedUrl) {
+        draft.url = nextUrl
+        draft.history = null
+        draft.title = ''
+        draft.favicon = ''
+      }
+    })
+    void manager.refreshPinnedIcon(tabId, nextUrl)
+    ctxRef?.ui.notify()
+    return true
   }
   if (record.url === record.pinnedUrl) {
     return true
@@ -1205,6 +1227,7 @@ function showTabContextMenu(tabId: string): void {
     loaded: runtime.loaded,
     canResetPinnedUrl: Boolean(record && record.pinnedUrl && record.url !== record.pinnedUrl),
     canSetPinnedUrl: Boolean(record && record.url && record.url !== record.pinnedUrl),
+    canEditPinnedUrl: Boolean(record && record.pinnedUrl),
     canReloadIcon: Boolean(record && (record.url || record.pinnedUrl)),
     canOpenSiteSettings: Boolean(record && isWebUrl(record.url)),
     inOtherWindow: manager.isActiveInOtherWindow(tabId),
@@ -1789,8 +1812,8 @@ function registerSpaces(ctx: FeatureContext): void {
     id: 'tabs.setPinnedUrl',
     title: 'Use current page as pinned URL',
     category: 'Tabs',
-    schema: z.object({ tabId: z.string() }),
-    run: (args: { tabId: string }) => setPinnedUrl(args.tabId)
+    schema: z.object({ tabId: z.string(), url: z.string().optional() }),
+    run: (args: { tabId: string; url?: string }) => setPinnedUrl(args.tabId, args.url)
   })
   registerCommand({
     id: 'tabs.activateIndex',

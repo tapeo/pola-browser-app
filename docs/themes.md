@@ -399,6 +399,8 @@ Range errors and invalid values are reported as warnings and the token keeps its
 }
 ```
 
+In the top tab layout the bar is marked with the `sidebar` region and its controls keep the sidebar parts (`essentials`, `essential-tile`, `tab-row`, `folder-header`, `nav-row`, `url-bar`, `icon-button`), so the theme rules for the sidebar apply to the bar too. The scrolling strip does not carry `tab-list`, so structural sidebar rules for the tab list container (like the Glass scroll area) do not apply to it.
+
 Each region accepts `base`, `colors` and `metrics` with the same validation as the top level. Pola generates scoped CSS variables (`:root [data-region='sidebar'] { … }`) from them, so the theme keeps using tokens instead of hand-written CSS. Derived tokens follow the region: when a region changes a token another token depends on (`label-3`, `label-2`, `text-bg`, `separator`, `accent`, `essential-radius`, …), the dependent variables (`scrollbar-thumb`, `folder-icon`, `essential-border`, `panel-bg`, `essential-avatar-radius`, …) are re-emitted inside the region as `var(--token)`. A token the theme sets explicitly at the top level or in a variant is not re-emitted.
 
 ## Parts
