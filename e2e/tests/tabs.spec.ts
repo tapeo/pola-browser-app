@@ -708,3 +708,114 @@ test('favicon: shows a spinner while pending and a globe when there is no icon',
     await server.close()
   }
 })
+
+test('tab switch: a slow unloaded tab hides the previous page after the loading delay', async () => {
+  const server = await startServer()
+  const launched = await launchApp()
+  try {
+    const { page, view, app } = launched
+    const visible = (tabId: string) =>
+      app.evaluate((_electron, id) => {
+        const hook = (globalThis as Record<string, unknown>).__polaE2E as {
+          getTabManager: () => { runtimes: Map<string, { view: Electron.WebContentsView | null }> }
+        }
+        const entry = hook.getTabManager().runtimes.get(id)
+        return Boolean(entry?.view?.getVisible())
+      }, tabId) as Promise<boolean>
+    await invokeFromPage(page, 'tabs.create', { url: `${server.url}/page1` })
+    await waitFor(async () => {
+      const state = await view()
+      const ids = Object.keys(state.tabs)
+      return ids.length === 1 && state.tabs[ids[0]].runtime.loaded
+    })
+    const firstTab = Object.keys((await view()).tabs)[0]
+    await waitFor(async () => visible(firstTab), 3000)
+    const slowCreated = (await invokeFromPage(page, 'tabs.create', {
+      url: `${server.url}/slow-page?ms=900`,
+      background: true
+    })) as { ok: boolean; result: string }
+    const slowTab = slowCreated.result
+    expect(await visible(firstTab)).toBe(true)
+
+    await invokeFromPage(page, 'tabs.activate', { tabId: slowTab })
+    await waitFor(async () => !(await visible(firstTab)), 3000)
+    expect(await visible(slowTab)).toBe(false)
+    expect((await view()).tabs[slowTab].runtime.navigating).toBe(true)
+
+    await waitFor(async () => visible(slowTab), 5000)
+  } finally {
+    await launched.app.close()
+    await cleanupUserData(launched.userDataDir)
+    await server.close()
+  }
+})
+
+test('tab switch: switching away before the delay keeps the current page visible', async () => {
+  const server = await startServer()
+  const launched = await launchApp()
+  try {
+    const { page, view, app } = launched
+    const visible = (tabId: string) =>
+      app.evaluate((_electron, id) => {
+        const hook = (globalThis as Record<string, unknown>).__polaE2E as {
+          getTabManager: () => { runtimes: Map<string, { view: Electron.WebContentsView | null }> }
+        }
+        const entry = hook.getTabManager().runtimes.get(id)
+        return Boolean(entry?.view?.getVisible())
+      }, tabId) as Promise<boolean>
+    await invokeFromPage(page, 'tabs.create', { url: `${server.url}/page1` })
+    await waitFor(async () => {
+      const state = await view()
+      const ids = Object.keys(state.tabs)
+      return ids.length === 1 && state.tabs[ids[0]].runtime.loaded
+    })
+    const firstTab = Object.keys((await view()).tabs)[0]
+    await waitFor(async () => visible(firstTab), 3000)
+    const slowCreated = (await invokeFromPage(page, 'tabs.create', {
+      url: `${server.url}/slow-page?ms=1500`,
+      background: true
+    })) as { ok: boolean; result: string }
+    const slowTab = slowCreated.result
+
+    await invokeFromPage(page, 'tabs.activate', { tabId: slowTab })
+    await invokeFromPage(page, 'tabs.activate', { tabId: firstTab })
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    expect((await view()).activeTabId).toBe(firstTab)
+    expect(await visible(firstTab)).toBe(true)
+  } finally {
+    await launched.app.close()
+    await cleanupUserData(launched.userDataDir)
+    await server.close()
+  }
+})
+
+test('tab press: a primary press starts loading an unloaded tab without switching to it', async () => {
+  const server = await startServer()
+  const launched = await launchApp()
+  try {
+    const { page, view } = launched
+    await invokeFromPage(page, 'tabs.create', { url: `${server.url}/page1` })
+    await waitFor(async () => {
+      const state = await view()
+      const ids = Object.keys(state.tabs)
+      return ids.length === 1 && state.tabs[ids[0]].runtime.loaded
+    })
+    const firstTab = Object.keys((await view()).tabs)[0]
+    const backgroundCreated = (await invokeFromPage(page, 'tabs.create', {
+      url: `${server.url}/page2`,
+      background: true
+    })) as { ok: boolean; result: string }
+    const backgroundTab = backgroundCreated.result
+    await waitFor(async () => (await view()).tabs[backgroundTab].runtime.loaded === false)
+
+    await page.locator('[data-testid="tab-row"]').nth(1).dispatchEvent('pointerdown', { button: 0 })
+    await waitFor(async () => (await view()).tabs[backgroundTab].runtime.loaded === true)
+    const state = await view()
+    expect(state.activeTabId).toBe(firstTab)
+    expect(state.tabs[backgroundTab].runtime.loaded).toBe(true)
+  } finally {
+    await launched.app.close()
+    await cleanupUserData(launched.userDataDir)
+    await server.close()
+  }
+})

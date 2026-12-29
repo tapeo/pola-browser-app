@@ -72,6 +72,13 @@ export const pola = {
       returnByValue: true
     })
   },
+  async unloadTab(session, tabId) {
+    await session.sidebarCdp.send('Runtime.evaluate', {
+      expression: `window.pola.invoke("tabs.unload", { tabId: ${JSON.stringify(tabId)} })`,
+      awaitPromise: true,
+      returnByValue: true
+    })
+  },
   async closeTab(session, tabId) {
     await session.sidebarCdp
       .send('Runtime.evaluate', {

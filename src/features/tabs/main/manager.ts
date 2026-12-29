@@ -248,6 +248,7 @@ export class TabManager {
   private readonly warmGraceMs = 10000
   private spareViews = new Map<string, WebContentsView>()
   private spareTimers = new Map<string, ReturnType<typeof setTimeout>>()
+  private switchRevealTimer: ReturnType<typeof setTimeout> | null = null
   private siteRouting = new SiteRouting()
   private loadingBar: LoadingBarController
 
@@ -940,6 +941,7 @@ export class TabManager {
       return
     }
     this.destroying = true
+    this.cancelSwitchReveal()
     this.loadingBar.destroy()
     this.releaseSpareViews()
     for (const [tabId, entry] of [...this.runtimes]) {
@@ -1354,7 +1356,82 @@ export class TabManager {
     this.applyActiveTab(tabId)
   }
 
+  prepareTab(tabId: string): boolean {
+    const record = this.getRecord(tabId)
+    if (!record) {
+      return false
+    }
+    const entry = this.runtimes.get(tabId)
+    if (entry?.view) {
+      return false
+    }
+    return this.ensureView(tabId) !== null
+  }
+
+  preconnectTab(tabId: string): boolean {
+    const record = this.getRecord(tabId)
+    if (!record) {
+      return false
+    }
+    if (!isWebUrl(record.url)) {
+      return false
+    }
+    const entry = this.runtimes.get(tabId)
+    if (entry?.view) {
+      return false
+    }
+    getSession(record.profileId).preconnect({ url: record.url, numSockets: 1 })
+    return true
+  }
+
+  private cancelSwitchReveal(): void {
+    if (this.switchRevealTimer !== null) {
+      clearTimeout(this.switchRevealTimer)
+      this.switchRevealTimer = null
+    }
+  }
+
+  private scheduleSwitchReveal(tabId: string, entry: RuntimeEntry): void {
+    this.cancelSwitchReveal()
+    if (pageViewVisible(entry.pageLoad)) {
+      return
+    }
+    this.switchRevealTimer = setTimeout(
+      this.bound(() => {
+        this.switchRevealTimer = null
+        if (this.activeTabId !== tabId || this.runtimes.get(tabId) !== entry) {
+          return
+        }
+        if (pageViewVisible(entry.pageLoad)) {
+          return
+        }
+        this.hideBackgroundTabViews(tabId)
+        this.syncLoadingBar()
+      }),
+      LOADING_BAR_DELAY_MS
+    )
+  }
+
+  private hideBackgroundTabViews(activeTabId: string): void {
+    const previewId = this.getActivePreviewId()
+    for (const [tabId, entry] of this.runtimes) {
+      if (tabId === activeTabId || tabId === this.dockedTabId || tabId === previewId) {
+        continue
+      }
+      const view = entry.view
+      if (!view || this.isWebContentsDestroyed(view.webContents)) {
+        continue
+      }
+      try {
+        if (view.getVisible()) {
+          view.setVisible(false)
+        }
+      } catch {}
+    }
+  }
+
   applyActiveTab(tabId: string | null): void {
+    this.cancelSwitchReveal()
     if (tabId && !this.getRecord(tabId)) {
       tabId = null
     }
@@ -1414,6 +1491,7 @@ export class TabManager {
     } else if (view.getVisible()) {
       view.setVisible(false)
     }
+    this.scheduleSwitchReveal(tabId, entry)
     if (pageNavigating(entry.pageLoad) && !entry.barShown) {
       this.scheduleBarShow(tabId, entry)
     }

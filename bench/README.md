@@ -34,7 +34,7 @@ pnpm bench:report bench-results/<run>/ --out /tmp/report.html
 ## Suites
 
 - `launch`: cold and warm profile startup, first page DCL and paint from page beacons.
-- `tabs`: new tab DCL and paint, tab switch to first frame.
+- `tabs`: new tab DCL and paint, tab switch to first frame, unloaded tab to first paint (Pola only): the tab is unloaded with `tabs.unload` and then activated, with a 120 ms server delay on its page.
 - `local`: deterministic local pages L1 to L4, cold cache and cached variants.
 - `remote`: example remote sites, indicative only, not included by default.
 - `compute`: local JS compute, DOM layout and canvas/compositor frames.
@@ -63,4 +63,4 @@ pnpm bench:report bench-results/<run>/ --out /tmp/report.html
 
 ## Adding a browser
 
-Create `bench/browsers/<name>.mjs` exporting `id`, `name`, `locate()`, `binary()`, `version()`, `spawn()`, `openTab()`, `activateTab()` and `closeTab()`. Register it in `BROWSER_REGISTRY` in `bench/run.mjs` and add it to the default browser list if it belongs there.
+Create `bench/browsers/<name>.mjs` exporting `id`, `name`, `locate()`, `binary()`, `version()`, `spawn()`, `openTab()`, `activateTab()` and `closeTab()`, plus `unloadTab()` when the browser can unload a tab. Register it in `BROWSER_REGISTRY` in `bench/run.mjs` and add it to the default browser list if it belongs there.

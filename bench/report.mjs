@@ -117,7 +117,7 @@ export function renderReport(result) {
   const table = renderTable(result, browsers)
   const environment = renderEnvironment(result)
   const browserList = renderBrowserList(browsers, result)
-  const metricsNote = `Speedometer 3.1 requires network access and mostly reflects the bundled Chromium version. Memory is phys_footprint (Activity Monitor) summed over the browser process tree. Local pages are served deterministically by the suite; remote pages are indicative. Ardia runs with its bundled uBlock Origin MV2, Chrome has no extensions, Pola runs in the foreground with onboarding skipped via POLA_BENCH=1. Tab timings measure end-to-end page signals; action automation still differs between Pola commands and CDP targets, so see Method.`
+  const metricsNote = `Speedometer 3.1 requires network access and mostly reflects the bundled Chromium version. Memory is phys_footprint (Activity Monitor) summed over the browser process tree. Local pages are served deterministically by the suite; remote pages are indicative. Ardia runs with its bundled uBlock Origin MV2, Chrome has no extensions, Pola runs in the foreground with onboarding skipped via POLA_BENCH=1. Tab timings measure end-to-end page signals; action automation still differs between Pola commands and CDP targets, so see Method. The unloaded tab row runs only on Pola, the only selected browser with a tab unload command, and its page has a 120 ms server response delay.`
   const raw = renderRaw(result)
   return `<!doctype html>
 <html lang="en">

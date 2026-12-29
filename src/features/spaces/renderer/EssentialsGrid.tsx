@@ -10,6 +10,7 @@ import { TabAudioBadge, TabCountBadge, TabProfileEmoji, tabBadge, tabProfile } f
 import { useListMotion } from '@/shared/renderer/ui/useListMotion'
 import { essentialsOverflow } from './essentialsLayout'
 import { getDraggingTab, prepareTabDrag, setDraggingTab, subscribeDragging, useDraggingTab } from './drag'
+import { prewarmPointerDown, prewarmPointerEnter, prewarmPointerLeave } from './tabPrewarm'
 
 interface Props {
   view: ViewState
@@ -360,7 +361,12 @@ export function EssentialsGrid({ view }: Props) {
               aria-label={ariaLabel}
               title={tooltip}
               draggable
-              onPointerDown={prepareTabDrag}
+              onPointerEnter={() => prewarmPointerEnter(tab)}
+              onPointerLeave={() => prewarmPointerLeave(id)}
+              onPointerDown={(event) => {
+                prepareTabDrag()
+                prewarmPointerDown(event, tab)
+              }}
               onFocus={() => setFocusId(id)}
               onClick={() => void invoke('tabs.activate', { tabId: id })}
               onAuxClick={(event) => {

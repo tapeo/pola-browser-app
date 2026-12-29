@@ -13,6 +13,7 @@ import { TabIcon } from './TabIcon'
 import { dropMarkClass, dropMarkStyle } from './dropMark'
 import { getDraggingTab, prepareTabDrag, setDraggingTab, useDraggingTab } from './drag'
 import { tabAction } from './tabAction'
+import { prewarmPointerDown, prewarmPointerEnter, prewarmPointerLeave } from './tabPrewarm'
 
 export interface StripDropTarget {
   tabId: string
@@ -136,7 +137,12 @@ function StripTabComponent({
       data-unloaded={runtime.loaded ? 'false' : 'true'}
       title={tooltip}
       draggable
-      onPointerDown={prepareTabDrag}
+      onPointerEnter={() => prewarmPointerEnter(tab)}
+      onPointerLeave={() => prewarmPointerLeave(id)}
+      onPointerDown={(event) => {
+        prepareTabDrag()
+        prewarmPointerDown(event, tab)
+      }}
       onDragStart={(event: DragEvent) => {
         setDraggingTab(id)
         event.dataTransfer.effectAllowed = 'move'

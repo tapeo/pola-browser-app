@@ -71,7 +71,23 @@ async function runTabsSession(browser, server, sessionIndex, quick) {
     for (const connection of connections) {
       connection.cdp.close()
     }
-    return { newTabSamples, switchSamples }
+    const unloadedSamples = []
+    if (typeof browser.unloadTab === 'function') {
+      const token = `unloaded_${browser.id}_${sessionIndex}`
+      const tabId = await browser.openTab(session, `${server.baseUrl}/ready.html?id=${token}&delay=120`)
+      await server.waitBeacon(`paint_${token}`)
+      for (let index = 0; index < 10; index += 1) {
+        await browser.unloadTab(session, tabId)
+        const paint = server.waitBeacon(`paint_${token}`)
+        const startedAt = performance.now()
+        await browser.activateTab(session, tabId)
+        const paintTimestamp = await paint
+        unloadedSamples.push({ paintMs: Number((paintTimestamp - startedAt).toFixed(2)) })
+        await sleep(60)
+      }
+      await browser.closeTab(session, tabId)
+    }
+    return { newTabSamples, switchSamples, unloadedSamples }
   } finally {
     await session.stop()
   }
@@ -82,10 +98,12 @@ export async function runTabsSuite(context) {
   const rounds = quick ? 1 : 2
   const newTab = {}
   const tabSwitch = {}
+  const unloadedSwitch = {}
   const errors = []
   for (const browser of browsers) {
     newTab[browser.id] = []
     tabSwitch[browser.id] = []
+    unloadedSwitch[browser.id] = []
   }
   for (let round = 0; round < rounds; round += 1) {
     const order = round % 2 === 0 ? browsers : [...browsers].reverse()
@@ -95,7 +113,8 @@ export async function runTabsSuite(context) {
         const result = await runTabsSession(browser, server, round, quick)
         newTab[browser.id].push(...result.newTabSamples)
         tabSwitch[browser.id].push(...result.switchSamples)
-        log(`  nuova tab: ${result.newTabSamples.length} campioni, cambio tab: ${result.switchSamples.length} campioni`)
+        unloadedSwitch[browser.id].push(...result.unloadedSamples)
+        log(`  nuova tab: ${result.newTabSamples.length} campioni, cambio tab: ${result.switchSamples.length} campioni, tab scaricata: ${result.unloadedSamples.length} campioni`)
       } catch (error) {
         errors.push({ browser: browser.id, phase: 'tabs', round, message: error.message })
         log(`  errore: ${error.message}`)
@@ -103,6 +122,6 @@ export async function runTabsSuite(context) {
       await sleep(300)
     }
   }
-  return { newTab, tabSwitch, errors }
+  return { newTab, tabSwitch, unloadedSwitch, errors }
 }
 

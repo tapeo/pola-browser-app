@@ -68,8 +68,16 @@ export async function startBenchServer() {
     }
     if (url.pathname === '/ready.html') {
       const id = url.searchParams.get('id') || '0'
-      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
-      response.end(readyHtml(id))
+      const delay = Number(url.searchParams.get('delay') || 0)
+      const respond = () => {
+        response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
+        response.end(readyHtml(id))
+      }
+      if (Number.isFinite(delay) && delay > 0) {
+        setTimeout(respond, Math.min(delay, 5000))
+      } else {
+        respond()
+      }
       return
     }
     if (url.pathname === '/l1') {

@@ -69,6 +69,14 @@ export const TABLE_ROWS = [
     }
   },
   {
+    id: 'unloadedTabPaint',
+    label: 'Unloaded tab, first paint (ms)',
+    lowerIsBetter: true,
+    get(result, browserId) {
+      return valuesFrom(result.suites.tabs?.unloadedSwitch?.[browserId], (sample) => sample.paintMs)
+    }
+  },
+  {
     id: 'localL2Dcl',
     label: 'L2 Heavy DOM, DCL (ms)',
     lowerIsBetter: true,

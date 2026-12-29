@@ -1701,6 +1701,34 @@ function registerSpaces(ctx: FeatureContext): void {
     }
   })
   registerCommand({
+    id: 'tabs.prepare',
+    title: 'Start loading tab',
+    category: 'Tabs',
+    schema: z.object({ tabId: z.string() }),
+    parseArgs: (raw) => {
+      if (!raw || typeof raw !== 'object') {
+        return null
+      }
+      const tabId = (raw as { tabId?: unknown }).tabId
+      return typeof tabId === 'string' ? { tabId } : null
+    },
+    run: (args: { tabId: string }) => getTabManager().prepareTab(args.tabId)
+  })
+  registerCommand({
+    id: 'tabs.preconnect',
+    title: 'Preconnect tab site',
+    category: 'Tabs',
+    schema: z.object({ tabId: z.string() }),
+    parseArgs: (raw) => {
+      if (!raw || typeof raw !== 'object') {
+        return null
+      }
+      const tabId = (raw as { tabId?: unknown }).tabId
+      return typeof tabId === 'string' ? { tabId } : null
+    },
+    run: (args: { tabId: string }) => getTabManager().preconnectTab(args.tabId)
+  })
+  registerCommand({
     id: 'tabs.showInWindow',
     title: 'Show in this window',
     category: 'Tabs',

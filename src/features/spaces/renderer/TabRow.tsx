@@ -12,6 +12,7 @@ import { TabAudioBadge, TabCountBadge, TabProfileEmoji, tabBadge, tabProfile } f
 import { TabIcon } from './TabIcon'
 import { getDraggingTab, prepareTabDrag, setDraggingTab, useDraggingTab } from './drag'
 import { tabAction } from './tabAction'
+import { prewarmPointerDown, prewarmPointerEnter, prewarmPointerLeave } from './tabPrewarm'
 import { dropMarkClass, dropMarkStyle } from './dropMark'
 import type { DropMark } from '../shared/sidebarDrop'
 
@@ -117,7 +118,12 @@ function TabRowComponent({ view, tab, defaultProfileId, nextId, dropTarget, setD
       data-unloaded={loadedFlag}
       title={rowTitle}
       draggable
-      onPointerDown={prepareTabDrag}
+      onPointerEnter={() => prewarmPointerEnter(tab)}
+      onPointerLeave={() => prewarmPointerLeave(tab.record.id)}
+      onPointerDown={(event) => {
+        prepareTabDrag()
+        prewarmPointerDown(event, tab)
+      }}
       onDragStart={(event: DragEvent) => {
         setDraggingTab(tab.record.id)
         event.dataTransfer.effectAllowed = 'move'
