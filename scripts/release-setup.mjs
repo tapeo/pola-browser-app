@@ -49,6 +49,9 @@ function captureBuffer(command, args) {
 }
 
 function openPage(url) {
+  if (process.env.POLA_RELEASE_SETUP_NO_BROWSER === '1') {
+    return
+  }
   capture('open', [url])
 }
 
@@ -179,10 +182,21 @@ function latestDownload(extension) {
   return files[0] ?? null
 }
 
-async function chooseFile(rl, label, extension, exampleName) {
+async function ask(rl, envName, promptText, fallback = '') {
+  const preset = process.env[envName]
+  const isNonInteractive = process.env.POLA_RELEASE_SETUP_NONINTERACTIVE === '1' || preset !== undefined
+  if (isNonInteractive) {
+    const value = preset ?? fallback
+    console.log(`${promptText}${value}`)
+    return value
+  }
+  return rl.question(promptText)
+}
+
+async function chooseFile(rl, envName, label, extension, exampleName) {
   const suggestion = latestDownload(extension)
   const hint = suggestion ? ` [${suggestion}]` : ''
-  const answer = (await rl.question(`Path to the ${label}${hint}: `)).trim()
+  const answer = (await ask(rl, envName, `Path to the ${label}${hint}: `)).trim()
   const chosen = answer || suggestion
   if (!chosen) {
     fail(`missing ${exampleName}: download it from Apple first`)
@@ -195,11 +209,12 @@ async function chooseFile(rl, label, extension, exampleName) {
 }
 
 function readEnvironmentConfig() {
+  const providedToken = process.env.GITHUB_TOKEN?.trim()
   const file = path.join(CONFIG_DIR, 'release.env')
   if (fs.existsSync(file)) {
     process.loadEnvFile(file)
   }
-  const token = process.env.GITHUB_TOKEN?.trim()
+  const token = providedToken || process.env.GITHUB_TOKEN?.trim()
   if (!token) {
     fail(`set GITHUB_TOKEN in ${file} or in the environment: it uploads the secrets and updates the environment`)
   }
@@ -248,32 +263,32 @@ async function main() {
     console.log(`\n1. Request created: ${signing.requestPath}`)
     console.log('   Open the Apple certificates page, choose Developer ID Application, upload the request and download the certificate.')
     openPage(APPLE_PAGES.certificates)
-    await rl.question('   Press Enter when the certificate is downloaded... ')
-    const certificatePath = await chooseFile(rl, 'downloaded certificate', '.cer', 'the Developer ID Application certificate')
+    await ask(rl, 'POLA_SETUP_CERT_READY', '   Press Enter when the certificate is downloaded... ')
+    const certificatePath = await chooseFile(rl, 'POLA_SETUP_CERTIFICATE_PATH', 'downloaded certificate', '.cer', 'the Developer ID Application certificate')
     const certificate = loadCertificate(certificatePath, signing.keyPath)
     console.log(`   Certificate: ${certificate.identity}`)
 
     console.log('\n2. Open the Apple profiles page, create or edit the Pola profile with this certificate and download it.')
     openPage(APPLE_PAGES.profiles)
-    await rl.question('   Press Enter when the provisioning profile is downloaded... ')
-    const profilePath = await chooseFile(rl, 'provisioning profile', '.provisionprofile', 'the Pola provisioning profile')
+    await ask(rl, 'POLA_SETUP_PROFILE_READY', '   Press Enter when the provisioning profile is downloaded... ')
+    const profilePath = await chooseFile(rl, 'POLA_SETUP_PROFILE_PATH', 'provisioning profile', '.provisionprofile', 'the Pola provisioning profile')
     validateProvisioningProfile(profilePath, certificate)
 
     console.log('\n3. Open the App Store Connect API keys page and create a key named Pola release with Developer access.')
     openPage(APPLE_PAGES.apiKeys)
-    const apiKeyPath = await chooseFile(rl, 'Apple API key (.p8)', '.p8', 'the App Store Connect API key')
+    const apiKeyPath = await chooseFile(rl, 'POLA_SETUP_APPLE_API_KEY_PATH', 'Apple API key (.p8)', '.p8', 'the App Store Connect API key')
     const apiKeyContent = fs.readFileSync(apiKeyPath, 'utf8').trim()
     if (!isPem(apiKeyContent, 'PRIVATE KEY')) {
       fail('the Apple API key is not a .p8 private key')
     }
     const fileNameMatch = /AuthKey_([A-Z0-9]+)\.p8$/i.exec(path.basename(apiKeyPath))
     const defaultKeyId = fileNameMatch ? fileNameMatch[1] : ''
-    const keyIdAnswer = (await rl.question(`   Apple API Key ID${defaultKeyId ? ` [${defaultKeyId}]` : ''}: `)).trim()
+    const keyIdAnswer = (await ask(rl, 'POLA_SETUP_APPLE_KEY_ID', `   Apple API Key ID${defaultKeyId ? ` [${defaultKeyId}]` : ''}: `, defaultKeyId)).trim()
     const apiKeyId = keyIdAnswer || defaultKeyId
     if (!apiKeyId) {
       fail('missing Apple API Key ID')
     }
-    const issuerAnswer = (await rl.question('   Apple API Issuer ID: ')).trim()
+    const issuerAnswer = (await ask(rl, 'POLA_SETUP_APPLE_ISSUER', '   Apple API Issuer ID: ', process.env.APPLE_API_ISSUER?.trim() ?? '')).trim()
     const apiIssuer = issuerAnswer || process.env.APPLE_API_ISSUER?.trim()
     if (!apiIssuer) {
       fail('missing Apple API Issuer ID')
