@@ -66,6 +66,9 @@ function parseCertificateSubject(subjectLine) {
 }
 
 export function identityFromSubject({ commonName, teamId }) {
+  if (commonName.startsWith('Developer ID Application: ')) {
+    return commonName
+  }
   return `Developer ID Application: ${commonName} (${teamId})`
 }
 
