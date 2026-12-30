@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { displayUrl, isWebUrl, resolveAddress, resolveInput, searchHomeUrl, siteKey, siteLabel, urlHost, urlOrigin } from '@/shared/common/url'
+import { addressDisplay, displayUrl, isWebUrl, resolveAddress, resolveInput, searchHomeUrl, siteKey, siteLabel, urlHost, urlOrigin } from '@/shared/common/url'
 
 describe('resolveInput', () => {
   it('keeps urls with scheme', () => {
@@ -52,6 +52,53 @@ describe('searchHomeUrl', () => {
 describe('displayUrl', () => {
   it('shows host and path', () => {
     expect(displayUrl('https://www.example.com/path?x=1')).toBe('www.example.com/path?x=1')
+  })
+})
+
+describe('addressDisplay', () => {
+  it('splits the host into muted subdomain and main domain', () => {
+    expect(addressDisplay('https://hearth-vps.taila58273.ts.net/')).toMatchObject({
+      subdomain: 'hearth-vps',
+      domain: 'taila58273.ts.net',
+      insecure: false
+    })
+    expect(addressDisplay('https://accounts.google.com.login-secure.xyz/path?x=1')).toMatchObject({
+      subdomain: 'accounts.google.com',
+      domain: 'login-secure.xyz',
+      insecure: false,
+      full: 'https://accounts.google.com.login-secure.xyz/path?x=1'
+    })
+    expect(addressDisplay('https://www.example.com:8443/path')).toMatchObject({
+      subdomain: 'www',
+      domain: 'example.com:8443'
+    })
+    expect(addressDisplay('https://xn--pple-43d.com/login')).toMatchObject({
+      subdomain: '',
+      domain: 'xn--pple-43d.com'
+    })
+  })
+
+  it('flags http pages except localhost and local addresses', () => {
+    expect(addressDisplay('http://example.com').insecure).toBe(true)
+    expect(addressDisplay('http://localhost:3000').insecure).toBe(false)
+    expect(addressDisplay('http://127.0.0.1:3000').insecure).toBe(false)
+    expect(addressDisplay('http://10.0.0.5').insecure).toBe(false)
+    expect(addressDisplay('http://172.16.0.1').insecure).toBe(false)
+    expect(addressDisplay('http://172.32.0.1').insecure).toBe(true)
+    expect(addressDisplay('http://192.168.1.4').insecure).toBe(false)
+    expect(addressDisplay('http://[::1]:3000').insecure).toBe(false)
+    expect(addressDisplay('http://[fe80::1]').insecure).toBe(false)
+  })
+
+  it('shows non-web addresses as they are', () => {
+    expect(addressDisplay('about:blank')).toMatchObject({
+      subdomain: '',
+      domain: 'about:blank',
+      insecure: false
+    })
+    expect(addressDisplay('file:///tmp/page.html')).toMatchObject({
+      domain: 'file:///tmp/page.html'
+    })
   })
 })
 

@@ -293,7 +293,7 @@ function SidebarContent({ view }: { view: ViewState }) {
   }
   let windowTitle = t('Pola')
   if (privateBrowsing) {
-    windowTitle = t('Pola — Private browsing')
+    windowTitle = t('Pola · Private browsing')
   }
   let privateAttr: string | undefined
   if (privateBrowsing) {

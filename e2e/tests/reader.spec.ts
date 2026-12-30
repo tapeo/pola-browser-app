@@ -81,6 +81,9 @@ test('reader: the button shows only on articles', async () => {
   await withApp(async (launched, server) => {
     const { page } = launched
     await openTab(launched, `${server.url}/reader/article`)
+    await page.mouse.move(0, 0)
+    await expect(page.locator('.url-reader')).toBeHidden()
+    await page.locator('.url-bar').hover()
     await expect(page.locator('.url-reader')).toBeVisible()
 
     await openTab(launched, `${server.url}/page2`)
@@ -97,9 +100,12 @@ test('reader: opens a clean copy over the page and closes back to the same place
     expect(scrollBefore).toBeGreaterThan(0)
     const historyLength = await execInTab(app, tabId, 'history.length')
 
+    await page.locator('.url-bar').hover()
     await page.locator('.url-reader').click()
     await waitFor(async () => isReading(app, tabId))
     await expect(page.locator('.url-reader')).toHaveAttribute('data-active', 'true')
+    await page.mouse.move(0, 0)
+    await expect(page.locator('.url-reader')).toBeVisible()
 
     expect(await readInShadow(app, tabId, "root.querySelector('h1').textContent")).toBe("The keeper's log")
     expect(await readInShadow(app, tabId, "root.querySelector('.meta').textContent")).toContain('Harbour Weekly')
@@ -305,4 +311,27 @@ test('reader: preferences survive a restart', async () => {
     await cleanupUserData(userDataDir)
     await server.close()
   }
+})
+
+test('reader: in a narrow sidebar the button is hidden at rest, appears on hover and hides copy', async () => {
+  await withApp(async (launched, server) => {
+    const { page, view } = launched
+    await invokeFromPage(page, 'shell.setSidebarWidth', { width: 200 })
+    await waitFor(async () => (await view()).settings.sidebarWidth === 200)
+    await openTab(launched, `${server.url}/reader/article`)
+    await waitFor(async () => (await view()).reader?.available === true)
+    const readerButton = page.locator('.url-reader')
+    await page.mouse.move(0, 0)
+    await expect(readerButton).toBeHidden()
+    await page.locator('.url-bar').hover()
+    await expect(readerButton).toBeVisible()
+    await expect(page.locator('.url-copy')).toBeHidden()
+    const domainFits = await page.locator('.url-address-domain').evaluate((node) => node.scrollWidth <= node.clientWidth + 1)
+    expect(domainFits).toBe(true)
+    await readerButton.click()
+    await waitFor(async () => (await view()).reader?.open === true)
+    await page.mouse.move(0, 0)
+    await expect(readerButton).toBeVisible()
+    await expect(readerButton).toHaveAttribute('data-active', 'true')
+  })
 })

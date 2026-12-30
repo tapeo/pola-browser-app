@@ -35,10 +35,7 @@ export function CopyAddressButton({ view }: { view: ViewState }) {
     icon = 'check'
     status = t('Address copied')
   }
-  let glyphClass = 'url-copy-glyph'
-  if (copies > 0) {
-    glyphClass += ' url-copy-pop'
-  }
+  const glyphClass = 'url-action-glyph'
   let className = 'url-copy'
   if (copied) {
     className += ' url-copy-done'

@@ -684,8 +684,9 @@ test('favicon: shows a spinner while pending and a globe when there is no icon',
     await execInTab(app, tabId, `location.href = ${JSON.stringify(`${server.url}/slow-page`)}`)
     await waitFor(async () => {
       const state = await view()
-      return state.tabs[tabId].record.url.endsWith('/slow-page') && state.tabs[tabId].runtime.faviconPending && state.tabs[tabId].record.favicon === ''
+      return state.tabs[tabId].runtime.navigating && state.tabs[tabId].runtime.faviconPending && state.tabs[tabId].record.favicon === ''
     })
+    expect((await view()).tabs[tabId].record.url.endsWith('/favicon-a')).toBe(true)
     await expect(page.locator('[data-testid="tab-row"] .tab-favicon-pending')).toHaveCount(1)
     await expect(page.locator('[data-testid="tab-row"] .tab-favicon-image')).toHaveCount(0)
 

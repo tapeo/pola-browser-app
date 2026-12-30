@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { isPrivateProfileId } from '@/shared/common/profiles'
-import { displayUrl } from '@/shared/common/url'
+import { addressDisplay } from '@/shared/common/url'
 import type { ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
 import { t } from '@/shared/renderer/i18n'
@@ -46,10 +46,11 @@ export function UrlBar({ view }: Props) {
   }
 
   const newTabShortcut = shortcutForCommand(view, 'tabs.new')
-  let inputValue = ''
-  let placeholder = newTabShortcut ? t('Press {shortcut} to open a tab', { shortcut: newTabShortcut }) : t('Open a tab')
+  let placeholder = t('Open a tab')
+  if (newTabShortcut) {
+    placeholder = t('Press {shortcut} to open a tab', { shortcut: newTabShortcut })
+  }
   if (activeRecord) {
-    inputValue = displayUrl(activeRecord.url)
     placeholder = t('Search or enter address')
   }
 
@@ -57,13 +58,63 @@ export function UrlBar({ view }: Props) {
   if (privateTab) {
     profileChipClass += ' private'
   }
-  let profileChipLabel = t('Reopen this tab in another profile')
-  let profileChipTitle = t('Reopen this tab in another profile')
+  let profileChipLabel = t('Profile {name} · Reopen this tab in another profile', { name: chipName })
+  let profileChipTitle = profileChipLabel
   let profileEmojiNode: ReactNode = chipEmoji
   if (privateTab) {
     profileChipLabel = t('Private browsing tab')
     profileChipTitle = t('Private browsing')
     profileEmojiNode = <Icon name="private" size={14} />
+  }
+
+  let addressNode: ReactNode
+  if (activeRecord) {
+    const address = addressDisplay(activeRecord.url)
+    let insecureNode: ReactNode = null
+    if (address.insecure) {
+      insecureNode = <span className="url-address-insecure">{t('Not secure')}</span>
+    }
+    let subdomainNode: ReactNode = null
+    if (address.subdomain) {
+      subdomainNode = (
+        <span className="url-address-subdomain">
+          <span className="url-address-subdomain-text">{address.subdomain}.</span>
+        </span>
+      )
+    }
+    addressNode = (
+      <button
+        type="button"
+        className="url-address"
+        aria-label={t('Address field')}
+        aria-haspopup="dialog"
+        title={address.full}
+        onClick={openNewTab}
+      >
+        {insecureNode}
+        {subdomainNode}
+        <span className="url-address-domain">{address.domain}</span>
+      </button>
+    )
+  } else {
+    addressNode = (
+      <input
+        className="url-input"
+        aria-label={t('Address field')}
+        aria-haspopup="dialog"
+        readOnly
+        spellCheck={false}
+        placeholder={placeholder}
+        value=""
+        onClick={openNewTab}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault()
+            openNewTab()
+          }
+        }}
+      />
+    )
   }
 
   const reader = view.reader
@@ -77,25 +128,14 @@ export function UrlBar({ view }: Props) {
   if (readerShortcut) {
     readerTitle = `${readerLabel} (${readerShortcut})`
   }
+  let readerGlyphKey = 'reader-closed'
+  if (reader?.open) {
+    readerGlyphKey = 'reader-open'
+  }
 
   return (
     <div className="url-bar" data-part="url-bar">
-      <input
-        className="url-input"
-        aria-label={t('Address field')}
-        aria-haspopup="dialog"
-        readOnly
-        spellCheck={false}
-        placeholder={placeholder}
-        value={inputValue}
-        onClick={openNewTab}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault()
-            openNewTab()
-          }
-        }}
-      />
+      {addressNode}
       {activeRecord?.url ? <CopyAddressButton view={view} /> : null}
       {readerShown ? (
         <IconButton
@@ -106,7 +146,11 @@ export function UrlBar({ view }: Props) {
           small
           className="url-reader"
           onClick={() => void invoke('reader.toggle')}
-        />
+        >
+          <span key={readerGlyphKey} className="url-action-glyph">
+            <Icon name="reader" size={14} />
+          </span>
+        </IconButton>
       ) : null}
       {activeRecord ? (
         <button
@@ -121,7 +165,9 @@ export function UrlBar({ view }: Props) {
           <span className="profile-emoji" aria-hidden="true">
             {profileEmojiNode}
           </span>
-          <span className="profile-chip-name">{chipName}</span>
+          <span className="profile-chip-name">
+            <span className="profile-chip-name-text">{chipName}</span>
+          </span>
         </button>
       ) : null}
     </div>

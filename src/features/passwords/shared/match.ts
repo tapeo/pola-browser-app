@@ -45,7 +45,7 @@ export function registrableDomain(host: string): string {
   }
   let domain: string | null = null
   try {
-    domain = getDomain(normalized)
+    domain = getDomain(normalized, { allowPrivateDomains: true })
   } catch {
     domain = null
   }

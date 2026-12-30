@@ -1871,7 +1871,6 @@ export class TabManager {
       if (event.url && event.url !== record.url) {
         entry.faviconPending = true
         this.updateRecord(tabId, (draft) => {
-          draft.url = event.url
           draft.favicon = ''
         })
         this.ctx.ui.notify()

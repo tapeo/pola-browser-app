@@ -1,3 +1,5 @@
+import { getDomain } from 'tldts'
+
 export const SEARCH_ENGINES: Record<string, { name: string; template: string }> = {
   google: { name: 'Google', template: 'https://www.google.com/search?q=%s' },
   duckduckgo: { name: 'DuckDuckGo', template: 'https://duckduckgo.com/?q=%s' },
@@ -114,6 +116,95 @@ export function displayUrl(url: string): string {
   } catch {
     return url
   }
+}
+
+export interface AddressDisplay {
+  full: string
+  subdomain: string
+  domain: string
+  insecure: boolean
+}
+
+function isLocalIpv4(host: string): boolean {
+  const parts = host.split('.')
+  if (parts.length !== 4) {
+    return false
+  }
+  const numbers: number[] = []
+  for (const part of parts) {
+    if (!/^\d{1,3}$/.test(part)) {
+      return false
+    }
+    const value = Number(part)
+    if (value > 255) {
+      return false
+    }
+    numbers.push(value)
+  }
+  const first = numbers[0]
+  const second = numbers[1]
+  if (first === 127 || first === 10 || first === 0) {
+    return true
+  }
+  if (first === 169 && second === 254) {
+    return true
+  }
+  if (first === 172 && second >= 16 && second <= 31) {
+    return true
+  }
+  if (first === 192 && second === 168) {
+    return true
+  }
+  return false
+}
+
+function isLocalHostname(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, '')
+  if (host === 'localhost' || host.endsWith('.localhost')) {
+    return true
+  }
+  if (host === '::1' || host === '0:0:0:0:0:0:0:1') {
+    return true
+  }
+  if (host.includes(':')) {
+    if (host.startsWith('fe80:') || host.startsWith('fc') || host.startsWith('fd')) {
+      return true
+    }
+  }
+  return isLocalIpv4(host)
+}
+
+export function addressDisplay(url: string): AddressDisplay {
+  if (!url) {
+    return { full: '', subdomain: '', domain: '', insecure: false }
+  }
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    return { full: url, subdomain: '', domain: url, insecure: false }
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return { full: url, subdomain: '', domain: url, insecure: false }
+  }
+  const hostname = parsed.hostname.replace(/\.$/, '')
+  let registrable = getDomain(hostname, { allowPrivateDomains: true })
+  if (!registrable) {
+    registrable = hostname
+  }
+  let subdomain = ''
+  if (registrable.length < hostname.length) {
+    subdomain = hostname.slice(0, hostname.length - registrable.length).replace(/\.$/, '')
+  }
+  let domain = registrable
+  if (parsed.port) {
+    domain = `${registrable}:${parsed.port}`
+  }
+  let insecure = false
+  if (parsed.protocol === 'http:' && !isLocalHostname(hostname)) {
+    insecure = true
+  }
+  return { full: url, subdomain, domain, insecure }
 }
 
 export function siteLabel(url: string): string {

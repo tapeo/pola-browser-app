@@ -746,3 +746,53 @@ test('profile emoji: choose on creation and edit from settings', async () => {
     await cleanupUserData(launched.userDataDir)
   }
 })
+
+test('profile chip: shows the emoji at rest and expands with the name on hover', async () => {
+  const launched = await launchApp()
+  try {
+    const { page, view } = launched
+    await invokeFromPage(page, 'tabs.create', { url: 'about:blank' })
+    await waitFor(async () => {
+      const state = await view()
+      const id = state.activeTabId
+      return Boolean(id && state.tabs[id])
+    })
+    const chip = page.locator('[data-testid="profile-chip"]')
+    await expect(chip).toBeVisible()
+    await expect(chip).toContainText('Personal')
+    await expect(chip).toHaveAttribute('title', 'Profile Personal · Reopen this tab in another profile')
+    await expect(chip).toHaveAttribute('aria-label', 'Profile Personal · Reopen this tab in another profile')
+
+    const emojiOffset = async (): Promise<number> => {
+      return chip.evaluate((node) => {
+        const emoji = node.querySelector('.profile-emoji')
+        if (!emoji) {
+          return -1
+        }
+        return emoji.getBoundingClientRect().left - node.getBoundingClientRect().left
+      })
+    }
+
+    const rest = await chip.boundingBox()
+    expect(rest).not.toBeNull()
+    expect(Math.abs(rest!.width - rest!.height)).toBeLessThanOrEqual(1)
+    const restEmojiOffset = await emojiOffset()
+
+    await chip.hover()
+    await expect.poll(async () => {
+      const box = await chip.boundingBox()
+      return box ? box.width : 0
+    }).toBeGreaterThan(rest!.width + 20)
+    expect(await emojiOffset()).toBeCloseTo(restEmojiOffset, 1)
+
+    await page.mouse.move(0, 0)
+    await expect.poll(async () => {
+      const box = await chip.boundingBox()
+      return box ? box.width : 0
+    }).toBeLessThanOrEqual(rest!.width + 1)
+    expect(await emojiOffset()).toBeCloseTo(restEmojiOffset, 1)
+  } finally {
+    await launched.app.close()
+    await cleanupUserData(launched.userDataDir)
+  }
+})
