@@ -303,17 +303,17 @@ The app has an appearance mode, saved with the theme selection:
 - **Always light** uses the light slot all the time.
 - **Always dark** uses the dark slot all the time.
 
-Choosing a theme that supports only the other mode switches the appearance to that mode, so the theme is visible at once. Settings › Appearance then says so and shows the theme name. Choosing a theme that supports both modes restores the mode that was set before the switch; choosing a mode by hand cancels the restore.
+Choosing a theme never changes the appearance mode, and a theme that supports a single mode never makes the whole app or the web pages dark or light. The mode changes only by hand in Settings › Appearance.
 
 The mode sets the native appearance source. Native menus, dialogs and `<select>` elements follow the mode. The web pages in tabs see the same `prefers-color-scheme`, and the macOS system colors used as a base layer follow the mode.
 
-Settings › Appearance shows every theme in one slider. Clicking a theme applies it right away to every slot it supports. A theme supports a slot when:
+Settings › Appearance shows a card for each theme with one orb for every mode the theme supports. Clicking the light orb applies the theme to the light slot only and the dark orb applies it to the dark slot only; clicking the theme name applies it to every slot it supports. The ring on an orb marks the theme in use for that slot, with a sun for light and a moon for dark. The three cards above the grid choose the appearance mode and preview the theme of each slot. A theme supports a slot when:
 
 - its `appearance` is `"system"`;
 - its `appearance` matches the slot (`"light"` or `"dark"`);
 - or it has a `variants` entry for the other slot. For example, a light theme with `variants.dark` works in both slots.
 
-The `appearance` field in a theme file is the primary mode, not a forced app mode. A light or dark theme that should support the other slot adds the matching variant. Selecting a theme for a slot it does not support is rejected; if a theme loses support after an edit, that slot falls back to System with a message. The System theme supports both slots. A theme with errors stays in the slider with its messages, but it cannot be selected.
+The `appearance` field in a theme file is the primary mode, not a forced app mode. A light or dark theme that should support the other slot adds the matching variant. Selecting a theme for a slot it does not support is rejected; if a theme loses support after an edit, that slot falls back to System with a message. The System theme supports both slots. A theme with errors is listed below the grid with its messages, but it cannot be selected.
 
 The theme accent is used only inside Pola. The macOS system accent color is not changed.
 

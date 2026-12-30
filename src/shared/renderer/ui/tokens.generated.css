@@ -184,6 +184,9 @@
   --keybinding-keys-recording-width: 150px;
   --theme-swatch-size: 14px;
   --theme-card-width: 100px;
+  --theme-grid-min-width: 172px;
+  --theme-orb-size: 44px;
+  --theme-orb-badge-size: 18px;
   --stats-tile-width: 150px;
   --stats-bar-height: 48px;
   --stats-host-basis: 180px;

@@ -3,7 +3,7 @@ import type { ThemeSummary, ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
 import { currentLocale, t } from '@/shared/renderer/i18n'
 import { ThemePreview } from '@/shared/renderer/ui/ThemePreview'
-import { isOnboardingChoice, modeForTheme, themeCaption } from './themeChoice'
+import { isOnboardingChoice, themeCaption } from './themeChoice'
 
 export function ThemeStep({ view }: { view: ViewState }): ReactNode {
   const themesView = view.themes
@@ -11,11 +11,8 @@ export function ThemeStep({ view }: { view: ViewState }): ReactNode {
     return null
   }
 
-  const choose = async (theme: ThemeSummary): Promise<void> => {
-    const result = await invoke('themes.select', { id: theme.id })
-    if (result.ok) {
-      await invoke('themes.setMode', { mode: modeForTheme(theme) })
-    }
+  const choose = (theme: ThemeSummary): void => {
+    void invoke('themes.select', { id: theme.id })
   }
 
   const pickable = themesView.themes.filter((theme) => isOnboardingChoice(theme, themesView.resolvedId))
@@ -37,7 +34,7 @@ export function ThemeStep({ view }: { view: ViewState }): ReactNode {
               value={theme.id}
               checked={active}
               aria-label={`${theme.name}, ${caption}`}
-              onChange={() => void choose(theme)}
+              onChange={() => choose(theme)}
             />
             <ThemePreview theme={theme} slot={themesView.slot} />
             <span className="welcome-theme-text">

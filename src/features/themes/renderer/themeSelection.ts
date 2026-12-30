@@ -1,4 +1,5 @@
 import type { ThemeSlot, ThemeSource, ThemesViewState, ThemeSummary } from '@/shared/common/types'
+import { t } from '@/shared/renderer/i18n'
 
 const SOURCE_ORDER: ThemeSource[] = ['system', 'user', 'builtin']
 
@@ -15,32 +16,19 @@ export function selectedThemeId(selection: ThemeSelection, slot: ThemeSlot): str
   return selection.lightId
 }
 
-export function shownTheme(themes: ThemeSummary[], selection: ThemeSelection, slot: ThemeSlot): ThemeSummary | undefined {
-  const selectedId = selectedThemeId(selection, slot)
-  return themes.find((theme) => theme.id === selectedId) ?? themes[0]
+export function otherSlot(slot: ThemeSlot): ThemeSlot {
+  if (slot === 'light') {
+    return 'dark'
+  }
+  return 'light'
 }
 
-export function supportedSlot(theme: ThemeSummary, wanted: ThemeSlot): ThemeSlot {
-  if (theme.supports.includes(wanted)) {
-    return wanted
+export function supportLabel(theme: ThemeSummary): string {
+  if (theme.supports.length > 1) {
+    return t('Light and dark')
   }
-  return theme.supports[0] ?? wanted
-}
-
-export function usedSlots(theme: ThemeSummary, selection: ThemeSelection): ThemeSlot[] {
-  return theme.supports.filter((slot) => selectedThemeId(selection, slot) === theme.id)
-}
-
-export function neighborTheme(themes: ThemeSummary[], id: string, offset: number): ThemeSummary | undefined {
-  const start = themes.findIndex((theme) => theme.id === id)
-  if (start === -1) {
-    return undefined
+  if (theme.supports.includes('light')) {
+    return t('Light only')
   }
-  for (let index = start + offset; index >= 0 && index < themes.length; index += offset) {
-    const theme = themes[index]
-    if (theme.status !== 'error') {
-      return theme
-    }
-  }
-  return undefined
+  return t('Dark only')
 }

@@ -1,18 +1,12 @@
-import { useRef } from 'react'
+import { useState } from 'react'
 import type { ReactNode } from 'react'
-import type { ThemeSlot, ThemesViewState } from '@/shared/common/types'
+import type { ThemeSummary, ThemeSlot, ThemesViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
 import { t } from '@/shared/renderer/i18n'
-import { Button } from '@/shared/renderer/ui/components'
+import { IconButton } from '@/shared/renderer/ui/components'
 
-import { ThemeDetails } from './ThemeDetails'
-import { ThemeSlider } from './ThemeSlider'
-import { orderThemes, shownTheme, selectedThemeId } from './themeSelection'
-
-function themeName(themesView: ThemesViewState, slot: ThemeSlot): string {
-  const id = selectedThemeId(themesView, slot)
-  return themesView.themes.find((theme) => theme.id === id)?.name ?? id
-}
+import { ThemeCard } from './ThemeCard'
+import { orderThemes, selectedThemeId } from './themeSelection'
 
 function SlotProblem({ themesView, slot }: { themesView: ThemesViewState; slot: ThemeSlot }): ReactNode {
   let status = themesView.lightStatus
@@ -30,59 +24,101 @@ function SlotProblem({ themesView, slot }: { themesView: ThemesViewState; slot: 
   return <div className="settings-error">{message}</div>
 }
 
-function forcedModeNotice(themesView: ThemesViewState): string | null {
-  if (!themesView.modeForced) {
+function BrokenTheme({ theme }: { theme: ThemeSummary }): ReactNode {
+  const canEdit = Boolean(theme.fileName)
+  return (
+    <div className="theme-broken" role="group" aria-label={theme.name}>
+      <div className="theme-broken-header">
+        <span className="theme-broken-name">{theme.name}</span>
+        {canEdit && (
+          <div className="theme-card-actions">
+            <IconButton small icon="edit" label={t('Edit')} onClick={() => void invoke('themes.openFile', { id: theme.id })} />
+            <IconButton small icon="trash" label={t('Remove')} onClick={() => void invoke('themes.remove', { id: theme.id })} />
+          </div>
+        )}
+      </div>
+      {theme.issues.map((issue, index) => (
+        <div key={index} className="settings-error">
+          {issue}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function SelectedWarnings({ themes }: { themes: ThemeSummary[] }): ReactNode {
+  if (themes.length === 0) {
     return null
   }
-  const applied = themesView.themes.find((theme) => theme.id === themesView.resolvedId)
-  if (!applied) {
-    return null
-  }
-  if (themesView.mode === 'dark') {
-    return t('"{name}" is dark only. Appearance is set to Always dark until you choose a theme with both modes.', { name: applied.name })
-  }
-  return t('"{name}" is light only. Appearance is set to Always light until you choose a theme with both modes.', { name: applied.name })
+  return (
+    <div className="theme-warnings">
+      {themes.map((theme) => (
+        <div key={`${theme.source}:${theme.id}`} className="settings-warning">
+          <div className="theme-warning-name">{theme.name}</div>
+          {theme.issues.map((issue, index) => (
+            <div key={index}>{issue}</div>
+          ))}
+        </div>
+      ))}
+    </div>
+  )
 }
 
 export function ThemePicker({ themesView }: { themesView: ThemesViewState }): ReactNode {
-  const pickerRef = useRef<HTMLDivElement>(null)
-  const themes = orderThemes(themesView.themes)
-  const theme = shownTheme(themes, themesView, themesView.slot) ?? themes[0]
-  if (!theme) {
-    return null
+  const [notice, setNotice] = useState('')
+  const ordered = orderThemes(themesView.themes)
+  const themes = ordered.filter((theme) => theme.status !== 'error')
+  const broken = ordered.filter((theme) => theme.source === 'user' && theme.status === 'error')
+  const warnings = themes.filter((theme) => {
+    if (theme.status !== 'warning' || theme.issues.length === 0) {
+      return false
+    }
+    return theme.id === themesView.lightId || theme.id === themesView.darkId
+  })
+  const selectSlot = (id: string, slot: ThemeSlot): void => {
+    void invoke('themes.select', { id, slot })
+    if (slot === themesView.slot) {
+      setNotice('')
+      return
+    }
+    const theme = themesView.themes.find((item) => item.id === id)
+    if (!theme) {
+      return
+    }
+    setNotice(t('The {slot} theme is now {name}. It applies when {slot} mode is active.', { slot: t(slot), name: theme.name }))
   }
-  const apply = (id: string): void => {
+  const selectAll = (id: string): void => {
+    setNotice('')
     void invoke('themes.select', { id })
   }
-  const notice = forcedModeNotice(themesView)
-  const broken = themes.filter((item) => item.source === 'user' && item.status === 'error' && item.id !== theme.id)
-  const focusPicker = (): void => pickerRef.current?.focus()
   return (
-    <div className="theme-picker" ref={pickerRef} tabIndex={-1}>
-      {notice ? (
-        <p className="settings-hint" role="status">
-          {notice}
-        </p>
-      ) : (
-        <p className="settings-hint">
-          {t('In light mode: {light}. In dark mode: {dark}.', {
-            light: themeName(themesView, 'light'),
-            dark: themeName(themesView, 'dark')
-          })}
-        </p>
-      )}
+    <div className="theme-picker">
       <SlotProblem themesView={themesView} slot="light" />
       <SlotProblem themesView={themesView} slot="dark" />
-      <ThemeSlider themes={themes} themesView={themesView} selectedId={theme.id} onSelect={apply} />
-      <ThemeDetails theme={theme} themesView={themesView} onRemoved={focusPicker} />
-      {broken.map((item) => (
-        <ThemeDetails key={item.id} theme={item} themesView={themesView} onRemoved={focusPicker} />
-      ))}
-      <div className="theme-gallery-row">
-        <Button variant="plain" onClick={() => void invoke('themes.openGallery')}>
-          {t('More themes')}
-        </Button>
+      <div className="theme-grid">
+        {themes.map((theme) => (
+          <ThemeCard
+            key={`${theme.source}:${theme.id}`}
+            theme={theme}
+            themesView={themesView}
+            onSelectSlot={selectSlot}
+            onSelectAll={selectAll}
+          />
+        ))}
       </div>
+      {Boolean(notice) && (
+        <p className="settings-hint theme-notice" role="status">
+          {notice}
+        </p>
+      )}
+      <SelectedWarnings themes={warnings} />
+      {broken.length > 0 && (
+        <div className="theme-broken-list">
+          {broken.map((theme) => (
+            <BrokenTheme key={`${theme.source}:${theme.id}`} theme={theme} />
+          ))}
+        </div>
+      )}
     </div>
   )
 }

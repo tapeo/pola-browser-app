@@ -114,6 +114,17 @@ export function supportsSlot(theme: ParsedTheme, slot: ThemeSlot): boolean {
   return theme.variants[slot] !== undefined
 }
 
+export function supportedSlots(theme: ParsedTheme): ThemeSlot[] {
+  const slots: ThemeSlot[] = []
+  if (supportsSlot(theme, 'light')) {
+    slots.push('light')
+  }
+  if (supportsSlot(theme, 'dark')) {
+    slots.push('dark')
+  }
+  return slots
+}
+
 export function resolveTheme(theme: ParsedTheme, dark: boolean, options: { customCss?: boolean } = {}): ResolvedTheme {
   const issues: string[] = []
   const defaultIcons: Record<string, string> = { ...DEFAULT_ICONS }

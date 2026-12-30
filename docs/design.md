@@ -332,6 +332,9 @@ Range errors and invalid values are reported as warnings and the token keeps its
 | `keybinding-keys-recording-width` | Settings | px | `150` |  | 80 to 300 | Minimum width of the recording keybinding column |
 | `theme-swatch-size` | Settings | px | `14` |  | 8 to 28 | Accent swatch size on a theme card |
 | `theme-card-width` | Settings | px | `100` |  | 72 to 200 | Width of a card in the theme slider |
+| `theme-grid-min-width` | Settings | px | `172` |  | 120 to 260 | Minimum width of a theme card in the grid |
+| `theme-orb-size` | Settings | px | `44` |  | 24 to 96 | Diameter of a mode orb on a theme card |
+| `theme-orb-badge-size` | Settings | px | `18` |  | 12 to 32 | Diameter of the light or dark badge on a theme orb |
 | `stats-tile-width` | Settings | px | `150` |  | 100 to 300 | Minimum statistics tile width |
 | `stats-bar-height` | Settings | px | `48` |  | 16 to 120 | Statistics bar track height |
 | `stats-host-basis` | Settings | px | `180` |  | 80 to 400 | Flex basis of a statistics site host |
@@ -552,6 +555,8 @@ States usable inside `parts.<name>.states`: `unloaded`, `open`, `hover`, `active
 | `hide` | `eye-off` |
 | `more` | `ellipsis` |
 | `reader` | `book-open` |
+| `sun` | `sun` |
+| `moon` | `moon` |
 
 Allowed icon ids: `archive`, `arrow-down`, `arrow-left`, `arrow-left-right`, `arrow-right`, `arrow-up`, `arrow-up-right`, `bell`, `bell-off`, `book-open`, `bookmark`, `box`, `boxes`, `camera`, `check`, `chevron-down`, `chevron-left`, `chevron-right`, `chevron-up`, `circle`, `circle-alert`, `circle-check`, `circle-help`, `circle-plus`, `circle-x`, `clipboard`, `clock`, `cloud-download`, `compass`, `copy`, `dot`, `download`, `ellipsis`, `ellipsis-vertical`, `external-link`, `eye`, `eye-off`, `file`, `folder`, `folder-open`, `folder-search`, `globe`, `grid-2x2`, `history`, `home`, `house`, `image`, `inbox`, `info`, `key`, `keyboard`, `layers`, `link`, `list`, `lock`, `lock-open`, `log-in`, `log-out`, `mail`, `maximize-2`, `message-square`, `mic`, `mic-off`, `minimize-2`, `minus`, `monitor`, `moon`, `music`, `panel-left`, `panel-left-close`, `panel-left-open`, `panel-right`, `panel-right-close`, `panel-right-open`, `pause`, `pencil`, `picture-in-picture-2`, `pin`, `pin-off`, `play`, `plus`, `puzzle`, `refresh-cw`, `rotate-ccw`, `rotate-cw`, `search`, `settings`, `share`, `shield`, `shield-check`, `sidebar`, `skip-back`, `skip-forward`, `sliders-horizontal`, `smile`, `square`, `star`, `sun`, `tag`, `trash-2`, `triangle-alert`, `upload`, `user`, `users`, `video`, `volume-2`, `volume-x`, `x`
 
@@ -581,17 +586,17 @@ The app has an appearance mode, saved with the theme selection:
 - **Always light** uses the light slot all the time.
 - **Always dark** uses the dark slot all the time.
 
-Choosing a theme that supports only the other mode switches the appearance to that mode, so the theme is visible at once. Settings › Appearance then says so and shows the theme name. Choosing a theme that supports both modes restores the mode that was set before the switch; choosing a mode by hand cancels the restore.
+Choosing a theme never changes the appearance mode, and a theme that supports a single mode never makes the whole app or the web pages dark or light. The mode changes only by hand in Settings › Appearance.
 
 The mode sets the native appearance source. Native menus, dialogs and `<select>` elements follow the mode. The web pages in tabs see the same `prefers-color-scheme`, and the macOS system colors used as a base layer follow the mode.
 
-Settings › Appearance shows every theme in one slider. Clicking a theme applies it right away to every slot it supports. A theme supports a slot when:
+Settings › Appearance shows a card for each theme with one orb for every mode the theme supports. Clicking the light orb applies the theme to the light slot only and the dark orb applies it to the dark slot only; clicking the theme name applies it to every slot it supports. The ring on an orb marks the theme in use for that slot, with a sun for light and a moon for dark. The three cards above the grid choose the appearance mode and preview the theme of each slot. A theme supports a slot when:
 
 - its `appearance` is `"system"`;
 - its `appearance` matches the slot (`"light"` or `"dark"`);
 - or it has a `variants` entry for the other slot. For example, a light theme with `variants.dark` works in both slots.
 
-The `appearance` field in a theme file is the primary mode, not a forced app mode. A light or dark theme that should support the other slot adds the matching variant. Selecting a theme for a slot it does not support is rejected; if a theme loses support after an edit, that slot falls back to System with a message. The System theme supports both slots. A theme with errors stays in the slider with its messages, but it cannot be selected.
+The `appearance` field in a theme file is the primary mode, not a forced app mode. A light or dark theme that should support the other slot adds the matching variant. Selecting a theme for a slot it does not support is rejected; if a theme loses support after an edit, that slot falls back to System with a message. The System theme supports both slots. A theme with errors is listed below the grid with its messages, but it cannot be selected.
 
 The theme accent is used only inside Pola. The macOS system accent color is not changed.
 

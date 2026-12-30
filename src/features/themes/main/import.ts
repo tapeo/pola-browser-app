@@ -7,6 +7,7 @@ import type { ThemeImportConflictMode, ThemeImportResult } from '@/shared/common
 import { countThemeFiles, ensureThemesDir, uniqueFileName } from './files'
 import { parseThemeObject } from './parse'
 import type { ParsedTheme } from './parse'
+import { supportedSlots } from './resolve'
 import { MAX_FILE_BYTES, MAX_THEME_FILES } from './tokens'
 
 export interface PreparedThemeImport {
@@ -100,7 +101,8 @@ function writeImportedFile(dir: string, fileName: string, prepared: PreparedThem
     fileName,
     replaced,
     warnings: [...prepared.warnings],
-    hasCss: prepared.hasCss
+    hasCss: prepared.hasCss,
+    supports: supportedSlots(prepared.theme)
   }
 }
 

@@ -235,7 +235,7 @@ test('themes: custom css switch, badge and css recipes', async () => {
     expect((selected as { ok: boolean }).ok).toBe(true)
     const mode = await invokeFromPage(page, 'themes.setMode', { mode: 'light' })
     expect((mode as { ok: boolean }).ok).toBe(true)
-    const dossierBadge = settings.locator('.theme-details-name', { hasText: 'High contrast' }).locator('.theme-badge')
+    const dossierBadge = settings.getByRole('group', { name: 'High contrast' }).locator('.theme-badge')
     await expect(dossierBadge).toHaveText('CSS')
     await expect(dossierBadge).toHaveAttribute('title', 'This theme uses custom CSS')
     await expect
@@ -322,7 +322,7 @@ test('themes: custom css switch, badge and css recipes', async () => {
   }
 })
 
-test('themes: slider applies a theme as soon as it is chosen', async () => {
+test('themes: cards apply a theme to one slot or to every supported slot', async () => {
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pola-themes-slider-'))
   const launched = await launchApp({ userDataDir })
   try {
@@ -331,37 +331,66 @@ test('themes: slider applies a theme as soon as it is chosen', async () => {
     await invokeFromPage(page, 'shell.openSettings')
     const settings = await waitForWindow(app, '/settings/index.html')
     await settings.getByRole('button', { name: 'Appearance' }).click()
-    const slider = settings.getByRole('radiogroup', { name: 'Theme' })
-    await expect(slider.getByRole('radio')).toHaveCount(7)
-    await expect(slider.getByRole('radio', { name: 'System, In use' })).toBeChecked()
-    await expect(settings.getByRole('button', { name: 'Use theme' })).toHaveCount(0)
-    await expect(settings.locator('.theme-preview')).toHaveCount(7)
+    await expect(settings.getByRole('radiogroup', { name: 'Appearance' }).getByRole('radio')).toHaveCount(3)
+    await expect(settings.getByRole('radio', { name: 'Light' })).toBeChecked()
+    const glassCard = settings.getByRole('group', { name: 'Glass' })
+    await expect(glassCard.getByRole('button', { name: 'Use Glass for light mode' })).toBeVisible()
+    await expect(glassCard.locator('.theme-orb')).toHaveCount(2)
+    await expect(glassCard.locator('.theme-orb-badge')).toHaveCount(2)
 
-    await settings.getByRole('button', { name: 'Next theme' }).click()
+    await glassCard.getByRole('button', { name: 'Use Glass for light mode' }).click()
     await expect.poll(async () => (await view()).themes?.lightId).toBe('glass')
-    await expect.poll(async () => (await view()).themes?.darkId).toBe('glass')
-    await expect(slider.getByRole('radio', { name: 'Glass, In use' })).toBeChecked()
-    await expect(settings.getByText('In light mode: Glass. In dark mode: Glass.')).toBeVisible()
+    expect((await view()).themes?.darkId).toBe('system')
+    await expect
+      .poll(async () =>
+        settings.evaluate(() => {
+          const tracks = [...document.querySelectorAll('.ui-switch')]
+          if (tracks.length === 0) {
+            return false
+          }
+          for (const track of tracks) {
+            const knob = track.querySelector('.ui-switch-knob')
+            if (!knob) {
+              continue
+            }
+            const t = track.getBoundingClientRect()
+            if (t.width < 36) {
+              return false
+            }
+            const k = knob.getBoundingClientRect()
+            const nearest = Math.min(k.left - t.left, t.right - k.right)
+            if (Math.abs(k.top - t.top - (t.bottom - k.bottom)) > 1) {
+              return false
+            }
+            if (Math.abs(nearest - (k.top - t.top)) > 1) {
+              return false
+            }
+          }
+          return true
+        })
+      )
+      .toBe(true)
 
-    await slider.locator('input[name="theme"][value="terminal-paper"]').click({ force: true })
+    const paperCard = settings.getByRole('group', { name: 'Terminal Paper' })
+    await paperCard.getByRole('button', { name: 'Use Terminal Paper', exact: true }).click()
     await expect.poll(async () => (await view()).themes?.lightId).toBe('terminal-paper')
-    expect((await view()).themes?.darkId).toBe('terminal-paper')
-    await expect(settings.getByText('In light mode: Terminal Paper. In dark mode: Terminal Paper.')).toBeVisible()
-    await expect(slider.getByRole('radio', { name: 'Terminal Paper, In use' })).toBeChecked()
+    await expect.poll(async () => (await view()).themes?.darkId).toBe('terminal-paper')
 
     await invokeFromPage(page, 'themes.create')
     await expect.poll(async () => (await view()).themes?.lightId).toBe('my-theme')
     await expect.poll(async () => (await view()).themes?.darkId).toBe('my-theme')
-    await expect(settings.locator('.theme-details-name')).toContainText('My theme')
-    await expect(slider.getByRole('radio', { name: 'My theme, In use' })).toBeChecked()
+    await expect(settings.getByRole('group', { name: 'My theme' })).toBeVisible()
+
+    await settings.locator('input[name="appearance-mode"][value="dark"]').click({ force: true })
+    await expect.poll(async () => (await view()).themes?.mode).toBe('dark')
   } finally {
     await launched.app.close()
     await cleanupUserData(userDataDir)
   }
 })
 
-test('themes: a single-mode theme switches the appearance and a both-mode theme restores it', async () => {
-  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pola-themes-forced-'))
+test('themes: a single-mode theme stays in its slot and does not change the appearance', async () => {
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pola-themes-single-mode-'))
   const themesDir = path.join(userDataDir, 'themes')
   fs.mkdirSync(themesDir, { recursive: true })
   fs.writeFileSync(
@@ -376,24 +405,36 @@ test('themes: a single-mode theme switches the appearance and a both-mode theme 
     await invokeFromPage(page, 'shell.openSettings')
     const settings = await waitForWindow(app, '/settings/index.html')
     await settings.getByRole('button', { name: 'Appearance' }).click()
-    const slider = settings.getByRole('radiogroup', { name: 'Theme' })
-    await expect(slider.getByRole('radio', { name: 'Night Only' })).toHaveCount(1)
+    const nightCard = settings.getByRole('group', { name: 'Night Only' })
+    await expect(nightCard.locator('.theme-orb')).toHaveCount(1)
+    await expect(nightCard.getByRole('button', { name: 'Use Night Only for light mode' })).toHaveCount(0)
+    const darkOrb = nightCard.getByRole('button', { name: 'Use Night Only for dark mode' })
+    await expect(darkOrb).toBeVisible()
 
-    await slider.locator('input[name="theme"][value="night-only"]').click({ force: true })
+    await darkOrb.click()
     await expect.poll(async () => (await view()).themes?.darkId).toBe('night-only')
-    await expect.poll(async () => (await view()).themes?.mode).toBe('dark')
-    expect((await view()).themes?.modeForced).toBe(true)
-    await expect.poll(async () => app.evaluate(({ nativeTheme }) => nativeTheme.themeSource)).toBe('dark')
-    await expect.poll(async () => page.evaluate(() => document.documentElement.dataset.themeId)).toBe('night-only')
-    await expect(settings.getByRole('status')).toContainText('"Night Only" is dark only.')
-    await expect(slider.getByRole('radio', { name: 'Night Only, In use' })).toBeChecked()
-
-    await settings.getByRole('button', { name: 'Next theme' }).click()
-    await expect.poll(async () => (await view()).themes?.lightId).toBe('glass')
-    await expect.poll(async () => (await view()).themes?.mode).toBe('light')
-    expect((await view()).themes?.modeForced).toBe(false)
+    expect((await view()).themes?.lightId).toBe('system')
+    expect((await view()).themes?.mode).toBe('light')
     await expect.poll(async () => app.evaluate(({ nativeTheme }) => nativeTheme.themeSource)).toBe('light')
-    await expect(settings.getByText('In light mode: Glass. In dark mode: Glass.')).toBeVisible()
+    await expect.poll(async () => app.evaluate(({ nativeTheme }) => nativeTheme.shouldUseDarkColors)).toBe(false)
+    await expect(darkOrb).toHaveAttribute('aria-pressed', 'true')
+    await expect(settings.locator('.theme-notice')).toContainText(
+      'The dark theme is now Night Only. It applies when dark mode is active.'
+    )
+
+    await settings.locator('input[name="appearance-mode"][value="dark"]').click({ force: true })
+    await expect.poll(async () => (await view()).themes?.mode).toBe('dark')
+    await expect.poll(async () => page.evaluate(() => document.documentElement.dataset.themeId)).toBe('night-only')
+    await expect.poll(async () => app.evaluate(({ nativeTheme }) => nativeTheme.themeSource)).toBe('dark')
+    await expect.poll(async () => app.evaluate(({ nativeTheme }) => nativeTheme.shouldUseDarkColors)).toBe(true)
+
+    const glassCard = settings.getByRole('group', { name: 'Glass' })
+    await glassCard.getByRole('button', { name: 'Use Glass for light mode' }).click()
+    await expect.poll(async () => (await view()).themes?.lightId).toBe('glass')
+    expect((await view()).themes?.darkId).toBe('night-only')
+    await glassCard.getByRole('button', { name: 'Use Glass for dark mode' }).click()
+    await expect.poll(async () => (await view()).themes?.darkId).toBe('glass')
+    expect((await view()).themes?.lightId).toBe('glass')
   } finally {
     await launched.app.close()
     await cleanupUserData(userDataDir)
@@ -447,11 +488,11 @@ test('themes: removing a user theme asks first and falls back to System', async 
     try {
       const { page, view, app } = first
       await invokeFromPage(page, 'themes.setMode', { mode: 'light' })
-      await invokeFromPage(page, 'themes.select', { id: 'night' })
-      await expect.poll(async () => (await view()).themes?.mode).toBe('dark')
+      await invokeFromPage(page, 'themes.select', { id: 'night', slot: 'dark' })
+      await expect.poll(async () => (await view()).themes?.darkId).toBe('night')
       await invokeFromPage(page, 'shell.openSettings', { section: 'appearance' })
       const settings = await waitForWindow(app, '/settings/index.html')
-      const details = (name: string) => settings.locator('.theme-details').filter({ has: settings.getByRole('heading', { name }) })
+      const details = (name: string) => settings.getByRole('group', { name })
 
       await answer(first, 1)
       await details('Night').getByRole('button', { name: 'Remove' }).click()

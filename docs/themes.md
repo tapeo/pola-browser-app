@@ -4,7 +4,7 @@ Pola reads its themes from JSON files, one file per theme, in the `themes` folde
 
 `~/Library/Application Support/Pola/themes/`
 
-The folder is created at startup. Settings › Appearance lists the available themes separately for the light and dark slots and applies a new selection right away, without a restart. Pola watches the folder: saving a theme file updates the interface immediately.
+The folder is created at startup. Settings › Appearance shows the appearance mode cards and a card for every theme, with one orb per mode the theme supports, and applies a new selection right away, without a restart. Pola watches the folder: saving a theme file updates the interface immediately.
 
 ## Files
 
@@ -15,9 +15,9 @@ The folder is created at startup. Settings › Appearance lists the available th
 - Pola writes `theme.schema.json` in the same folder from the token registry, for autocompletion and descriptions in editors. Add `"$schema": "./theme.schema.json"` to a theme file to use it. Files created from Pola include it.
 - Pola also writes `design.md`, a self-contained guide to writing themes generated from the same registry, and rewrites it when Pola updates. The same text is in the repository as `docs/design.md`; a test keeps the two in sync. Neither file is read as a theme.
 - At most 100 theme files are read, each at most 256 KiB.
-- Settings › Appearance has **Remove** next to **Edit** for every theme with a file, and lists user themes with errors below the current theme so they can be removed too. After a confirmation the file is moved to the Trash; if that fails, nothing changes. Each slot that used the theme switches to System, and an appearance mode forced by it returns to the previous one. System and the built-in themes cannot be removed. When Cloud sync downloads a copy, local themes that the copy does not have are moved to the `themes.pre-sync` folder next to `themes`.
+- Settings › Appearance has **Edit** and **Remove** on every theme card with a file, and lists user themes with errors below the grid so they can be removed too. After a confirmation the file is moved to the Trash; if that fails, nothing changes. Each slot that used the theme switches to System. System and the built-in themes cannot be removed. When Cloud sync downloads a copy, local themes that the copy does not have are moved to the `themes.pre-sync` folder next to `themes`.
 - An invalid file is shown in Settings as an error and cannot be selected. A valid file with warnings works; only the invalid keys are ignored and listed in Settings.
-- The appearance mode, the light theme id and the dark theme id are saved in `state.json`. If a selected theme file disappears, Pola uses System for that slot and shows a message. If a selected theme is being edited and becomes invalid, Pola keeps the last valid version until the file is valid again; after a restart an invalid selected theme falls back to System.
+- The appearance mode, the light theme id and the dark theme id are saved in `state.json`. If a selected theme file disappears, Pola uses System for that slot and shows a message. If a selected theme is being edited and becomes invalid, Pola keeps the last valid version until the file is valid again; after a restart an invalid selected theme falls back to System. An appearance mode that an older version had forced by a single-mode theme is restored once at startup.
 
 ### Pasting a theme
 
@@ -339,6 +339,9 @@ Metric tokens:
 | `keybinding-keys-recording-width` | px | `150` | 80 to 300 | Minimum width of the recording keybinding column |
 | `theme-swatch-size` | px | `14` | 8 to 28 | Accent swatch size on a theme card |
 | `theme-card-width` | px | `100` | 72 to 200 | Width of a card in the theme slider |
+| `theme-grid-min-width` | px | `172` | 120 to 260 | Minimum width of a theme card in the grid |
+| `theme-orb-size` | px | `44` | 24 to 96 | Diameter of a mode orb on a theme card |
+| `theme-orb-badge-size` | px | `18` | 12 to 32 | Diameter of the light or dark badge on a theme orb |
 | `stats-tile-width` | px | `150` | 100 to 300 | Minimum statistics tile width |
 | `stats-bar-height` | px | `48` | 16 to 120 | Statistics bar track height |
 | `stats-host-basis` | px | `180` | 80 to 400 | Flex basis of a statistics site host |
@@ -520,17 +523,17 @@ The app has an appearance mode, saved with the theme selection:
 - **Always light** uses the light slot all the time.
 - **Always dark** uses the dark slot all the time.
 
-Choosing a theme that supports only the other mode switches the appearance to that mode, so the theme is visible at once. Settings › Appearance then says so and shows the theme name. Choosing a theme that supports both modes restores the mode that was set before the switch; choosing a mode by hand cancels the restore.
+Choosing a theme never changes the appearance mode, and a theme that supports a single mode never makes the whole app or the web pages dark or light. The mode changes only by hand in Settings › Appearance.
 
 The mode sets `nativeTheme.themeSource`. Native menus, dialogs and `<select>` elements follow the mode. Two side effects follow from this: the web pages in tabs see the same `prefers-color-scheme`, and the macOS system colors used as the base layer follow the mode.
 
-Settings › Appearance shows every theme in one slider. Clicking a theme applies it right away to every slot it supports. A theme supports a slot when:
+Settings › Appearance shows a card for each theme with one orb for every mode the theme supports. Clicking the light orb applies the theme to the light slot only and the dark orb applies it to the dark slot only; clicking the theme name applies it to every slot it supports. The ring on an orb marks the theme in use for that slot, with a sun for light and a moon for dark. The three cards above the grid choose the appearance mode and preview the theme of each slot. A theme supports a slot when:
 
 - its `appearance` is `"system"`;
 - its `appearance` matches the slot (`"light"` or `"dark"`);
 - or it has a `variants` entry for the other slot. For example, a light theme with `variants.dark` works in both slots.
 
-The `appearance` field in a theme file is the primary mode, not a forced app mode. A light or dark theme that should support the other slot adds the matching variant. Selecting a theme for a slot it does not support is rejected; if a theme loses support after an edit, that slot falls back to System with a message. The System theme supports both slots. A theme with errors stays in the slider with its messages, but it cannot be selected.
+The `appearance` field in a theme file is the primary mode, not a forced app mode. A light or dark theme that should support the other slot adds the matching variant. Selecting a theme for a slot it does not support is rejected; if a theme loses support after an edit, that slot falls back to System with a message. The System theme supports both slots. A theme with errors is listed below the grid with its messages, but it cannot be selected.
 
 The theme accent is used only inside Pola. The macOS system accent color is not changed.
 
@@ -577,7 +580,7 @@ Settings › Appearance has **Custom theme CSS**, on by default. When it is off,
 
 Pola's tests check the built-in themes and System's fallback colors against WCAG contrast ratios on `window-bg`, `text-bg`, `chrome-bg`, gradient stops on the sidebar, the active sidebar row and the panel header, at three levels: `standard` for themes with partial palettes, `full` for complete palettes and System, and `strict` for High contrast. The shared targets are `label` 7:1, `label-2` 4.5:1, `link` 4.5:1, `accent` 3:1 and `selection-text` 4.5:1 on `selection`; unloaded tab text at `tab-unloaded-opacity` must reach 3:1, or 4.5:1 for `strict`; the full level also requires every token and all 8 `profile-*` colors to be defined, `label-3` and `placeholder` at least 3:1, `focus-ring` at least 3:1 and `selection-text` 4.5:1 on `accent`. Button text must reach 4.5:1 on its background in every state (7:1 for `strict`), and disabled button text 3:1 (4.5:1 for `strict`). Keeping `label-3` at least 3:1 also keeps the Essentials tile borders readable. The same targets are a good starting point for your own themes.
 
-Settings › Appearance has **New theme** (writes and opens a starter file and assigns it to both slots), **Paste JSON** (adds a theme from pasted JSON), **Theme guide** (opens the generated `design.md` with **Copy design.md** for the clipboard and the CSS recipes with **Copy CSS** and **Copy as JSON array**), **Duplicate** (copies a built-in or user theme into the same slots it occupies), **Open themes folder** and **More themes** (opens the gallery at polabrowser.com/themes in a Pola tab). Selecting a theme applies it immediately.
+Settings › Appearance has **New theme** (writes and opens a starter file and assigns it to both slots) and **Paste JSON** (adds a theme from pasted JSON) next to the Themes heading, and **More themes** (opens the gallery at polabrowser.com/themes in a Pola tab), **Theme guide** (opens the generated `design.md` with **Copy design.md** for the clipboard and the CSS recipes with **Copy CSS** and **Copy as JSON array**) and **Open themes folder** below the grid. Each theme card has **Duplicate** (copies a built-in or user theme into the same slots it occupies), and user theme cards add **Edit** and **Remove**. Selecting a theme applies it immediately.
 
 A theme that follows the system and keeps vibrancy:
 

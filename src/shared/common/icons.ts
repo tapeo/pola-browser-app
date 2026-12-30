@@ -45,7 +45,9 @@ export const ICON_KEYS = [
   'show',
   'hide',
   'more',
-  'reader'
+  'reader',
+  'sun',
+  'moon'
 ] as const
 
 export type IconKey = (typeof ICON_KEYS)[number]
@@ -97,7 +99,9 @@ export const DEFAULT_ICONS: Record<IconKey, string> = {
   show: 'eye',
   hide: 'eye-off',
   more: 'ellipsis',
-  reader: 'book-open'
+  reader: 'book-open',
+  sun: 'sun',
+  moon: 'moon'
 }
 
 /** Lucide component export for each selectable icon id. Keep in sync with Icon.tsx. */

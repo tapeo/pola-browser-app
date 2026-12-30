@@ -156,7 +156,7 @@ export class ThemeLinkRequests {
       }
       this.deps.selectTheme(target)
       this.finish()
-      return { status: 'added', id: target, name: view.name, fileName: '', replaced: false, warnings: [], hasCss: view.hasCss }
+      return { status: 'added', id: target, name: view.name, fileName: '', replaced: false, warnings: [], hasCss: view.hasCss, supports: [...view.summary.supports] }
     }
     if (!pending.prepared) {
       return { status: 'invalid', issues: ['No theme is waiting to be added'] }

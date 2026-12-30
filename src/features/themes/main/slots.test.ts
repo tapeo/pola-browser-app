@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { SYSTEM_THEME, getBuiltinThemes } from './builtins'
 import { createErrorTheme, parseThemeObject } from './parse'
 import type { ParsedTheme } from './parse'
-import { DEFAULT_THEMES_SLICE, currentThemeId, legacySelection, migrateThemesSlice, modeAfterSelection, pickSlotTheme, selectionAfterRemoval } from './slots'
+import { DEFAULT_THEMES_SLICE, currentThemeId, legacySelection, migrateThemesSlice, modeFromStoredSlice, pickSlotTheme, selectionAfterRemoval } from './slots'
 
 function findBuiltin(id: string): ParsedTheme {
   const theme = getBuiltinThemes().find((item) => item.id === id)
@@ -102,13 +102,13 @@ describe('legacySelection', () => {
     })
     const lightOnly = parseThemeObject('light-only', { version: 1, appearance: 'light', base: { accent: '#112233' } }, 'user')
     expect(legacySelection('light-only', lightOnly)).toEqual({
-      mode: 'light',
+      mode: 'system',
       lightId: 'light-only',
       darkId: 'system'
     })
     const darkOnly = parseThemeObject('dark-only', { version: 1, appearance: 'dark', base: { accent: '#112233' } }, 'user')
     expect(legacySelection('dark-only', darkOnly)).toEqual({
-      mode: 'dark',
+      mode: 'system',
       lightId: 'system',
       darkId: 'dark-only'
     })
@@ -143,48 +143,23 @@ describe('migrateThemesSlice', () => {
   })
 })
 
-describe('modeAfterSelection', () => {
-  it('forces the mode of a single-mode theme chosen in the other mode', () => {
-    expect(modeAfterSelection({ mode: 'light' }, 'light', ['dark'])).toEqual({ mode: 'dark', restoreMode: 'light' })
-    expect(modeAfterSelection({ mode: 'system' }, 'light', ['dark'])).toEqual({ mode: 'dark', restoreMode: 'system' })
+describe('modeFromStoredSlice', () => {
+  it('restores the mode a single-mode theme had forced and reports it', () => {
+    expect(modeFromStoredSlice({ mode: 'dark', restoreMode: 'light', lightId: 'haze', darkId: 'night' })).toEqual({
+      mode: 'light',
+      restored: true
+    })
   })
 
-  it('keeps the mode when the theme supports the shown slot', () => {
-    const current = { mode: 'dark' as const }
-    expect(modeAfterSelection(current, 'dark', ['dark'])).toBe(current)
-    expect(modeAfterSelection({ mode: 'system' }, 'light', ['light', 'dark'])).toEqual({ mode: 'system' })
-  })
-
-  it('does not overwrite the remembered mode when a second single-mode theme is chosen', () => {
-    const forced = { mode: 'dark' as const, restoreMode: 'light' as const }
-    expect(modeAfterSelection(forced, 'light', ['dark'])).toEqual({ mode: 'dark', restoreMode: 'light' })
-  })
-
-  it('restores the remembered mode when a theme with both modes is chosen', () => {
-    const forced = { mode: 'dark' as const, restoreMode: 'light' as const }
-    expect(modeAfterSelection(forced, 'dark', ['light', 'dark'])).toEqual({ mode: 'light' })
-  })
-
-  it('leaves the mode alone when the theme supports no mode', () => {
-    const current = { mode: 'light' as const }
-    expect(modeAfterSelection(current, 'light', [])).toBe(current)
+  it('keeps the stored mode when nothing was forced', () => {
+    expect(modeFromStoredSlice({ mode: 'dark', lightId: 'haze', darkId: 'night' })).toEqual({ mode: 'dark', restored: false })
   })
 })
 
 describe('selectionAfterRemoval', () => {
   it('moves every slot that used the removed theme to System', () => {
-    expect(selectionAfterRemoval({ mode: 'system', lightId: 'mine', darkId: 'mine' }, 'mine')).toEqual({ mode: 'system', lightId: 'system', darkId: 'system' })
-    expect(selectionAfterRemoval({ mode: 'light', lightId: 'haze', darkId: 'mine' }, 'mine')).toEqual({ mode: 'light', lightId: 'haze', darkId: 'system' })
-    expect(selectionAfterRemoval({ mode: 'system', lightId: 'haze', darkId: 'dune' }, 'mine')).toEqual({ mode: 'system', lightId: 'haze', darkId: 'dune' })
-  })
-
-  it('restores the mode the removed theme had forced', () => {
-    const forced = { mode: 'dark' as const, restoreMode: 'light' as const, lightId: 'haze', darkId: 'mine' }
-    expect(selectionAfterRemoval(forced, 'mine')).toEqual({ mode: 'light', lightId: 'haze', darkId: 'system' })
-  })
-
-  it('keeps a mode forced by another theme', () => {
-    const forced = { mode: 'dark' as const, restoreMode: 'light' as const, lightId: 'mine', darkId: 'night' }
-    expect(selectionAfterRemoval(forced, 'mine')).toEqual({ mode: 'dark', restoreMode: 'light', lightId: 'system', darkId: 'night' })
+    expect(selectionAfterRemoval({ lightId: 'mine', darkId: 'mine' }, 'mine')).toEqual({ lightId: 'system', darkId: 'system' })
+    expect(selectionAfterRemoval({ lightId: 'haze', darkId: 'mine' }, 'mine')).toEqual({ lightId: 'haze', darkId: 'system' })
+    expect(selectionAfterRemoval({ lightId: 'haze', darkId: 'dune' }, 'mine')).toEqual({ lightId: 'haze', darkId: 'dune' })
   })
 })

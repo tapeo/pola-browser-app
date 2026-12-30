@@ -19,25 +19,7 @@ export interface ThemesSlice {
   restoreMode?: ThemeMode
 }
 
-export interface ModeSelection {
-  mode: ThemeMode
-  restoreMode?: ThemeMode
-}
-
-// Picks the appearance mode after a theme is chosen without an explicit slot.
-// A theme that covers both modes restores the mode the user had before a forced switch.
-// A theme that covers only the other mode forces that mode, remembering the previous one.
-export function modeAfterSelection(current: ModeSelection, slot: ThemeSlot, supports: ThemeSlot[]): ModeSelection {
-  if (supports.includes('light') && supports.includes('dark')) {
-    return { mode: current.restoreMode ?? current.mode }
-  }
-  if (supports.length === 0 || supports.includes(slot)) {
-    return current
-  }
-  return { mode: supports[0], restoreMode: current.restoreMode ?? current.mode }
-}
-
-export interface ThemeSelection extends ModeSelection {
+export interface ThemeSelection {
   lightId: string
   darkId: string
 }
@@ -50,21 +32,10 @@ function idAfterRemoval(current: string, removed: string): string {
 }
 
 export function selectionAfterRemoval(current: ThemeSelection, id: string): ThemeSelection {
-  const next: ThemeSelection = {
-    mode: current.mode,
+  return {
     lightId: idAfterRemoval(current.lightId, id),
     darkId: idAfterRemoval(current.darkId, id)
   }
-  if (current.restoreMode === undefined) {
-    return next
-  }
-  const forcedByRemoved = (current.mode === 'light' && current.lightId === id) || (current.mode === 'dark' && current.darkId === id)
-  if (forcedByRemoved) {
-    next.mode = current.restoreMode
-  } else {
-    next.restoreMode = current.restoreMode
-  }
-  return next
 }
 
 export const DEFAULT_THEME_ID = SYSTEM_THEME_ID
@@ -128,12 +99,19 @@ export function legacySelection(id: string, theme: ParsedTheme | null): LegacySe
     return { mode: 'system', lightId: id, darkId: id }
   }
   if (theme.appearance === 'light') {
-    return { mode: 'light', lightId: id, darkId: SYSTEM_THEME_ID }
+    return { mode: 'system', lightId: id, darkId: SYSTEM_THEME_ID }
   }
   if (theme.appearance === 'dark') {
-    return { mode: 'dark', lightId: SYSTEM_THEME_ID, darkId: id }
+    return { mode: 'system', lightId: SYSTEM_THEME_ID, darkId: id }
   }
   return { mode: 'system', lightId: id, darkId: id }
+}
+
+export function modeFromStoredSlice(stored: ThemesSlice): { mode: ThemeMode; restored: boolean } {
+  if (stored.restoreMode !== undefined) {
+    return { mode: stored.restoreMode, restored: true }
+  }
+  return { mode: stored.mode, restored: false }
 }
 
 export function migrateThemesSlice(version: number, data: unknown): unknown {

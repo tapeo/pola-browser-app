@@ -7,6 +7,7 @@ import { t } from '@/shared/renderer/i18n'
 import { ThemePreview } from '@/shared/renderer/ui/ThemePreview'
 import { Button } from '@/shared/renderer/ui/components'
 import { themeNotes } from './themeNotes'
+import { supportLabel } from './themeSelection'
 
 interface ThemeLinkPanelProps {
   themesView: ThemesViewState
@@ -73,7 +74,14 @@ export function ThemeLinkPanel({ themesView, link, onApplied }: ThemeLinkPanelPr
         return
       }
       if (result.status === 'added') {
-        onApplied(t('"{name}" is now in use.', { name: link.name }) + themeNotes(result.warnings, result.hasCss, themesView.customCss))
+        let message = t('"{name}" is now in use.', { name: link.name })
+        if (result.supports.length > 0 && !result.supports.includes(themesView.slot)) {
+          message = t('"{name}" is set for {slot} mode. It applies when Pola is in {slot} mode.', {
+            name: link.name,
+            slot: t(result.supports[0])
+          })
+        }
+        onApplied(message + themeNotes(result.warnings, result.hasCss, themesView.customCss))
       }
     } catch (caught) {
       let message = String(caught)
@@ -176,7 +184,9 @@ export function ThemeLinkPanel({ themesView, link, onApplied }: ThemeLinkPanelPr
           </div>
           <div className="theme-link-text">
             <div className="theme-link-name">{link.name}</div>
-            <div className="settings-hint">{byline}</div>
+            <div className="settings-hint">
+              {byline} · {supportLabel(link.summary)}
+            </div>
           </div>
         </div>
         {cssNote}

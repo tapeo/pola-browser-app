@@ -565,6 +565,7 @@ export interface ThemeImportAdded {
   replaced: boolean
   warnings: string[]
   hasCss: boolean
+  supports: ThemeSlot[]
 }
 
 export type ThemeImportResult = ThemeImportInvalid | ThemeImportConflict | ThemeImportAdded
@@ -591,7 +592,6 @@ export type ThemeLinkView =
 export interface ThemesViewState {
   link: ThemeLinkView | null
   mode: ThemeMode
-  modeForced: boolean
   slot: ThemeSlot
   lightId: string
   darkId: string

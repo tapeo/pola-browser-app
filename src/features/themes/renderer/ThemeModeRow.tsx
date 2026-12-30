@@ -30,17 +30,6 @@ export function ThemeModeRow({ view }: { view: ViewState }): ReactNode {
   }
   return (
     <FormGroup>
-      <FormRow label={t('Appearance')} sub={t('Choose when the light and dark themes apply.')}>
-        <PopUpButton
-          aria-label={t('Appearance')}
-          value={themesView.mode}
-          onChange={(event) => void invoke('themes.setMode', { mode: event.target.value })}
-        >
-          <option value="system">{t('Match system')}</option>
-          <option value="light">{t('Always light')}</option>
-          <option value="dark">{t('Always dark')}</option>
-        </PopUpButton>
-      </FormRow>
       <FormRow
         label={t('Tab position')}
         sub={t('Show tabs in a bar at the top of the window instead of the sidebar.')}

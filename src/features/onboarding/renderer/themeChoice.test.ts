@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ThemeSlot, ThemeSource, ThemeStatus, ThemeSummary } from '@/shared/common/types'
-import { isOnboardingChoice, isPickable, modeForTheme, themeCaption } from './themeChoice'
+import { isOnboardingChoice, isPickable, themeCaption } from './themeChoice'
 
 interface ThemeOptions {
   id?: string
@@ -42,12 +42,6 @@ describe('theme choice', () => {
     expect(themeCaption(makeTheme({ id: 'custom', source: 'user' }))).toBe('Light and dark')
     expect(themeCaption(makeTheme({ id: 'custom', source: 'user', supports: ['light'] }))).toBe('Light only')
     expect(themeCaption(makeTheme({ id: 'custom', source: 'user', supports: ['dark'] }))).toBe('Dark only')
-  })
-
-  it('picks the appearance mode from the supported slots', () => {
-    expect(modeForTheme(makeTheme({ supports: ['light', 'dark'] }))).toBe('system')
-    expect(modeForTheme(makeTheme({ supports: ['light'] }))).toBe('light')
-    expect(modeForTheme(makeTheme({ supports: ['dark'] }))).toBe('dark')
   })
 
   it('excludes only error themes', () => {

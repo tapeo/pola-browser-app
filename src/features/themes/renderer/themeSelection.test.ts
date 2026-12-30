@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ThemeSlot, ThemeSource, ThemeSummary } from '@/shared/common/types'
 
-import { neighborTheme, orderThemes, shownTheme, supportedSlot, usedSlots } from './themeSelection'
+import { orderThemes, otherSlot, selectedThemeId, supportLabel } from './themeSelection'
 
 function makeTheme(
   id: string,
@@ -26,6 +26,7 @@ function makeTheme(
 const SYSTEM = makeTheme('system', 'system')
 const HAZE = makeTheme('haze', 'builtin')
 const PAPER = makeTheme('paper', 'builtin', ['light'])
+const NIGHT = makeTheme('night', 'builtin', ['dark'])
 const MINE = makeTheme('mine', 'user')
 const THEMES = [SYSTEM, HAZE, PAPER, MINE]
 const SELECTION = { lightId: 'paper', darkId: 'haze' }
@@ -35,37 +36,19 @@ describe('theme selection', () => {
     expect(orderThemes(THEMES).map((theme) => theme.id)).toEqual(['system', 'mine', 'haze', 'paper'])
   })
 
-  it('shows the selected theme of the slot', () => {
-    expect(shownTheme(THEMES, SELECTION, 'light')).toBe(PAPER)
-    expect(shownTheme(THEMES, SELECTION, 'dark')).toBe(HAZE)
+  it('reports the selected theme of a slot', () => {
+    expect(selectedThemeId(SELECTION, 'light')).toBe('paper')
+    expect(selectedThemeId(SELECTION, 'dark')).toBe('haze')
   })
 
-  it('falls back to the first theme when the selected one is gone', () => {
-    expect(shownTheme(THEMES, { lightId: 'gone', darkId: 'gone' }, 'dark')).toBe(SYSTEM)
+  it('names the other slot', () => {
+    expect(otherSlot('light')).toBe('dark')
+    expect(otherSlot('dark')).toBe('light')
   })
 
-  it('shows a single-mode theme in the mode it supports', () => {
-    expect(supportedSlot(PAPER, 'dark')).toBe('light')
-    expect(supportedSlot(HAZE, 'dark')).toBe('dark')
-  })
-
-  it('reports the slots that use a theme', () => {
-    expect(usedSlots(PAPER, SELECTION)).toEqual(['light'])
-    expect(usedSlots(HAZE, SELECTION)).toEqual(['dark'])
-    expect(usedSlots(MINE, SELECTION)).toEqual([])
-  })
-
-  it('steps through the slider and stops at the ends', () => {
-    expect(neighborTheme(THEMES, 'system', 1)).toBe(HAZE)
-    expect(neighborTheme(THEMES, 'system', -1)).toBeUndefined()
-    expect(neighborTheme(THEMES, 'mine', 1)).toBeUndefined()
-  })
-
-  it('skips themes with errors while stepping through the slider', () => {
-    const BROKEN = makeTheme('broken', 'user', ['light', 'dark'], 'error')
-    const themes = [SYSTEM, BROKEN, HAZE]
-    expect(neighborTheme(themes, 'system', 1)).toBe(HAZE)
-    expect(neighborTheme(themes, 'broken', 1)).toBe(HAZE)
-    expect(neighborTheme(themes, 'haze', -1)).toBe(SYSTEM)
+  it('describes the modes a theme supports', () => {
+    expect(supportLabel(HAZE)).toBe('Light and dark')
+    expect(supportLabel(PAPER)).toBe('Light only')
+    expect(supportLabel(NIGHT)).toBe('Dark only')
   })
 })

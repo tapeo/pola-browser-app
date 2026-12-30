@@ -2,7 +2,7 @@ import type { ThemeSlot, ThemeStatus, ThemeSummary, ThemeSwatches } from '@/shar
 
 import type { ParsedTheme } from './parse'
 import { previewForTheme } from './preview'
-import { resolveTheme, supportsSlot, swatchesFor } from './resolve'
+import { resolveTheme, supportedSlots, swatchesFor } from './resolve'
 import { SYSTEM_THEME_ID } from './tokens'
 
 function sourceOf(id: string, builtinIds: Set<string>): 'system' | 'builtin' | 'user' {
@@ -13,17 +13,6 @@ function sourceOf(id: string, builtinIds: Set<string>): 'system' | 'builtin' | '
     return 'builtin'
   }
   return 'user'
-}
-
-function supportsOf(theme: ParsedTheme): ThemeSlot[] {
-  const supports: ThemeSlot[] = []
-  if (supportsSlot(theme, 'light')) {
-    supports.push('light')
-  }
-  if (supportsSlot(theme, 'dark')) {
-    supports.push('dark')
-  }
-  return supports
 }
 
 function issuesWithResolved(theme: ParsedTheme, supports: ThemeSlot[]): string[] {
@@ -50,7 +39,7 @@ export function buildSummaries(
 ): ThemeSummary[] {
   const result: ThemeSummary[] = []
   for (const theme of themes) {
-    const supports = supportsOf(theme)
+    const supports = supportedSlots(theme)
     const issues = issuesWithResolved(theme, supports)
     let status: ThemeStatus = 'ok'
     if (theme.status === 'error') {

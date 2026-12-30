@@ -1,5 +1,5 @@
 import { translate, type Locale } from '@/shared/common/i18n'
-import type { ThemeMode, ThemeSummary } from '@/shared/common/types'
+import type { ThemeSummary } from '@/shared/common/types'
 
 export function isPickable(theme: ThemeSummary): boolean {
   return theme.status !== 'error'
@@ -39,17 +39,5 @@ export function themeCaption(theme: ThemeSummary, locale: Locale = 'en'): string
     return translate(locale, 'Light only')
   }
   return translate(locale, 'Dark only')
-}
-
-export function modeForTheme(theme: ThemeSummary): ThemeMode {
-  const light = theme.supports.includes('light')
-  const dark = theme.supports.includes('dark')
-  if (light && dark) {
-    return 'system'
-  }
-  if (light) {
-    return 'light'
-  }
-  return 'dark'
 }
 

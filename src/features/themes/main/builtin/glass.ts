@@ -46,7 +46,7 @@ const GLASS_CSS = [
   ":root[data-theme='dark'] [data-part='newtab-panel'] { box-shadow: inset 0 1px 0.5px #ffffff2e, var(--panel-shadow); }",
   "[data-part='newtab-panel'] > * { --window-bg: transparent; }",
   "[data-part='newtab-panel'] > :last-child { background: none; }",
-  "[data-part='switch'] > * { width: 24px; background: #ffffff; }",
+  "[data-part='switch'] > * { width: 24px; left: calc((var(--switch-width) - 24px - var(--switch-knob-travel)) / 2); top: calc((var(--switch-height) - var(--switch-knob-size)) / 2); background: #ffffff; }",
   '@media (prefers-reduced-transparency: reduce) { :root[data-theme] { --glass-url: none; --glass-bar: none; --glass-tint: var(--text-bg); --glass-clear: var(--text-bg); --glass-active: var(--text-bg); --glass-sheet: var(--window-bg); --glass-frost: none; --glass-card: var(--text-bg); } }'
 ]
 

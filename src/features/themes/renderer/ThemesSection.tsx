@@ -3,8 +3,10 @@ import type { ReactNode } from 'react'
 import type { ViewState } from '@/shared/common/types'
 import { invoke } from '@/shared/renderer/pola'
 import { t } from '@/shared/renderer/i18n'
+import { Icon } from '@/shared/renderer/ui/Icon'
 import { Button } from '@/shared/renderer/ui/components'
 
+import { AppearanceCards } from './AppearanceCards'
 import { ThemeGuidePanel } from './ThemeGuidePanel'
 import { ThemeImportPanel } from './ThemeImportPanel'
 import { ThemeLinkPanel } from './ThemeLinkPanel'
@@ -30,6 +32,16 @@ export function ThemesSection({ view }: { view: ViewState }): ReactNode {
     setNotice(message)
     setImportOpen(false)
   }
+  const openImport = (): void => {
+    setNotice('')
+    setGuideOpen(false)
+    setImportOpen(true)
+  }
+  const openGuide = (): void => {
+    setNotice('')
+    setImportOpen(false)
+    setGuideOpen(true)
+  }
   let noticeRow: ReactNode = null
   if (notice) {
     noticeRow = <p className="settings-hint settings-notice">{notice}</p>
@@ -46,66 +58,60 @@ export function ThemesSection({ view }: { view: ViewState }): ReactNode {
   }
   let importPanel: ReactNode = null
   if (importOpen) {
-    importPanel = <ThemeImportPanel customCss={themesView.customCss} onClose={closeImport} onAdded={themeAdded} />
+    importPanel = (
+      <ThemeImportPanel customCss={themesView.customCss} slot={themesView.slot} onClose={closeImport} onAdded={themeAdded} />
+    )
   }
   let guidePanel: ReactNode = null
   if (guideOpen) {
     guidePanel = <ThemeGuidePanel onClose={closeGuide} />
   }
   return (
-    <div className="settings-section" onClickCapture={() => {
+    <div
+      className="settings-section"
+      onClickCapture={() => {
         setNotice('')
         setLinkNotice('')
-      }}>
-      <h2>{t('Theme')}</h2>
+      }}
+    >
+      <h2>{t('Appearance')}</h2>
+      <AppearanceCards themesView={themesView} />
+      <div className="themes-header">
+        <h3 className="themes-title">{t('Themes')}</h3>
+        <div className="themes-actions">
+          <Button
+            small
+            onClick={() => {
+              setNotice('')
+              void invoke('themes.create')
+            }}
+          >
+            <Icon name="edit" size={12} />
+            {t('New theme')}
+          </Button>
+          <Button small disabled={importOpen} onClick={openImport}>
+            <Icon name="plus" size={12} />
+            {t('Paste JSON')}
+          </Button>
+        </div>
+      </div>
       {linkPanel}
+      {noticeRow}
+      {importPanel}
+      {guidePanel}
       <ThemePicker themesView={themesView} />
-      <ThemeModeRow view={view} />
-      <h3 className="theme-heading">{t('Create your own')}</h3>
-      <p className="settings-hint">
-        {t('Themes are JSON files in {dir}. Paste one here or add it to the folder. Edits apply right away, without a restart. The folder also has design.md, a complete guide to writing themes.', { dir: themesView.dir })}
-      </p>
-      <div className="settings-toolbar">
-        <Button
-          onClick={() => {
-            setNotice('')
-            void invoke('themes.create')
-          }}
-        >
-          {t('New theme')}
+      <div className="themes-links">
+        <Button variant="plain" small onClick={() => void invoke('themes.openGallery')}>
+          {t('More themes')}
         </Button>
-        <Button
-          disabled={importOpen}
-          onClick={() => {
-            setNotice('')
-            setGuideOpen(false)
-            setImportOpen(true)
-          }}
-        >
-          {t('Paste JSON')}
-        </Button>
-        <Button
-          disabled={guideOpen}
-          onClick={() => {
-            setNotice('')
-            setImportOpen(false)
-            setGuideOpen(true)
-          }}
-        >
+        <Button variant="plain" small disabled={guideOpen} onClick={openGuide}>
           {t('Theme guide')}
         </Button>
-        <Button
-          onClick={() => {
-            setNotice('')
-            void invoke('themes.openFolder')
-          }}
-        >
+        <Button variant="plain" small onClick={() => void invoke('themes.openFolder')}>
           {t('Open themes folder')}
         </Button>
       </div>
-      {importPanel}
-      {guidePanel}
-      {noticeRow}
+      <ThemeModeRow view={view} />
     </div>
   )
 }

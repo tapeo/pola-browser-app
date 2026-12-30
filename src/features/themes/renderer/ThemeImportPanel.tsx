@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { ChangeEvent, KeyboardEvent, ReactNode } from 'react'
-import type { ThemeImportConflictMode, ThemeImportResult } from '@/shared/common/types'
+import type { ThemeImportConflictMode, ThemeImportResult, ThemeSlot } from '@/shared/common/types'
 
 import { invokeOrThrow } from '@/shared/renderer/pola'
 import { t } from '@/shared/renderer/i18n'
@@ -10,15 +10,27 @@ import { themeNotes } from './themeNotes'
 
 interface ThemeImportPanelProps {
   customCss: boolean
+  slot: ThemeSlot
   onClose: () => void
   onAdded: (message: string) => void
 }
 
-function addedMessage(name: string, warnings: string[], hasCss: boolean, customCss: boolean): string {
-  return t('Added "{name}" and selected it.', { name }) + themeNotes(warnings, hasCss, customCss)
+function addedMessage(
+  name: string,
+  warnings: string[],
+  hasCss: boolean,
+  customCss: boolean,
+  supports: ThemeSlot[],
+  slot: ThemeSlot
+): string {
+  let base = t('Added "{name}" and selected it.', { name })
+  if (supports.length > 0 && !supports.includes(slot)) {
+    base = t('Added "{name}" for {slot} mode. It applies when Pola is in {slot} mode.', { name, slot: t(supports[0]) })
+  }
+  return base + themeNotes(warnings, hasCss, customCss)
 }
 
-export function ThemeImportPanel({ customCss, onClose, onAdded }: ThemeImportPanelProps): ReactNode {
+export function ThemeImportPanel({ customCss, slot, onClose, onAdded }: ThemeImportPanelProps): ReactNode {
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [issues, setIssues] = useState<string[]>([])
@@ -45,7 +57,7 @@ export function ThemeImportPanel({ customCss, onClose, onAdded }: ThemeImportPan
       }
       setIssues([])
       setConflict(null)
-      onAdded(addedMessage(result.name, result.warnings, result.hasCss, customCss))
+      onAdded(addedMessage(result.name, result.warnings, result.hasCss, customCss, result.supports, slot))
     } catch (caught) {
       let message = String(caught)
       if (caught instanceof Error) {
