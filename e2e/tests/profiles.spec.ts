@@ -2,7 +2,15 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { test, expect } from '@playwright/test'
-import { cleanupUserData, execInTab, invokeFromPage, launchApp, waitFor, waitForWindow } from '../harness/app'
+import {
+  browserWindowUrls,
+  cleanupUserData,
+  execInTab,
+  invokeFromPage,
+  launchApp,
+  waitFor,
+  waitForWindow
+} from '../harness/app'
 import { startServer } from '../harness/server'
 
 test('profiles: isolated environments and per-tab profile switching', async () => {
@@ -598,7 +606,7 @@ test("changing a tab's profile: stays in the same space and folder, no new windo
       return Boolean(folder && current.placements[tabId]?.kind === 'pinned' && current.placements[tabId]?.folderId === folder.id)
     })
     const placementBefore = JSON.stringify((await view()).placements[tabId])
-    const windowsBefore = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)
+    const windowsBefore = (await browserWindowUrls(app)).length
 
     await expect(page.locator('[data-testid="profile-chip"]')).toBeVisible()
     await expect(page.locator('[data-testid="profile-chip"]')).toContainText('Personal')
@@ -616,7 +624,7 @@ test("changing a tab's profile: stays in the same space and folder, no new windo
     expect(JSON.stringify(after.placements[tabId])).toBe(placementBefore)
     expect(after.placements[tabId].kind).toBe('pinned')
     expect(after.placements[tabId].folderId).not.toBeNull()
-    const windowsAfter = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().map((win) => win.webContents.getURL()))
+    const windowsAfter = await browserWindowUrls(app)
     expect(windowsAfter.length).toBe(windowsBefore)
     expect(windowsAfter.every((url) => url.includes('out/renderer/sidebar/index.html'))).toBe(true)
     await waitFor(async () => {

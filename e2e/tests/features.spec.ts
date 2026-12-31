@@ -4,7 +4,16 @@ import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { test, expect } from '@playwright/test'
-import { cleanupUserData, execInTab, invokeFromPage, launchApp, pressKey, waitFor, waitForWindow } from '../harness/app'
+import {
+  browserWindowUrls,
+  cleanupUserData,
+  execInTab,
+  invokeFromPage,
+  launchApp,
+  pressKey,
+  waitFor,
+  waitForWindow
+} from '../harness/app'
 import { startServer } from '../harness/server'
 
 test('media: bar when the playing tab is not visible, play/pause, mute', async () => {
@@ -213,10 +222,10 @@ test('popup: window.open without size becomes a preview with opener, sized windo
     await waitFor(async () => (await execInTab(app, previewId, 'document.title')) === 'Page two', 10000)
     expect(await execInTab(app, previewId, 'window.opener !== null')).toBe(true)
 
-    const windowsBefore = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)
+    const windowsBefore = (await browserWindowUrls(app)).length
     await execInTab(app, previewId, "(window.open('/page2','','width=420,height=320'), 1)", true)
     await waitFor(async () => {
-      const windows = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)
+      const windows = (await browserWindowUrls(app)).length
       return windows === windowsBefore + 1
     }, 10000)
     await waitFor(async () => {
@@ -349,7 +358,7 @@ test('popup: anchor link opens a preview, modifier click opens a loading backgro
     }, 10000)
     const noopenerPreview = (await view()).linkPreview.previewTabId as string
     expect(await execInTab(app, noopenerPreview, 'window.opener === null')).toBe(true)
-    const windowsAfter = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)
+    const windowsAfter = (await browserWindowUrls(app)).length
     expect(windowsAfter).toBe(1)
 
     for (const tabId of [backgroundTab, insideTab]) {

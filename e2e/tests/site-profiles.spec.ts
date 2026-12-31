@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import type { ViewState } from '../../src/shared/common/types'
 import {
+  browserWindowUrls,
   cleanupUserData,
   clickInTab,
   execInNewTab,
@@ -70,8 +71,8 @@ async function waitForNewTab(launched: LaunchedApp, known: string[]): Promise<st
   return tabIds(await launched.view()).find((id) => !known.includes(id)) as string
 }
 
-function browserWindowCount(launched: LaunchedApp): Promise<number> {
-  return launched.app.evaluate((electronModule) => electronModule.BrowserWindow.getAllWindows().length)
+async function browserWindowCount(launched: LaunchedApp): Promise<number> {
+  return (await browserWindowUrls(launched.app)).length
 }
 
 async function windowViews(launched: LaunchedApp): Promise<{ id: number; view: ViewState }[]> {

@@ -58,6 +58,17 @@ export function deferEvaluate(app: ElectronApplication): ElectronApplication {
   return app
 }
 
+const LOADING_BAR_WINDOW_TITLE = 'Pola loading bar'
+
+// The loading bar is a hidden about:blank popup of the main window. Leave it out of window counts and URL checks so they still catch unexpected popups.
+export function browserWindowUrls(app: ElectronApplication): Promise<string[]> {
+  return app.evaluate((electronModule, title) => {
+    return electronModule.BrowserWindow.getAllWindows()
+      .filter((item) => item.getTitle() !== title)
+      .map((item) => item.webContents.getURL())
+  }, LOADING_BAR_WINDOW_TITLE)
+}
+
 export async function launchApp(options?: LaunchOptions): Promise<LaunchedApp> {
   const userDataDir = options?.userDataDir ?? fs.mkdtempSync(path.join(os.tmpdir(), 'pola-e2e-'))
   const projectRoot = path.resolve(__dirname, '../..')
