@@ -427,3 +427,110 @@ test('new tab: text typed as soon as the panel opens is kept', async () => {
     await server.close()
   }
 })
+
+test('new tab: Tab fills the selected open tab into the field and keeps the focus there', async () => {
+  const server = await startServer()
+  const launched = await launchApp()
+  try {
+    const { page, view, app } = launched
+    const created: string[] = []
+    for (const pathName of ['/page1', '/page2']) {
+      await invokeFromPage(page, 'tabs.create', { url: `${server.url}${pathName}` })
+      await waitFor(async () => {
+        const state = await view()
+        const id = state.activeTabId
+        return Boolean(
+          id &&
+            id !== created[created.length - 1] &&
+            state.tabs[id].record.url.endsWith(pathName) &&
+            state.tabs[id].runtime.loaded
+        )
+      })
+      created.push((await view()).activeTabId as string)
+    }
+    const [firstTab] = created
+    const firstUrl = (await view()).tabs[firstTab].record.url
+
+    await pressKey(app, { keyCode: 'T', modifiers: ['meta'] })
+    await waitFor(async () => (await view()).newTab.open === true)
+    await waitFor(async () => {
+      const count = await execInNewTab(
+        app,
+        `(() => {
+          const input = document.querySelector('.new-tab-input')
+          if (!input || document.activeElement !== input || input.value !== '') return 0
+          return document.querySelectorAll('#new-tab-open-tabs .suggestion-row').length
+        })()`
+      )
+      return Number(count) === 1
+    })
+
+    const unblocked = await execInNewTab(
+      app,
+      `(() => {
+        const input = document.querySelector('.new-tab-input')
+        if (!input) return null
+        const event = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+        input.dispatchEvent(event)
+        return event.defaultPrevented
+      })()`
+    )
+    expect(unblocked).toBe(false)
+
+    await execInNewTab(
+      app,
+      `(() => {
+        const input = document.querySelector('.new-tab-input')
+        if (!input) return false
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }))
+        return true
+      })()`
+    )
+    await waitFor(async () => {
+      const selected = await execInNewTab(
+        app,
+        `(() => document.querySelector('#new-tab-open-tabs .suggestion-row[aria-selected="true"]')?.textContent ?? '')()`
+      )
+      return String(selected).includes('Page one')
+    })
+
+    const prevented = await execInNewTab(
+      app,
+      `(() => {
+        const input = document.querySelector('.new-tab-input')
+        if (!input) return null
+        const event = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+        input.dispatchEvent(event)
+        return event.defaultPrevented
+      })()`
+    )
+    expect(prevented).toBe(true)
+    await waitFor(async () => {
+      const snapshot = (await execInNewTab(
+        app,
+        `(() => {
+          const input = document.querySelector('.new-tab-input')
+          if (!input) return null
+          return {
+            value: input.value,
+            focused: document.activeElement === input,
+            caret: input.selectionStart,
+            selected: document.querySelectorAll('.suggestion-row[aria-selected="true"]').length
+          }
+        })()`
+      )) as { value: string; focused: boolean; caret: number | null; selected: number } | null
+      return Boolean(
+        snapshot &&
+          snapshot.value === firstUrl &&
+          snapshot.focused &&
+          snapshot.caret === snapshot.value.length &&
+          snapshot.selected === 0
+      )
+    })
+    expect((await view()).newTab.open).toBe(true)
+  } finally {
+    await launched.app.close()
+    await cleanupUserData(launched.userDataDir)
+    await server.close()
+  }
+})

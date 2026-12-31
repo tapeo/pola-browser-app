@@ -250,3 +250,96 @@ test('saved tab suggestions: switching to an existing tab instead of opening a d
     await server.close()
   }
 })
+
+test('new tab suggestions: Tab fills the selected tab row and the next Enter opens a new tab', async () => {
+  const server = await startServer()
+  const launched = await launchApp()
+  try {
+    const { page, view, app } = launched
+    const created: string[] = []
+    for (const pathName of ['/page1', '/page2']) {
+      await invokeFromPage(page, 'tabs.create', { url: `${server.url}${pathName}` })
+      await waitFor(async () => {
+        const state = await view()
+        const id = state.activeTabId
+        return Boolean(
+          id &&
+            id !== created[created.length - 1] &&
+            state.tabs[id].record.url.endsWith(pathName) &&
+            state.tabs[id].runtime.loaded
+        )
+      })
+      created.push((await view()).activeTabId as string)
+    }
+    const [firstTab, secondTab] = created
+
+    await pressKey(app, { keyCode: 'T', modifiers: ['meta'] })
+    await waitFor(async () => (await view()).newTab.open === true)
+    await waitForFocusedNewTabInput(app, '')
+    await execInNewTab(
+      app,
+      `(() => {
+        const input = document.querySelector('.new-tab-input')
+        if (!input) return false
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+        setter.call(input, 'page one')
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+        return true
+      })()`
+    )
+    await waitFor(async () => {
+      const label = await execInNewTab(
+        app,
+        `(() => document.querySelector('#new-tab-suggestions .suggestion-row')?.getAttribute('aria-label') ?? '')()`
+      )
+      return String(label).includes('Switch to tab: Page one')
+    })
+    await pressArrowDownAndWaitForSelection(app)
+    const firstUrl = (await view()).tabs[firstTab].record.url
+    await execInNewTab(
+      app,
+      `(() => {
+        const input = document.querySelector('.new-tab-input')
+        if (!input) return false
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))
+        return true
+      })()`
+    )
+    await waitFor(async () => {
+      const snapshot = (await execInNewTab(
+        app,
+        `(() => {
+          const input = document.querySelector('.new-tab-input')
+          if (!input) return null
+          return {
+            value: input.value,
+            selected: document.querySelectorAll('.suggestion-row[aria-selected="true"]').length
+          }
+        })()`
+      )) as { value: string; selected: number } | null
+      return Boolean(snapshot && snapshot.value === firstUrl && snapshot.selected === 0)
+    })
+    await execInNewTab(
+      app,
+      `(() => {
+        const input = document.querySelector('.new-tab-input')
+        if (!input) return false
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+        return true
+      })()`
+    )
+    await waitFor(async () => {
+      const state = await view()
+      return Boolean(state.newTab.open === false && Object.keys(state.tabs).length === 3)
+    })
+    const state = await view()
+    const activeId = state.activeTabId as string
+    expect(activeId).not.toBe(firstTab)
+    expect(activeId).not.toBe(secondTab)
+    expect(state.tabs[activeId].record.url).toBe(firstUrl)
+  } finally {
+    await launched.app.close()
+    await cleanupUserData(launched.userDataDir)
+    await server.close()
+  }
+})

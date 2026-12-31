@@ -21,6 +21,7 @@ import {
 import type { SuggestionItem } from '@/features/suggestions/shared/types'
 import { clearDraggingTabLocal, prepareTabDrag, setDraggingTab, useDraggingTab } from '@/features/spaces/renderer'
 import { openTabSuggestions } from './openTabs'
+import { suggestionText } from './suggestionText'
 
 interface Props {
   view: ViewState
@@ -545,6 +546,21 @@ export function NewTabPanel({ view }: Props) {
               if (event.key === 'ArrowUp' && listVisible) {
                 event.preventDefault()
                 setActiveSelection(moveSuggestionSelection(activeSelectedIndex, activeItems.length, -1))
+                return
+              }
+              const plainTab =
+                event.key === 'Tab' && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey
+              if (plainTab) {
+                if (selectedItem) {
+                  const text = suggestionText(selectedItem)
+                  if (text) {
+                    event.preventDefault()
+                    setActiveSelection(-1)
+                    setDirty(true)
+                    setValue(text)
+                    setError('')
+                  }
+                }
                 return
               }
               if (event.key === 'Enter') {
