@@ -15,7 +15,7 @@ https://github.com/user-attachments/assets/b9c47b28-1ba8-4502-ac26-423faed6c077
 - Extensions from the Chrome Web Store
 - Import from Zen, Arc, Chrome and Safari
 - Light and dark themes you can edit
-- No analytics or telemetry, and optional encrypted sync through your own Google Drive
+- No browsing data sent to Pola, active installations counted without IDs ([public statistics](https://polabrowser.com/public-statistics)), and optional encrypted sync through your own Google Drive
 
 [All features in detail](docs/features.md)
 
