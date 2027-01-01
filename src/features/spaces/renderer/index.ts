@@ -1,5 +1,6 @@
 export { EssentialsGrid } from './EssentialsGrid'
 export { SpaceTree } from './SpaceTree'
+export { SpacePager } from './SpacePager'
 export { TabRow } from './TabRow'
 export { SpacesFooter } from './SpacesFooter'
 export { TabIcon } from './TabIcon'

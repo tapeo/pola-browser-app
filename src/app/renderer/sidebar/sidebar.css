@@ -588,6 +588,27 @@
   }
 }
 
+.space-pager {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-x: clip;
+  margin-left: calc(var(--space-2) * -1);
+  margin-right: calc((var(--space-2) + var(--space-1)) * -1);
+}
+
+.space-pane {
+  position: absolute;
+  inset: 0;
+}
+
+.space-pane > .sidebar-scroll {
+  position: absolute;
+  inset: 0;
+  margin-left: 0;
+  margin-right: 0;
+}
+
 .sidebar-scroll {
   flex: 1;
   min-height: 0;
@@ -689,7 +710,7 @@
   --essentials-fade-right: var(--space-8);
 }
 
-.essentials + .sidebar-scroll {
+.essentials + .space-pager .sidebar-scroll {
   margin-top: var(--space-1);
 }
 

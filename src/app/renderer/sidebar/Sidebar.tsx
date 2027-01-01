@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { isPrivateProfileId } from '@/shared/common/profiles'
 import type { ViewState } from '@/shared/common/types'
@@ -10,7 +10,7 @@ import { currentRendererPlatform, shortcutForCommand, withShortcutTitle } from '
 import { IconButton } from '@/shared/renderer/ui/components'
 import { useThemeStyles } from '@/shared/renderer/useThemeStyles'
 import { NavButtons, UrlBar } from '@/features/navigation/renderer'
-import { clearDraggingTabLocal, EssentialsGrid, SpaceTree, SpacesFooter } from '@/features/spaces/renderer'
+import { clearDraggingTabLocal, EssentialsGrid, SpacePager, SpacesFooter } from '@/features/spaces/renderer'
 import { DownloadBar, DownloadsButton } from '@/features/downloads/renderer'
 import { MediaBar } from '@/features/media/renderer'
 import { FindBar } from '@/features/find/renderer'
@@ -59,93 +59,6 @@ function startSidebarResize(event: React.MouseEvent<HTMLDivElement>, width: numb
   window.addEventListener('mouseup', onUp)
 }
 
-function SidebarScroll({ children }: { children: ReactNode }) {
-  const ref = useRef<HTMLDivElement | null>(null)
-  const [visible, setVisible] = useState(false)
-  const [overflowTop, setOverflowTop] = useState(false)
-  const [overflowBottom, setOverflowBottom] = useState(false)
-  const pointerRef = useRef(false)
-  const timerRef = useRef<number | null>(null)
-
-  useEffect(() => {
-    const element = ref.current
-    if (!element) {
-      return
-    }
-    const update = () => {
-      const max = element.scrollHeight - element.clientHeight
-      setOverflowTop(element.scrollTop > 1)
-      setOverflowBottom(element.scrollTop < max - 1)
-    }
-    const observer = new ResizeObserver(update)
-    observer.observe(element)
-    let content = element.firstElementChild
-    if (content) {
-      observer.observe(content)
-    }
-    const mutations = new MutationObserver(() => {
-      const next = element.firstElementChild
-      if (next === content) {
-        return
-      }
-      if (content) {
-        observer.unobserve(content)
-      }
-      content = next
-      if (content) {
-        observer.observe(content)
-      }
-      update()
-    })
-    mutations.observe(element, { childList: true })
-    const onScroll = () => {
-      update()
-      setVisible(true)
-      if (timerRef.current !== null) {
-        window.clearTimeout(timerRef.current)
-      }
-      timerRef.current = window.setTimeout(() => {
-        timerRef.current = null
-        if (!pointerRef.current) {
-          setVisible(false)
-        }
-      }, 700)
-    }
-    element.addEventListener('scroll', onScroll, { passive: true })
-    update()
-    return () => {
-      element.removeEventListener('scroll', onScroll)
-      if (timerRef.current !== null) {
-        window.clearTimeout(timerRef.current)
-        timerRef.current = null
-      }
-      observer.disconnect()
-      mutations.disconnect()
-    }
-  }, [])
-
-  return (
-    <div
-      ref={ref}
-      className={visible ? 'sidebar-scroll sidebar-scroll-visible' : 'sidebar-scroll'}
-      data-overflow-top={overflowTop ? '' : undefined}
-      data-overflow-bottom={overflowBottom ? '' : undefined}
-      onPointerEnter={() => {
-        pointerRef.current = true
-        setVisible(true)
-      }}
-      onPointerLeave={() => {
-        pointerRef.current = false
-        if (timerRef.current === null) {
-          setVisible(false)
-        }
-      }}
-    >
-      {children}
-    </div>
-  )
-}
-
 function renderSidebarBlock(
   block: SidebarBlockName,
   view: ViewState,
@@ -183,11 +96,7 @@ function renderSidebarBlock(
     return <EssentialsGrid view={view} />
   }
   if (block === 'tab-list') {
-    return (
-      <SidebarScroll>
-        <SpaceTree view={view} />
-      </SidebarScroll>
-    )
+    return <SpacePager view={view} />
   }
   if (block === 'media-bar') {
     return <MediaBar view={view} />

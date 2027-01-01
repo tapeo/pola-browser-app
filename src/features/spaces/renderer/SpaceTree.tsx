@@ -19,9 +19,14 @@ import { nextSiblingId, sortedTabs } from './tabList'
 
 interface Props {
   view: ViewState
+  spaceId: string
+  activeTabId: string | null
+  interactive?: boolean
+  enter?: { fromIndex: number; toIndex: number } | null
 }
 
-export function SpaceTree({ view }: Props) {
+export function SpaceTree({ view, spaceId, activeTabId, interactive = true, enter = null }: Props) {
+  const spaceView = useMemo<ViewState>(() => ({ ...view, activeSpaceId: spaceId, activeTabId }), [view, spaceId, activeTabId])
   const [dropPlan, setDropPlan] = useState<DropPlanState | null>(null)
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null)
   const [sectionOver, setSectionOver] = useState<string | null>(null)
@@ -30,7 +35,7 @@ export function SpaceTree({ view }: Props) {
   const [newFolder, setNewFolder] = useState<NewFolderState | null>(null)
   const pinnedRef = useRef<HTMLDivElement | null>(null)
   const treeRef = useRef<HTMLDivElement | null>(null)
-  const previousSpaceRef = useRef<{ id: string; index: number } | null>(null)
+  const enterConsumedRef = useRef(false)
 
   useEffect(() => {
     return subscribeDragging((item) => {
@@ -44,8 +49,11 @@ export function SpaceTree({ view }: Props) {
   }, [])
 
   useUiEvents((event) => {
+    if (!interactive) {
+      return
+    }
     if (event.type === 'folder-rename') {
-      const folder = view.folders.find((item) => item.id === event.folderId)
+      const folder = spaceView.folders.find((item) => item.id === event.folderId)
       if (folder) {
         setRenamingFolder(folder.id)
         setFolderDraft(folder.name)
@@ -67,11 +75,10 @@ export function SpaceTree({ view }: Props) {
     }
   })
 
-  const space = view.spaces.find((item) => item.id === view.activeSpaceId)
-  const spaceId = space ? space.id : ''
+  const space = spaceView.spaces.find((item) => item.id === spaceId)
   const spaceFolders = useMemo(
-    () => view.folders.filter((folder) => folder.spaceId === spaceId),
-    [view.folders, spaceId]
+    () => spaceView.folders.filter((folder) => folder.spaceId === spaceId),
+    [spaceView.folders, spaceId]
   )
   const folderResetKey = useMemo(() => {
     const parts = [spaceId]
@@ -86,25 +93,23 @@ export function SpaceTree({ view }: Props) {
     for (const folder of spaceFolders) {
       parts.push(`f:${folder.id}:${folder.parentId ?? ''}:${folder.order}:${folder.collapsed ? '1' : '0'}`)
     }
-    for (const [tabId, placement] of Object.entries(view.placements)) {
-      if (placement.kind === 'essential' || placement.spaceId !== spaceId || !view.tabs[tabId]) {
+    for (const [tabId, placement] of Object.entries(spaceView.placements)) {
+      if (placement.kind === 'essential' || placement.spaceId !== spaceId || !spaceView.tabs[tabId]) {
         continue
       }
       parts.push(`t:${tabId}:${placement.kind}:${placement.folderId ?? ''}:${placement.order}`)
     }
     parts.sort()
     return parts.join('|')
-  }, [spaceId, spaceFolders, view.placements, view.tabs])
-  useSelectionSlide(treeRef, view.activeTabId, structureSignature)
-  const layoutSignature = `${structureSignature}|${view.activeTabId ?? ''}`
+  }, [spaceId, spaceFolders, spaceView.placements, spaceView.tabs])
+  useSelectionSlide(treeRef, activeTabId, structureSignature)
+  const layoutSignature = `${structureSignature}|${activeTabId ?? ''}`
   useListMotion(treeRef, { axis: 'y', signature: layoutSignature, resetKey: folderResetKey })
   useLayoutEffect(() => {
-    const index = view.spaces.findIndex((item) => item.id === spaceId)
-    const previous = previousSpaceRef.current
-    previousSpaceRef.current = { id: spaceId, index }
-    if (!previous || previous.id === '' || previous.id === spaceId || index < 0) {
+    if (!enter || enterConsumedRef.current) {
       return undefined
     }
+    enterConsumedRef.current = true
     const container = treeRef.current
     if (!container || prefersReducedMotion()) {
       return undefined
@@ -115,7 +120,7 @@ export function SpaceTree({ view }: Props) {
     }
     const distance = motionLengthPx('--space-3', container, 0)
     let direction = 1
-    if (previous.index >= 0 && index < previous.index) {
+    if (enter.toIndex < enter.fromIndex) {
       direction = -1
     }
     const animation = container.animate(
@@ -128,7 +133,7 @@ export function SpaceTree({ view }: Props) {
     return () => {
       animation.cancel()
     }
-  }, [spaceId, view.spaces])
+  }, [enter])
   const dropTo = useCallback(
     (targetId: string, position: 'before' | 'after', nextId: string | null) => {
       const tabId = getDraggingTab()
@@ -136,7 +141,7 @@ export function SpaceTree({ view }: Props) {
       if (!tabId || tabId === targetId) {
         return
       }
-      const placement = view.placements[targetId]
+      const placement = spaceView.placements[targetId]
       if (!placement) {
         return
       }
@@ -152,23 +157,23 @@ export function SpaceTree({ view }: Props) {
         beforeTabId
       })
     },
-    [view.placements]
+    [spaceView.placements]
   )
   if (!space) {
     return null
   }
-  const rootList = rootItems(view.folders, view.placements, spaceId).filter((item) => {
+  const rootList = rootItems(spaceView.folders, spaceView.placements, spaceId).filter((item) => {
     if (item.type === 'folder') {
       return true
     }
-    return Boolean(view.tabs[item.id])
+    return Boolean(spaceView.tabs[item.id])
   })
-  const regular = sortedTabs(view, (tabId) => {
-    const placement = view.placements[tabId]
+  const regular = sortedTabs(spaceView, (tabId) => {
+    const placement = spaceView.placements[tabId]
     return placement.kind === 'regular' && placement.spaceId === spaceId
   })
-  const allSpaceIds = Object.entries(view.placements)
-    .filter(([tabId, placement]) => placement.kind !== 'essential' && placement.spaceId === spaceId && Boolean(view.tabs[tabId]))
+  const allSpaceIds = Object.entries(spaceView.placements)
+    .filter(([tabId, placement]) => placement.kind !== 'essential' && placement.spaceId === spaceId && Boolean(spaceView.tabs[tabId]))
     .sort((a, b) => a[1].order - b[1].order)
     .map(([tabId]) => tabId)
   const hasRegularTabs = regular.length > 0
@@ -226,7 +231,7 @@ export function SpaceTree({ view }: Props) {
           if (sectionOver) {
             setSectionOver(null)
           }
-          const next = resolvePinnedDropPlan(pinnedRef.current, view, spaceFolders, spaceId, event.clientY)
+          const next = resolvePinnedDropPlan(pinnedRef.current, spaceView, spaceFolders, spaceId, event.clientY)
           setDropPlan((current) => {
             if (sameDropPlan(current, next)) {
               return current
@@ -249,7 +254,7 @@ export function SpaceTree({ view }: Props) {
           }
           event.preventDefault()
           event.stopPropagation()
-          const next = resolvePinnedDropPlan(pinnedRef.current, view, spaceFolders, spaceId, event.clientY)
+          const next = resolvePinnedDropPlan(pinnedRef.current, spaceView, spaceFolders, spaceId, event.clientY)
           setDropPlan(null)
           if (tabId) {
             setDraggingTab(null)
@@ -280,14 +285,14 @@ export function SpaceTree({ view }: Props) {
       >
         {rootList.map((item) => {
           if (item.type === 'folder') {
-            const folder = view.folders.find((candidate) => candidate.id === item.id)
+            const folder = spaceView.folders.find((candidate) => candidate.id === item.id)
             if (!folder) {
               return null
             }
             return (
               <FolderItem
                 key={folder.id}
-                view={view}
+                view={spaceView}
                 folder={folder}
                 depth={1}
                 folders={spaceFolders}
@@ -303,14 +308,14 @@ export function SpaceTree({ view }: Props) {
               />
             )
           }
-          const tab = view.tabs[item.id]
+          const tab = spaceView.tabs[item.id]
           if (!tab) {
             return null
           }
           return (
             <TabRow
               key={tab.record.id}
-              view={view}
+              view={spaceView}
               tab={tab}
               defaultProfileId={space.defaultProfileId}
               lineDepth={0}
@@ -390,7 +395,7 @@ export function SpaceTree({ view }: Props) {
         {regular.map((tab) => (
           <TabRow
             key={tab.record.id}
-            view={view}
+            view={spaceView}
             tab={tab}
             defaultProfileId={space.defaultProfileId}
             nextId={nextSiblingId(tab.record.id, regular)}
@@ -402,7 +407,7 @@ export function SpaceTree({ view }: Props) {
       </div>
       {allSpaceIds.length === 0 ? (
         <div className="empty-hint">
-          {shortcutForCommand(view, 'tabs.new') ? t('Press {shortcut} to open a tab', { shortcut: shortcutForCommand(view, 'tabs.new') ?? '' }) : t('Open a tab')}
+          {shortcutForCommand(spaceView, 'tabs.new') ? t('Press {shortcut} to open a tab', { shortcut: shortcutForCommand(spaceView, 'tabs.new') ?? '' }) : t('Open a tab')}
         </div>
       ) : null}
     </div>
