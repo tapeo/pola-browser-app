@@ -321,7 +321,7 @@ Each variant can carry `base`, `colors`, `metrics` and `regions`, validated like
 
 ## Sidebar tabs and Essentials
 
-Tabs in the sidebar have three visual states. The selected tab has a `fill-1` background and full `label` text. A loaded tab keeps full `label` text and a full-color favicon whether it is selected or not; the selected one is marked by its background and action button. An unloaded tab shows its title in `label` and its favicon at `tab-unloaded-opacity`, keeping the favicon's colors, and returns to full opacity on hover. Setting `tab-unloaded-opacity` to 1 turns the dimming off. Unloaded tab text must reach at least 3:1 contrast, or 4.5:1 for High contrast.
+Tabs in the sidebar have three visual states. The selected tab has a `fill-1` background and full `label` text. A loaded tab keeps full `label` text and a full-color favicon whether it is selected or not; the selected one is marked by its background and action button. An unloaded tab shows its title in `label` at `tab-unloaded-opacity` and its favicon dimmed further, in proportion, keeping the favicon's colors, and returns to full opacity on hover. Setting `tab-unloaded-opacity` to 1 turns the dimming off for both. Unloaded tab text must reach at least 4.5:1 contrast.
 
 Folder rows use `label` when at least one tab in the folder or its subfolders is loaded. Otherwise their icon and name dim to `tab-unloaded-opacity` and return to full opacity on hover; the count stays `label-3`.
 
@@ -599,7 +599,7 @@ Contrast is checked on `window-bg`, `text-bg` and `chrome-bg` at three levels: `
 - `link` 4.5:1;
 - `accent` 3:1;
 - `selection-text` 4.5:1 on `selection`;
-- unloaded tab text at `tab-unloaded-opacity` at least 3:1, or 4.5:1 for `strict`.
+- unloaded tab text at `tab-unloaded-opacity` at least 4.5:1.
 
 The `full` level also requires every token and all 8 `profile-*` colors to be defined, `label-3` and `placeholder` at least 3:1, `focus-ring` at least 3:1 and `selection-text` 4.5:1 on `accent`. Button text must reach 4.5:1 on its background in every state (7:1 for `strict`), and disabled button text 3:1 (4.5:1 for `strict`). Keeping `label-3` at least 3:1 also keeps the Essentials tile borders readable. The same targets are a good starting point for your own themes.
 

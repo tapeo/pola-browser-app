@@ -178,7 +178,7 @@
 }
 
 .download-row.is-cancelled .download-icon {
-  opacity: var(--tab-unloaded-opacity);
+  opacity: var(--tab-unloaded-icon-opacity);
 }
 
 .download-text {

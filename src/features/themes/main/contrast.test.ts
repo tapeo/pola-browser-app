@@ -571,34 +571,47 @@ describe('built-in contrasting tiers', () => {
   it('keeps unloaded tab text readable with tab-unloaded-opacity', () => {
     const failures: string[] = []
     const token = findMetricToken('tab-unloaded-opacity')
+    const targets: { id: string; rawVars: Record<string, string>; sidebarVars: Record<string, string>; dark: boolean }[] = []
     for (const theme of getBuiltinThemes()) {
-      const tier = THEME_TIERS[theme.id]
-      const min = tier === 'strict' ? 4.5 : 3
       for (const dark of modesFor(theme)) {
-        const resolved = resolveTheme(theme, dark).vars
-        const label = resolved['label']
-        if (label === undefined) {
-          continue
-        }
-        const opacityValue = resolved['tab-unloaded-opacity']
-        let opacity = 0.55
-        if (token !== undefined && typeof token.default === 'number') {
-          opacity = token.default
-        }
-        if (opacityValue !== undefined) {
-          opacity = Number(opacityValue)
-        }
-        const unloaded = withAlphaMultiplied(label, opacity)
-        const surfaces = surfacesFor(resolved)
-        let mode = 'light'
-        if (dark) {
-          mode = 'dark'
-        }
-        for (const [name, background] of Object.entries(surfaces)) {
-          const ratio = contrastRatio(unloaded, background)
-          if (ratio < min) {
-            failures.push(`${theme.id} ${mode} unloaded label on ${name}: ${ratio.toFixed(2)} < ${min}`)
-          }
+        targets.push({
+          id: theme.id,
+          rawVars: resolveTheme(theme, dark).vars,
+          sidebarVars: regionVarsForTheme(theme, dark).sidebar ?? {},
+          dark
+        })
+      }
+    }
+    for (const dark of [false, true]) {
+      targets.push({ id: SYSTEM_THEME_ID, rawVars: systemVars(dark), sidebarVars: {}, dark })
+    }
+    for (const target of targets) {
+      const vars = resolveAllVars({ ...target.rawVars, ...target.sidebarVars })
+      const label = vars['label']
+      if (label === undefined) {
+        continue
+      }
+      let opacity = 0.7
+      if (token !== undefined) {
+        opacity = Number(tokenDefault(token, target.dark))
+      }
+      const opacityValue = vars['tab-unloaded-opacity']
+      if (opacityValue !== undefined) {
+        opacity = Number(opacityValue)
+      }
+      const unloaded = withAlphaMultiplied(label, opacity)
+      const backgrounds: [string, string][] = [
+        ...Object.entries(surfacesFor(vars)),
+        ...sidebarBackgrounds(vars)
+      ]
+      let mode = 'light'
+      if (target.dark) {
+        mode = 'dark'
+      }
+      for (const [name, background] of backgrounds) {
+        const ratio = contrastRatio(unloaded, background)
+        if (ratio < 4.5) {
+          failures.push(`${target.id} ${mode} unloaded label on ${name}: ${ratio.toFixed(2)} < 4.5`)
         }
       }
     }

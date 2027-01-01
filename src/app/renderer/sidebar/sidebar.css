@@ -1349,7 +1349,7 @@
 }
 
 .tab-row.unloaded .tab-favicon {
-  opacity: var(--tab-unloaded-opacity);
+  opacity: var(--tab-unloaded-icon-opacity);
 }
 
 .tab-row.unloaded:hover .tab-title,

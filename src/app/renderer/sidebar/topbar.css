@@ -103,7 +103,7 @@
 }
 
 .strip-pin.unloaded {
-  opacity: var(--tab-unloaded-opacity);
+  opacity: var(--tab-unloaded-icon-opacity);
 }
 
 .strip-pin .tab-favicon {

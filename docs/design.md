@@ -248,7 +248,7 @@ Range errors and invalid values are reported as warnings and the token keeps its
 | `duration-disclosure` | Motion | ms | `150` |  | 0 to 1000 ms | Disclosure animation duration |
 | `ease-swift` | Motion | easing | `cubic-bezier(0.2, 0.8, 0.2, 1)` |  | linear, ease, ease-in, ease-out, ease-in-out, cubic-bezier(a, b, c, d) | Animation easing |
 | `press-scale` | Motion | number | `0.94` |  | 0.85 to 1 | Scale of a pressed control |
-| `tab-unloaded-opacity` | Tabs | number | `0.55` |  | 0.4 to 1 | Opacity of favicon and title on unloaded tabs |
+| `tab-unloaded-opacity` | Tabs | number | `0.7` |  | 0.4 to 1 | Title opacity on unloaded tabs. The favicon is dimmed further, in proportion; 1 turns dimming off for both |
 | `tab-badge-size` | Tabs | px | `12` |  | 8 to 20 | Unread badge height on a tab icon |
 | `tab-badge-text-size` | Tabs | px | `9` |  | 7 to 14 | Unread badge text size |
 | `essential-size` | Essentials | px | `40` | `36` | 28 to 56 | Essential tile size |
@@ -604,7 +604,7 @@ Each variant can carry `base`, `colors`, `metrics` and `regions`, validated like
 
 ## Sidebar tabs and Essentials
 
-Tabs in the sidebar have three visual states. The selected tab has a `fill-1` background and full `label` text. A loaded tab keeps full `label` text and a full-color favicon whether it is selected or not; the selected one is marked by its background and action button. An unloaded tab shows its title in `label` and its favicon at `tab-unloaded-opacity`, keeping the favicon's colors, and returns to full opacity on hover. Setting `tab-unloaded-opacity` to 1 turns the dimming off. Unloaded tab text must reach at least 3:1 contrast, or 4.5:1 for High contrast.
+Tabs in the sidebar have three visual states. The selected tab has a `fill-1` background and full `label` text. A loaded tab keeps full `label` text and a full-color favicon whether it is selected or not; the selected one is marked by its background and action button. An unloaded tab shows its title in `label` at `tab-unloaded-opacity` and its favicon dimmed further, in proportion, keeping the favicon's colors, and returns to full opacity on hover. Setting `tab-unloaded-opacity` to 1 turns the dimming off for both. Unloaded tab text must reach at least 4.5:1 contrast.
 
 Folder rows use `label` when at least one tab in the folder or its subfolders is loaded. Otherwise their icon and name dim to `tab-unloaded-opacity` and return to full opacity on hover; the count stays `label-3`.
 
@@ -922,7 +922,7 @@ Contrast is checked on `window-bg`, `text-bg` and `chrome-bg` at three levels: `
 - `link` 4.5:1;
 - `accent` 3:1;
 - `selection-text` 4.5:1 on `selection`;
-- unloaded tab text at `tab-unloaded-opacity` at least 3:1, or 4.5:1 for `strict`.
+- unloaded tab text at `tab-unloaded-opacity` at least 4.5:1.
 
 The `full` level also requires every token and all 8 `profile-*` colors to be defined, `label-3` and `placeholder` at least 3:1, `focus-ring` at least 3:1 and `selection-text` 4.5:1 on `accent`. Button text must reach 4.5:1 on its background in every state (7:1 for `strict`), and disabled button text 3:1 (4.5:1 for `strict`). Keeping `label-3` at least 3:1 also keeps the Essentials tile borders readable. The same targets are a good starting point for your own themes.
 

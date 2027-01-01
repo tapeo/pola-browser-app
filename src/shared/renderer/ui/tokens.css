@@ -1,6 +1,7 @@
 @import './tokens.generated.css';
 
 :root {
+  --tab-unloaded-icon-opacity: max(0.55, calc(1 - (1 - var(--tab-unloaded-opacity)) * 1.5));
   --titlebar-area-x: env(titlebar-area-x, 0px);
   --titlebar-area-width: env(titlebar-area-width, 100%);
   --titlebar-area-right: calc(100% - var(--titlebar-area-x) - var(--titlebar-area-width));

@@ -100,7 +100,7 @@
   --duration-disclosure: 150ms;
   --ease-swift: cubic-bezier(0.2, 0.8, 0.2, 1);
   --press-scale: 0.94;
-  --tab-unloaded-opacity: 0.55;
+  --tab-unloaded-opacity: 0.7;
   --tab-badge-size: 12px;
   --tab-badge-text-size: 9px;
   --essential-size: 40px;

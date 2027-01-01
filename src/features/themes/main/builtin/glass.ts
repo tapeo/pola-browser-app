@@ -76,7 +76,7 @@ export const GLASS_RAW: Record<string, unknown> = {
     'duration-fast': 160,
     'duration-medium': 280,
     'press-scale': 0.96,
-    'tab-unloaded-opacity': 0.6,
+    'tab-unloaded-opacity': 0.68,
     'panel-blur': 30,
     'sidebar-footer-height': 44,
     'switch-width': 40,
