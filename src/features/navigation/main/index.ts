@@ -12,6 +12,7 @@ import {
   detachView,
   focusMainContent,
   getCurrentWindowId,
+  getLastFocusedWindow,
   getMainWindow,
   getWindowById,
   isMainContent,
@@ -145,7 +146,12 @@ function focusActiveContent(): void {
   focusMainContent()
 }
 
-function openNewTabPanel(mode: 'new' | 'edit' | 'pinned' = 'new', privateMode = false, pinnedTabId: string | null = null): void {
+function openNewTabPanel(
+  mode: 'new' | 'edit' | 'pinned' = 'new',
+  privateMode = false,
+  pinnedTabId: string | null = null,
+  focusInput = true
+): void {
   const currentWindow = getMainWindow()
   if (!currentWindow || currentWindow.isDestroyed()) {
     return
@@ -198,7 +204,7 @@ function openNewTabPanel(mode: 'new' | 'edit' | 'pinned' = 'new', privateMode = 
     applyNewTabLayout()
     ctxRef?.ui.notify()
   }
-  if (!view.webContents.isLoading()) {
+  if (focusInput && !view.webContents.isLoading()) {
     focusNewTabInput(view)
   }
 }
@@ -627,9 +633,15 @@ export function startNavigation(ctx: FeatureContext): void {
     }
   })
   ctx.events.on('active-tab-changed', (payload) => {
-    const data = payload as { tabId: string | null }
+    const data = payload as { tabId: string | null; windowId?: number }
     if (data.tabId === null) {
-      openNewTabPanel('new')
+      const eventWindowId = data.windowId ?? getCurrentWindowId()
+      const focusedId = getLastFocusedWindow()?.id ?? null
+      const panelOpenElsewhere = newTabOpen && newTabWindowId !== null && newTabWindowId !== eventWindowId
+      if (panelOpenElsewhere && focusedId !== eventWindowId) {
+        return
+      }
+      withWindow(eventWindowId, () => openNewTabPanel('new', false, null, focusedId === eventWindowId))
       return
     }
     if (isNewTabOpenHere()) {

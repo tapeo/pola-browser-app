@@ -73,7 +73,7 @@ const PIP_SCRIPT = `(function () {
 
 let ctxRef: FeatureContext | null = null
 let handle: { get(): MediaSlice; update(mutate: (draft: MediaSlice) => void): void } | null = null
-let lastActiveTabId: string | null = null
+let lastActiveByWindow = new Map<number, string | null>()
 const mediaByTab = new Map<string, Map<string, TabMediaState>>()
 const audibleByTab = new Map<string, boolean>()
 const sessions = new Map<string, SessionState>()
@@ -443,7 +443,7 @@ function parseDuration(value: unknown): number | null {
 
 export function registerMedia(ctx: FeatureContext): void {
   ctxRef = ctx
-  lastActiveTabId = null
+  lastActiveByWindow = new Map()
   const sliceHandle = ctx.store.register<MediaSlice>('media', {
     version: 1,
     schema: mediaSchema,
@@ -540,7 +540,9 @@ export function registerMedia(ctx: FeatureContext): void {
     ctx.ui.notify()
   })
   ctx.events.on('tab.activated', (payload) => {
-    const data = payload as { tabId: string | null }
+    const data = payload as { tabId: string | null; windowId?: number }
+    const windowId = data.windowId ?? 0
+    const lastActiveTabId = lastActiveByWindow.get(windowId) ?? null
     const nextActive = data.tabId
     if (lastActiveTabId && lastActiveTabId !== nextActive) {
       const leaving = sessions.get(lastActiveTabId)
@@ -558,7 +560,7 @@ export function registerMedia(ctx: FeatureContext): void {
         entering.visibleAfter = 0
       }
     }
-    lastActiveTabId = nextActive
+    lastActiveByWindow.set(windowId, nextActive)
     ctx.ui.notify()
   })
 

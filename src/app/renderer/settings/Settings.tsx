@@ -462,6 +462,16 @@ export function Settings() {
               </FormRow>
               <DefaultBrowserRow />
               <WelcomeTourRow />
+              <FormRow
+                label={t('Same tabs in every window')}
+                sub={t('Show the same spaces, pinned tabs and open tabs in every window, kept in sync.')}
+              >
+                <Switch
+                  label={t('Same tabs in every window')}
+                  checked={view.settings.sharedWindowTabs === true}
+                  onChange={(next) => void invokeOrThrow('shell.setSharedWindowTabs', { enabled: next })}
+                />
+              </FormRow>
             </FormGroup>
           </div>
         ) : null}

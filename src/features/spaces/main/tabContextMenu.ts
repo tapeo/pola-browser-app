@@ -227,15 +227,24 @@ function windowGroup(input: TabMenuInput): TabMenuItem[] {
   if (input.privateTab) {
     return []
   }
-  return [
-    {
+  const items: TabMenuItem[] = []
+  if (input.inOtherWindow === true) {
+    items.push({
       type: 'command',
-      label: t('Open in new window'),
+      label: t('Show in this window'),
       enabled: true,
-      commandId: 'tabs.openInNewWindow',
+      commandId: 'tabs.showInWindow',
       args: { tabId: input.tabId }
-    }
-  ]
+    })
+  }
+  items.push({
+    type: 'command',
+    label: t('Open in new window'),
+    enabled: true,
+    commandId: 'tabs.openInNewWindow',
+    args: { tabId: input.tabId }
+  })
+  return items
 }
 
 function siteGroup(input: TabMenuInput): TabMenuItem[] {

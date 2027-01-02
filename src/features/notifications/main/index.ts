@@ -257,7 +257,7 @@ function bringTabForward(ctx: FeatureContext, owner: number, tabId: string): voi
 }
 
 function showTab(ctx: FeatureContext, webContentsId: number, tabId: string): void {
-  const owner = withOwnerTab(webContentsId, (manager) => manager.windowId)
+  const owner = withOwnerTab(webContentsId, (manager, ownedTabId) => manager.getOwnerWindowId(ownedTabId))
   if (owner === null) {
     return
   }
@@ -266,9 +266,8 @@ function showTab(ctx: FeatureContext, webContentsId: number, tabId: string): voi
 
 function ownerWindowOf(tabId: string): number | null {
   for (const manager of getTabManagers()) {
-    const found = runWithWindowContext(manager.windowId, () => (manager.getRecord(tabId) ? manager.windowId : null))
-    if (found !== null) {
-      return found
+    if (manager.getRecord(tabId)) {
+      return manager.getOwnerWindowId(tabId)
     }
   }
   return null

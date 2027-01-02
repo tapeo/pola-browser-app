@@ -262,6 +262,13 @@ describe('tab context menu', () => {
     expect(findItem(essential, 'Open in a private tab')).toMatchObject({ commandId: 'tabs.openInPrivateTab' })
   })
 
+  it('shows Show in this window only when the tab is open in another window', () => {
+    const here = buildTabMenuItems(baseInput({ inOtherWindow: true }))
+    expect(findItem(here, 'Show in this window')).toMatchObject({ commandId: 'tabs.showInWindow' })
+    const alone = buildTabMenuItems(baseInput())
+    expect(findItem(alone, 'Show in this window')).toBeUndefined()
+  })
+
   it('never places separators at the edges or back to back', () => {
     const kinds: TabMenuInput['kind'][] = ['regular', 'pinned', 'essential']
     for (const kind of kinds) {

@@ -8,6 +8,7 @@ export interface PanelTabHost {
   mutateSpaces(mutate: (draft: SpacesSlice) => void): void
   electActive(spaceId: string, excludeTabId: string | null): string | null
   emitActive(): void
+  detachFromOtherWindows?(tabId: string): void
 }
 
 export async function showTabInPanel(
@@ -37,6 +38,7 @@ export async function showTabInPanel(
     })
     host.emitActive()
   }
+  host.detachFromOtherWindows?.(tabId)
   const docked = getTabManager().dockTab(tabId)
   if (!docked && openPanel) {
     await ctx.commands.execute('sidePanel.open', undefined, { source: 'spaces' })

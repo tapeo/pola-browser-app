@@ -10,6 +10,7 @@ import type { Settings, TabLayout, WindowMaterial } from '@/shared/common/types'
 import { createDefaultWindowState, windowStateSchema, type WindowState } from '@/shared/common/window-state'
 import { mainOutPath } from '@/shared/main/app-paths'
 import { backgroundWindowOptions, isBackgroundWindows, presentWindow } from '@/shared/main/background-windows'
+import { showMessage } from '@/shared/main/dialogs'
 import type { FeatureContext } from '@/shared/main/feature'
 import type { SliceHandle } from '@/shared/main/store'
 import { registerSidebar } from './sidebar'
@@ -70,7 +71,7 @@ function liveWindows(): BrowserWindow[] {
   return [...windows.values()].filter((window) => !window.isDestroyed())
 }
 
-function getPrimaryWindow(): BrowserWindow | null {
+export function getPrimaryWindow(): BrowserWindow | null {
   if (primaryWindowId !== null) {
     const primary = getWindowById(primaryWindowId)
     if (primary) {
@@ -282,6 +283,10 @@ export function isAppQuitting(): boolean {
 
 export function getSettings(): ReturnType<typeof readSettings> {
   return readSettings()
+}
+
+export function isSharedWindowTabs(): boolean {
+  return readSettings().sharedWindowTabs === true
 }
 
 function currentLocaleFromSettings(): ReturnType<typeof resolveLocale> {
@@ -759,11 +764,36 @@ export function registerShell(ctx: FeatureContext): void {
         essentialsSiteColors: z.boolean().optional(),
         launchGlow: z.boolean().optional(),
         tabLayout: tabLayoutSchema.optional(),
-        framedContent: z.boolean().optional()
+        framedContent: z.boolean().optional(),
+        sharedWindowTabs: z.boolean().optional()
       })
     }),
     run: (args) => {
       updateSettings(args.patch)
+      return true
+    }
+  })
+  ctx.commands.register({
+    id: 'shell.setSharedWindowTabs',
+    title: 'Same tabs in every window',
+    category: 'Pola',
+    scope: 'any',
+    schema: z.object({ enabled: z.boolean() }),
+    run: async (args) => {
+      if (args.enabled && liveWindows().length > 1) {
+        const answer = await showMessage(BrowserWindow.getFocusedWindow() ?? getLastFocusedWindow(), {
+          type: 'question',
+          title: t('Same tabs in every window'),
+          message: t('Other open windows will switch to the main window’s spaces and tabs.'),
+          buttons: [t('Enable'), t('Cancel')],
+          defaultId: 0,
+          cancelId: 1
+        })
+        if (answer.response !== 0) {
+          return false
+        }
+      }
+      updateSettings({ sharedWindowTabs: args.enabled })
       return true
     }
   })

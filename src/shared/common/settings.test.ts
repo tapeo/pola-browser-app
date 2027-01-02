@@ -192,4 +192,11 @@ describe('settings migration', () => {
       launchGlow: false
     })
   })
+
+  it('lets the shared window tabs setting be missing or explicit', () => {
+    const parsed = settingsSchema.parse(migrateSettingsSlice(1, { searchEngine: 'google', customSearchUrl: '', downloadDir: '', sidebarWidth: 268 }))
+    expect(parsed.sharedWindowTabs).toBeUndefined()
+    expect(settingsSchema.parse({ ...parsed, sharedWindowTabs: true }).sharedWindowTabs).toBe(true)
+    expect(settingsSchema.parse({ ...parsed, sharedWindowTabs: false }).sharedWindowTabs).toBe(false)
+  })
 })

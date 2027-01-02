@@ -153,6 +153,141 @@ test('windows: new window copies spaces, folders and tabs with independent pages
   }
 })
 
+test('windows: shared window tabs keep open tabs in step across windows', async () => {
+  const server = await startServer()
+  const launched = await launchApp()
+  try {
+    const { app, page } = launched
+    await invokeFromPage(page, 'shell.updateSettings', { patch: { sharedWindowTabs: true } })
+    await waitFor(async () => (await windows(app))[0]?.view.settings.sharedWindowTabs === true)
+    await invokeFromPage(page, 'tabs.create', { url: `${server.url}/page1` })
+    await waitFor(async () => {
+      const state = (await windows(app))[0]?.view
+      const id = state ? Object.keys(state.tabs)[0] : undefined
+      return Boolean(state && id && state.tabs[id].runtime.loaded && state.activeTabId === id)
+    })
+    const firstId = (await windows(app))[0].id
+    const firstTabId = (await windows(app))[0].view.activeTabId!
+
+    const secondPage = await openSecondWindow(app, page)
+    await waitFor(async () => (await windows(app)).length === 2)
+    const opened = await windows(app)
+    const secondId = opened.find((item) => item.id !== firstId)!.id
+    const secondBefore = opened.find((item) => item.id === secondId)!
+    const firstBefore = opened.find((item) => item.id === firstId)!
+    expect(Object.keys(secondBefore.view.tabs).sort()).toEqual(Object.keys(firstBefore.view.tabs).sort())
+    expect(secondBefore.view.activeSpaceId).toBe(firstBefore.view.activeSpaceId)
+    expect(secondBefore.view.activeTabId).toBeNull()
+
+    await invokeFromPage(secondPage, 'tabs.create', { url: `${server.url}/page2` })
+    await waitFor(async () => {
+      const state = (await windows(app)).find((item) => item.id === secondId)?.view
+      if (!state) {
+        return false
+      }
+      return Object.keys(state.tabs).length === 2 && state.activeTabId !== null
+    })
+    const secondTabId = (await windows(app)).find((item) => item.id === secondId)!.view.activeTabId!
+    const firstAfterCreate = (await windows(app)).find((item) => item.id === firstId)!.view
+    const secondAfterCreate = (await windows(app)).find((item) => item.id === secondId)!.view
+    expect(Object.keys(firstAfterCreate.tabs).sort()).toEqual(Object.keys(secondAfterCreate.tabs).sort())
+    expect(firstAfterCreate.activeTabId).toBe(firstTabId)
+    expect(secondAfterCreate.activeTabId).toBe(secondTabId)
+    expect(firstAfterCreate.tabs[secondTabId]?.record.url.endsWith('/page2')).toBe(true)
+
+    await invokeFromPage(page, 'tabs.close', { tabId: secondTabId })
+    await waitFor(async () => {
+      const firstState = (await windows(app)).find((item) => item.id === firstId)?.view
+      const secondState = (await windows(app)).find((item) => item.id === secondId)?.view
+      return Boolean(firstState && secondState && Object.keys(firstState.tabs).length === 1 && Object.keys(secondState.tabs).length === 1)
+    })
+    const afterClose = await windows(app)
+    expect(afterClose.find((item) => item.id === firstId)!.view.activeTabId).toBe(firstTabId)
+    expect(afterClose.find((item) => item.id === secondId)!.view.activeTabId).toBeNull()
+  } finally {
+    await launched.app.close()
+    await cleanupUserData(launched.userDataDir)
+    await server.close()
+  }
+})
+
+test('windows: shared window tabs survive closing the primary window and leaving the mode', async () => {
+  const server = await startServer()
+  const launched = await launchApp()
+  try {
+    const { app, page } = launched
+    await invokeFromPage(page, 'shell.updateSettings', { patch: { sharedWindowTabs: true } })
+    await waitFor(async () => (await windows(app))[0]?.view.settings.sharedWindowTabs === true)
+    await invokeFromPage(page, 'tabs.create', { url: `${server.url}/page1` })
+    await waitFor(async () => {
+      const state = (await windows(app))[0]?.view
+      const id = state ? Object.keys(state.tabs)[0] : undefined
+      return Boolean(state && id && state.tabs[id].runtime.loaded && state.activeTabId === id)
+    })
+    const firstId = (await windows(app))[0].id
+    const secondPage = await openSecondWindow(app, page)
+    await waitFor(async () => (await windows(app)).length === 2)
+    const secondId = (await windows(app)).find((item) => item.id !== firstId)!.id
+    await invokeFromPage(secondPage, 'tabs.create', { url: `${server.url}/page2` })
+    await waitFor(async () => {
+      const state = (await windows(app)).find((item) => item.id === secondId)?.view
+      return Boolean(state && state.activeTabId && state.tabs[state.activeTabId]?.runtime.loaded)
+    })
+    const secondTabId = (await windows(app)).find((item) => item.id === secondId)!.view.activeTabId!
+
+    await app.evaluate((_electron, windowId: number) => {
+      const hook = (globalThis as Record<string, unknown>).__polaE2E as { getWindows: () => Electron.BrowserWindow[] }
+      hook.getWindows().find((window) => window.id === windowId)?.close()
+    }, firstId)
+    await waitFor(async () => (await windows(app)).length === 1)
+    const remaining = (await windows(app))[0]
+    expect(remaining.id).toBe(secondId)
+    expect(remaining.view.activeTabId).toBe(secondTabId)
+    expect(remaining.view.tabs[secondTabId].record.url.endsWith('/page2')).toBe(true)
+    expect(Object.keys(remaining.view.tabs)).toHaveLength(2)
+
+    const thirdPage = await openSecondWindow(app, secondPage)
+    await waitFor(async () => (await windows(app)).length === 2)
+    const thirdId = (await windows(app)).find((item) => item.id !== secondId)!.id
+    await invokeFromPage(thirdPage, 'tabs.create', { url: `${server.url}/page3` })
+    await waitFor(async () => {
+      const state = (await windows(app)).find((item) => item.id === thirdId)?.view
+      return Boolean(state && state.activeTabId && Object.keys(state.tabs).length === 3)
+    })
+    const thirdTabId = (await windows(app)).find((item) => item.id === thirdId)!.view.activeTabId!
+    const sharedSecond = (await windows(app)).find((item) => item.id === secondId)!.view
+    expect(Object.keys(sharedSecond.tabs)).toHaveLength(3)
+    expect(sharedSecond.tabs[thirdTabId].record.url.endsWith('/page3')).toBe(true)
+
+    await invokeFromPage(thirdPage, 'shell.updateSettings', { patch: { sharedWindowTabs: false } })
+    await waitFor(async () => {
+      const states = await windows(app)
+      return states.length === 2 && states.every((item) => item.view.settings.sharedWindowTabs === false)
+    })
+    const independent = await windows(app)
+    const firstWindowView = independent.find((item) => item.id === secondId)!.view
+    const secondWindowView = independent.find((item) => item.id === thirdId)!.view
+    expect(Object.keys(firstWindowView.tabs)).toHaveLength(3)
+    expect(Object.keys(secondWindowView.tabs)).toHaveLength(3)
+    expect(firstWindowView.activeTabId).not.toBeNull()
+    expect(secondWindowView.activeTabId).not.toBeNull()
+    expect(firstWindowView.tabs[firstWindowView.activeTabId!].record.url.endsWith('/page2')).toBe(true)
+    expect(secondWindowView.tabs[secondWindowView.activeTabId!].record.url.endsWith('/page3')).toBe(true)
+
+    await invokeFromPage(thirdPage, 'tabs.create', { url: `${server.url}/page4` })
+    await waitFor(async () => {
+      const state = (await windows(app)).find((item) => item.id === thirdId)?.view
+      return Boolean(state && Object.keys(state.tabs).length === 4)
+    })
+    const firstAfterIndependent = (await windows(app)).find((item) => item.id === secondId)!.view
+    expect(Object.keys(firstAfterIndependent.tabs)).toHaveLength(3)
+  } finally {
+    await launched.app.close()
+    await cleanupUserData(launched.userDataDir)
+    await server.close()
+  }
+})
+
 test('windows: closing a secondary window leaves other tabs intact', async () => {
   const server = await startServer()
   const launched = await launchApp()

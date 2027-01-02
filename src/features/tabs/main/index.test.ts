@@ -34,8 +34,17 @@ vi.mock('./manager', () => ({
 
 import { withOwnerTab } from './index'
 
-function fakeManager(windowId: number, tabs: Record<number, string>) {
-  return { windowId, findTabIdByWebContentsId: (contentsId: number) => tabs[contentsId] ?? null }
+function fakeManager(windowId: number, tabs: Record<number, string>, ownerWindowId?: (tabId: string) => number) {
+  return {
+    windowId,
+    findTabIdByWebContentsId: (contentsId: number) => tabs[contentsId] ?? null,
+    getOwnerWindowId: (tabId: string) => {
+      if (ownerWindowId) {
+        return ownerWindowId(tabId)
+      }
+      return windowId
+    }
+  }
 }
 
 describe('withOwnerTab', () => {
@@ -69,5 +78,14 @@ describe('withOwnerTab', () => {
     shell.windowId = 0
 
     expect(withOwnerTab(20, (_manager, tabId) => tabId)).toBe('tab')
+  })
+
+  it('follows the tab to its current window instead of the manager window', () => {
+    managers.list = [fakeManager(1, { 10: 'moved-tab' }, () => 2)]
+    shell.windowId = 1
+
+    const seen = withOwnerTab(10, (_manager, tabId) => ({ tabId, current: shell.windowId }))
+
+    expect(seen).toEqual({ tabId: 'moved-tab', current: 2 })
   })
 })

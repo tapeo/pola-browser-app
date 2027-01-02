@@ -167,6 +167,7 @@ export interface Settings {
   launchGlow?: boolean
   tabLayout?: TabLayout
   framedContent?: boolean
+  sharedWindowTabs?: boolean
 }
 
 export type StatsRange = 'today' | 'week' | 'month'

@@ -1,4 +1,4 @@
-import { BrowserWindow, Menu, type MenuItemConstructorOptions } from 'electron'
+import { app, BrowserWindow, Menu, type MenuItemConstructorOptions } from 'electron'
 import { t } from '@/shared/main/i18n'
 import { z } from 'zod'
 import { MAX_CLOSED_TABS, TOP_TABS_STRIP_HEIGHT } from '@/shared/common/constants'
@@ -18,7 +18,18 @@ import {
   setSiteProfile,
   siteProfileFor
 } from '@/features/profiles/main'
-import { getCurrentWindowId, getMainWindow, withWindow } from '@/features/shell/main'
+import {
+  focusWindowById,
+  getCurrentWindowId,
+  getLastFocusedWindow,
+  getMainWindow,
+  getPrimaryWindow,
+  getWindowById,
+  getWindowSlot,
+  getWindows,
+  isSharedWindowTabs,
+  withWindow
+} from '@/features/shell/main'
 import { getCloneTabIdMap, getTabManager, getTabManagerForWindow, getTabsSlice, type ProfileRoute } from '@/features/tabs/main'
 import {
   createDefaultSpaces,
@@ -77,6 +88,9 @@ type SpacesHandle = {
 }
 
 const handlesByWindow = new Map<number, SpacesHandle>()
+const windowActiveByWindow = new Map<number, { activeSpaceId: string; activeTabIdBySpace: Record<string, string | null> }>()
+let primarySpacesHandle: SpacesHandle | null = null
+let sharedSpacesMode: boolean | null = null
 const lastEmittedActiveByWindow = new Map<number, string | null>()
 const closedStacksByWindow = new Map<number, ClosedTab[]>()
 const recentByWindow = new Map<number, string[]>()
@@ -136,22 +150,210 @@ function emitActiveForWindow(windowId: number): void {
   })
 }
 
-function electActiveForSlice(
-  slice: SpacesSlice,
+function isSharedSpaces(): boolean {
+  if (sharedSpacesMode === null) {
+    sharedSpacesMode = isSharedWindowTabs()
+  }
+  return sharedSpacesMode
+}
+
+function windowOverlay(windowId: number): { activeSpaceId: string; activeTabIdBySpace: Record<string, string | null> } {
+  let state = windowActiveByWindow.get(windowId)
+  if (!state) {
+    const base = primarySpacesHandle?.get() ?? createDefaultSpaces()
+    state = {
+      activeSpaceId: base.activeSpaceId,
+      activeTabIdBySpace: { ...base.activeTabIdBySpace }
+    }
+    windowActiveByWindow.set(windowId, state)
+  }
+  return state
+}
+
+function managerForWindowOrCurrent(windowId: number) {
+  return getTabManagerForWindow(windowId) ?? getTabManagerForWindow(getCurrentWindowId()) ?? getTabManager()
+}
+
+function isActiveInAnotherWindow(tabId: string, windowId: number): boolean {
+  const manager = managerForWindowOrCurrent(windowId)
+  const showing = manager.getWindowIdShowingTab(tabId)
+  if (showing !== null && showing !== windowId) {
+    return true
+  }
+  for (const [otherWindowId, state] of windowActiveByWindow) {
+    if (otherWindowId === windowId) {
+      continue
+    }
+    if (!getWindowById(otherWindowId)) {
+      continue
+    }
+    for (const activeId of Object.values(state.activeTabIdBySpace)) {
+      if (activeId === tabId) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
+function electActiveForWindow(
+  base: SpacesSlice,
   spaceId: string,
   excludeTabId: string | null,
-  _windowId: number = getCurrentWindowId()
+  windowId: number
 ): string | null {
-  const manager = getTabManager()
-  const docked = manager.getDockedTabId()
+  const manager = managerForWindowOrCurrent(windowId)
+  const docked = manager.getDockedTabIdForWindow(windowId)
   return electActiveTab(
-    slice,
+    base,
     getTabsSlice().tabs,
     spaceId,
     excludeTabId,
     docked,
-    (tabId) => manager.getRuntime(tabId).loaded
+    (tabId) => manager.getRuntime(tabId).loaded && !isActiveInAnotherWindow(tabId, windowId)
   )
+}
+
+function reconcileSharedWindows(sourceWindowId: number): void {
+  const base = primarySpacesHandle?.get()
+  if (!base) {
+    return
+  }
+  const spaceIds = base.spaces.map((space) => space.id)
+  const spaceIdSet = new Set(spaceIds)
+  const fallbackSpaceId = spaceIds[0] ?? ''
+  const tabExists = (tabId: string): boolean => Boolean(base.placements[tabId])
+  const validForSpace = (tabId: string, spaceId: string): boolean => {
+    const placement = base.placements[tabId]
+    if (!placement) {
+      return false
+    }
+    return placement.kind === 'essential' || placement.spaceId === spaceId
+  }
+  const orderedWindows: number[] = []
+  if (windowActiveByWindow.has(sourceWindowId)) {
+    orderedWindows.push(sourceWindowId)
+  }
+  for (const windowId of windowActiveByWindow.keys()) {
+    if (windowId !== sourceWindowId) {
+      orderedWindows.push(windowId)
+    }
+  }
+  for (const windowId of orderedWindows) {
+    const state = windowActiveByWindow.get(windowId)
+    if (!state) {
+      continue
+    }
+    if (!getWindowById(windowId)) {
+      windowActiveByWindow.delete(windowId)
+      continue
+    }
+    if (!spaceIdSet.has(state.activeSpaceId)) {
+      state.activeSpaceId = fallbackSpaceId
+    }
+    for (const key of Object.keys(state.activeTabIdBySpace)) {
+      if (!spaceIdSet.has(key)) {
+        delete state.activeTabIdBySpace[key]
+      }
+    }
+    for (const spaceId of spaceIds) {
+      if (!(spaceId in state.activeTabIdBySpace)) {
+        state.activeTabIdBySpace[spaceId] = null
+        continue
+      }
+      const active = state.activeTabIdBySpace[spaceId]
+      if (!active) {
+        continue
+      }
+      if (!tabExists(active) || !validForSpace(active, spaceId)) {
+        state.activeTabIdBySpace[spaceId] = electActiveForWindow(base, spaceId, active, windowId)
+      }
+    }
+  }
+  const claimed = new Set<string>()
+  for (const windowId of orderedWindows) {
+    const state = windowActiveByWindow.get(windowId)
+    if (!state) {
+      continue
+    }
+    for (const spaceId of spaceIds) {
+      const active = state.activeTabIdBySpace[spaceId]
+      if (!active) {
+        continue
+      }
+      if (claimed.has(active) || !validForSpace(active, spaceId)) {
+        state.activeTabIdBySpace[spaceId] = electActiveForWindow(base, spaceId, active, windowId)
+        const replacement = state.activeTabIdBySpace[spaceId]
+        if (replacement) {
+          claimed.add(replacement)
+        }
+        continue
+      }
+      claimed.add(active)
+    }
+  }
+}
+
+function emitAllSharedWindows(): void {
+  for (const windowId of [...windowActiveByWindow.keys()]) {
+    if (!getWindowById(windowId)) {
+      continue
+    }
+    emitActiveForWindow(windowId)
+  }
+}
+
+function clearTabFromOtherWindows(tabId: string): void {
+  if (!isSharedSpaces()) {
+    return
+  }
+  const base = primarySpacesHandle?.get()
+  if (!base) {
+    return
+  }
+  const currentWindowId = getCurrentWindowId()
+  for (const [windowId, state] of [...windowActiveByWindow]) {
+    if (windowId === currentWindowId) {
+      continue
+    }
+    if (!getWindowById(windowId)) {
+      windowActiveByWindow.delete(windowId)
+      continue
+    }
+    let changed = false
+    for (const [spaceId, activeId] of Object.entries(state.activeTabIdBySpace)) {
+      if (activeId !== tabId) {
+        continue
+      }
+      state.activeTabIdBySpace[spaceId] = electActiveForWindow(base, spaceId, tabId, windowId)
+      changed = true
+    }
+    if (changed) {
+      emitActiveForWindow(windowId)
+    }
+  }
+}
+
+function removeFromAllRecents(tabId: string): void {
+  setRecentTabIds(recentTabIds().filter((id) => id !== tabId))
+  for (const [windowId, list] of [...recentByWindow]) {
+    if (windowId === getCurrentWindowId()) {
+      continue
+    }
+    const next = list.filter((id) => id !== tabId)
+    if (next.length !== list.length) {
+      recentByWindow.set(windowId, next)
+    }
+  }
+}
+
+function electActiveForSlice(
+  slice: SpacesSlice,
+  spaceId: string,
+  excludeTabId: string | null,
+  windowId: number = getCurrentWindowId()
+): string | null {
+  return electActiveForWindow(slice, spaceId, excludeTabId, windowId)
 }
 
 export async function closePrivateSession(): Promise<boolean> {
@@ -162,7 +364,9 @@ export async function closePrivateSession(): Promise<boolean> {
     closeTabInternal(tabId, false)
   }
   if (privateTabIds.length > 0) {
-    setRecentTabIds(recentTabIds().filter((id) => !privateTabIds.includes(id)))
+    for (const tabId of privateTabIds) {
+      removeFromAllRecents(tabId)
+    }
   }
   await endPrivateSession()
   ctxRef?.ui.notify()
@@ -174,7 +378,16 @@ export function getSpacesSlice(): SpacesSlice {
   if (!handle) {
     return createDefaultSpaces()
   }
-  return handle.get()
+  const base = handle.get()
+  if (!isSharedSpaces() || handle !== primarySpacesHandle) {
+    return base
+  }
+  const state = windowOverlay(getCurrentWindowId())
+  return {
+    ...base,
+    activeSpaceId: state.activeSpaceId,
+    activeTabIdBySpace: state.activeTabIdBySpace
+  }
 }
 
 function sliceMutate(mutate: (draft: SpacesSlice) => void): void {
@@ -182,9 +395,53 @@ function sliceMutate(mutate: (draft: SpacesSlice) => void): void {
   if (!handle) {
     return
   }
-  const before = JSON.stringify(handle.get())
-  handle.update(mutate)
-  if (JSON.stringify(handle.get()) !== before) {
+  if (!isSharedSpaces() || handle !== primarySpacesHandle) {
+    const before = JSON.stringify(handle.get())
+    handle.update(mutate)
+    if (JSON.stringify(handle.get()) !== before) {
+      ctxRef?.ui.notify()
+    }
+    return
+  }
+  const windowId = getCurrentWindowId()
+  const state = windowOverlay(windowId)
+  const base = handle.get()
+  const before = JSON.stringify({
+    spaces: base.spaces,
+    folders: base.folders,
+    placements: base.placements,
+    activeSpaceId: state.activeSpaceId,
+    activeTabIdBySpace: state.activeTabIdBySpace
+  })
+  const draft: SpacesSlice = {
+    ...base,
+    activeSpaceId: state.activeSpaceId,
+    activeTabIdBySpace: { ...state.activeTabIdBySpace }
+  }
+  mutate(draft)
+  handle.update((target) => {
+    target.spaces = draft.spaces
+    target.folders = draft.folders
+    target.placements = draft.placements
+    target.activeSpaceId = draft.activeSpaceId
+    target.activeTabIdBySpace = draft.activeTabIdBySpace
+  })
+  state.activeSpaceId = draft.activeSpaceId
+  state.activeTabIdBySpace = draft.activeTabIdBySpace
+  reconcileSharedWindows(windowId)
+  const slot = getWindowSlot(windowId)
+  if (slot && slot !== 'main') {
+    saveWindowRecord(slot, { activeSpaceId: draft.activeSpaceId })
+  }
+  const after = JSON.stringify({
+    spaces: draft.spaces,
+    folders: draft.folders,
+    placements: draft.placements,
+    activeSpaceId: draft.activeSpaceId,
+    activeTabIdBySpace: draft.activeTabIdBySpace
+  })
+  if (after !== before) {
+    emitAllSharedWindows()
     ctxRef?.ui.notify()
   }
 }
@@ -225,6 +482,10 @@ function getActiveProfileId(): string {
 }
 
 function emitActive(): void {
+  if (isSharedSpaces()) {
+    emitAllSharedWindows()
+    return
+  }
   emitActiveForWindow(getCurrentWindowId())
 }
 
@@ -272,7 +533,7 @@ function closeTabInternal(tabId: string, remember: boolean): void {
   if (noPrivateTabs) {
     void endPrivateSession()
   }
-  setRecentTabIds(recentTabIds().filter((id) => id !== tabId))
+  removeFromAllRecents(tabId)
   lastEmittedActiveByWindow.delete(getCurrentWindowId())
   emitActive()
   ctxRef?.events.emit('tab.closed', { tabId })
@@ -391,13 +652,23 @@ export function getSpacesImportState(): { spaceNames: string[]; essentialUrls: s
   return { spaceNames, essentialUrls }
 }
 
-export function activateTab(tabId: string, _options?: { force?: boolean }): void {
+export function activateTab(tabId: string, options?: { force?: boolean }): void {
   const slice = getSpacesSlice()
   const placement = slice.placements[tabId]
   if (!placement) {
     return
   }
   const manager = getTabManager()
+  if (isSharedSpaces() && options?.force !== true) {
+    const showingWindow = manager.getWindowIdShowingTab(tabId)
+    if (showingWindow !== null && showingWindow !== getCurrentWindowId()) {
+      focusWindowById(showingWindow)
+      return
+    }
+  }
+  if (isSharedSpaces() && options?.force === true) {
+    clearTabFromOtherWindows(tabId)
+  }
   if (manager.getDockedTabId() === tabId) {
     manager.undockTab()
   }
@@ -1146,6 +1417,9 @@ function switchRecent(): boolean {
     if (!tabs[tabId] || !slice.placements[tabId] || tabId === dockedId) {
       return false
     }
+    if (isSharedSpaces() && isActiveInAnotherWindow(tabId, getCurrentWindowId())) {
+      return false
+    }
     return true
   })
   if (!target) {
@@ -1532,6 +1806,22 @@ function registerCommand<A>(def: SimpleCommand<A>): void {
   })
 }
 
+function pickSharedKeepWindow(): Electron.BrowserWindow | null {
+  const windows = getWindows().filter((window) => getWindowSlot(window.id) !== null)
+  if (windows.length === 0) {
+    return null
+  }
+  const primaryWindow = getPrimaryWindow()
+  if (primaryWindow && windows.some((window) => window.id === primaryWindow.id)) {
+    return primaryWindow
+  }
+  const lastFocused = getLastFocusedWindow()
+  if (lastFocused && windows.some((window) => window.id === lastFocused.id)) {
+    return lastFocused
+  }
+  return windows[0]
+}
+
 function registerSpaces(ctx: FeatureContext): void {
   ctxRef = ctx
   const sliceHandle = ctx.store.register<SpacesSlice>('spaces', {
@@ -1541,6 +1831,7 @@ function registerSpaces(ctx: FeatureContext): void {
     migrate: migrateSpacesSlice,
     project: projectSpacesForPersistence
   })
+  primarySpacesHandle = sliceHandle
   const attachManagerHandlers = (windowId: number): void => {
     const manager = getTabManagerForWindow(windowId)
     if (!manager) {
@@ -1559,6 +1850,133 @@ function registerSpaces(ctx: FeatureContext): void {
       createTab({ url, background, profileId: profileId ?? null, keepProfile: true })
     })
   }
+  const enableSharedSpaces = (): void => {
+    const keep = pickSharedKeepWindow()
+    if (!keep) {
+      return
+    }
+    const keepId = keep.id
+    const keepHandle = handlesByWindow.get(keepId)
+    if (keepHandle && keepHandle !== sliceHandle) {
+      const snapshot = structuredClone(keepHandle.get())
+      sliceHandle.update((draft) => {
+        draft.spaces = snapshot.spaces
+        draft.folders = snapshot.folders
+        draft.placements = snapshot.placements
+        draft.activeSpaceId = snapshot.activeSpaceId
+        draft.activeTabIdBySpace = snapshot.activeTabIdBySpace
+      })
+    }
+    const base = sliceHandle.get()
+    const keepSpaceId = base.activeSpaceId
+    const keepActive = { ...base.activeTabIdBySpace }
+    const windows = getWindows().filter((window) => getWindowSlot(window.id) !== null)
+    windowActiveByWindow.clear()
+    windowActiveByWindow.set(keepId, {
+      activeSpaceId: keepSpaceId,
+      activeTabIdBySpace: keepActive
+    })
+    for (const window of windows) {
+      const id = window.id
+      handlesByWindow.set(id, sliceHandle)
+      attachManagerHandlers(id)
+      if (id === keepId) {
+        continue
+      }
+      lastEmittedActiveByWindow.delete(id)
+      windowActiveByWindow.set(id, {
+        activeSpaceId: keepSpaceId,
+        activeTabIdBySpace: Object.fromEntries(base.spaces.map((space) => [space.id, null]))
+      })
+    }
+    emitAllSharedWindows()
+    ctx.ui.notify()
+  }
+  const disableSharedSpaces = (): void => {
+    const keep = pickSharedKeepWindow()
+    const keepState = keep ? windowActiveByWindow.get(keep.id) : undefined
+    if (keep && keepState) {
+      sliceHandle.update((draft) => {
+        draft.activeSpaceId = keepState.activeSpaceId
+        draft.activeTabIdBySpace = keepState.activeTabIdBySpace
+      })
+    }
+    const base = sliceHandle.get()
+    const keepId = keep?.id ?? null
+    const windows = getWindows().filter((window) => getWindowSlot(window.id) !== null)
+    for (const window of windows) {
+      const id = window.id
+      if (id === keepId) {
+        continue
+      }
+      const state = windowActiveByWindow.get(id)
+      const mapping = getCloneTabIdMap(id) ?? new Map<string, string>()
+      const cloned = structuredClone({
+        ...base,
+        activeSpaceId: state?.activeSpaceId ?? base.activeSpaceId,
+        activeTabIdBySpace: state?.activeTabIdBySpace ?? base.activeTabIdBySpace
+      })
+      const placements: SpacesSlice['placements'] = {}
+      for (const [tabId, placement] of Object.entries(cloned.placements)) {
+        const mapped = mapping.get(tabId)
+        if (mapped) {
+          placements[mapped] = placement
+        }
+      }
+      cloned.placements = placements
+      const activeTabIdBySpace: Record<string, string | null> = {}
+      for (const [spaceId, activeId] of Object.entries(cloned.activeTabIdBySpace)) {
+        activeTabIdBySpace[spaceId] = activeId ? mapping.get(activeId) ?? null : null
+      }
+      cloned.activeTabIdBySpace = activeTabIdBySpace
+      const slot = getWindowSlot(id) ?? `w${id}`
+      const handle = makeSecondarySpacesHandle(ctx, slot, cloned)
+      handlesByWindow.set(id, handle)
+      attachManagerHandlers(id)
+      saveWindowRecord(slot, {
+        spaces: projectSpacesForPersistence(structuredClone(cloned)),
+        activeSpaceId: cloned.activeSpaceId
+      })
+      lastEmittedActiveByWindow.delete(id)
+      emitActiveForWindow(id)
+    }
+    windowActiveByWindow.clear()
+    ctx.ui.notify()
+  }
+  ctx.events.on('settings.updated', (payload) => {
+    const patch = payload as { sharedWindowTabs?: boolean }
+    if (patch.sharedWindowTabs === undefined) {
+      return
+    }
+    const next = patch.sharedWindowTabs === true
+    const previous = sharedSpacesMode === true
+    sharedSpacesMode = next
+    if (next === previous) {
+      return
+    }
+    if (next) {
+      enableSharedSpaces()
+    } else {
+      disableSharedSpaces()
+    }
+  })
+  app.on('before-quit', () => {
+    if (!sharedSpacesMode) {
+      return
+    }
+    const keep = pickSharedKeepWindow()
+    if (!keep) {
+      return
+    }
+    const state = windowActiveByWindow.get(keep.id)
+    if (!state) {
+      return
+    }
+    sliceHandle.update((draft) => {
+      draft.activeSpaceId = state.activeSpaceId
+      draft.activeTabIdBySpace = state.activeTabIdBySpace
+    })
+  })
   ctx.events.on('window.created', (payload) => {
     const data = payload as {
       windowId: number
@@ -1571,6 +1989,39 @@ function registerSpaces(ctx: FeatureContext): void {
       lastEmittedActiveByWindow.delete(data.windowId)
       closedStacksByWindow.delete(data.windowId)
       recentByWindow.delete(data.windowId)
+      if (sharedSpacesMode === null) {
+        sharedSpacesMode = isSharedWindowTabs()
+      }
+      if (sharedSpacesMode) {
+        handlesByWindow.set(data.windowId, sliceHandle)
+        const base = sliceHandle.get()
+        if (windowActiveByWindow.size === 0) {
+          windowActiveByWindow.set(data.windowId, {
+            activeSpaceId: base.activeSpaceId,
+            activeTabIdBySpace: { ...base.activeTabIdBySpace }
+          })
+        } else {
+          let activeSpaceId = base.activeSpaceId
+          if (data.restored) {
+            const saved = getSavedWindow(data.slot)
+            if (saved?.activeSpaceId && base.spaces.some((space) => space.id === saved.activeSpaceId)) {
+              activeSpaceId = saved.activeSpaceId
+            }
+          } else if (data.fromWindowId) {
+            const sourceState = windowActiveByWindow.get(data.fromWindowId)
+            if (sourceState) {
+              activeSpaceId = sourceState.activeSpaceId
+            }
+          }
+          windowActiveByWindow.set(data.windowId, {
+            activeSpaceId,
+            activeTabIdBySpace: Object.fromEntries(base.spaces.map((space) => [space.id, null]))
+          })
+        }
+        attachManagerHandlers(data.windowId)
+        emitActiveForWindow(data.windowId)
+        return
+      }
       if (data.isPrimary) {
         handlesByWindow.set(data.windowId, sliceHandle)
         attachManagerHandlers(data.windowId)
@@ -1615,6 +2066,7 @@ function registerSpaces(ctx: FeatureContext): void {
   ctx.events.on('window.closed', (payload) => {
     const data = payload as { windowId: number }
     handlesByWindow.delete(data.windowId)
+    windowActiveByWindow.delete(data.windowId)
     lastEmittedActiveByWindow.delete(data.windowId)
     closedStacksByWindow.delete(data.windowId)
     recentByWindow.delete(data.windowId)
@@ -2221,13 +2673,14 @@ function registerSpaces(ctx: FeatureContext): void {
     getSpacesSlice,
     mutateSpaces: sliceMutate,
     electActive,
-    emitActive
+    emitActive,
+    detachFromOtherWindows: clearTabFromOtherWindows
   })
   setupTabDrop(ctx, { activateTab })
   setupTabSpanel(ctx, { getSlice: getSpacesSlice })
   ctx.events.on('tab.unloaded', (payload) => {
     const data = payload as { tabId: string }
-    setRecentTabIds(recentTabIds().filter((id) => id !== data.tabId))
+    removeFromAllRecents(data.tabId)
     let changed = false
     sliceMutate((draft) => {
       for (const space of draft.spaces) {

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { FeatureContext } from '@/shared/main/feature'
-import { createBrowserWindow, getCurrentWindowId, runWithWindowContext, withWindow } from '@/features/shell/main'
+import { createBrowserWindow, getCurrentWindowId, getLastFocusedWindow, getPrimaryWindow, getWindowSlot, getWindows, isAppQuitting, isSharedWindowTabs, runWithWindowContext, withWindow } from '@/features/shell/main'
 import { newId as newIdForClone } from '@/shared/common/ids'
 import { getSavedWindow, saveWindowRecord } from '@/shared/main/windows-file'
 import { projectTabsForPersistence, tabsSchema, type TabsSlice } from './state'
@@ -33,6 +33,23 @@ export {
 type TabsHandle = { get(): TabsSlice; update(mutate: (draft: TabsSlice) => void): void }
 const handlesByWindow = new Map<number, TabsHandle>()
 const cloneMapsByWindow = new Map<number, Map<string, string>>()
+let primaryTabsHandle: TabsHandle | null = null
+let sharedManager: TabManager | null = null
+let sharedMode: boolean | null = null
+
+function cloneTabsSlice(source: TabsSlice): { cloned: TabsSlice; mapping: Map<string, string> } {
+  const mapping = new Map<string, string>()
+  const cloned: TabsSlice = { tabs: {} }
+  for (const [oldId, record] of Object.entries(source.tabs)) {
+    if (record.previewOf) {
+      continue
+    }
+    const newId = newIdForClone('tb')
+    mapping.set(oldId, newId)
+    cloned.tabs[newId] = { ...structuredClone(record), id: newId, history: null }
+  }
+  return { cloned, mapping }
+}
 
 export function setFaviconCacheProvider(provider: FaviconCacheProvider): void {
   for (const manager of getTabManagers()) {
@@ -67,7 +84,7 @@ export function withOwnerTab<T>(contentsId: number, fn: (manager: TabManager, ta
   if (!owner) {
     return null
   }
-  return runWithWindowContext(owner.manager.windowId, () => fn(owner.manager, owner.tabId))
+  return runWithWindowContext(owner.manager.getOwnerWindowId(owner.tabId), () => fn(owner.manager, owner.tabId))
 }
 
 export function getCloneTabIdMap(targetWindowId: number): Map<string, string> | null {
@@ -86,12 +103,137 @@ function makeSecondaryTabsHandle(ctx: FeatureContext, slot: string, initial: Tab
   }
 }
 
+function attachSharedWindow(ctx: FeatureContext, windowId: number): void {
+  const primary = primaryTabsHandle
+  if (!primary) {
+    return
+  }
+  let manager = sharedManager
+  if (!manager) {
+    const created = new TabManager(ctx, primary, windowId)
+    sharedManager = created
+    notifyTabManagerCreated(created, windowId)
+    manager = created
+  } else if (!manager.isWindowAttached(windowId)) {
+    manager.attachWindow(windowId)
+  }
+  handlesByWindow.set(windowId, primary)
+  setTabManager(manager, windowId)
+}
+
+function pickKeptWindow(): Electron.BrowserWindow | null {
+  const windows = getWindows().filter((window) => getWindowSlot(window.id) !== null)
+  if (windows.length === 0) {
+    return null
+  }
+  const primaryWindow = getPrimaryWindow()
+  if (primaryWindow && windows.some((window) => window.id === primaryWindow.id)) {
+    return primaryWindow
+  }
+  const lastFocused = getLastFocusedWindow()
+  if (lastFocused && windows.some((window) => window.id === lastFocused.id)) {
+    return lastFocused
+  }
+  return windows[0]
+}
+
+function enableSharedTabs(ctx: FeatureContext): void {
+  const primary = primaryTabsHandle
+  const home = pickKeptWindow()
+  if (!primary || !home) {
+    return
+  }
+  const windows = getWindows().filter((window) => getWindowSlot(window.id) !== null)
+  const homeId = home.id
+  const existingHomeManager = getTabManagerForWindow(homeId)
+  const homeManager = existingHomeManager ?? new TabManager(ctx, primary, homeId)
+  const homeHandle = handlesByWindow.get(homeId)
+  if (homeHandle && homeHandle !== primary) {
+    const snapshot = structuredClone(homeHandle.get())
+    primary.update((draft) => {
+      draft.tabs = snapshot.tabs
+    })
+    homeManager.setTabsHandle(primary)
+  }
+  handlesByWindow.set(homeId, primary)
+  if (!homeManager.isWindowAttached(homeId)) {
+    homeManager.attachWindow(homeId)
+  }
+  setTabManager(homeManager, homeId)
+  for (const window of windows) {
+    const id = window.id
+    if (id === homeId) {
+      continue
+    }
+    const oldManager = getTabManagerForWindow(id)
+    if (oldManager && oldManager !== homeManager) {
+      withWindow(id, () => oldManager.prepareClose())
+    }
+    removeTabManager(id)
+    homeManager.attachWindow(id)
+    handlesByWindow.set(id, primary)
+    setTabManager(homeManager, id)
+    cloneMapsByWindow.delete(id)
+  }
+  sharedManager = homeManager
+  ctx.ui.notify()
+}
+
+function disableSharedTabs(ctx: FeatureContext): void {
+  const manager = sharedManager
+  const primary = primaryTabsHandle
+  const keep = pickKeptWindow()
+  if (!manager || !primary || !keep) {
+    sharedManager = null
+    return
+  }
+  const keepId = keep.id
+  const windows = getWindows().filter((window) => getWindowSlot(window.id) !== null)
+  for (const window of windows) {
+    const id = window.id
+    if (id === keepId) {
+      continue
+    }
+    manager.detachWindow(id)
+    const slot = getWindowSlot(id) ?? `w${id}`
+    const { cloned, mapping } = cloneTabsSlice(primary.get())
+    cloneMapsByWindow.set(id, mapping)
+    const handle = makeSecondaryTabsHandle(ctx, slot, cloned)
+    handlesByWindow.set(id, handle)
+    saveWindowRecord(slot, { tabs: projectTabsForPersistence(structuredClone(cloned)) })
+    const isolated = new TabManager(ctx, handle, id)
+    setTabManager(isolated, id)
+    notifyTabManagerCreated(isolated, id)
+  }
+  sharedManager = null
+  ctx.ui.notify()
+}
+
 export function registerTabs(ctx: FeatureContext): void {
   const primary = ctx.store.register<TabsSlice>('tabs', {
     version: 1,
     schema: tabsSchema,
     createDefault: () => ({ tabs: {} }),
     project: projectTabsForPersistence
+  })
+  primaryTabsHandle = primary
+
+  ctx.events.on('settings.updated', (payload) => {
+    const patch = payload as { sharedWindowTabs?: boolean }
+    if (patch.sharedWindowTabs === undefined) {
+      return
+    }
+    const next = patch.sharedWindowTabs === true
+    const previous = sharedMode === true
+    sharedMode = next
+    if (next === previous) {
+      return
+    }
+    if (next) {
+      enableSharedTabs(ctx)
+    } else {
+      disableSharedTabs(ctx)
+    }
   })
 
   ctx.events.on('window.created', (payload) => {
@@ -101,6 +243,13 @@ export function registerTabs(ctx: FeatureContext): void {
       isPrimary: boolean
       fromWindowId?: number | null
       restored?: boolean
+    }
+    if (sharedMode === null) {
+      sharedMode = isSharedWindowTabs()
+    }
+    if (sharedMode) {
+      attachSharedWindow(ctx, data.windowId)
+      return
     }
     if (data.isPrimary) {
       handlesByWindow.set(data.windowId, primary)
@@ -121,17 +270,7 @@ export function registerTabs(ctx: FeatureContext): void {
     } else {
       const sourceHandle =
         (data.fromWindowId ? handlesByWindow.get(data.fromWindowId) : undefined) ?? primary
-      const source = sourceHandle.get()
-      const mapping = new Map<string, string>()
-      const cloned: TabsSlice = { tabs: {} }
-      for (const [oldId, record] of Object.entries(source.tabs)) {
-        if (record.previewOf) {
-          continue
-        }
-        const newId = newIdForClone('tb')
-        mapping.set(oldId, newId)
-        cloned.tabs[newId] = { ...structuredClone(record), id: newId, history: null }
-      }
+      const { cloned, mapping } = cloneTabsSlice(sourceHandle.get())
       cloneMapsByWindow.set(data.windowId, mapping)
       initial = cloned
     }
@@ -155,13 +294,38 @@ export function registerTabs(ctx: FeatureContext): void {
   ctx.events.on('window.before-close', (payload) => {
     const data = payload as { windowId: number }
     withWindow(data.windowId, () => {
-      getTabManagerForWindow(data.windowId)?.prepareClose()
+      const manager = getTabManagerForWindow(data.windowId)
+      if (!manager) {
+        return
+      }
+      if (sharedMode && manager === sharedManager && manager.isWindowAttached(data.windowId)) {
+        if (manager.attachedWindowCount() > 1) {
+          manager.detachWindow(data.windowId)
+        } else {
+          manager.prepareClose()
+          sharedManager = null
+        }
+        return
+      }
+      manager.prepareClose()
     })
   })
   ctx.events.on('window.closed', (payload) => {
     const data = payload as { windowId: number }
     const manager = getTabManagerForWindow(data.windowId)
-    manager?.prepareClose()
+    if (manager && manager === sharedManager) {
+      if (sharedManager.isWindowAttached(data.windowId)) {
+        const remaining = getWindows().filter((window) => window.id !== data.windowId && !window.isDestroyed()).length
+        if (remaining > 0 && !isAppQuitting()) {
+          sharedManager.detachWindow(data.windowId)
+        } else {
+          sharedManager.prepareClose()
+          sharedManager = null
+        }
+      }
+    } else {
+      manager?.prepareClose()
+    }
     removeTabManager(data.windowId)
     handlesByWindow.delete(data.windowId)
     cloneMapsByWindow.delete(data.windowId)
@@ -191,7 +355,8 @@ export function registerTabs(ctx: FeatureContext): void {
           faviconPending: false,
           liveFavicon: ''
         },
-        placement: null
+        placement: null,
+        inOtherWindow: manager?.isActiveInOtherWindow(tabId) ?? false
       }
     }
     return {
@@ -211,6 +376,11 @@ export function registerTabs(ctx: FeatureContext): void {
       const window = createBrowserWindow(ctx)
       if (!window) {
         return false
+      }
+      if (sharedMode) {
+        return await runWithWindowContext(window.id, () =>
+          ctx.commands.execute('tabs.activate', { tabId: args.tabId, force: true }, { source: 'ui' })
+        )
       }
       const mapped = getCloneTabIdMap(window.id)?.get(args.tabId)
       if (mapped) {

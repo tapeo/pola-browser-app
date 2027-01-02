@@ -23,8 +23,6 @@ export function buildSnapshot(includeTabs: boolean): MemorySnapshot {
   const processes = processSamples()
   const manager = getTabManager()
   const records = getTabsSlice().tabs
-  const activeTabId = manager.getActiveTabId()
-  const dockedTabId = manager.getDockedTabId()
   const samples: TabSample[] = []
   let loadedTabs = 0
   let inactiveTabs = 0
@@ -34,9 +32,8 @@ export function buildSnapshot(includeTabs: boolean): MemorySnapshot {
       continue
     }
     loadedTabs += 1
-    const active = tabId === activeTabId
-    const docked = tabId === dockedTabId
-    if (!active && !docked && !runtime.audible) {
+    const active = manager.getWindowIdShowingTab(tabId) !== null
+    if (!active && !runtime.audible) {
       inactiveTabs += 1
     }
     if (!includeTabs) {
@@ -72,15 +69,13 @@ function unloadInactive(): number {
   const ctx = ctxRef
   const manager = getTabManager()
   const records = getTabsSlice().tabs
-  const activeTabId = manager.getActiveTabId()
-  const dockedTabId = manager.getDockedTabId()
   const targets: string[] = []
   for (const tabId of Object.keys(records)) {
     const runtime = manager.getRuntime(tabId)
     if (!runtime.loaded) {
       continue
     }
-    if (tabId === activeTabId || tabId === dockedTabId || runtime.audible) {
+    if (manager.getWindowIdShowingTab(tabId) !== null || runtime.audible) {
       continue
     }
     targets.push(tabId)

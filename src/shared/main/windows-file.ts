@@ -10,6 +10,7 @@ export interface SavedWindowRecord {
   fullScreen?: boolean
   tabs?: unknown
   spaces?: unknown
+  activeSpaceId?: string
   panel?: unknown
 }
 

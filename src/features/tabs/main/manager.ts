@@ -21,7 +21,7 @@ import {
   siteProfileFor
 } from '@/features/profiles/main'
 import { mainOutPath } from '@/shared/main/app-paths'
-import { getCurrentWindowId, getMainWindow, getWindowById, isHtmlFullScreen, isAppQuitting, runWithWindowContext, setHtmlFullScreen, setWindowTitle } from '@/features/shell/main'
+import { getCurrentWindowId, getMainWindow, getWindowById, isHtmlFullScreen, isAppQuitting, runWithWindowContext, setHtmlFullScreen, setWindowTitle, withWindow } from '@/features/shell/main'
 import { WEBAUTHN_MODE_ARGUMENT } from '@/features/webauthn/shared/contract'
 import { createTabRecord, trimHistory, type TabsSlice } from './state'
 import { decodeFavicon } from './favicon'
@@ -250,7 +250,8 @@ export class TabManager {
   private spareTimers = new Map<string, ReturnType<typeof setTimeout>>()
   private switchRevealTimer: ReturnType<typeof setTimeout> | null = null
   private siteRouting = new SiteRouting()
-  private loadingBar: LoadingBarController
+  private attachedWindows = new Set<number>()
+  private loadingBars = new Map<number, LoadingBarController>()
 
   private get activeTabId(): string | null {
     return this.activeTabByWindow.get(getCurrentWindowId()) ?? null
@@ -295,6 +296,101 @@ export class TabManager {
     return owner !== null && owner !== getCurrentWindowId()
   }
 
+  attachWindow(windowId: number): void {
+    if (this.attachedWindows.has(windowId)) {
+      return
+    }
+    this.attachedWindows.add(windowId)
+    if (!this.activeTabByWindow.has(windowId)) {
+      this.activeTabByWindow.set(windowId, null)
+    }
+    if (!this.dockedByWindow.has(windowId)) {
+      this.dockedByWindow.set(windowId, null)
+    }
+    this.loadingBars.set(windowId, new LoadingBarController(this.ctx, windowId, () => this.loadingBarVisual()))
+  }
+
+  isWindowAttached(windowId: number): boolean {
+    return this.attachedWindows.has(windowId)
+  }
+
+  attachedWindowCount(): number {
+    return this.attachedWindows.size
+  }
+
+  private fallbackWindowId(): number {
+    const current = getCurrentWindowId()
+    if (this.attachedWindows.has(current) && getWindowById(current)) {
+      return current
+    }
+    for (const windowId of this.attachedWindows) {
+      if (getWindowById(windowId)) {
+        return windowId
+      }
+    }
+    if (getWindowById(this.windowId)) {
+      return this.windowId
+    }
+    return getMainWindow()?.id ?? this.windowId
+  }
+
+  getOwnerWindowId(tabId: string): number {
+    const owner = this.tabOwner.get(tabId)
+    if (owner !== undefined && getWindowById(owner)) {
+      return owner
+    }
+    const showing = this.getWindowIdShowingTab(tabId)
+    if (showing !== null && getWindowById(showing)) {
+      return showing
+    }
+    return this.fallbackWindowId()
+  }
+
+  detachWindow(windowId: number): void {
+    if (!this.attachedWindows.has(windowId)) {
+      return
+    }
+    this.attachedWindows.delete(windowId)
+    const bar = this.loadingBars.get(windowId)
+    if (bar) {
+      bar.destroy()
+      this.loadingBars.delete(windowId)
+    }
+    this.releaseSpareViews(windowId)
+    this.activeTabByWindow.delete(windowId)
+    this.dockedByWindow.delete(windowId)
+    this.previewOverlayByWindow.delete(windowId)
+    const window = getWindowById(windowId)
+    for (const [tabId, owner] of [...this.tabOwner]) {
+      if (owner !== windowId) {
+        continue
+      }
+      const entry = this.runtimes.get(tabId)
+      const view = entry?.view
+      if (view) {
+        try {
+          if (view.getVisible()) {
+            view.setVisible(false)
+          }
+        } catch {
+          // view may be closing
+        }
+        if (window) {
+          try {
+            window.contentView.removeChildView(view)
+          } catch {
+            // ignore
+          }
+        }
+      }
+      this.tabOwner.delete(tabId)
+    }
+  }
+
+  setTabsHandle(handle: { get(): TabsSlice; update(mutate: (draft: TabsSlice) => void): void }): void {
+    this.tabsHandle = handle
+  }
+
   private syncWindowTitle(tabId: string | null): void {
     if (!tabId) {
       setWindowTitle(null)
@@ -309,12 +405,9 @@ export class TabManager {
   }
 
   getWindowOfTab(tabId: string): Electron.BrowserWindow | null {
-    const ownerId = this.tabOwner.get(tabId)
-    if (ownerId !== undefined) {
-      const owner = getWindowById(ownerId)
-      if (owner) {
-        return owner
-      }
+    const owner = getWindowById(this.getOwnerWindowId(tabId))
+    if (owner) {
+      return owner
     }
     return getMainWindow()
   }
@@ -564,12 +657,12 @@ export class TabManager {
         this.closePreview(previewId, { remember: false, focus: true })
       }
     }
-    session.on('will-download', this.bound(onDownload))
+    session.on('will-download', this.boundForTab(previewId, onDownload))
     webContents.once(
       'destroyed',
-      this.bound(() => {
+      () => {
         session.removeListener('will-download', onDownload)
-      })
+      }
     )
   }
 
@@ -839,6 +932,9 @@ export class TabManager {
     if (this.activeTabId === tabId || this.dockedTabId === tabId) {
       return
     }
+    if (this.getWindowIdShowingTab(tabId) !== null) {
+      return
+    }
     const entry = this.runtimes.get(tabId)
     if (!entry || !entry.view) {
       return
@@ -923,9 +1019,7 @@ export class TabManager {
     this.ctx = ctx
     this.tabsHandle = tabsHandle
     this.windowId = windowId
-    this.activeTabByWindow.set(windowId, null)
-    this.dockedByWindow.set(windowId, null)
-    this.loadingBar = new LoadingBarController(ctx, windowId, () => this.loadingBarVisual())
+    this.attachWindow(windowId)
   }
 
   start(): void {
@@ -933,7 +1027,11 @@ export class TabManager {
   }
 
   private bound<T extends (...args: never[]) => unknown>(fn: T): T {
-    return ((...args: Parameters<T>) => runWithWindowContext(this.windowId, () => fn(...args))) as T
+    return ((...args: Parameters<T>) => runWithWindowContext(this.fallbackWindowId(), () => fn(...args))) as T
+  }
+
+  private boundForTab<T extends (...args: never[]) => unknown>(tabId: string, fn: T): T {
+    return ((...args: Parameters<T>) => runWithWindowContext(this.getOwnerWindowId(tabId), () => fn(...args))) as T
   }
 
   prepareClose(): void {
@@ -942,7 +1040,11 @@ export class TabManager {
     }
     this.destroying = true
     this.cancelSwitchReveal()
-    this.loadingBar.destroy()
+    for (const bar of this.loadingBars.values()) {
+      bar.destroy()
+    }
+    this.loadingBars.clear()
+    this.attachedWindows.clear()
     this.releaseSpareViews()
     for (const [tabId, entry] of [...this.runtimes]) {
       this.clearBarTimers(entry)
@@ -963,6 +1065,8 @@ export class TabManager {
     this.tabOwner.clear()
     this.previewByParent.clear()
     this.previewOverlayByWindow.clear()
+    this.activeTabByWindow.clear()
+    this.dockedByWindow.clear()
   }
 
   setHooks(hooks: TabHooks): void {
@@ -1249,6 +1353,11 @@ export class TabManager {
     if (!entry || !entry.view) {
       return false
     }
+    this.clearDocked(tabId)
+    const window = getMainWindow()
+    if (window && !window.isDestroyed()) {
+      this.attachTabView(tabId, entry.view, window)
+    }
     const previousId = this.dockedTabId
     if (previousId && previousId !== tabId && previousId !== this.activeTabId) {
       const previous = this.runtimes.get(previousId)
@@ -1397,7 +1506,7 @@ export class TabManager {
       return
     }
     this.switchRevealTimer = setTimeout(
-      this.bound(() => {
+      this.boundForTab(tabId, () => {
         this.switchRevealTimer = null
         if (this.activeTabId !== tabId || this.runtimes.get(tabId) !== entry) {
           return
@@ -1413,9 +1522,13 @@ export class TabManager {
   }
 
   private hideBackgroundTabViews(activeTabId: string): void {
+    const windowId = getCurrentWindowId()
     const previewId = this.getActivePreviewId()
     for (const [tabId, entry] of this.runtimes) {
       if (tabId === activeTabId || tabId === this.dockedTabId || tabId === previewId) {
+        continue
+      }
+      if (this.tabOwner.get(tabId) !== windowId) {
         continue
       }
       const view = entry.view
@@ -1435,16 +1548,8 @@ export class TabManager {
     if (tabId && !this.getRecord(tabId)) {
       tabId = null
     }
-    if (tabId && tabId === this.dockedTabId) {
-      this.undockTab()
-    }
-    const windowId = getCurrentWindowId()
     if (tabId) {
-      for (const [otherId, active] of [...this.activeTabByWindow]) {
-        if (otherId !== windowId && active === tabId) {
-          this.activeTabByWindow.set(otherId, null)
-        }
-      }
+      this.clearDocked(tabId)
     }
     const previous = this.activeTabId
     if (previous && previous !== tabId && previous !== this.dockedTabId) {
@@ -1465,7 +1570,7 @@ export class TabManager {
       this.syncLoadingBar()
       this.ctx.events.emit('link-preview.changed', { previewTabId: null, parentTabId: null })
       this.ctx.ui.notify()
-      this.ctx.events.emit('tab.activated', { tabId: null })
+      this.ctx.events.emit('tab.activated', { tabId: null, windowId: getCurrentWindowId() })
       return
     }
     const entry = this.ensureView(tabId)
@@ -1498,7 +1603,7 @@ export class TabManager {
     this.syncLoadingBar()
     this.syncWindowTitle(tabId)
     this.ctx.ui.notify()
-    this.ctx.events.emit('tab.activated', { tabId })
+    this.ctx.events.emit('tab.activated', { tabId, windowId: getCurrentWindowId() })
     const activePreviewId = this.getActivePreviewId()
     this.ctx.events.emit('link-preview.changed', {
       previewTabId: activePreviewId,
@@ -1734,7 +1839,7 @@ export class TabManager {
     if (identityReady) {
       begin()
     } else {
-      void ensureIdentityReady(record.profileId).then(this.bound(begin))
+      void ensureIdentityReady(record.profileId).then(this.boundForTab(tabId, begin))
     }
     return entry
   }
@@ -1800,7 +1905,7 @@ export class TabManager {
     this.trackModifiers(webContents, webContentsId)
     webContents.once(
       'destroyed',
-      this.bound(() => {
+      this.boundForTab(tabId, () => {
         this.handleWebContentsDestroyed(tabId, entry, webContentsId)
       })
     )
@@ -1808,7 +1913,8 @@ export class TabManager {
     this.ctx.events.emit('tab.view-created', { tabId, webContents, webContentsId })
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const on = (event: string, listener: (...args: any[]) => void) => webContents.on(event as never, this.bound(listener))
+    const on = (event: string, listener: (...args: any[]) => void) =>
+      webContents.on(event as never, this.boundForTab(tabId, listener))
 
     on('page-title-updated', (_event: string, title: string) => {
       this.updateRecord(tabId, (draft) => {
@@ -2008,7 +2114,7 @@ export class TabManager {
       this.showPageContextMenu(tabId, webContents, params)
     })
 
-    webContents.setWindowOpenHandler((details) => runWithWindowContext(this.windowId, () => this.handleWindowOpen(tabId, details)))
+    webContents.setWindowOpenHandler(this.boundForTab(tabId, (details) => this.handleWindowOpen(tabId, details)))
     on('did-create-window', (window) => {
       if (isBackgroundWindows()) {
         presentWindow(window)
@@ -2045,7 +2151,7 @@ export class TabManager {
     }
     const delay = Math.max(0, LOADING_BAR_DELAY_MS - (Date.now() - entry.pageLoad.startedAt))
     entry.barShowTimer = setTimeout(
-      this.bound(() => {
+      this.boundForTab(tabId, () => {
         entry.barShowTimer = null
         if (this.runtimes.get(tabId) !== entry) {
           return
@@ -2102,7 +2208,7 @@ export class TabManager {
     }
     const remaining = Math.max(0, LOADING_BAR_FINISH_MS - (Date.now() - entry.pageLoad.endedAt))
     entry.barHideTimer = setTimeout(
-      this.bound(() => {
+      this.boundForTab(tabId, () => {
         entry.barHideTimer = null
         if (this.runtimes.get(tabId) !== entry) {
           return
@@ -2121,7 +2227,11 @@ export class TabManager {
         this.armBarHideTimer(tabId, entry)
       }
     }
-    this.loadingBar.sync()
+    const windowId = getCurrentWindowId()
+    const bar = this.loadingBars.get(windowId)
+    if (bar) {
+      bar.sync()
+    }
   }
 
   private navigationState(webContents: WebContents): { canBack: boolean; canForward: boolean } {
@@ -2648,11 +2758,16 @@ export class TabManager {
   }
 
   private clearDocked(tabId: string): void {
-    if (this.dockedTabId !== tabId) {
-      return
+    for (const [windowId, docked] of [...this.dockedByWindow]) {
+      if (docked !== tabId) {
+        continue
+      }
+      this.dockedByWindow.set(windowId, null)
+      const notify = () => {
+        this.ctx.events.emit('tab.undocked', { tabId })
+      }
+      withWindow(windowId, notify)
     }
-    this.dockedTabId = null
-    this.ctx.events.emit('tab.undocked', { tabId })
   }
 
   private handleWebContentsDestroyed(tabId: string, entry: RuntimeEntry, webContentsId: number): void {
@@ -3088,7 +3203,7 @@ export class TabManager {
 
   routeToProfile(tabId: string, url: string, profileId: string, options?: { reuse?: boolean; background?: boolean }): void {
     const route: ProfileRoute = {
-      windowId: this.windowId,
+      windowId: this.getOwnerWindowId(tabId),
       tabId,
       url,
       profileId,
@@ -3104,7 +3219,7 @@ export class TabManager {
 
   private emitProfileRoute(route: ProfileRoute): void {
     setImmediate(
-      this.bound(() => {
+      this.boundForTab(route.tabId, () => {
         if (this.getRecord(route.tabId)) {
           this.ctx.events.emit('tab.profile-route', route)
         }
@@ -3159,7 +3274,7 @@ export class TabManager {
     if (!existingTabId || !this.isInFront(tabId)) {
       return
     }
-    this.emitProfileRoute({ windowId: this.windowId, tabId, url, profileId, reuse: false, background: false, existingTabId })
+    this.emitProfileRoute({ windowId: this.getOwnerWindowId(tabId), tabId, url, profileId, reuse: false, background: false, existingTabId })
   }
 
   private restoreCancelledNavigation(tabId: string, webContents: WebContents): void {
@@ -3193,7 +3308,7 @@ export class TabManager {
   ): void {
     if (this.shouldPreviewWindowOpen(tabId, record, details)) {
       setImmediate(
-        this.bound(() => {
+        this.boundForTab(tabId, () => {
           this.openPreview(tabId, details.url, { profileId })
         })
       )
@@ -3434,7 +3549,7 @@ export function removeTabManager(windowId: number): void {
 }
 
 export function getTabManagers(): TabManager[] {
-  return [...managersByWindow.values()]
+  return [...new Set(managersByWindow.values())]
 }
 
 export function onTabManagerCreated(listener: (manager: TabManager, windowId: number) => void): () => void {

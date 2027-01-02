@@ -173,7 +173,7 @@ export function SpacesSection({ view }: Props): ReactNode {
   })
 
   let windowHint: ReactNode = null
-  if (view.windowCount > 1) {
+  if (view.windowCount > 1 && view.settings.sharedWindowTabs !== true) {
     windowHint = <p className="settings-hint">{t('You are editing the spaces of the last used window.')}</p>
   }
   let errorNode: ReactNode = null
